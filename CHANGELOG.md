@@ -1,3 +1,24 @@
+## 2026-12-07 — Tutorial «Los tejados de Kelsier»
+- **Escena nueva** `scenes/tutorial.tscn`, a partir de las mejores referencias: Mario 1-1, Half-Life 2/Portal, Celeste, el Gauntlet de Titanfall 2, Mirror's Edge, la Gran Meseta de BOTW y NN/g. Detalle: `docs/TUTORIAL.md`.
+  - 8 lecciones, cada una un lugar al que solo se llega con el poder: moverse, Acero, ligero/pesado, Hierro, cadena de farolas, salto con moneda, caídas y Visión.
+  - Prueba final cronometrada con medallas (ORO ≤ 22 s, PLATA ≤ 32 s) y mejor tiempo guardado.
+  - Reaparición inmediata al caer a la bruma.
+  - Baliza ámbar sobre la meta.
+  - Pista que solo aparece si te atascas (tiempo o 2 caídas).
+  - Una frase de Kelsier por lección.
+  - Se puede ir por delante: pisar una meta posterior salta a esa lección.
+  - Placas REPETIR y A LUTHADEL.
+- **Entrada:**
+  - tarjeta con **T** en el primer arranque de Luthadel;
+  - **Esc → Tutorial** siempre;
+  - dentro, Esc → «Saltar lección» e «Ir a Luthadel»;
+  - la ayuda F1 lo menciona.
+- **Progreso** en `GameSettings`: `tutorial_done`, `tutorial_offered`, `tutorial_best_time`. «Restablecer» no los borra.
+- **Soporte:**
+  - `PlayerVitals.fall_damage_override` (el daño por caída solo está en la lección de caídas);
+  - `SteelController.get_special_coin_count()`.
+- **Prueba nueva** `tests/tutorial_playtest.tscn` (14): un bot completa el tutorial y la prueba final solo con entradas reales.
+
 ## 2026-12-07 — Pass 22: movimiento, caídas, apuntado y rendimiento
 - **Calidad:**
   - Presets como fracción de la ventana con tope (Bajo 60 %/540p, Medio 80 %/720p, Alto 100 %/900p).

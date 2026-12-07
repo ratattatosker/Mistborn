@@ -1,3 +1,14 @@
+# PRIMERO — Tutorial
+
+- **Nuevo: tutorial jugable.**
+  - En el primer arranque, pulsa **T** cuando lo ofrezca. Cuando quieras: **Esc → Tutorial**.
+  - Ocho lecciones cortas y una prueba final contra el reloj con medallas.
+  - Caer a la bruma te devuelve al instante. Se puede saltar desde Esc.
+- Diseño, referencias y cómo ajustarlo: `docs/TUTORIAL.md`.
+- Ejecutado en Godot 4.7.2: Tutorial 14/14 (bot con entradas reales, prueba final en 21,1 s). Regresión: en curso al escribir esto; ver PROJECT_STATE.md. Sin probar con una persona: tiempo real de un primerizo, legibilidad y baliza con bruma.
+
+---
+
 # PRIMERO — Build activa Pass 22
 
 - Build: Mistborn 004 · Pass 22 — **movimiento, caídas, apuntado y rendimiento**. Incluye todo Pass 21.

@@ -21,10 +21,12 @@ signal run_finished(time: float, best: float, medal: String)
 const HUD := preload("res://scripts/tutorial/tutorial_hud.gd")
 const CITY_SCENE := "res://scenes/luthadel.tscn"
 
-## Medal times for the final run (s). Measured by the automatic run in
-## tests/tutorial_playtest.gd, then given room for a first-timer.
-const GOLD_TIME := 40.0
-const SILVER_TIME := 60.0
+## Medal times for the final run (s). The automatic run in
+## tests/tutorial_playtest.gd, clean but with no shortcuts and a stop before each
+## power, takes ~21 s: gold asks for that, silver for a clean run with one doubt,
+## anything slower is bronze (Titanfall 2's Gauntlet: the top time is a dev time).
+const GOLD_TIME := 22.0
+const SILVER_TIME := 32.0
 const ADVANCE_DELAY := 1.4
 const RESPAWN_FADE := 0.18
 const PAD_RADIUS := 1.6
@@ -274,6 +276,11 @@ func _tick_lesson(delta: float) -> void:
 		_hud.show_hint(String(st["hint"]))
 	var pos := _player.global_position
 	var grounded := _player.is_on_floor()
+	if grounded and st.has("out_zone") and (st["out_zone"] as AABB).has_point(pos):
+		falls_in_station += 1
+		_hud.show_message(String(st["out_message"]), 2.6)
+		_fail_left = 1.8
+		return
 	match id:
 		"light":
 			var ingot := _course.ingot_body
@@ -290,7 +297,7 @@ func _tick_lesson(delta: float) -> void:
 					_complete_station()
 				else:
 					falls_in_station += 1
-					_hud.show_message("Te has hecho daño. Arriba otra vez: mantén {ESPACIO} mientras caes.", 2.2)
+					_hud.show_message("Te has hecho daño. Arriba otra vez: en el aire, mantén {ESPACIO} hasta ir despacio.", 2.2)
 					_fail_left = 1.6
 				return
 		_:

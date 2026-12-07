@@ -111,7 +111,7 @@ func _play_light() -> void:
 
 func _play_iron() -> void:
 	await _walk_to(Vector3(0, 0, -43.5), 6.0)
-	await _aim_at(Vector3(0, 25.6, -55.5))
+	await _aim_at(Vector3(0, 25.8, -53.4))
 	Input.action_press("iron_pull")
 	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 24.0, 4.0)
 	Input.action_release("iron_pull")
@@ -124,7 +124,7 @@ func _play_chain() -> void:
 	Input.action_press("move_forward")
 	await _until(func() -> bool: return _player.global_position.z < -69.5, 4.0)
 	Input.action_press("steel_push")
-	await _until(func() -> bool: return _player.global_position.z < -122.0 or _player.global_position.y < 0.0, 7.0)
+	await _until(func() -> bool: return _player.global_position.z < -127.0 or _player.global_position.y < -6.0, 7.0)
 	Input.action_release("steel_push")
 	await _until(func() -> bool: return _player.is_on_floor() or _player.global_position.y < -10.0, 6.0)
 	Input.action_release("move_forward")
@@ -139,28 +139,43 @@ func _play_coin_jump() -> void:
 	Input.action_release("jump")
 	await _wait(0.08)
 	Input.action_press("jump")
-	await _until(func() -> bool: return _player.global_position.y > 38.5, 4.0)
+	await _wait(0.8)
 	Input.action_release("jump")
+	# Rise, then steer the fall onto the tower.
+	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
 	Input.action_press("move_forward")
-	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 35.0, 4.0)
+	await _until(func() -> bool: return _player.global_position.z < -154.0, 4.0)
 	Input.action_release("move_forward")
+	await _until(func() -> bool: return _player.is_on_floor(), 8.0)
 
 func _play_brake() -> void:
-	await _walk_to(Vector3(0, 0, -157.0), 4.0)
+	await _walk_to(Vector3(0, 0, -159.0), 4.0)
 	_look(0.0, -20.0)
 	Input.action_press("move_forward")
-	await _until(func() -> bool: return not _player.is_on_floor() and _player.global_position.y < 33.0, 4.0)
+	await _until(func() -> bool: return not _player.is_on_floor() and _player.global_position.y < 21.0, 4.0)
 	Input.action_release("move_forward")
-	Input.action_press("jump")
-	await _until(func() -> bool: return _player.is_on_floor(), 8.0)
+	await _brake_until_landed(9.0)
+
+## What the lesson asks: hold Space while falling, let go once slow, again if needed.
+func _brake_until_landed(timeout: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(timeout * 1000.0)
+	var holding := false
+	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
+		if not holding and _player.velocity.y < -7.0:
+			Input.action_press("jump")
+			holding = true
+		elif holding and _player.velocity.y > -2.0:
+			Input.action_release("jump")
+			holding = false
+		await get_tree().physics_frame
 	Input.action_release("jump")
 
 func _play_sight() -> void:
 	Input.action_press("target_sight")
 	await _wait(0.1)
 	Input.action_release("target_sight")
-	await _walk_to(Vector3(12.0, 0, -192.0), 10.0)
-	await _aim_at(Vector3(16.5, 18.9, -201.5))
+	await _walk_to(Vector3(13.0, 0, -184.0), 10.0)
+	await _aim_at(Vector3(15.5, 18.8, -200.4))
 	Input.action_press("iron_pull")
 	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 17.5, 5.0)
 	Input.action_release("iron_pull")
@@ -171,49 +186,49 @@ func _play_sight() -> void:
 func _play_run() -> void:
 	await _until(func() -> bool: return _director.phase == MistbornTutorialDirector.Phase.RUN_READY, 4.0)
 	_expect(_director.phase == MistbornTutorialDirector.Phase.RUN_READY, "R0_after_the_lessons_comes_the_timed_run", {"phase": _director.phase})
-	await _walk_to(Vector3(0, 0, -203.0), 6.0)
+	await _walk_to(Vector3(15.5, 0, -203.0), 6.0)
 	# Chain across the lamps.
 	_look(0.0, 8.0)
 	Input.action_press("sprint")
 	Input.action_press("move_forward")
 	await _until(func() -> bool: return _player.global_position.z < -207.5, 4.0)
 	Input.action_press("steel_push")
-	await _until(func() -> bool: return _player.global_position.z < -258.0 or _player.global_position.y < 0.0, 7.0)
+	await _until(func() -> bool: return _player.global_position.z < -264.0 or _player.global_position.y < -6.0, 7.0)
 	Input.action_release("steel_push")
 	await _until(func() -> bool: return _player.is_on_floor() or _player.global_position.y < -10.0, 6.0)
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	var after_chain := _player.global_position
 	# Iron to the high roof.
-	await _walk_to(Vector3(0, 0, -272.0), 6.0)
-	await _aim_at(Vector3(0, 30.6, -281.5))
+	await _walk_to(Vector3(15.5, 0, -295.5), 6.0)
+	await _aim_at(Vector3(15.5, 16.8, -305.4))
 	Input.action_press("iron_pull")
-	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 29.0, 4.0)
+	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 15.0, 4.0)
 	Input.action_release("iron_pull")
 	var after_iron := _player.global_position
 	# Coin jump up the tower.
-	await _walk_to(Vector3(0, 0, -293.5), 6.0)
+	await _walk_to(Vector3(15.5, 0, -318.5), 6.0)
 	_look(0.0, 10.0)
 	Input.action_press("jump")
 	await _wait(0.1)
 	Input.action_release("jump")
 	await _wait(0.08)
 	Input.action_press("jump")
-	await _until(func() -> bool: return _player.global_position.y > 48.5, 4.0)
+	await _wait(0.8)
 	Input.action_release("jump")
+	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
 	Input.action_press("move_forward")
-	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 45.0, 4.0)
+	await _until(func() -> bool: return _player.global_position.z < -325.0, 4.0)
 	Input.action_release("move_forward")
+	await _until(func() -> bool: return _player.is_on_floor(), 8.0)
 	var after_coin := _player.global_position
 	# Drop into the finish, braking.
-	await _walk_to(Vector3(0, 0, -302.5), 4.0)
+	await _walk_to(Vector3(15.5, 0, -329.0), 4.0)
 	_look(0.0, -20.0)
 	Input.action_press("move_forward")
-	await _until(func() -> bool: return not _player.is_on_floor() and _player.global_position.y < 43.0, 4.0)
+	await _until(func() -> bool: return not _player.is_on_floor() and _player.global_position.y < 29.0, 4.0)
 	Input.action_release("move_forward")
-	Input.action_press("jump")
-	await _until(func() -> bool: return _director.phase == MistbornTutorialDirector.Phase.RESULTS or _player.is_on_floor(), 9.0)
-	Input.action_release("jump")
+	await _brake_until_landed(10.0)
 	await _wait(0.3)
 	var finished := _director.phase == MistbornTutorialDirector.Phase.RESULTS
 	var settings := get_node_or_null("/root/GameSettings")
@@ -223,7 +238,7 @@ func _play_run() -> void:
 func _test_mist_respawn() -> void:
 	# Walk off the finish yard into the mist: back to the run's start at once, whole.
 	var falls := _director.falls_total
-	_player.global_position = Vector3(0, -12.0, -350.0)
+	_player.global_position = Vector3(15.5, -12.0, -362.0)
 	_player.velocity = Vector3.DOWN * 5.0
 	await _wait(0.8)
 	var back := _player.global_position.distance_to(_course.gauntlet_start) < 1.5

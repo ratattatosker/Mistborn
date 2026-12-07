@@ -7,6 +7,7 @@
 - `CHANGELOG.md` — historial por pase.
 
 ## Contratos vigentes
+- `docs/TUTORIAL.md` — tutorial: referencias y cómo se aplican, lecciones, medallas, medidas que condicionan la geometría, cómo ajustarlo y probarlo.
 - `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md` — calidad por preset, VSync, resolución dinámica, rearme de Q/E y alcance 35→42 m, caídas (moneda de frenado, Reflejo de Peltre, límite, aviso), cornisas con poderes, apuntado único con «Q · ESTE» y ratón, CPU, limpieza, F9; ajustes y prueba manual.
 - `docs/PASS_21_GUARDIAS_SIGILO.md` — guardias, detección, indicadores, monedas como distracción; pruebas y protocolo manual.
 - `docs/PASS_20_RUEDA_PELTRE_ESTANO_BRUMA_ESCUCHA.md` — rueda, tiempo, controles, Peltre, frascos, Estaño, escucha, noche de bruma; auditoría, pruebas, protocolo manual.

@@ -157,7 +157,7 @@ func _build_help() -> void:
 		"F (mantener)  escuchar · F10  atardecer / noche de bruma",
 		"",
 		"F1 controles · F4 flotación · rueda del ratón: cambiar metal · botón central: fijarlo",
-		"Esc opciones · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
+		"Esc opciones y tutorial · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
 	_style_label(label, 15, COL_INK)
 	_help_panel.add_child(label)
