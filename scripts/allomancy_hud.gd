@@ -147,6 +147,7 @@ func _build_help() -> void:
 		"E / clic der.  Hierro — tira del metal que marca la retícula",
 		"Q/E mantenidos  al acabar un impulso se engancha el siguiente metal",
 		"Q + E a la vez  empuja uno y tira de otro (más control, no más fuerza)",
+		"Opción «Acero al soltar»: mantén Q para apuntar («SUELTA Q»), suelta para empujar",
 		"Q mantenido sobre metal bajo tus pies  trípode y flotación",
 		"   flotando: Espacio sube · Z baja · WASD te desplaza",
 		"Tab (mantener)  rueda de metales · suelta para elegir · Esc cancela",
@@ -285,11 +286,15 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 		iron_target = null
 	if steel_target != null and steel_target == iron_target:
 		var mode := 1 if steel_on else (2 if iron_on else 0)
-		result.append({"target": steel_target, "key": "both", "mode": mode, "label": "Q · E"})
+		var both_label := "SUELTA Q · E" if not steel_on and _steel != null and _steel.is_aiming_for_release() else "Q · E"
+		result.append({"target": steel_target, "key": "both", "mode": mode, "label": both_label})
 		return result
 	if steel_target != null:
 		# Pass 22: "Q · ESTE" = you rested the reticle on this heavy metal; Q pushes off it.
 		var steel_label := "Q · ESTE" if not steel_on and _targeting.is_steel_prediction_explicit() else "Q"
+		# Pass 22 optional "Acero al soltar": Q is held and only aiming; releasing pushes this.
+		if not steel_on and _steel != null and _steel.is_aiming_for_release():
+			steel_label = "SUELTA Q"
 		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": steel_label})
 	if iron_target != null:
 		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E"})

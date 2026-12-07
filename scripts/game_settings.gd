@@ -113,6 +113,7 @@ const DEFAULTS := {
 	"detection_indicators": true,
 	# Pass 22
 	"pewter_reflex": true,
+	"steel_aim_on_release": false,
 	"settings_version": SETTINGS_VERSION,
 }
 
@@ -209,5 +210,5 @@ func _sanitize() -> void:
 	values["settings_version"] = int(values.get("settings_version", SETTINGS_VERSION))
 	values["enhanced_listen_range"] = clampf(float(values["enhanced_listen_range"]), 10.0, 30.0)
 	values["enhanced_listen_scan"] = clampf(float(values["enhanced_listen_scan"]), 1.0, 5.0)
-	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex"]:
+	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release"]:
 		values[key] = bool(values[key])

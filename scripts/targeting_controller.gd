@@ -1404,7 +1404,7 @@ func _clear_manual_choice() -> void:
 ## Pass 22 explicit Steel. Cheap per frame: screen projection for every nearby metal, a
 ## line-of-sight ray only for the one or two inside the small precise radius.
 func _update_steel_explicit(delta: float) -> void:
-	if not steel_explicit_enabled or _player == null or _camera == null:
+	if not steel_explicit_enabled or steel_reticle_override or _player == null or _camera == null:
 		_set_steel_explicit(null)
 		_steel_dwell_candidate = null
 		return
@@ -1492,8 +1492,14 @@ func is_steel_prediction_explicit() -> bool:
 func get_manual_choice() -> MistbornTargetable:
 	return _manual_choice if _manual_choice != null and is_instance_valid(_manual_choice) else null
 
+## Pass 22 optional "Acero al soltar": Steel aims with the reticle (what you look at is
+## what you push), set by the Steel controller from the setting.
+var steel_reticle_override: bool = false
+
 func _policy_for(action_name: StringName) -> PowerAimPolicy:
-	return steel_aim_policy if action_name == &"steel" else iron_aim_policy
+	if action_name == &"steel":
+		return PowerAimPolicy.RETICLE if steel_reticle_override else steel_aim_policy
+	return iron_aim_policy
 
 func is_intent_policy(action_name: StringName) -> bool:
 	return _policy_for(action_name) == PowerAimPolicy.INTENT

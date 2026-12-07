@@ -75,6 +75,17 @@ Cada preset es ahora una **fracción de la ventana con un tope de líneas**. Ant
 - El marcador del HUD siempre enseña lo que usará la tecla: la previsión y la pulsación usan la misma función.
 - Ayuda F1 actualizada.
 
+### 5b. Modo opcional «Acero al soltar» (estilo Dishonored)
+
+Se activa en **Esc → Opciones → Juego → «Acero al soltar»**. Está desactivado por defecto; sirve para compararlo con el esquema normal.
+
+- **Mantener Q:** solo apunta. No hay fuerza. Acero elige por **retícula** (lo que miras es lo que empujas, igual que Hierro) y el marcador dice **«SUELTA Q»**.
+- **Soltar Q:** empuja ese metal durante **0,45 s** (`aim_release_push_seconds`). Si no había nada bajo la retícula, no pasa nada.
+- **Pulsar Q durante ese empujón** lo corta y vuelves a apuntar.
+- En este modo no hay rearme con la tecla mantenida, ni «Q · ESTE», ni flotación (la flotación necesita Q mantenido).
+- Sin cambios: Hierro, el salto con moneda (Espacio ×2) y la moneda de frenado.
+- Qué comparar: si apuntar antes de empujar te da más control al frenar o elegir farola, frente a la pérdida de empuje sostenido (vuelos largos, trípode, flotar).
+
 ## 6. CPU (por intuición, sin medir)
 
 - **Selección de objetivos** (`targeting_controller.gd`), lo más caro que corre cada fotograma:
@@ -129,7 +140,7 @@ Pruebas afectadas:
 
 ## 10. Validación (Godot 4.7.2, ejecutada)
 
-Pass 22 29/29 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6. Ninguna con errores de script.
+Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6. Ninguna con errores de script.
 
 Player Core pasa de 51 a 46 porque se retiraron 5 pruebas de código eliminado (§7). Pass 22 incluye la prueba del benchmark F9: corre sin límite de FPS, informa de CPU, GPU y límite, y restaura los valores.
 
@@ -141,6 +152,7 @@ Sin medir: FPS en la HD 620, sensación con teclado y ratón y audio.
 |---|---|---|
 | Player/Steel, Player/Iron | `held_rearm_enabled` · `held_rearm_interval` · `held_rearm_exclude_time` | sí · 0,1 s · 0,6 s |
 | Player/Iron | `arrival_mantle_enabled` · `arrival_mantle_distance` | sí · 2,6 m |
+| Player/Steel | `aim_on_release_override` · `aim_release_push_seconds` | −1 (sigue la opción) · 0,45 s |
 | Player/Targeting | `steel_explicit_enabled` · `steel_explicit_dwell` · `steel_explicit_release_factor` | sí · 0,10 s · ×2 |
 | Player | `air_coin_brake_enabled` · `air_coin_brake_min_clearance` · `flight_air_control_acceleration` | sí · 2,6 m · 17 |
 | Player/Vitals | `fall_damage_cap` · `fall_uncapped_excess_speed` · `reflex_pewter_per_speed` | 70 · 14 m/s · 2 |

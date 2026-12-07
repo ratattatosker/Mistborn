@@ -873,10 +873,17 @@ func set_camera_occlusion_fade(alpha: float) -> void:
 func is_crouching() -> bool:
 	return _is_crouching
 
+## Pass 22: Q "pressed" as far as pushing goes. In the optional aim-on-release scheme a
+## held Q is only aiming, and the short push after the release counts as pressed.
+func is_steel_push_input_down() -> bool:
+	if _steel != null and _steel.has_method("is_push_input_down"):
+		return bool(_steel.call("is_push_input_down"))
+	return Input.is_action_pressed("steel_push")
+
 func is_allomancy_input_active() -> bool:
 	# Steel/Iron tienen acciones independientes; esta función solo indica que
 	# existe una entrada Allomántica activa en este instante.
-	var steel_down := Input.is_action_pressed("steel_push")
+	var steel_down := is_steel_push_input_down()
 	var iron_down := Input.is_action_pressed("iron_pull")
 	if allow_simultaneous_push_pull:
 		return steel_down or iron_down

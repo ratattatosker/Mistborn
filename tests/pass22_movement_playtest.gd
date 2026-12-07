@@ -80,6 +80,7 @@ func _run() -> void:
 	_test_mouse_bindings()
 	await _test_click_that_grabs_mouse_does_not_push()
 	await _test_explicit_steel_pick()
+	await _test_aim_on_release()
 	await _test_benchmark_report()
 	print("PASS22_MOVEMENT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -476,6 +477,60 @@ func _test_explicit_steel_pick() -> void:
 	var moved_back := _player.global_position.z - z0
 	_expect(used and moved_back > 0.5, "E3_Q_pushes_off_the_explicit_metal_in_front_and_you_go_backwards", {"used": used, "moved_back": moved_back})
 	await _wait_landed(4.0)
+
+# ------------------------------------------------------------------ optional "Acero al soltar"
+
+func _test_aim_on_release() -> void:
+	await _clear_anchors()
+	await _reset(BASE + Vector3(-35, 0.1, -35), 0.0, 0.0)
+	_steel.aim_on_release_override = 1
+	await _wait(0.2)
+	var anchor := _anchor("P22_ReleaseLamp", BASE + Vector3(-35, 2.0, -45))
+	_place_on_reticle(anchor, 9.0, 0.0)
+	await _wait(0.2)
+	var z0 := _player.global_position.z
+	var releases_before := _steel.get_release_push_count()
+	Input.action_press("steel_push")
+	var ever_active := false
+	var end_ms := Time.get_ticks_msec() + 500
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		ever_active = ever_active or _steel.is_active()
+	var aiming := _steel.is_aiming_for_release()
+	var previewed := _targeting.get_cached_prediction(&"steel") == anchor
+	var still := absf(_player.global_position.z - z0) < 0.05
+	_expect(aiming and previewed and still and not ever_active and _targeting.steel_reticle_override, "DH1_aim_on_release_holding_Q_only_aims_and_previews_the_reticle_metal", {"aiming": aiming, "previewed": previewed, "moved": _player.global_position.z - z0, "pushed_while_held": ever_active})
+	Input.action_release("steel_push")
+	var started := false
+	var used := false
+	end_ms = Time.get_ticks_msec() + 300
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		if _steel.is_active():
+			started = true
+			used = used or _steel.get_live_line_targets().has(anchor)
+	await _wait(0.6)
+	var ended := not _steel.is_active()
+	var moved_back := _player.global_position.z - z0
+	var counted := _steel.get_release_push_count() == releases_before + 1
+	_expect(started and used and ended and counted and moved_back > 0.3, "DH2_releasing_Q_pushes_the_previewed_metal_for_a_short_burst", {"started": started, "used": used, "ended": ended, "counted": counted, "moved_back": moved_back})
+	await _wait_landed(4.0)
+	# Nothing under the reticle: releasing does nothing.
+	await _clear_anchors()
+	await _reset(BASE + Vector3(-35, 0.1, -35), 0.0, 0.0)
+	await _wait(0.2)
+	var count_empty := _steel.get_release_push_count()
+	Input.action_press("steel_push")
+	await _wait(0.2)
+	Input.action_release("steel_push")
+	await _wait(0.2)
+	var nothing := _steel.get_release_push_count() == count_empty and not _steel.is_active()
+	# Off again: the normal scheme is untouched (Q pushes while held, intent aim).
+	_steel.aim_on_release_override = 0
+	await _wait(0.1)
+	var restored := not _steel.is_aim_on_release() and not _targeting.steel_reticle_override and not _steel.is_aiming_for_release()
+	_steel.aim_on_release_override = -1
+	_expect(nothing and restored, "DH3_empty_release_does_nothing_and_turning_it_off_restores_the_normal_scheme", {"nothing": nothing, "restored": restored})
 
 # ------------------------------------------------------------------ benchmark
 

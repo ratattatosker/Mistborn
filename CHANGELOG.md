@@ -18,6 +18,7 @@
   - Acero por intención, Hierro por retícula; se elimina F2.
   - «Q · ESTE»: retícula quieta sobre un metal pesado.
   - Clic izquierdo = Acero, clic derecho = Hierro; el clic que captura el ratón no dispara.
+  - Modo opcional «Acero al soltar» (estilo Dishonored, desactivado por defecto): mantener Q apunta por retícula con el marcador «SUELTA Q»; soltar empuja ese metal 0,45 s.
 - **CPU:**
   - La selección de objetivos lanza rayos solo a los mejores candidatos.
   - Una sola pasada compartida entre el resaltado y el HUD.
@@ -32,7 +33,7 @@
   - CPU (proceso, física × ticks, render) y GPU por fotograma;
   - «Límite: CPU/GPU».
 - **Pruebas:**
-  - Nueva `tests/pass22_movement_playtest.tscn` (29).
+  - Nueva `tests/pass22_movement_playtest.tscn` (32).
   - Player Core pasa a 46: se retiran 5 pruebas de código eliminado y se reescriben 4.
   - Traversal Feel, Pass 19 y Pass 20 adaptadas.
 

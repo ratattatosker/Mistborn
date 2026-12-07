@@ -4,6 +4,7 @@
 - **Ratón:** clic izquierdo = Acero, clic derecho = Hierro (Q/E siguen). F2 ya no existe: hay un solo apuntado.
   - Acero va adonde miras.
   - Retícula quieta sobre un metal pesado = «Q · ESTE», empujas ese.
+  - **Opcional, para comparar:** Opciones → Juego → «Acero al soltar» (estilo Dishonored): mantienes Q para apuntar («SUELTA Q») y al soltar empujas.
 - **Q/E mantenidos** enganchan el siguiente metal cuando acaba el impulso.
 - **Caídas:**
   - Espacio en el aire frena con una moneda.

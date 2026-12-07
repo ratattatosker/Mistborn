@@ -73,7 +73,7 @@ func physics_step(delta: float) -> void:
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null
 	if button_down and router != null and bool(router.call("is_action_blocked", &"iron_pull")):
 		button_down = false
-	var steel_blocks := Input.is_action_pressed("steel_push") and not _simultaneous_allowed()
+	var steel_blocks := _player.is_steel_push_input_down() and not _simultaneous_allowed()
 	if not button_down or steel_blocks or not _player.is_allomancy_input_active():
 		if _active and _button_was_down and not button_down:
 			# Releasing Iron does not brake, steer, or re-target the player. The velocity

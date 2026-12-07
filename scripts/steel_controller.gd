@@ -96,10 +96,79 @@ var _rearm_exclude: MistbornTargetable
 var _rearm_exclude_left: float = 0.0
 var _rearm_count: int = 0
 var _rearm_suppressed: bool = false
+@export_category("Pass 22 Aim On Release (optional)")
+## Optional scheme (Options > Juego > "Acero al soltar"): holding Q only AIMS (the reticle
+## picks the metal, the HUD previews it, no force), releasing Q pushes that metal for
+## aim_release_push_seconds. Off by default; the normal scheme pushes while Q is held.
+## -1 follows GameSettings, 0 forces off, 1 forces on (tests).
+@export_range(-1, 1, 1) var aim_on_release_override: int = -1
+@export_range(0.1, 1.5, 0.05) var aim_release_push_seconds: float = 0.45
+var _settings: Node
+var _aim_on_release: bool = false
+var _aim_was_down: bool = false
+var _aim_burst_target: MistbornTargetable
+var _aim_burst_left: float = 0.0
+var _aim_release_count: int = 0
 
 func _ready() -> void:
 	_player = get_parent() as MistbornPlayerController
 	_targeting = _player.get_node_or_null("Targeting") as MistbornTargetingController if _player != null else null
+	_settings = get_node_or_null("/root/GameSettings")
+
+## True when the optional "hold to aim, release to push" scheme is on.
+func is_aim_on_release() -> bool:
+	if aim_on_release_override >= 0:
+		return aim_on_release_override == 1
+	return _settings != null and bool(_settings.call("get_value", "steel_aim_on_release"))
+
+## Q held in the aim-on-release scheme: the reticle is choosing, nothing is pushed yet.
+func is_aiming_for_release() -> bool:
+	return _aim_on_release and _aim_was_down
+
+## Q as the push sees it: the key itself, or (aim-on-release) the short push after release.
+func is_push_input_down() -> bool:
+	if _aim_on_release:
+		return is_release_push_running()
+	return Input.is_action_pressed("steel_push")
+
+func is_release_push_running() -> bool:
+	return _aim_burst_target != null and _aim_burst_left > 0.0
+
+func get_release_push_count() -> int:
+	return _aim_release_count
+
+## Turns the raw Q state into "push now" for the aim-on-release scheme.
+## Held: aim only (false). Release edge: fix the reticle's metal and push it for
+## aim_release_push_seconds. A new press during that push ends it and aims again.
+func _step_aim_on_release(raw_down: bool, delta: float) -> bool:
+	if raw_down:
+		if not _aim_was_down:
+			_aim_burst_target = null
+			_aim_burst_left = 0.0
+		_aim_was_down = true
+		return false
+	if _aim_was_down:
+		_aim_was_down = false
+		var picked := _targeting.acquire_action_target(&"steel") if _targeting != null else null
+		if _is_valid_target(picked):
+			_aim_burst_target = picked
+			_aim_burst_left = aim_release_push_seconds
+			_aim_release_count += 1
+		else:
+			_last_block_reason = "SIN_OBJETIVO_AL_SOLTAR"
+	if _aim_burst_target == null:
+		return false
+	_aim_burst_left -= delta
+	if _aim_burst_left <= 0.0 or not is_instance_valid(_aim_burst_target):
+		_aim_burst_target = null
+		_aim_burst_left = 0.0
+		return false
+	return true
+
+func _clear_aim_on_release() -> void:
+	_aim_was_down = false
+	_aim_burst_target = null
+	_aim_burst_left = 0.0
 
 func physics_step(delta: float) -> void:
 	_last_step_reason = "STEP"
@@ -121,6 +190,14 @@ func physics_step(delta: float) -> void:
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null
 	if button_down and router != null and bool(router.call("is_action_blocked", &"steel_push")):
 		button_down = false
+	# Pass 22 optional scheme: Q held = aim, Q released = push the aimed metal.
+	var aim_mode := is_aim_on_release()
+	if aim_mode != _aim_on_release:
+		_aim_on_release = aim_mode
+		_clear_aim_on_release()
+		_targeting.steel_reticle_override = aim_mode
+	if aim_mode:
+		button_down = _step_aim_on_release(button_down, delta)
 	var iron_takeover := Input.is_action_pressed("iron_pull") and not _simultaneous_allowed()
 	if not button_down or iron_takeover:
 		# Iron takes over immediately (only when Q+E together is disabled); do not let a
@@ -152,7 +229,7 @@ func physics_step(delta: float) -> void:
 		if rearm:
 			# Pass 22 (amends the Pass 13 contract): a held Q keeps searching. The
 			# target of each push is still fixed; only a push that has ENDED is replaced.
-			if not held_rearm_enabled or _rearm_suppressed:
+			if not held_rearm_enabled or _rearm_suppressed or _aim_on_release:
 				_last_step_reason = "WAITING_FOR_Q_RELEASE_EDGE"
 				return
 			_rearm_left -= delta
@@ -175,7 +252,11 @@ func physics_step(delta: float) -> void:
 			# Coin Steelpush in the same way a released/repressed Q starts a new action.
 			_finish_special_coin_interactions()
 		_secondary = _is_iron_holding_metal()
-		var initial_target: MistbornTargetable = _get_secondary_target() if _secondary else _get_target()
+		var initial_target: MistbornTargetable
+		if _aim_on_release:
+			initial_target = _aim_burst_target
+		else:
+			initial_target = _get_secondary_target() if _secondary else _get_target()
 		if not _is_valid_target(initial_target):
 			_last_step_reason = "REARM_SEARCHING" if rearm else "NO_VALID_INITIAL_TARGET"
 			_stop()
@@ -452,7 +533,8 @@ func _hover_configuration_ok(points: Array) -> String:
 func _step_hover(primary: MistbornTargetable, delta: float) -> bool:
 	var points := _line_points()
 	var kind := _hover_configuration_ok(points)
-	if kind == "":
+	# A short release push never settles into a hover (that needs Q held).
+	if kind == "" or _aim_on_release:
 		_end_hover()
 		return false
 	var origin: Vector3 = _player.get_allomantic_origin()
@@ -750,6 +832,8 @@ func interrupt_for_mantle() -> void:
 	if _active:
 		_stop(false)
 	_finish_special_coin_interactions()
+	_aim_burst_target = null
+	_aim_burst_left = 0.0
 	if Input.is_action_pressed("steel_push"):
 		_button_was_down = true
 		_rearm_suppressed = true
