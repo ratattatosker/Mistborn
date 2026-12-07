@@ -25,7 +25,7 @@
 | Ataques del jugador, Acero/Hierro sobre el metal de los guardias, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
 ## Validación vigente (Godot 4.7.2, ejecutada)
-Pass 22 29/29 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
+Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
 Player Core pasa de 51 a 46 porque se retiraron 5 pruebas del código eliminado en Pass 22.
 Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en altavoces.
 

@@ -14,7 +14,7 @@
 - **Cornisas** con los poderes activos; Hierro termina subiéndote al anclaje.
 - **Calidad:** Bajo/Medio/Alto ya se distinguen. VSync viene desactivado. **F9** dice si el límite es la CPU o la GPU.
 - Informe, ajustes y prueba de 10 minutos: `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md`.
-- Ejecutado en Godot 4.7.2: Pass 22 29/29 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6. FPS en tu gráfica: sin medir (F9).
+- Ejecutado en Godot 4.7.2: Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6. FPS en tu gráfica: sin medir (F9).
 
 ---
 
