@@ -1,4 +1,4 @@
-# Índice de documentación vigente — Pass 21
+# Índice de documentación vigente — Pass 22
 
 ## Empezar aquí
 - `00_LEEME_PRIMERO.md` — qué hay en esta build y cómo probarla.
@@ -7,12 +7,13 @@
 - `CHANGELOG.md` — historial por pase.
 
 ## Contratos vigentes
+- `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md` — calidad por preset, VSync, resolución dinámica, rearme de Q/E y alcance 35→42 m, caídas (moneda de frenado, Reflejo de Peltre, límite, aviso), cornisas con poderes, apuntado único con «Q · ESTE» y ratón, CPU, limpieza, F9; ajustes y prueba manual.
 - `docs/PASS_21_GUARDIAS_SIGILO.md` — guardias, detección, indicadores, monedas como distracción; pruebas y protocolo manual.
 - `docs/PASS_20_RUEDA_PELTRE_ESTANO_BRUMA_ESCUCHA.md` — rueda, tiempo, controles, Peltre, frascos, Estaño, escucha, noche de bruma; auditoría, pruebas, protocolo manual.
 - `docs/PASS_19_PELTRE.md` — base del Peltre (superado en controles y frascos por Pass 20).
 - `docs/PASS_18_CIUDAD_RENDIMIENTO.md` — ciudad, calidad, opciones, benchmark.
 - `docs/PASS_17_APUNTADO_HIBRIDO.md`, `docs/PASS_16_FLOTACION_LINEAS_IMAN.md`, `docs/PASS_15_CAMARA_PODERES_ARTE.md` — Acero/Hierro, apuntado, flotación, cámara.
-- `docs/CURRENT_ALLOMANCY_SPEC.md` — contratos base de Acero/Hierro/targeting (de Pass 13; ver su cabecera).
+- `docs/CURRENT_ALLOMANCY_SPEC.md` — contratos base de Acero/Hierro/targeting (de Pass 13; su cabecera Pass 22 manda sobre lo antiguo).
 
 ## Investigación externa
 - Paquete `Mistborn_P04_Entrega_v1.26` (fuera del proyecto): P-06 percepción, P-07 Peltre, P-09 rueda. Analiza otro árbol de código (PR137/PR138): se usan sus contratos, no sus rutas.

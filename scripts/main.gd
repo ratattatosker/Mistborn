@@ -44,7 +44,6 @@ var _quality_manager: MistbornQualityManager
 @export var playground_mode: bool = false
 @export var external_world_provided: bool = false
 @export var enable_minimap: bool = true
-@export_range(0.55, 1.0, 0.01) var rendering_scale_3d: float = 0.82
 ## Pass 15: new minimal HUD (reticle with target preview, metal status, F1 controls).
 ## false = Pass 14 Focus panel + bracket reticle.
 @export var use_pass15_hud: bool = true
@@ -54,8 +53,6 @@ var _quality_manager: MistbornQualityManager
 ## false = Pass 14 flat background + two lights.
 @export var use_pass15_atmosphere: bool = true
 
-const RENDER_SCALE_PRESETS: Array[float] = [0.70, 0.78, 0.86, 0.94]
-var _render_scale_index: int = 0
 var _renderer_switch_pending := false
 
 func _ready() -> void:
@@ -83,7 +80,6 @@ func _ready() -> void:
 		_build_focus_hud()
 	_build_quality_manager()
 	_apply_performance_defaults()
-	_sync_render_scale_index()
 	_build_environment()
 	_build_coin_pool()
 	if enable_minimap:
@@ -134,10 +130,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if settings != null:
 			settings.set_value("quality", (int(settings.get_value("quality")) + 1) % 3)
 			print("QUALITY_CHANGED | preset=%s" % settings.get_quality_name())
-		else:
-			_render_scale_index = (_render_scale_index + 1) % RENDER_SCALE_PRESETS.size()
-			rendering_scale_3d = RENDER_SCALE_PRESETS[_render_scale_index]
-			_apply_performance_defaults()
 		get_viewport().set_input_as_handled()
 
 func _request_renderer_toggle() -> void:
@@ -182,16 +174,6 @@ func _request_renderer_toggle() -> void:
 	await get_tree().create_timer(0.30, true, false, true).timeout
 	get_tree().quit()
 
-func _sync_render_scale_index() -> void:
-	var best_index := 0
-	var best_error := INF
-	for index in range(RENDER_SCALE_PRESETS.size()):
-		var error := absf(RENDER_SCALE_PRESETS[index] - rendering_scale_3d)
-		if error < best_error:
-			best_error = error
-			best_index = index
-	_render_scale_index = best_index
-
 func _build_quality_manager() -> void:
 	_quality_manager = QualityManagerScript.new() as MistbornQualityManager
 	_quality_manager.name = "QualityManager"
@@ -204,30 +186,14 @@ func _build_options_menu() -> void:
 	add_child(menu)
 
 func _apply_performance_defaults() -> void:
-	# Pass 18: the quality manager owns the 3D scale (preset + dynamic resolution).
-	if _quality_manager != null and get_node_or_null("/root/GameSettings") != null:
-		_quality_manager.apply_all()
-		return
-	# Forward+ with FSR1 uses a higher 0.82 default internal scale for clarity.
-	# UI stays at native viewport resolution. MSAA and expensive screen-space
-	# effects are disabled to leave budget for the Intel HD 620 integrated GPU.
-	# If Vulkan is unavailable and Godot falls back to Compatibility/OpenGL,
-	# render 3D at native resolution instead of silently upscaling a blurry image.
+	# Pass 18: the quality manager owns the 3D scale (preset + dynamic resolution); it has
+	# its own fallback preset when GameSettings is missing. Pass 22 removed the older
+	# fixed-scale path that ran before the manager existed.
 	var viewport := get_viewport()
-	if viewport == null:
-		return
-	viewport.msaa_3d = Viewport.MSAA_DISABLED
-	var active_renderer := String(RenderingServer.get_current_rendering_method())
-	if active_renderer == "forward_plus":
-		viewport.scaling_3d_scale = clampf(rendering_scale_3d, 0.55, 1.0)
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-		viewport.fsr_sharpness = 0.0
-	else:
-		viewport.scaling_3d_scale = 1.0
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		viewport.fsr_sharpness = 0.0
-		if rendering_scale_3d < 0.99:
-			print("RENDERER_FALLBACK | renderer=%s | using native 3D resolution to prevent blur" % active_renderer)
+	if viewport != null:
+		viewport.msaa_3d = Viewport.MSAA_DISABLED
+	if _quality_manager != null:
+		_quality_manager.apply_all()
 
 func _build_world_time_controller() -> void:
 	_world_time_controller = WorldTimeController.new() as MistbornWorldTimeController

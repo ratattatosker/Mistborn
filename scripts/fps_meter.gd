@@ -111,12 +111,19 @@ func build_report() -> String:
 	var quality_text := "?"
 	var scale_text := ""
 	var auto_text := "no"
+	var work_text := ""
+	var bottleneck_text := "?"
 	var qm := get_tree().get_first_node_in_group("mistborn_quality_manager")
 	if qm != null:
 		quality_text = qm.get_quality_name()
 		var internal: Vector2i = qm.get_internal_resolution()
 		scale_text = "%.2fx (%dx%d)" % [qm.get_render_scale(), internal.x, internal.y]
-		auto_text = "sí" if qm.is_auto_resolution_active() else "no"
+		auto_text = String(qm.get_dynamic_resolution_state()) if qm.is_auto_resolution_active() else "no"
+		var gpu_ms: float = qm.get_gpu_ms()
+		work_text = "Trabajo CPU %.1f ms   GPU %s\n" % [qm.get_cpu_ms(), ("%.1f ms" % gpu_ms) if gpu_ms > 0.05 else "n/d"]
+		bottleneck_text = qm.get_bottleneck_text()
+	var settings := get_node_or_null("/root/GameSettings")
+	var vsync_text := "sí" if settings != null and bool(settings.get_value("vsync")) else "no"
 	var gpu := RenderingServer.get_video_adapter_name()
 	if gpu.length() > 34:
 		gpu = gpu.substr(0, 34) + "…"
@@ -124,7 +131,9 @@ func build_report() -> String:
 	text += "%s · %s\n" % [renderer_name, gpu]
 	text += "FPS %d   media 5 s %.0f   1%% bajo %.0f\n" % [fps, stats["avg_fps"], stats["low_1"]]
 	text += "Frame %.1f ms   peor %.1f ms\n" % [1000.0 / float(maxi(fps, 1)), stats["worst_ms"]]
-	text += "CPU %.2f ms   Física %.2f ms\n" % [cpu_ms, physics_ms]
+	text += "Scripts %.2f ms   Física %.2f ms/tick\n" % [cpu_ms, physics_ms]
+	text += work_text
+	text += "Límite: %s   VSync %s\n" % [bottleneck_text, vsync_text]
 	text += "Draw calls %d   Objetos %d\n" % [draw_calls, objects]
 	text += "Triángulos %s   VRAM %.0f MB\n" % [_thousands(primitives), vram_mb]
 	text += "Calidad %s   3D %s\n" % [quality_text, scale_text]

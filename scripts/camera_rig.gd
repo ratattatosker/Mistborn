@@ -111,6 +111,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		if not _mouse_capture or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			# Pass 22: left/right click are Steel/Iron. The click that grabs the mouse back
+			# must not also fire a power, so release the action it just pressed.
+			for power in [&"steel_push", &"iron_pull"]:
+				if InputMap.has_action(power) and event.is_action(power):
+					Input.action_release(power)
 		_capture_mouse()
 		return
 

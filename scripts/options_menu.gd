@@ -128,10 +128,10 @@ func _build() -> void:
 	box.add_child(subtitle)
 
 	_section(box, "GRÁFICOS")
-	_option_row(box, "quality", "Calidad", ["Bajo · 540p", "Medio · 720p", "Alto · 900p"])
-	_check_row(box, "auto_resolution", "Resolución dinámica (baja la resolución si bajan los FPS)")
+	_option_row(box, "quality", "Calidad", ["Bajo · 60 % (≤540p)", "Medio · 80 % (≤720p)", "Alto · 100 % (≤900p)"])
+	_check_row(box, "auto_resolution", "Resolución dinámica (solo baja si así ganas FPS)")
 	_option_row(box, "target_fps", "Objetivo de FPS", ["30", "60"])
-	_check_row(box, "vsync", "Sincronización vertical")
+	_check_row(box, "vsync", "Sincronización vertical (puede fijar 30 FPS en equipos justos)")
 	_check_row(box, "fullscreen", "Pantalla completa")
 	_check_row(box, "show_perf", "Mostrar panel de rendimiento (F3)")
 
@@ -144,6 +144,7 @@ func _build() -> void:
 	_section(box, "JUEGO")
 	_option_row(box, "ambience", "Ambiente (F10)", ["Atardecer de ceniza", "Noche de bruma"])
 	_check_row(box, "fall_damage", "Daño por caída (el Peltre te protege)")
+	_check_row(box, "pewter_reflex", "Reflejo de Peltre (un golpe fuerte gasta peltre antes que vida)")
 	_check_row(box, "pewter_flare_on_sprint", "Correr aviva el Peltre (además de Ctrl)")
 	_check_row(box, "enhanced_listen", "Escucha mejorada (pitido de localización)")
 	_slider_row(box, "enhanced_listen_range", "Alcance del pitido", 10.0, 30.0, 1.0)

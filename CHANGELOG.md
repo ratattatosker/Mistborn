@@ -1,3 +1,41 @@
+## 2026-12-07 — Pass 22: movimiento, caídas, apuntado y rendimiento
+- **Calidad:**
+  - Presets como fracción de la ventana con tope (Bajo 60 %/540p, Medio 80 %/720p, Alto 100 %/900p).
+  - VSync desactivado por defecto (migración `settings_version` 22).
+  - Resolución dinámica que solo baja si la GPU es el límite y deshace la bajada si no gana un 4 %.
+  - Sin sombras del sol en la noche de bruma.
+  - Bruma, personas y farolas escaladas por preset; personas lejanas a 5 Hz.
+  - F3 muestra el trabajo de CPU y GPU y qué limita.
+- **Q/E mantenidos:** rearme cada 0,1 s cuando el impulso termina, excluyendo el anterior 0,6 s. Alcance de mantenimiento de 42 m con la fuerza bajando suave desde 35 m.
+- **Caídas:**
+  - moneda de frenado (Espacio en el aire, a más de 2,6 m del suelo);
+  - Reflejo de Peltre (opción; 2 de Peltre por m/s de exceso);
+  - daño limitado a 70 salvo exceso ≥ 14 m/s;
+  - aviso de impacto en el HUD;
+  - saltar o usar Acero/Hierro cancela el tropiezo.
+- **Cornisas:** se agarran con los poderes activos. Hierro termina en una subida de cornisa a ≤ 2,6 m del anclaje. Control aéreo de vuelo 17.
+- **Apuntado único:**
+  - Acero por intención, Hierro por retícula; se elimina F2.
+  - «Q · ESTE»: retícula quieta sobre un metal pesado.
+  - Clic izquierdo = Acero, clic derecho = Hierro; el clic que captura el ratón no dispara.
+- **CPU:**
+  - La selección de objetivos lanza rayos solo a los mejores candidatos.
+  - Una sola pasada compartida entre el resaltado y el HUD.
+  - Sin copias por llamada.
+- **Limpieza:**
+  - física de Pass 14;
+  - experimentos de Hierro (cuadrático, suavizado, llegada a farolas);
+  - modos de apuntado y selección direccional muerta;
+  - `allomantic_action_line.gd`, el snapshot del tether y la ruta antigua de escala 3D.
+- **F9:**
+  - sin VSync ni límite durante la prueba, con restauración al acabar;
+  - CPU (proceso, física × ticks, render) y GPU por fotograma;
+  - «Límite: CPU/GPU».
+- **Pruebas:**
+  - Nueva `tests/pass22_movement_playtest.tscn` (29).
+  - Player Core pasa a 46: se retiran 5 pruebas de código eliminado y se reescriben 4.
+  - Traversal Feel, Pass 19 y Pass 20 adaptadas.
+
 ## 2026-12-07 — Pass 21: guardias y sigilo
 - `MistbornGuard` (`scripts/ai/guard.gd`): medidor de detección por vista (cono, luz, farolas, agachado, bruma) y oído (bus, solo estimaciones; el ruido no pasa de 0,85).
 - Estados patrulla/sospecha/investigación/búsqueda/combate/aturdido; alarma audible que atrae a otros; golpe con preparación esquivable (22, atenuado por Peltre); vigilan sin atacar si estás en un tejado; reinicio al morir.

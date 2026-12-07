@@ -22,6 +22,8 @@ var _message := ""
 var _message_left := 0.0
 var _heartbeat_left := 0.0
 var _connected := false
+## Pass 22: last impact-warning level drawn (a soft ping when it first turns red).
+var _warning_level := 0
 
 func _ready() -> void:
 	layer = 27
@@ -46,6 +48,11 @@ func _connect() -> void:
 		if tin == null or not tin.suppresses_pain():
 			_flash = 1.0)
 	vitals.died.connect(func() -> void: show_message("HAS CAÍDO", 2.5))
+	vitals.pewter_reflex.connect(func(spent: float, _absorbed: float) -> void:
+		show_message("REFLEJO DE PELTRE · −%d peltre" % int(ceil(spent)), 1.6)
+		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+		if sfx != null:
+			sfx.call("play", "pewter_on"))
 	vitals.critical_changed.connect(func(on: bool) -> void:
 		if on:
 			show_message("AL LÍMITE · el Peltre te mantiene en pie", 2.5))
@@ -146,9 +153,41 @@ func _on_draw() -> void:
 		_draw.draw_string(font, Vector2(x, y - 6.0), "VIDA" + ("  · AL LÍMITE" if vitals.is_critical() else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
 		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45))
 		_draw.draw_rect(Rect2(x, y, 230.0 * vitals.get_health_fraction(), 6.0), HEALTH_COL)
+	_draw_impact_warning(font, size, vitals)
 	if _message_left > 0.0:
 		var a := clampf(_message_left / 0.6, 0.0, 1.0)
 		var w := font.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		var pos := Vector2((size.x - w) * 0.5, size.y * 0.36)
 		_draw.draw_string_outline(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.8 * a))
 		_draw.draw_string(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(INK, a))
+
+
+## Pass 22: the landing you are heading for, while there is still time to act.
+## Amber = it will hurt, red = it will hurt a lot, pulsing red = it can kill.
+func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVitals) -> void:
+	var warning := vitals.get_impact_warning()
+	var level := int(warning.get("level", 0))
+	if level >= 2 and _warning_level < 2:
+		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+		if sfx != null:
+			sfx.call("play", "listen_ping", -8.0, 0.7)
+	_warning_level = level
+	if level <= 0:
+		return
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / (90.0 if level >= 3 else 160.0))
+	var col := Color(1.0, 0.72, 0.30) if level == 1 else Color(1.0, 0.30, 0.22)
+	var title := "IMPACTO  −%d" % int(round(float(warning.get("damage", 0.0))))
+	if level >= 3:
+		title = "IMPACTO MORTAL"
+	var hint := "Espacio: moneda de frenado · Q: empuja un metal de abajo"
+	if float(warning.get("reflex_cost", 0.0)) > 0.5:
+		hint += " · el Peltre absorberá parte"
+	var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var hint_w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var pos := Vector2((size.x - title_w) * 0.5, size.y * 0.70)
+	var alpha := 0.65 + 0.35 * pulse
+	_draw.draw_string_outline(font, pos, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.75))
+	_draw.draw_string(font, pos, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, alpha))
+	var hint_pos := Vector2((size.x - hint_w) * 0.5, pos.y + 22.0)
+	_draw.draw_string_outline(font, hint_pos, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.7))
+	_draw.draw_string(font, hint_pos, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(INK, 0.85))

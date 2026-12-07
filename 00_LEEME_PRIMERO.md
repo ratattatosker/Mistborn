@@ -1,3 +1,22 @@
+# PRIMERO — Build activa Pass 22
+
+- Build: Mistborn 004 · Pass 22 — **movimiento, caídas, apuntado y rendimiento**. Incluye todo Pass 21.
+- **Ratón:** clic izquierdo = Acero, clic derecho = Hierro (Q/E siguen). F2 ya no existe: hay un solo apuntado.
+  - Acero va adonde miras.
+  - Retícula quieta sobre un metal pesado = «Q · ESTE», empujas ese.
+- **Q/E mantenidos** enganchan el siguiente metal cuando acaba el impulso.
+- **Caídas:**
+  - Espacio en el aire frena con una moneda.
+  - El Reflejo de Peltre absorbe golpes (Opciones → Juego).
+  - El daño de una caída normal no pasa de 70.
+  - Un aviso «IMPACTO» te avisa antes de tocar el suelo.
+- **Cornisas** con los poderes activos; Hierro termina subiéndote al anclaje.
+- **Calidad:** Bajo/Medio/Alto ya se distinguen. VSync viene desactivado. **F9** dice si el límite es la CPU o la GPU.
+- Informe, ajustes y prueba de 10 minutos: `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md`.
+- Ejecutado en Godot 4.7.2: Pass 22 29/29 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6. FPS en tu gráfica: sin medir (F9).
+
+---
+
 # PRIMERO — Build activa Pass 21
 
 - Build: Mistborn 004 · Pass 21 — **guardias y sigilo**: 8 guardias que te ven y te oyen, investigan, dan la alarma, te persiguen y golpean. Incluye todo Pass 20.
@@ -114,8 +133,7 @@ No hay alternancia de Iron A/B durante el juego. Iron utiliza un único modelo a
 - La fuerza se añade a la velocidad existente. No se reemplaza ni se proyecta el vector de movimiento.
 - La gravedad permanece activa. El balanceo y las trayectorias curvas emergen de fuerza radial + gravedad + inercia.
 - Se usa el resolver compartido de masa y soporte para decidir si se mueve el personaje o el objetivo.
-- La bonificación cuadrática de cono superior está desactivada por defecto (`quadratic_propulsion_boost = 0.0`).
-- La asistencia contextual de llegada a farolas se conserva como experimento separado, pero está desactivada por defecto. Puede activarse manualmente desde `Player/Iron` en el Inspector.
+- Pass 22: la bonificación cuadrática de cono superior y la asistencia contextual de llegada a farolas se eliminaron (estaban desactivadas). La llegada es ahora una subida de cornisa a ≤ 2,6 m del anclaje.
 
 El contrato técnico completo está en `docs/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md` y `docs/CURRENT_ALLOMANCY_SPEC.md`.
 

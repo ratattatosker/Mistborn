@@ -27,6 +27,8 @@ func _run() -> void:
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
 		settings.set_value("fall_damage", true, false)
+		# Pass 22: these suites check the base fall rules; the Pewter Reflex has its own tests.
+		settings.set_value("pewter_reflex", false, false)
 	_main = MAIN_SCENE.instantiate() as Node3D
 	_main.set("playground_mode", true)
 	add_child(_main)
