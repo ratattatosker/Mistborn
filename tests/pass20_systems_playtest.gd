@@ -1,0 +1,707 @@
+extends Node
+
+## Pass 20 — wheel, time leases, contextual keys, Pewter (complete), flasks, Tin
+## and listening, executed in the real engine on the deterministic playground:
+##   godot --headless --path . res://tests/pass20_systems_playtest.tscn
+
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
+const BREAKABLE := preload("res://scripts/metals/breakable_prop.gd")
+const CART := preload("res://scripts/metals/heavy_cart.gd")
+const TEST_PERSON := preload("res://scripts/perception/test_person.gd")
+const MASKER := preload("res://scripts/perception/ambient_masker.gd")
+const ROUTER := preload("res://scripts/metals/allomancy_router.gd")
+
+var _main: Node3D
+var _player: MistbornPlayerController
+var _metals: MistbornMetalReserves
+var _pewter: MistbornPewterController
+var _vitals: MistbornPlayerVitals
+var _router: MistbornAllomancyRouter
+var _flask: MistbornFlaskController
+var _tin: MistbornTinController
+var _listening: MistbornListeningController
+var _world: MistbornWorldTimeController
+var _bus: MistbornSoundBus
+var _fixtures: Array[Node] = []
+var _passed := 0
+var _failed := 0
+const BASE := Vector3(-600.0, 0.0, 600.0)
+
+func _ready() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	INPUT_ACTIONS.ensure_defaults()
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null:
+		settings.set_value("fall_damage", true, false)
+		settings.set_value("pewter_flare_on_sprint", false, false)
+		settings.set_value("enhanced_listen", true, false)
+		settings.set_value("enhanced_listen_scan", 1.0, false)
+	_main = MAIN_SCENE.instantiate() as Node3D
+	_main.set("playground_mode", true)
+	add_child(_main)
+	var frames := 0
+	while _player == null and frames < 600:
+		_player = _main.get_node_or_null("Player") as MistbornPlayerController
+		await get_tree().process_frame
+		frames += 1
+	frames = 0
+	while not bool(_main.call("is_runtime_prewarm_complete")) and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+	_metals = _player.get_metals()
+	_pewter = _player.get_pewter()
+	_vitals = _player.get_vitals()
+	_router = _player.get_router()
+	_flask = _player.get_flask()
+	_tin = _player.get_tin()
+	_listening = _player.get_listening()
+	_world = get_tree().get_first_node_in_group("mistborn_world_time_controller") as MistbornWorldTimeController
+	_bus = get_tree().get_first_node_in_group("mistborn_sound_bus") as MistbornSoundBus
+	_box(BASE + Vector3.DOWN * 0.5, Vector3(120, 1, 120))
+	await _wait(0.2)
+
+	await _test_wheel_open_confirm()
+	await _test_wheel_center_keeps_selection()
+	await _test_wheel_escape_cancels()
+	await _test_wheel_focus_loss()
+	await _test_wheel_death_and_teardown()
+	await _test_wheel_keeps_burns_and_sight()
+	await _test_time_leases_compose()
+	await _test_reserves_follow_slow_time()
+	await _test_wheel_blocks_new_keys()
+	await _test_wheel_ui_real_time()
+	await _test_wheel_stress()
+	await _test_contextual_v_and_ctrl()
+	await _test_inert_metal()
+	await _test_strength_breakables()
+	await _test_strength_cart()
+	await _test_damage_tolerance_and_healing()
+	await _test_critical_state()
+	await _test_drag_scales_with_effort()
+	await _test_crash_when_dry()
+	await _test_balance()
+	await _test_flask()
+	await _test_tin_levels_and_consumption()
+	await _test_tin_silhouettes()
+	await _test_tin_flare_pain()
+	await _test_listening_distance_and_mode()
+	await _test_listening_occlusion_and_estimate()
+	await _test_listening_persistence_and_silence()
+	await _test_listening_masking_and_scan()
+	await _test_npc_hears_player()
+	print("PASS20_SYSTEMS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+# ===================================================================== wheel
+
+func _sector_pos(metal: StringName) -> Vector2:
+	var center := get_viewport().get_visible_rect().size * 0.5
+	var a := _router.sector_angle(metal)
+	return center + Vector2(sin(a), -cos(a)) * 150.0
+
+func _test_wheel_open_confirm() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	_router.open_wheel()
+	var lease := _world.has_lease(&"metal_wheel")
+	var world_target := _world.get_target_world_time_scale()
+	var player_target := _world.get_player_target_scale()
+	_router.set_hover_from_screen(_sector_pos(&"tin"))
+	var hover := _router.get_hover()
+	_router.confirm_wheel()
+	_expect(lease and is_equal_approx(world_target, 0.40) and is_equal_approx(player_target, 0.40), "MW01_open_slows_not_freezes", {"world": world_target, "player": player_target})
+	_expect(hover == &"tin" and _router.selected_metal == &"tin" and not _router.is_wheel_open() and not _world.has_lease(&"metal_wheel"), "MW02_release_confirms_hover", {"selected": String(_router.selected_metal)})
+	# Every sector maps to its own metal.
+	var all_ok := true
+	for m in MistbornAllomancyRouter.WHEEL_ORDER:
+		var center := get_viewport().get_visible_rect().size * 0.5
+		if _router.sector_at(_sector_pos(m), center) != m:
+			all_ok = false
+	_expect(all_ok, "MW20_eight_sectors_map_to_their_metal", {})
+
+func _test_wheel_center_keeps_selection() -> void:
+	_router.select_metal(&"pewter")
+	_router.open_wheel()
+	_router.set_hover_from_screen(get_viewport().get_visible_rect().size * 0.5 + Vector2(10, 5))
+	_router.confirm_wheel()
+	_expect(_router.selected_metal == &"pewter", "MW03_center_keeps_previous", {})
+
+func _test_wheel_escape_cancels() -> void:
+	_router.select_metal(&"pewter")
+	Input.action_press("metal_wheel")
+	await _frames(2)
+	_router.set_hover_from_screen(_sector_pos(&"iron"))
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_ESCAPE
+	ev.keycode = KEY_ESCAPE
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ev_up := ev.duplicate()
+	ev_up.pressed = false
+	Input.parse_input_event(ev_up)
+	Input.action_release("metal_wheel")
+	await _frames(2)
+	var menu := get_tree().get_first_node_in_group("mistborn_options_menu")
+	_expect(_router.selected_metal == &"pewter" and not _router.is_wheel_open() and not _world.has_lease(&"metal_wheel") and not bool(menu.call("is_open")), "MW05_escape_cancels_without_commit", {"selected": String(_router.selected_metal), "menu": bool(menu.call("is_open"))})
+	if bool(menu.call("is_open")):
+		menu.call("set_open", false)
+
+func _test_wheel_focus_loss() -> void:
+	Input.action_press("steel_push")
+	Input.action_press("allomantic_focus")
+	_router.open_wheel()
+	_router.set_hover_from_screen(_sector_pos(&"tin"))
+	_router.call("_on_focus_lost")
+	await get_tree().process_frame
+	_expect(not _router.is_wheel_open() and not _world.has_lease(&"metal_wheel") and not Input.is_action_pressed("steel_push") and not Input.is_action_pressed("allomantic_focus"), "MW06_focus_loss_cancels_and_releases_held_keys", {})
+	await get_tree().process_frame
+	_expect(not _router.is_wheel_open() and _router.selected_metal != &"tin", "MW07_focus_back_does_not_reopen", {})
+
+func _test_wheel_death_and_teardown() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	_router.open_wheel()
+	_vitals.apply_damage(500.0)
+	_expect(not _router.is_wheel_open() and not _world.has_lease(&"metal_wheel"), "MW10_death_closes_wheel", {"deaths": _vitals.death_count})
+	# A router leaving the tree releases its lease.
+	var holder := CharacterBody3D.new()
+	_main.add_child(holder)
+	var r := ROUTER.new()
+	holder.add_child(r)
+	r.open_wheel()
+	var had := _world.has_lease(&"metal_wheel")
+	holder.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_expect(had and not _world.has_lease(&"metal_wheel"), "MW10b_teardown_releases_lease", {})
+	_player.get_node("CameraRig").call("set_mouse_captured", true)
+
+func _test_wheel_keeps_burns_and_sight() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var targeting := _player.get_node("Targeting") as MistbornTargetingController
+	targeting.set_sight_toggled(false)
+	_metals.set_burning(&"pewter", true)
+	_metals.set_burning(&"tin", true)
+	_router.open_wheel()
+	_router.set_hover_from_screen(_sector_pos(&"steel"))
+	_router.confirm_wheel()
+	var sight_on := targeting.is_sight_toggled()
+	_router.open_wheel()
+	_router.set_hover_from_screen(_sector_pos(&"steel"))
+	_router.confirm_wheel()
+	var still_on := targeting.is_sight_toggled()
+	_router.open_wheel()
+	_router.set_hover_from_screen(_sector_pos(&"tin"))
+	_router.confirm_wheel()
+	_expect(_metals.is_burning(&"pewter") and _metals.is_burning(&"tin"), "MW19_selection_never_stops_burns", {})
+	_expect(sight_on and still_on and targeting.is_sight_toggled(), "MW18_steel_ensures_sight_idempotent_and_tin_keeps_it", {})
+	targeting.set_sight_toggled(false)
+	_metals.stop_all_burning()
+
+func _test_time_leases_compose() -> void:
+	_world.request_lease(&"focus", 0.05, 0.14)
+	_router.open_wheel()
+	var both := _world.get_target_world_time_scale()
+	var both_p := _world.get_player_target_scale()
+	_router.cancel_wheel()
+	var focus_only := _world.get_target_world_time_scale()
+	_world.release_lease(&"focus")
+	var none := _world.get_target_world_time_scale()
+	_expect(is_equal_approx(both, 0.05) and is_equal_approx(both_p, 0.14) and is_equal_approx(focus_only, 0.05) and is_equal_approx(none, 1.0), "MW12_leases_compose_and_release_only_their_own", {"both": both, "focus_only": focus_only, "none": none})
+
+func _test_reserves_follow_slow_time() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	_metals.set_amount(&"pewter", 100.0)
+	_metals.set_burning(&"pewter", true)
+	_router.open_wheel()
+	await _wait(0.4)
+	_metals.set_amount(&"pewter", 100.0)
+	await _wait(1.0)
+	var spent := 100.0 - _metals.get_amount(&"pewter")
+	_router.cancel_wheel()
+	_metals.set_burning(&"pewter", false)
+	_expect(spent > 0.3 and spent < 0.55, "MW22_drain_follows_simulation_time", {"spent_1s_wheel": spent})
+
+func _test_wheel_blocks_new_keys() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	Input.action_press("iron_pull")
+	_router.open_wheel()
+	Input.action_press("steel_push")
+	var steel_blocked := _router.is_action_blocked(&"steel_push")
+	var iron_blocked := _router.is_action_blocked(&"iron_pull")
+	_router.cancel_wheel()
+	Input.action_release("steel_push")
+	Input.action_release("iron_pull")
+	_expect(steel_blocked and not iron_blocked, "MW17_new_presses_blocked_held_keys_continue", {})
+
+func _test_wheel_ui_real_time() -> void:
+	var ui := get_tree().get_root().find_child("MetalWheelUI", true, false)
+	_router.open_wheel()
+	var t0 := Time.get_ticks_msec()
+	while float(ui.get("_open_anim")) < 0.999 and Time.get_ticks_msec() - t0 < 1000:
+		await get_tree().process_frame
+	var ms := Time.get_ticks_msec() - t0
+	_router.cancel_wheel()
+	_expect(ms < 180, "MW15_ui_opens_in_real_time_while_world_is_slow", {"open_ms": ms})
+
+func _test_wheel_stress() -> void:
+	for i in range(100):
+		_router.open_wheel()
+		if i % 3 == 0:
+			_router.cancel_wheel()
+		elif i % 3 == 1:
+			_router.set_hover_from_screen(_sector_pos(MistbornAllomancyRouter.WHEEL_ORDER[i % 8]))
+			_router.confirm_wheel()
+		else:
+			_router.call("_on_focus_lost")
+	_expect(not _router.is_wheel_open() and _world.get_lease_ids().is_empty(), "MW23_100_cycles_no_stuck_state", {"leases": _world.get_lease_ids()})
+	_router.select_metal(&"steel")
+
+func _test_contextual_v_and_ctrl() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var targeting := _player.get_node("Targeting") as MistbornTargetingController
+	targeting.set_sight_toggled(false)
+	_router.select_metal(&"tin")
+	Input.action_press("target_sight")
+	await _frames(2)
+	Input.action_release("target_sight")
+	await _frames(2)
+	var tin_on := _metals.is_burning(&"tin")
+	var sight_untouched := not targeting.is_sight_toggled()
+	Input.action_press("allomantic_focus")
+	await _wait(0.15)
+	var tin_flaring := _metals.is_flaring(&"tin")
+	var focus_with_tin := _world.is_focus_active()
+	Input.action_release("allomantic_focus")
+	_router.select_metal(&"steel")
+	Input.action_press("allomantic_focus")
+	await _wait(0.15)
+	var focus_with_steel := _world.is_focus_active()
+	Input.action_release("allomantic_focus")
+	await _wait(0.1)
+	_expect(tin_on and sight_untouched, "CTX01_V_burns_selected_metal_not_sight", {})
+	_expect(tin_flaring and not focus_with_tin, "CTX02_Ctrl_flares_selected_metal", {})
+	_expect(focus_with_steel, "CTX03_Ctrl_is_focus_with_steel_iron", {})
+	Input.action_press("iron_pull")
+	_router.select_metal(&"tin")
+	Input.action_release("iron_pull")
+	_router.select_metal(&"pewter")
+	Input.action_press("iron_pull")
+	await _frames(2)
+	Input.action_release("iron_pull")
+	_expect(_router.selected_metal == &"iron", "CTX04_Q_E_make_steel_iron_the_focus", {"selected": String(_router.selected_metal)})
+	_metals.stop_all_burning()
+
+func _test_inert_metal() -> void:
+	_router.select_metal(&"zinc")
+	var notices: Array = []
+	var cb := func(t: String) -> void: notices.append(t)
+	_router.notice.connect(cb)
+	Input.action_press("target_sight")
+	await _frames(2)
+	Input.action_release("target_sight")
+	await _frames(1)
+	_router.notice.disconnect(cb)
+	_expect(not _metals.is_burning(&"zinc") and not notices.is_empty(), "MW21_inert_metals_say_so", {"notice": notices})
+	_router.select_metal(&"steel")
+
+# ==================================================================== pewter
+
+func _charge_into(target_pos: Vector3, burn: bool, flare: bool) -> void:
+	await _reset(target_pos + Vector3(0, 0.1, 14.0), burn)
+	if flare:
+		_router.select_metal(&"pewter")
+		Input.action_press("allomantic_focus")
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _wait(2.2)
+	_release_all()
+
+func _test_strength_breakables() -> void:
+	var p := BASE + Vector3(30, 0, 0)
+	var crate := BREAKABLE.new()
+	_main.add_child(crate)
+	crate.global_position = p
+	_fixtures.append(crate)
+	var events_before := _bus.events_emitted
+	await _charge_into(p, false, false)
+	var survived := not crate.broken
+	var strain_before := 0.0
+	await _charge_into(p, true, true)
+	_expect(survived, "PEW01_crate_resists_without_pewter", {})
+	_expect(crate.broken and _bus.events_emitted > events_before, "PEW02_flared_charge_smashes_and_is_loud", {"broken": crate.broken})
+	crate.on_rest_reset()
+	_expect(not crate.broken, "PEW03_rest_resets_breakables", {})
+
+func _cart_speed(burn: bool, flare: bool) -> float:
+	var p := BASE + Vector3(-30, 0, 0)
+	var cart := CART.new()
+	_main.add_child(cart)
+	cart.global_position = p
+	_fixtures.append(cart)
+	await _reset(p + Vector3(0, 0.1, 2.6), burn)
+	if flare:
+		_router.select_metal(&"pewter")
+		Input.action_press("allomantic_focus")
+	Input.action_press("move_forward")
+	var v := 0.0
+	var end_ms := Time.get_ticks_msec() + 1600
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		v = maxf(v, Vector3(cart.linear_velocity.x, 0, cart.linear_velocity.z).length()) if Time.get_ticks_msec() > end_ms - 800 else v
+	if OS.get_environment("P20_DEBUG") != "":
+		print("CART_DEBUG pos=%s vel=%s player=%s" % [cart.global_position, cart.linear_velocity, _player.global_position])
+	_release_all()
+	cart.queue_free()
+	await _wait(0.1)
+	return v
+
+func _test_strength_cart() -> void:
+	var plain := await _cart_speed(false, false)
+	var burning := await _cart_speed(true, false)
+	var flaring := await _cart_speed(true, true)
+	_expect(plain < 0.4 and burning > 0.8 and flaring > burning * 1.8, "PEW04_cart_push_grows_with_strength", {"plain": plain, "burning": burning, "flaring": flaring})
+
+func _test_damage_tolerance_and_healing() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0), false)
+	_vitals.health = 100.0
+	_vitals.apply_damage(40.0)
+	var off := 100.0 - _vitals.health
+	_metals.set_burning(&"pewter", true)
+	_vitals.health = 100.0
+	_vitals.apply_damage(40.0)
+	var burning := 100.0 - _vitals.health
+	_expect(is_equal_approx(off, 40.0) and is_equal_approx(burning, 28.0), "PEW05_pewter_reduces_damage", {"off": off, "burning": burning})
+	_metals.set_amount(&"pewter", 100.0)
+	_vitals.health = 50.0
+	_vitals.set("_since_damage", 0.0)
+	var spent_before := _vitals.pewter_spent_healing
+	await _wait(2.0)
+	var healed := _vitals.health - 50.0
+	var spent := _vitals.pewter_spent_healing - spent_before
+	_expect(healed > 8.0 and absf(spent - healed * _pewter.pewter_per_health) < 0.5, "PEW06_healing_is_paid_in_pewter", {"healed": healed, "pewter_spent": spent})
+	_metals.set_burning(&"pewter", false)
+	_vitals.health = 50.0
+	_vitals.set("_since_damage", 0.0)
+	await _wait(2.0)
+	_expect(_vitals.health - 50.0 < 0.5, "PEW07_no_fast_healing_without_pewter", {"healed": _vitals.health - 50.0})
+	_vitals.health = 100.0
+
+func _test_critical_state() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0), true)
+	_vitals.health = 10.0
+	var deaths := _vitals.death_count
+	_vitals.apply_damage(80.0)
+	var critical := _vitals.is_critical() and _vitals.health >= 1.0 and _vitals.death_count == deaths
+	var pewter_before := _metals.get_amount(&"pewter")
+	await _wait(1.0)
+	var drained := pewter_before - _metals.get_amount(&"pewter")
+	_expect(critical and drained > 3.0, "PEW08_lethal_blow_while_burning_leaves_you_at_the_limit", {"health": _vitals.health, "pewter_drained_1s": drained})
+	await _wait(2.5)
+	_expect(not _vitals.is_critical() and _vitals.health >= _vitals.critical_exit_health, "PEW09_pewter_heals_you_out_of_critical", {"health": _vitals.health})
+	_vitals.health = 5.0
+	_vitals.apply_damage(50.0)
+	_metals.set_amount(&"pewter", 0.5)
+	await _wait(0.6)
+	_expect(_vitals.death_count == deaths + 1, "PEW10_running_dry_at_the_limit_kills", {"deaths": _vitals.death_count - deaths})
+
+func _test_drag_scales_with_effort() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0), true)
+	_pewter.set("_strain", 6.0)
+	_metals.set_burning(&"pewter", false)
+	await _frames(2)
+	var short_left := _pewter.get_drag_left()
+	var short_speed := _pewter.get_speed_multiplier()
+	_metals.set_burning(&"pewter", true)
+	await _frames(2)
+	_pewter.set("_strain", 30.0)
+	_metals.set_burning(&"pewter", false)
+	await _frames(2)
+	var long_left := _pewter.get_drag_left()
+	var long_speed := _pewter.get_speed_multiplier()
+	_expect(long_left > short_left * 3.0 and long_speed < short_speed - 0.2, "PEW11_drag_severity_scales_with_effort", {"short": [short_left, short_speed], "long": [long_left, long_speed]})
+	_pewter.rest()
+
+func _test_crash_when_dry() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0), true)
+	_vitals.health = 100.0
+	_pewter.set("_strain", 28.0)
+	_metals.set_amount(&"pewter", 0.2)
+	await _wait(0.5)
+	_expect(_vitals.health < 100.0 and _vitals.last_damage >= 30.0, "PEW12_running_dry_after_long_effort_hurts", {"health": _vitals.health})
+	_pewter.rest()
+	_vitals.health = 100.0
+
+func _test_balance() -> void:
+	await _reset(BASE + Vector3(10, 5.5, 10), false)
+	while not _player.is_on_floor():
+		await get_tree().physics_frame
+	var stumbled := _vitals.is_stumbling()
+	await _reset(BASE + Vector3(10, 5.5, 10), true)
+	while not _player.is_on_floor():
+		await get_tree().physics_frame
+	var stumbled_pewter := _vitals.is_stumbling()
+	var angle_ok := is_equal_approx(rad_to_deg(_player.floor_max_angle), _pewter.floor_max_angle_burning_deg)
+	_expect(stumbled and not stumbled_pewter and angle_ok, "PEW13_balance_no_stumble_and_better_footing", {"plain": stumbled, "pewter": stumbled_pewter})
+
+# ===================================================================== flasks
+
+func _test_flask() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	_flask.charges = 3
+	_metals.refill_all()
+	var refused_full := not _flask.try_drink() and _flask.charges == 3
+	_metals.set_amount(&"pewter", 20.0)
+	_metals.set_amount(&"tin", 90.0)
+	var started := _flask.try_drink()
+	await _wait(0.4)
+	var before_sip := _metals.get_amount(&"pewter")
+	var slowed := _player.get_body_movement_multiplier() < 0.5
+	await _wait(0.5)
+	var after := _metals.get_amount(&"pewter")
+	await _wait(0.5)
+	_expect(refused_full, "FL01_refused_when_reserves_full", {})
+	_expect(started and absf(before_sip - 20.0) < 1.0 and absf(after - 65.0) < 1.0 and _flask.charges == 2 and slowed, "FL02_committed_drink_one_charge_effect_at_sip", {"before": before_sip, "after": after, "charges": _flask.charges})
+	_expect(absf(_metals.get_amount(&"tin") - 100.0) < 0.5 and not _flask.is_drinking(), "FL03_vial_holds_every_metal_capped", {"tin": _metals.get_amount(&"tin")})
+	_flask.charges = 0
+	_metals.set_amount(&"pewter", 10.0)
+	_expect(not _flask.try_drink(), "FL04_no_charges_no_drink", {})
+	_flask.refill()
+	_expect(_flask.charges == _flask.max_charges, "FL05_refill", {})
+	_metals.refill_all()
+
+# ======================================================================= tin
+
+func _test_tin_levels_and_consumption() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	_metals.set_amount(&"tin", 100.0)
+	_metals.set_burning(&"tin", true)
+	await _wait(1.0)
+	var lvl1 := _tin.get_level()
+	var burn := 100.0 - _metals.get_amount(&"tin")
+	_metals.set_amount(&"tin", 100.0)
+	_router.select_metal(&"tin")
+	Input.action_press("allomantic_focus")
+	await _wait(1.0)
+	var lvl2 := _tin.get_level()
+	var flare := 100.0 - _metals.get_amount(&"tin")
+	Input.action_release("allomantic_focus")
+	_metals.set_burning(&"tin", false)
+	await _frames(2)
+	_expect(lvl1 == 1 and lvl2 == 2 and _tin.get_level() == 0, "TIN01_three_levels", {})
+	_expect(absf(burn - 0.4) < 0.08 and flare > 2.0, "TIN02_consumption_burn_and_flare", {"burn_1s": burn, "flare_1s": flare})
+	_expect(is_equal_approx(_tin.mist_density_burning, 0.28) and is_equal_approx(_tin.mist_density_flaring, 0.07), "TIN03_mist_density_scales", {})
+	_router.select_metal(&"steel")
+
+func _test_tin_silhouettes() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var near := TEST_PERSON.new()
+	_main.add_child(near)
+	near.global_position = BASE + Vector3(0, 0.1, -20)
+	var far := TEST_PERSON.new()
+	_main.add_child(far)
+	far.global_position = BASE + Vector3(0, 0.1, -60)
+	_fixtures.append(near)
+	_fixtures.append(far)
+	_box(BASE + Vector3(0, 2, -10), Vector3(8, 4, 0.5))
+	await _frames(3)
+	_metals.set_burning(&"tin", true)
+	await _wait(0.4)
+	var near_part: MeshInstance3D = near.rig.get_mesh_parts()[0]
+	var far_part: MeshInstance3D = far.rig.get_mesh_parts()[0]
+	var near_on := near_part.material_overlay == _tin.get_silhouette_material()
+	var far_off := far_part.material_overlay == null
+	_router.select_metal(&"tin")
+	Input.action_press("allomantic_focus")
+	await _wait(0.4)
+	var far_on_flare := far_part.material_overlay == _tin.get_silhouette_material()
+	Input.action_release("allomantic_focus")
+	_metals.set_burning(&"tin", false)
+	await _wait(0.4)
+	var all_off := near_part.material_overlay == null and far_part.material_overlay == null
+	var color: Color = _tin.get_silhouette_material().get_shader_parameter("tin_color")
+	_expect(near_on and far_off and far_on_flare and all_off, "TIN04_silhouettes_by_range_and_state_on_real_meshes", {"near": near_on, "far_off": far_off, "far_flare": far_on_flare, "off": all_off})
+	_expect(int(round(color.r * 255.0)) == 0 and int(round(color.g * 255.0)) == 140 and int(round(color.b * 255.0)) == 255, "TIN05_color_is_exactly_008CFF", {"color": color.to_html(false)})
+	_router.select_metal(&"steel")
+	near.queue_free()
+	far.queue_free()
+
+func _test_tin_flare_pain() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0), true)
+	_pewter.set("_strain", 10.0)
+	_metals.set_burning(&"pewter", false)
+	await _frames(2)
+	var dragging_speed := _pewter.get_speed_multiplier()
+	_metals.set_burning(&"tin", true)
+	_router.select_metal(&"tin")
+	Input.action_press("allomantic_focus")
+	await _wait(0.2)
+	var suppressed_speed := _pewter.get_speed_multiplier()
+	Input.action_release("allomantic_focus")
+	_metals.set_burning(&"tin", false)
+	_expect(dragging_speed < 0.9 and is_equal_approx(suppressed_speed, 1.0) and _pewter.is_dragging(), "TIN06_flaring_tin_suppresses_pewter_drag", {"drag": dragging_speed, "with_tin": suppressed_speed})
+	_pewter.rest()
+	_router.select_metal(&"steel")
+
+# ================================================================= listening
+
+func _ear() -> Vector3:
+	return _listening.get_ear_position()
+
+func _test_listening_distance_and_mode() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var src := Node3D.new()
+	_main.add_child(src)
+	_fixtures.append(src)
+	var at5 := _bus.evaluate(_ear() + Vector3(5, -1.5, 0), 8.0, &"footstep", src, _listening)
+	var at12 := _bus.evaluate(_ear() + Vector3(12, -1.5, 0), 8.0, &"footstep", src, _listening)
+	Input.action_press("listen")
+	await _wait(0.1)
+	var at12_listen := _bus.evaluate(_ear() + Vector3(12, -1.5, 0), 8.0, &"footstep", src, _listening)
+	var slowed := _player.get_body_movement_multiplier() < 0.5
+	Input.action_release("listen")
+	await _wait(0.05)
+	_metals.set_burning(&"tin", true)
+	await _frames(2)
+	var at12_tin := _bus.evaluate(_ear() + Vector3(12, -1.5, 0), 8.0, &"footstep", src, _listening)
+	_metals.set_burning(&"tin", false)
+	await _frames(2)
+	_expect(not at5.is_empty() and at12.is_empty(), "LIS01_audibility_falls_with_distance", {})
+	_expect(not at12_listen.is_empty() and slowed, "LIS02_listen_mode_extends_hearing_and_slows", {})
+	_expect(not at12_tin.is_empty(), "LIS03_tin_sharpens_hearing", {})
+
+func _test_listening_occlusion_and_estimate() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var src := Node3D.new()
+	_main.add_child(src)
+	_fixtures.append(src)
+	var wall := _box(_ear() + Vector3(2.5, 0, 0), Vector3(0.4, 6, 6))
+	await _frames(2)
+	var stone := _bus.evaluate(_ear() + Vector3(4, -1.5, 0), 8.0, &"footstep", src, _listening)
+	wall.set_meta("acoustic_material", "wood")
+	var wood := _bus.evaluate(_ear() + Vector3(4, -1.5, 0), 8.0, &"footstep", src, _listening)
+	wall.queue_free()
+	await _frames(2)
+	var open_near := _bus.evaluate(_ear() + Vector3(3, -1.5, 0), 20.0, &"footstep", src, _listening)
+	var open_far := _bus.evaluate(_ear() + Vector3(15, -1.5, 0), 20.0, &"footstep", src, _listening)
+	_expect(stone.is_empty() and not wood.is_empty() and float(wood["occlusion"]) < 0.7, "LIS04_walls_and_materials_attenuate", {"wood_occlusion": wood.get("occlusion", -1)})
+	_expect(not open_near.has("true_position") and float(open_far["error_radius"]) > float(open_near["error_radius"]), "LIS05_only_an_estimate_error_grows_with_distance", {"near": open_near.get("error_radius"), "far": open_far.get("error_radius")})
+
+func _test_listening_persistence_and_silence() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var src := Node3D.new()
+	_main.add_child(src)
+	_fixtures.append(src)
+	_bus.emit_sound(_ear() + Vector3(4, -1.5, 0), 10.0, &"footstep", src)
+	var traced := _listening.has_trace_for(src)
+	await _wait(_listening.trace_seconds + 0.3)
+	_expect(traced and not _listening.has_trace_for(src), "LIS06_traces_expire", {})
+	# A still person 10 m away: breathing is too quiet to give it away.
+	var still := TEST_PERSON.new()
+	_main.add_child(still)
+	still.global_position = _player.global_position + Vector3(10, 0, 0)
+	_fixtures.append(still)
+	await _wait(4.0)
+	_expect(not _listening.has_trace_for(still), "LIS07_silent_entities_are_not_revealed", {})
+	still.global_position = _player.global_position + Vector3(1.5, 0, 0)
+	var heard_close := false
+	var end_ms := Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < end_ms and not heard_close:
+		await get_tree().physics_frame
+		heard_close = _listening.has_trace_for(still)
+	_expect(heard_close, "LIS08_close_breathing_is_heard", {})
+	still.queue_free()
+
+func _test_listening_masking_and_scan() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var src := Node3D.new()
+	_main.add_child(src)
+	_fixtures.append(src)
+	var before := _bus.evaluate(_ear() + Vector3(6, -1.5, 0), 8.0, &"footstep", src, _listening)
+	var masker := MASKER.new()
+	masker.radius = 20.0
+	masker.mask = 0.6
+	_main.add_child(masker)
+	masker.global_position = _player.global_position
+	_fixtures.append(masker)
+	await _frames(2)
+	var masked := _bus.evaluate(_ear() + Vector3(6, -1.5, 0), 8.0, &"footstep", src, _listening)
+	masker.queue_free()
+	await _frames(2)
+	_expect(not before.is_empty() and masked.is_empty(), "LIS09_ambient_noise_masks_quiet_sounds", {})
+	Input.action_press("listen")
+	await _wait(0.1)
+	_listening.get_traces().clear()
+	_bus.emit_sound(_ear() + Vector3(5, 6.0, 0), 20.0, &"voice", src)
+	var scans := _listening.scans
+	await _wait(1.3)
+	Input.action_release("listen")
+	_expect(_listening.scans > scans and _listening.last_scan_pitch > 1.0, "LIS10_enhanced_scan_pitch_tells_height", {"pitch": _listening.last_scan_pitch})
+
+func _test_npc_hears_player() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var person := TEST_PERSON.new()
+	_main.add_child(person)
+	person.global_position = _player.global_position + Vector3(6, 0, 0)
+	_fixtures.append(person)
+	await _frames(3)
+	_bus.emit_sound(_player.global_position, 18.0, &"footstep", _player)
+	_expect(person.state == &"suspicious" and person.get_last_heard().has("estimated_position"), "LIS11_test_person_hears_player_and_turns", {"state": String(person.state)})
+	person.queue_free()
+
+# =================================================================== helpers
+
+func _release_all() -> void:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "listen", "target_sight"]:
+		Input.action_release(action)
+
+func _reset(position: Vector3, burn: bool = false) -> void:
+	_release_all()
+	if _router.is_wheel_open():
+		_router.cancel_wheel()
+	_router.select_metal(&"steel")
+	_player._jump_buffer_left = 0.0
+	_player._coyote_left = 0.0
+	_player._steel_coin_followup_window_left = 0.0
+	_player.global_position = position
+	_player.velocity = Vector3.ZERO
+	(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, -10.0)
+	_pewter.rest()
+	_vitals.rest()
+	_metals.stop_all_burning()
+	_metals.refill_all()
+	_metals.set_burning(&"pewter", burn)
+	_pewter.set("_was_burning", burn)
+	await _wait(0.3)
+
+func _box(center: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	_main.add_child(body)
+	body.global_position = center
+	_fixtures.append(body)
+	return body
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
+
+func _wait(seconds: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+
+func _expect(ok: bool, label: String, metrics: Dictionary) -> void:
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+	print("%s | %s | %s" % ["PASS" if ok else "FAIL", label, JSON.stringify(metrics)])

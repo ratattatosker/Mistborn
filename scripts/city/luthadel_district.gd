@@ -1,0 +1,1655 @@
+extends Node3D
+class_name LuthadelDistrict
+
+## Pass 18 — Luthadel rebuilt from zero for flight and for an integrated GPU.
+##
+## ~1.2 km² walled slice of the city, generated from a fixed seed:
+##   centre  · Plaza del Mercado (spawn) with the iron monument
+##   north   · Barrio noble: boulevard, mansions, Fortaleza Venture + two keeps
+##   west    · Suburbio skaa: dense low tenements, narrow alleys, the Cantón
+##   east    · Fundiciones: sheds, smokestacks with iron bands, cranes
+##   south   · Muelles del canal (iron bridges, bollards) and Ciudad vieja
+##   edges   · the city wall (south and west) with iron spikes and towers;
+##             north and east the city continues as cheap far silhouettes.
+##
+## Rendering budget (see GameSettings presets):
+##   - every map cell is ONE mesh with ONE painted material (vertex colours),
+##     split in three layers with their own draw distance:
+##       mass   (walls, roofs, ground)  160 m cells · far range
+##       detail (windows, trims, lamps) 80 m cells  · detail range
+##       props  (crates, bollards…)     80 m cells  · prop range
+##   - lamps glow by emission; only the N nearest get a real light (pool).
+##   - usable metal has its own surface kind (cold sheen) and its own small body
+##     and MistbornTargetable; buildings share one static body per cell.
+
+const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
+const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")
+const WATER_SHADER := preload("res://scripts/city/canal_water.gdshader")
+const ARCH := preload("res://scripts/luthadel_architecture_library.gd")
+const VIAL := preload("res://scripts/metals/metal_vial.gd")
+const REFUGE := preload("res://scripts/metals/refuge.gd")
+const BREAKABLE := preload("res://scripts/metals/breakable_prop.gd")
+const CART := preload("res://scripts/metals/heavy_cart.gd")
+const TEST_PERSON := preload("res://scripts/perception/test_person.gd")
+const GUARD := preload("res://scripts/ai/guard.gd")
+const MASKER := preload("res://scripts/perception/ambient_masker.gd")
+
+const HALF := 560.0
+const MASS_CELL := 160.0
+const DETAIL_CELL := 80.0
+const CANAL_Z0 := 186.0
+const CANAL_Z1 := 214.0
+const CANAL_FLOOR := -1.1
+const WATER_Y := -0.55
+const WALL_HEIGHT := 26.0
+const WALL_SOUTH_Z := 548.0
+const WALL_WEST_X := -548.0
+const WALL_THICK := 14.0
+const SPAWN := Vector3(0.0, 0.25, 46.0)
+
+const KIND_PAINT := 1.0
+const KIND_METAL := 0.66
+const KIND_GLOW := 0.33
+
+const IRON := Color(0.19, 0.19, 0.21)
+const IRON_RUST := Color(0.30, 0.20, 0.15)
+const LANTERN := Color(1.0, 0.70, 0.40)
+const ROAD := Color(0.29, 0.265, 0.25)
+const PAVEMENT := Color(0.39, 0.36, 0.33)
+const WOOD := Color(0.30, 0.22, 0.16)
+
+@export var seed_value: int = 1789
+@export var build_far_filler: bool = true
+
+var _rng := RandomNumberGenerator.new()
+var _material: ShaderMaterial
+var _water_material: ShaderMaterial
+var _noise_texture: NoiseTexture2D
+var _mass: Dictionary = {}
+var _detail: Dictionary = {}
+var _props: Dictionary = {}
+var _bodies: Dictionary = {}
+var _mass_instances: Array[MeshInstance3D] = []
+var _detail_instances: Array[MeshInstance3D] = []
+var _prop_instances: Array[MeshInstance3D] = []
+var _metal_root: Node3D
+var _collision_root: Node3D
+var _lamp_positions: PackedVector3Array = PackedVector3Array()
+var _light_pool: Array[OmniLight3D] = []
+var _light_timer := 0.0
+var _anchor_count := 0
+var _building_count := 0
+var _main: Node3D
+var _player: CharacterBody3D
+var _regions: Array[Dictionary] = []
+var _toast_layer: CanvasLayer
+var _toast_label: Label
+var _toast_left := 0.0
+var _current_region := ""
+var _region_timer := 0.0
+var _build_ms := 0.0
+var _preset: Dictionary = {}
+# Pass 20
+var _courtyards: Array[Rect2] = []
+var _visibility_budget := Vector3(INF, INF, INF)
+var _night := false
+var _nearest_cache: Array[Vector3] = []
+var _nearest_cache_pos := Vector3(INF, INF, INF)
+var _glint_boost := 1.0
+var _lamp_boost := 1.0
+var refuges: Array[Node] = []
+var test_people: Array[Node] = []
+var guards: Array[Node] = []
+
+const STYLES := {
+	"skaa": {
+		"base": Color(0.30, 0.26, 0.23),
+		"walls": [Color(0.46, 0.40, 0.33), Color(0.40, 0.35, 0.30), Color(0.50, 0.43, 0.35), Color(0.37, 0.34, 0.32)],
+		"roofs": [Color(0.24, 0.20, 0.19), Color(0.30, 0.24, 0.20), Color(0.22, 0.22, 0.23)],
+		"trim": Color(0.30, 0.22, 0.16), "floor_h": 3.0, "floors": Vector2i(2, 4), "tall_chance": 0.08,
+		"bay": 3.0, "win": Vector2(0.85, 1.25), "lit": 0.12, "shutters": true, "belts": false,
+		"roof_types": ["gable", "gable", "gable", "gable_side"], "roof_metal": 0.22, "metal_kind": "chimney",
+		"depth": Vector2(9.0, 12.0), "width": Vector2(6.0, 11.0), "street": 7.0, "step": Vector2(42.0, 58.0),
+		"lamps": false, "lamp_spacing": 0.0, "lamp_chance": 0.0, "wall_lanterns": 0.10,
+	},
+	"noble": {
+		"base": Color(0.58, 0.54, 0.48),
+		"walls": [Color(0.74, 0.69, 0.60), Color(0.70, 0.66, 0.60), Color(0.78, 0.72, 0.62), Color(0.66, 0.64, 0.62)],
+		"roofs": [Color(0.27, 0.30, 0.35), Color(0.30, 0.31, 0.34), Color(0.24, 0.26, 0.30)],
+		"trim": Color(0.86, 0.82, 0.72), "floor_h": 4.2, "floors": Vector2i(3, 5), "tall_chance": 0.15,
+		"bay": 3.6, "win": Vector2(1.15, 2.2), "lit": 0.32, "shutters": false, "belts": true,
+		"roof_types": ["hip", "hip", "flat", "gable"], "roof_metal": 0.6, "metal_kind": "finial",
+		"depth": Vector2(14.0, 18.0), "width": Vector2(14.0, 24.0), "street": 14.0, "step": Vector2(78.0, 105.0),
+		"lamps": true, "lamp_spacing": 26.0, "lamp_chance": 1.0, "wall_lanterns": 0.0,
+	},
+	"industrial": {
+		"base": Color(0.30, 0.22, 0.19),
+		"walls": [Color(0.48, 0.28, 0.21), Color(0.42, 0.26, 0.20), Color(0.36, 0.30, 0.27)],
+		"roofs": [Color(0.20, 0.19, 0.19), Color(0.26, 0.23, 0.21)],
+		"trim": Color(0.30, 0.27, 0.25), "floor_h": 4.8, "floors": Vector2i(2, 4), "tall_chance": 0.1,
+		"bay": 4.0, "win": Vector2(1.6, 2.0), "lit": 0.25, "shutters": false, "belts": false,
+		"roof_types": ["gable", "flat"], "roof_metal": 0.35, "metal_kind": "vent",
+		"depth": Vector2(14.0, 20.0), "width": Vector2(14.0, 24.0), "street": 14.0, "step": Vector2(85.0, 120.0),
+		"lamps": true, "lamp_spacing": 32.0, "lamp_chance": 1.0, "wall_lanterns": 0.0,
+	},
+	"docks": {
+		"base": Color(0.32, 0.27, 0.22),
+		"walls": [Color(0.42, 0.32, 0.24), Color(0.46, 0.38, 0.30), Color(0.38, 0.30, 0.25)],
+		"roofs": [Color(0.26, 0.22, 0.20), Color(0.22, 0.20, 0.20)],
+		"trim": Color(0.33, 0.25, 0.18), "floor_h": 3.8, "floors": Vector2i(3, 5), "tall_chance": 0.1,
+		"bay": 3.4, "win": Vector2(1.0, 1.6), "lit": 0.18, "shutters": true, "belts": false,
+		"roof_types": ["gable", "gable_side"], "roof_metal": 0.45, "metal_kind": "hoist",
+		"depth": Vector2(15.0, 20.0), "width": Vector2(14.0, 24.0), "street": 12.0, "step": Vector2(60.0, 85.0),
+		"lamps": true, "lamp_spacing": 34.0, "lamp_chance": 0.8, "wall_lanterns": 0.0,
+	},
+	"oldtown": {
+		"base": Color(0.40, 0.34, 0.28),
+		"walls": [Color(0.62, 0.50, 0.38), Color(0.58, 0.46, 0.38), Color(0.66, 0.56, 0.44), Color(0.52, 0.46, 0.42)],
+		"roofs": [Color(0.42, 0.24, 0.19), Color(0.36, 0.22, 0.19), Color(0.30, 0.26, 0.25)],
+		"trim": Color(0.72, 0.66, 0.56), "floor_h": 3.4, "floors": Vector2i(3, 5), "tall_chance": 0.12,
+		"bay": 3.2, "win": Vector2(1.0, 1.6), "lit": 0.22, "shutters": true, "belts": true,
+		"roof_types": ["gable", "gable", "hip", "gable_side"], "roof_metal": 0.35, "metal_kind": "finial",
+		"depth": Vector2(10.0, 14.0), "width": Vector2(8.0, 14.0), "street": 9.0, "step": Vector2(52.0, 72.0),
+		"lamps": true, "lamp_spacing": 34.0, "lamp_chance": 0.8, "wall_lanterns": 0.06,
+	},
+}
+
+# ============================================================================ setup
+
+func _ready() -> void:
+	add_to_group("quality_aware")
+	add_to_group("benchmark_path_provider")
+	add_to_group("course_start_provider")
+	add_to_group("mistborn_lamp_provider")
+	_main = get_node_or_null("Main") as Node3D
+	if _main != null:
+		_player = _main.get_node_or_null("Player") as CharacterBody3D
+	var started := Time.get_ticks_usec()
+	build()
+	_build_ms = float(Time.get_ticks_usec() - started) / 1000.0
+	print("LUTHADEL_P18 | build_ms=%.0f | buildings=%d | anchors=%d | lamps=%d | mass_meshes=%d | detail_meshes=%d | prop_meshes=%d | tris=%d" % [
+		_build_ms, _building_count, _anchor_count, _lamp_positions.size(), _mass_instances.size(),
+		_detail_instances.size(), _prop_instances.size(), get_triangle_count()])
+	if _player != null:
+		_player.global_position = SPAWN
+		_player.velocity = Vector3.ZERO
+		_player.global_rotation.y = 0.0
+	_build_toast()
+	var settings := get_node_or_null("/root/GameSettings")
+	apply_quality(settings.get_preset() if settings != null else {})
+
+func get_course_start() -> Vector3:
+	return SPAWN
+
+func get_course_start_yaw() -> float:
+	return 0.0
+
+func get_build_stats() -> Dictionary:
+	return {
+		"build_ms": _build_ms, "buildings": _building_count, "anchors": _anchor_count,
+		"lamps": _lamp_positions.size(), "vials": _vial_count, "mass_meshes": _mass_instances.size(),
+		"detail_meshes": _detail_instances.size(), "prop_meshes": _prop_instances.size(),
+		"triangles": get_triangle_count(),
+	}
+
+func get_triangle_count() -> int:
+	var total := 0
+	for list in [_mass_instances, _detail_instances, _prop_instances]:
+		for mi in list:
+			var mesh := (mi as MeshInstance3D).mesh as ArrayMesh
+			if mesh != null and mesh.get_surface_count() > 0:
+				total += mesh.surface_get_array_index_len(0) / 3
+	return total
+
+func build() -> void:
+	_rng.seed = seed_value
+	_make_materials()
+	_metal_root = Node3D.new()
+	_metal_root.name = "Metal"
+	add_child(_metal_root)
+	_collision_root = Node3D.new()
+	_collision_root.name = "Collision"
+	add_child(_collision_root)
+
+	_define_regions()
+	_build_ground()
+	_build_canal()
+	_build_plaza()
+	_build_boulevard()
+	for region in _regions:
+		_build_region(region)
+	_build_keeps()
+	_build_canton()
+	_build_clock_tower()
+	_build_walls()
+	if build_far_filler:
+		_build_far_filler()
+	_build_pass20_content()
+	_commit_meshes()
+	_build_light_pool()
+
+func _make_materials() -> void:
+	_noise_texture = NoiseTexture2D.new()
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.035
+	noise.fractal_octaves = 3
+	noise.seed = 77
+	_noise_texture.width = 256
+	_noise_texture.height = 256
+	_noise_texture.seamless = true
+	_noise_texture.generate_mipmaps = true
+	_noise_texture.noise = noise
+	_material = ShaderMaterial.new()
+	_material.shader = CITY_SHADER
+	_material.set_shader_parameter("brush_noise", _noise_texture)
+	_water_material = ShaderMaterial.new()
+	_water_material.shader = WATER_SHADER
+	_water_material.set_shader_parameter("ripple_noise", _noise_texture)
+
+func get_city_material() -> ShaderMaterial:
+	return _material
+
+# ======================================================================== cells
+
+func _key(p: Vector3, cell: float) -> Vector2i:
+	return Vector2i(int(floor(p.x / cell)), int(floor(p.z / cell)))
+
+func _mass_at(p: Vector3) -> CityMeshBuilder:
+	var k := _key(p, MASS_CELL)
+	if not _mass.has(k):
+		_mass[k] = BUILDER.new()
+	return _mass[k]
+
+func _detail_at(p: Vector3) -> CityMeshBuilder:
+	var k := _key(p, DETAIL_CELL)
+	if not _detail.has(k):
+		_detail[k] = BUILDER.new()
+	return _detail[k]
+
+func _props_at(p: Vector3) -> CityMeshBuilder:
+	var k := _key(p, DETAIL_CELL)
+	if not _props.has(k):
+		_props[k] = BUILDER.new()
+	return _props[k]
+
+func _body_at(p: Vector3) -> StaticBody3D:
+	var k := _key(p, MASS_CELL)
+	if not _bodies.has(k):
+		var body := StaticBody3D.new()
+		body.name = "Cell_%d_%d" % [k.x, k.y]
+		body.collision_layer = 1
+		body.collision_mask = 1
+		body.add_to_group("allomantic_coin_support")
+		_collision_root.add_child(body)
+		_bodies[k] = body
+	return _bodies[k]
+
+func _col_box(center: Vector3, size: Vector3, basis: Basis = Basis.IDENTITY) -> void:
+	var body := _body_at(center)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.transform = Transform3D(basis, center)
+	body.add_child(shape)
+
+func _col_cylinder(base: Vector3, radius: float, height: float) -> void:
+	var body := _body_at(base)
+	var shape := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = radius
+	cyl.height = height
+	shape.shape = cyl
+	shape.position = base + Vector3.UP * height * 0.5
+	body.add_child(shape)
+
+func _commit_meshes() -> void:
+	var root := Node3D.new()
+	root.name = "CityMeshes"
+	add_child(root)
+	for k in _mass.keys():
+		_mass_instances.append(_instance(root, "Mass", k, MASS_CELL, _mass[k]))
+	for k in _detail.keys():
+		_detail_instances.append(_instance(root, "Detail", k, DETAIL_CELL, _detail[k]))
+	for k in _props.keys():
+		_prop_instances.append(_instance(root, "Props", k, DETAIL_CELL, _props[k]))
+	_mass.clear()
+	_detail.clear()
+	_props.clear()
+
+func _instance(root: Node3D, prefix: String, k: Vector2i, cell: float, b: CityMeshBuilder) -> MeshInstance3D:
+	# Re-centre the vertices on the cell so visibility ranges measure from the cell.
+	var origin := Vector3((float(k.x) + 0.5) * cell, 0.0, (float(k.y) + 0.5) * cell)
+	var mi := MeshInstance3D.new()
+	mi.name = "%s_%d_%d" % [prefix, k.x, k.y]
+	mi.mesh = b.commit(_material, origin)
+	mi.position = origin
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	root.add_child(mi)
+	return mi
+
+# ===================================================================== helpers
+
+func _vary(c: Color, amount: float = 0.06) -> Color:
+	var f := 1.0 + _rng.randf_range(-amount, amount)
+	return Color(c.r * f, c.g * f * (1.0 + _rng.randf_range(-0.015, 0.015)), c.b * f, c.a)
+
+func _pick(arr: Array) -> Variant:
+	return arr[_rng.randi_range(0, arr.size() - 1)]
+
+func _new_anchor(name_prefix: String, display: String, center: Vector3, size: Vector3, body_size: Vector3 = Vector3.ZERO, cylinder: bool = false) -> MistbornTargetable:
+	_anchor_count += 1
+	var body := StaticBody3D.new()
+	body.name = "%s_%04d" % [name_prefix, _anchor_count]
+	body.position = center
+	body.collision_layer = 1
+	body.collision_mask = 1
+	body.add_to_group("allomantic_coin_support")
+	_metal_root.add_child(body)
+	if body_size != Vector3.ZERO:
+		var shape := CollisionShape3D.new()
+		if cylinder:
+			var cyl := CylinderShape3D.new()
+			cyl.radius = body_size.x
+			cyl.height = body_size.y
+			shape.shape = cyl
+		else:
+			var box := BoxShape3D.new()
+			box.size = body_size
+			shape.shape = box
+		body.add_child(shape)
+	var target: MistbornTargetable
+	if cylinder:
+		target = ARCH.add_target(body, body.name, Vector3.ZERO, Vector3.ONE)
+		var target_shape := target.get_child(0) as CollisionShape3D
+		var cyl_t := CylinderShape3D.new()
+		cyl_t.radius = size.x
+		cyl_t.height = size.y
+		target_shape.shape = cyl_t
+	else:
+		target = ARCH.add_target(body, body.name, Vector3.ZERO, size)
+	target.display_name = display
+	return target
+
+# ===================================================================== layout
+
+func _define_regions() -> void:
+	_regions = [
+		{"name": "Barrio noble", "style": "noble", "rect": Rect2(-330, -540, 312, 430)},
+		{"name": "Barrio noble", "style": "noble", "rect": Rect2(18, -540, 312, 430)},
+		{"name": "Suburbio skaa", "style": "skaa", "rect": Rect2(-540, -540, 210, 430)},
+		{"name": "Suburbio skaa", "style": "skaa", "rect": Rect2(-540, -110, 430, 220)},
+		{"name": "Fundiciones", "style": "industrial", "rect": Rect2(330, -540, 230, 430)},
+		{"name": "Fundiciones", "style": "industrial", "rect": Rect2(110, -110, 450, 220)},
+		{"name": "Plaza del Mercado", "style": "oldtown", "rect": Rect2(-110, -110, 220, 220), "hole": Rect2(-64, -64, 128, 128)},
+		{"name": "Muelles del canal", "style": "docks", "rect": Rect2(-540, 110, 1100, CANAL_Z0 - 110.0), "quay": "south"},
+		{"name": "Muelles del canal", "style": "docks", "rect": Rect2(-540, CANAL_Z1, 1100, 310.0 - CANAL_Z1), "quay": "north"},
+		{"name": "Ciudad vieja", "style": "oldtown", "rect": Rect2(-540, 310, 1100, WALL_SOUTH_Z - 310.0)},
+	]
+
+func region_name_at(p: Vector3) -> String:
+	if p.z > WALL_SOUTH_Z or p.x < WALL_WEST_X:
+		return "Fuera de la muralla"
+	if absf(p.x) <= 64.0 and absf(p.z) <= 64.0:
+		return "Plaza del Mercado"
+	if p.z >= CANAL_Z0 - 10.0 and p.z <= CANAL_Z1 + 10.0:
+		return "Canal de Luthadel"
+	if Vector2(p.x, p.z).distance_to(Vector2(0, -370)) < 95.0:
+		return "Fortaleza Venture"
+	for region in _regions:
+		if (region["rect"] as Rect2).has_point(Vector2(p.x, p.z)):
+			return String(region["name"])
+	if absf(p.x) < 18.0 and p.z < -64.0:
+		return "Bulevar de Kenton"
+	return "Luthadel"
+
+func _grid(a: float, b: float, step: Vector2) -> PackedFloat32Array:
+	var lines := PackedFloat32Array([a])
+	var x := a
+	while true:
+		x += _rng.randf_range(step.x, step.y)
+		if b - x < step.x * 0.6:
+			break
+		lines.append(x)
+	lines.append(b)
+	return lines
+
+func _build_region(region: Dictionary) -> void:
+	var style: Dictionary = STYLES[region["style"]]
+	var rect: Rect2 = region["rect"]
+	var hole: Rect2 = region.get("hole", Rect2())
+	var xs := _grid(rect.position.x, rect.end.x, style["step"])
+	var zs: PackedFloat32Array
+	if region.has("quay"):
+		zs = PackedFloat32Array([rect.position.y, rect.end.y])
+	else:
+		zs = _grid(rect.position.y, rect.end.y, style["step"])
+	var street: float = style["street"]
+	for i in range(xs.size() - 1):
+		for j in range(zs.size() - 1):
+			var x0 := xs[i] + (9.0 if i == 0 else street * 0.5)
+			var x1 := xs[i + 1] - (9.0 if i == xs.size() - 2 else street * 0.5)
+			var z0 := zs[j] + (9.0 if j == 0 else street * 0.5)
+			var z1 := zs[j + 1] - (9.0 if j == zs.size() - 2 else street * 0.5)
+			if region.has("quay"):
+				# The canal side keeps a 14 m quay with bollards and lamps.
+				if region["quay"] == "south":
+					z1 = zs[j + 1] - 14.0
+				else:
+					z0 = zs[j] + 14.0
+			var block := Rect2(x0, z0, x1 - x0, z1 - z0)
+			if block.size.x < 8.0 or block.size.y < 8.0:
+				continue
+			if hole.size != Vector2.ZERO and hole.grow(4.0).intersects(block):
+				continue
+			if _reserved(block):
+				_pave(block)
+				continue
+			_pave(block)
+			match String(region["style"]):
+				"industrial":
+					_fill_industrial(block, style)
+				"noble":
+					if block.size.x > 70.0 and block.size.y > 70.0 and _rng.randf() < 0.45:
+						_fill_mansion(block, style)
+					else:
+						_fill_perimeter(block, style)
+				_:
+					_fill_perimeter(block, style)
+			if bool(style["lamps"]) and _rng.randf() < float(style["lamp_chance"]):
+				_lamps_around(block, float(style["lamp_spacing"]))
+	if region.has("quay"):
+		_build_quay(rect, String(region["quay"]))
+
+## Sites kept free for landmarks.
+func _reserved(block: Rect2) -> bool:
+	var sites: Array[Rect2] = [
+		Rect2(-80, -455, 160, 170),    # Fortaleza Venture
+		Rect2(-275, -515, 100, 100),   # Fortaleza Hasting (west)
+		Rect2(175, -300, 110, 95),     # Fortaleza Lekal (east)
+		Rect2(-330, -40, 70, 70),      # Cantón de la Ortodoxia
+		Rect2(120, 395, 60, 60),       # Torre del reloj
+		Rect2(-18, -560, 36, 500),     # Bulevar de Kenton
+	]
+	for s in sites:
+		if s.intersects(block):
+			return true
+	return false
+
+func _pave(block: Rect2) -> void:
+	var c := Vector3(block.get_center().x, 0.03, block.get_center().y)
+	_mass_at(c).flat_rect(c, block.size.x * 0.5, block.size.y * 0.5, _vary(PAVEMENT, 0.03))
+
+# ===================================================================== ground
+
+func _build_ground() -> void:
+	# Visual: one cobble rectangle per mass cell (split around the canal).
+	var extent := 1040.0
+	var n := int(ceil(extent * 2.0 / MASS_CELL))
+	for i in range(n):
+		for j in range(n):
+			var x0 := -extent + i * MASS_CELL
+			var z0 := -extent + j * MASS_CELL
+			var x1 := x0 + MASS_CELL
+			var z1 := z0 + MASS_CELL
+			var outside := x0 >= HALF or z1 <= -HALF or z0 >= WALL_SOUTH_Z + WALL_THICK or x1 <= WALL_WEST_X - WALL_THICK
+			var color := Color(0.27, 0.25, 0.24) if not outside else Color(0.24, 0.22, 0.21)
+			if z0 > WALL_SOUTH_Z or x1 < WALL_WEST_X:
+				color = Color(0.33, 0.31, 0.30)  # ash plains outside the wall
+			for part in _split_canal(z0, z1):
+				var c := Vector3((x0 + x1) * 0.5, 0.0, (part.x + part.y) * 0.5)
+				_mass_at(c).flat_rect(c, MASS_CELL * 0.5, (part.y - part.x) * 0.5, color)
+	# Collision: ground slabs north and south of the canal + the canal bed.
+	_col_box(Vector3(0, -0.5, (-extent + CANAL_Z0) * 0.5), Vector3(extent * 2.0, 1.0, CANAL_Z0 + extent))
+	_col_box(Vector3(0, -0.5, (CANAL_Z1 + extent) * 0.5), Vector3(extent * 2.0, 1.0, extent - CANAL_Z1))
+	_col_box(Vector3(0, CANAL_FLOOR - 0.5, (CANAL_Z0 + CANAL_Z1) * 0.5), Vector3(extent * 2.0, 1.0, CANAL_Z1 - CANAL_Z0))
+
+func _split_canal(z0: float, z1: float) -> Array[Vector2]:
+	var parts: Array[Vector2] = []
+	if z1 <= CANAL_Z0 or z0 >= CANAL_Z1:
+		parts.append(Vector2(z0, z1))
+		return parts
+	if z0 < CANAL_Z0:
+		parts.append(Vector2(z0, CANAL_Z0))
+	if z1 > CANAL_Z1:
+		parts.append(Vector2(CANAL_Z1, z1))
+	return parts
+
+# ===================================================================== buildings
+
+## Builds one building. `c` = centre of the footprint at ground level. The front
+## facade faces local -Z (i.e. -basis.z). `facades` bitmask: 1 front, 2 back,
+## 4 left (-X), 8 right (+X).
+func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: Dictionary, facades: int, roof_override: String = "") -> float:
+	_building_count += 1
+	var b := Basis(Vector3.UP, yaw)
+	var fh: float = style["floor_h"]
+	var height := fh * float(floors) + 0.4
+	var wall: Color = _vary(_pick(style["walls"]))
+	var base_col: Color = _vary(style["base"])
+	var roof_col: Color = _vary(_pick(style["roofs"]))
+	var trim: Color = style["trim"]
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	var roof: String = roof_override if roof_override != "" else String(_pick(style["roof_types"]))
+
+	mass.box(c + Vector3.UP * (fh * 0.5), Vector3(w, fh, d), base_col, KIND_PAINT, yaw, 0.78)
+	mass.box(c + Vector3.UP * (fh + (height - fh) * 0.5), Vector3(w - 0.02, height - fh, d - 0.02), wall, KIND_PAINT, yaw, 0.9)
+	_col_box(c + Vector3.UP * (height * 0.5), Vector3(w, height, d), b)
+
+	var top := c + Vector3.UP * height
+	var roof_top := height
+	match roof:
+		"gable", "gable_side":
+			var along_w := roof == "gable"
+			var ww := (w if along_w else d) + 0.8
+			var dd := (d if along_w else w) + 0.8
+			var ry := yaw if along_w else yaw + PI * 0.5
+			var rise := clampf(dd * 0.30, 2.0, 7.0)
+			mass.gable(top, ry, ww, dd, rise, roof_col, wall)
+			roof_top = height + rise
+			var rb := Basis(Vector3.UP, ry)
+			var angle := atan2(rise, dd * 0.5)
+			var slope_len := sqrt(rise * rise + dd * dd * 0.25)
+			for side: float in [-1.0, 1.0]:
+				var slab_center := top + rb.z * (side * dd * 0.25) + Vector3.UP * (rise * 0.5 - 0.12)
+				_col_box(slab_center, Vector3(ww, 0.24, slope_len), rb * Basis(Vector3.RIGHT, -side * angle))
+			if _rng.randf() < 0.7:
+				var chimney := top + rb.x * (ww * _rng.randf_range(-0.3, 0.3)) + rb.z * (dd * 0.12)
+				detail.box(chimney + Vector3.UP * (rise * 0.6), Vector3(0.9, rise * 1.2 + 1.2, 0.9), _vary(style["base"]), KIND_PAINT, ry)
+			if _rng.randf() < float(style["roof_metal"]):
+				_roof_metal(top + Vector3.UP * rise, ry, String(style["metal_kind"]), detail)
+		"hip":
+			var rise_h := clampf(minf(w, d) * 0.28, 2.0, 6.0)
+			mass.box(top + Vector3.UP * 0.2, Vector3(w + 0.7, 0.4, d + 0.7), trim, KIND_PAINT, yaw)
+			mass.pyramid(top + Vector3.UP * 0.4, yaw, w + 0.5, d + 0.5, rise_h, roof_col)
+			roof_top = height + 0.4 + rise_h
+			_col_box(top + Vector3.UP * (0.4 + rise_h * 0.35), Vector3(w * 0.7, rise_h * 0.7, d * 0.7), b)
+			if _rng.randf() < float(style["roof_metal"]):
+				_roof_metal(top + Vector3.UP * (0.4 + rise_h), yaw, String(style["metal_kind"]), detail)
+		_:
+			# Flat roof with parapet: a landing deck.
+			for side: float in [-1.0, 1.0]:
+				mass.box(top + b.z * (side * (d * 0.5 - 0.2)) + Vector3.UP * 0.45, Vector3(w, 0.9, 0.4), trim, KIND_PAINT, yaw)
+				mass.box(top + b.x * (side * (w * 0.5 - 0.2)) + Vector3.UP * 0.45, Vector3(0.4, 0.9, d), trim, KIND_PAINT, yaw)
+			mass.box(top + Vector3.UP * 0.02, Vector3(w - 0.4, 0.04, d - 0.4), roof_col, KIND_PAINT, yaw)
+			roof_top = height + 0.9
+			if _rng.randf() < 0.10:
+				_vial(top + b.x * (w * 0.15) + b.z * (d * 0.15))
+			if _rng.randf() < 0.6:
+				detail.box(top + b.x * (w * 0.25) + Vector3.UP * 1.0, Vector3(1.0, 2.0, 1.0), _vary(style["base"]), KIND_PAINT, yaw)
+			if _rng.randf() < float(style["roof_metal"]):
+				_roof_metal(top + b.x * (-w * 0.2), yaw, "vent" if style["metal_kind"] != "finial" else "finial", detail)
+
+	# Facades.
+	var sides := [[1, -b.z, b.x, w, d], [2, b.z, -b.x, w, d], [4, -b.x, -b.z, d, w], [8, b.x, b.z, d, w]]
+	for s in sides:
+		if facades & int(s[0]) == 0:
+			continue
+		_facade(c, s[1], s[2], float(s[3]), float(s[4]), floors, style, wall, detail, int(s[0]) == 1)
+	return roof_top
+
+func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, floors: int, style: Dictionary, wall: Color, detail: CityMeshBuilder, is_front: bool) -> void:
+	var fh: float = style["floor_h"]
+	var trim: Color = style["trim"]
+	var face := c + n * (depth * 0.5)
+	var bays := maxi(1, int(fw / float(style["bay"])))
+	var spacing := fw / float(bays)
+	var win: Vector2 = style["win"]
+	var door_bay := bays / 2
+	for f in range(floors):
+		for i in range(bays):
+			var off := -fw * 0.5 + spacing * (float(i) + 0.5)
+			if f == 0:
+				if is_front and i == door_bay:
+					var door := face + right * off + Vector3.UP * 1.25
+					detail.wall_rect(door + n * 0.05, right, 0.75, 1.35, n, trim)
+					detail.wall_rect(door + n * 0.08, right, 0.6, 1.2, n, _vary(WOOD))
+					continue
+				if is_front and style.get("belts", false) and _rng.randf() < 0.5:
+					# Shop window.
+					var shop := face + right * off + Vector3.UP * 1.5
+					detail.wall_rect(shop + n * 0.05, right, minf(spacing * 0.42, 1.6), 1.1, n, trim)
+					var lit_shop := _rng.randf() < float(style["lit"]) * 1.6
+					detail.wall_rect(shop + n * 0.08, right, minf(spacing * 0.36, 1.4), 0.95, n, _window_color(lit_shop), KIND_GLOW if lit_shop else KIND_PAINT)
+					continue
+			var center := face + right * off + Vector3.UP * (fh * float(f) + fh * 0.56)
+			var lit := _rng.randf() < float(style["lit"])
+			detail.wall_rect(center + n * 0.04, right, win.x * 0.5 + 0.13, win.y * 0.5 + 0.15, n, trim)
+			detail.wall_rect(center + n * 0.07, right, win.x * 0.5, win.y * 0.5, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+			if bool(style["shutters"]) and not lit and _rng.randf() < 0.35:
+				for side: float in [-1.0, 1.0]:
+					detail.wall_rect(center + right * (side * (win.x * 0.5 + 0.34)) + n * 0.06, right, 0.27, win.y * 0.5, n, _vary(WOOD))
+		if bool(style["belts"]) and f > 0:
+			detail.box(face + n * 0.12 + Vector3.UP * (fh * float(f)), Vector3(fw + 0.3, 0.2, 0.26), trim, KIND_PAINT, atan2(-n.x, -n.z), 0.95)
+	# Cornice.
+	var height := fh * float(floors) + 0.4
+	detail.box(face + n * 0.18 + Vector3.UP * (height - 0.2), Vector3(fw + 0.4, 0.36, 0.38), trim, KIND_PAINT, atan2(-n.x, -n.z), 0.95)
+	if is_front and float(style["wall_lanterns"]) > 0.0 and _rng.randf() < float(style["wall_lanterns"]):
+		_wall_lantern(face + right * (-fw * 0.5 + spacing * 0.5 + 1.2) + Vector3.UP * 3.6, n)
+
+func _window_color(lit: bool) -> Color:
+	if lit:
+		var t := _rng.randf()
+		return Color(1.0, 0.62 + t * 0.14, 0.32 + t * 0.12)
+	return _vary(Color(0.11, 0.12, 0.14), 0.15)
+
+func _roof_metal(p: Vector3, yaw: float, kind: String, detail: CityMeshBuilder) -> void:
+	match kind:
+		"chimney":
+			detail.box(p + Vector3.UP * 0.6, Vector3(0.8, 1.2, 0.8), Color(0.33, 0.27, 0.24), KIND_PAINT, yaw)
+			detail.cylinder(p + Vector3.UP * 1.2, 0.34, 0.26, 0.9, 8, IRON, KIND_METAL)
+			_new_anchor("Chimenea", "Sombrerete de hierro", p + Vector3.UP * 1.65, Vector3(0.8, 1.0, 0.8), Vector3(0.6, 0.9, 0.6))
+		"vent":
+			detail.cylinder(p, 0.55, 0.45, 1.6, 10, IRON, KIND_METAL)
+			detail.cylinder(p + Vector3.UP * 1.6, 0.8, 0.05, 0.5, 10, IRON, KIND_METAL, false)
+			_new_anchor("Respiradero", "Respiradero de hierro", p + Vector3.UP * 1.0, Vector3(1.3, 2.2, 1.3), Vector3(1.0, 2.0, 1.0))
+		"hoist":
+			var b := Basis(Vector3.UP, yaw)
+			detail.box(p + Vector3.UP * 0.4 - b.z * 1.4, Vector3(0.3, 0.3, 3.4), IRON, KIND_METAL, yaw)
+			detail.cylinder(p + Vector3.UP * 0.1 - b.z * 2.9, 0.18, 0.18, 0.5, 8, IRON, KIND_METAL)
+			_new_anchor("Polipasto", "Polipasto de hierro", p + Vector3.UP * 0.4 - b.z * 1.6, Vector3(0.8, 0.9, 3.6), Vector3(0.4, 0.4, 3.4))
+		_:
+			# Iron finial / weathervane on the ridge or apex.
+			detail.cylinder(p, 0.09, 0.05, 2.6, 6, IRON, KIND_METAL)
+			detail.box(p + Vector3.UP * 2.1, Vector3(1.1, 0.12, 0.12), IRON, KIND_METAL, yaw)
+			detail.pyramid(p + Vector3.UP * 2.6, yaw, 0.22, 0.22, 0.5, IRON, KIND_METAL)
+			_new_anchor("Remate", "Remate de hierro", p + Vector3.UP * 1.5, Vector3(0.7, 3.0, 0.7), Vector3(0.25, 3.0, 0.25))
+
+var _vial_count := 0
+
+func _vial(p: Vector3) -> void:
+	_vial_count += 1
+	var v := VIAL.new()
+	v.name = "Vial_%03d" % _vial_count
+	v.position = p
+	_metal_root.add_child(v)
+
+func _wall_lantern(p: Vector3, n: Vector3) -> void:
+	var detail := _detail_at(p)
+	var yaw := atan2(-n.x, -n.z)
+	detail.box(p + n * 0.35, Vector3(0.12, 0.12, 0.7), IRON, KIND_METAL, yaw)
+	detail.box(p + n * 0.7 + Vector3.DOWN * 0.3, Vector3(0.42, 0.55, 0.42), LANTERN, KIND_GLOW, yaw)
+	detail.pyramid(p + n * 0.7, yaw, 0.55, 0.55, 0.3, IRON, KIND_METAL)
+	_new_anchor("Farol", "Farol de pared", p + n * 0.6, Vector3(0.7, 0.9, 1.0), Vector3(0.45, 0.6, 0.8))
+	_lamp_positions.append(p + n * 0.7 + Vector3.DOWN * 0.4)
+
+## Fills a block with row buildings along its four sides (courtyard in the middle).
+func _fill_perimeter(block: Rect2, style: Dictionary) -> void:
+	var dmin: Vector2 = style["depth"]
+	var depth := _rng.randf_range(dmin.x, dmin.y)
+	var x0 := block.position.x
+	var x1 := block.end.x
+	var z0 := block.position.y
+	var z1 := block.end.y
+	if block.size.x < depth * 2.0 + 4.0 or block.size.y < depth * 2.0 + 4.0:
+		# Small block: one row along the longest side, both sides facing out.
+		if block.size.x >= block.size.y:
+			_row(Vector2(x0, block.get_center().y), Vector2(x1, block.get_center().y), block.size.y, style, 0.0, 1 | 2)
+		else:
+			_row(Vector2(block.get_center().x, z0), Vector2(block.get_center().x, z1), block.size.x, style, PI * 0.5, 1 | 2)
+		return
+	# North and south rows span the whole width (corners included).
+	_row(Vector2(x0, z0 + depth * 0.5), Vector2(x1, z0 + depth * 0.5), depth, style, 0.0, 1, true)
+	_row(Vector2(x0, z1 - depth * 0.5), Vector2(x1, z1 - depth * 0.5), depth, style, PI, 1, true)
+	# West and east rows between them.
+	_row(Vector2(x0 + depth * 0.5, z0 + depth), Vector2(x0 + depth * 0.5, z1 - depth), depth, style, PI * 0.5, 1)
+	_row(Vector2(x1 - depth * 0.5, z0 + depth), Vector2(x1 - depth * 0.5, z1 - depth), depth, style, -PI * 0.5, 1)
+	# Courtyard clutter.
+	var inner := Rect2(x0 + depth + 2.0, z0 + depth + 2.0, block.size.x - depth * 2.0 - 4.0, block.size.y - depth * 2.0 - 4.0)
+	if inner.size.x > 14.0 and inner.size.y > 14.0:
+		# Courtyards keep a piece of usable metal (pump / well frame) so the
+		# middle of big blocks is not a dead zone for Steel and Iron.
+		_courtyard_well(Vector3(inner.get_center().x, 0.0, inner.get_center().y))
+		if style.get("shutters", false) and inner.size.x > 16.0 and inner.size.y > 16.0:
+			_courtyards.append(inner)
+	if inner.size.x > 4.0 and inner.size.y > 4.0:
+		for i in range(_rng.randi_range(1, 3)):
+			var p := Vector3(_rng.randf_range(inner.position.x, inner.end.x), 0.0, _rng.randf_range(inner.position.y, inner.end.y))
+			_crates(p)
+
+## A row of buildings from `a` to `b` (footprint centre line). `yaw` orients the
+## front (-Z local) towards the street: 0 = faces -Z (north), PI = faces +Z.
+func _row(a: Vector2, b: Vector2, depth: float, style: Dictionary, yaw: float, facades: int, corners: bool = false) -> void:
+	var length := a.distance_to(b)
+	if length < 4.0:
+		return
+	var dir := (b - a) / length
+	var wr: Vector2 = style["width"]
+	var floors_range: Vector2i = style["floors"]
+	var t := 0.0
+	while t < length - 3.0:
+		var w := minf(_rng.randf_range(wr.x, wr.y), length - t)
+		if length - t - w < wr.x * 0.6:
+			w = length - t
+		var mid := a + dir * (t + w * 0.5)
+		var floors := _rng.randi_range(floors_range.x, floors_range.y)
+		if _rng.randf() < float(style["tall_chance"]):
+			floors += 2
+		var f := facades
+		if corners:
+			# The row's start end is the building's local -X side when the row runs
+			# along +X of the building basis, otherwise its +X side.
+			var bx := Basis(Vector3.UP, yaw).x
+			var start_bit := 4 if Vector3(dir.x, 0.0, dir.y).dot(bx) > 0.0 else 8
+			if t == 0.0:
+				f |= start_bit
+			if t + w >= length - 0.01:
+				f |= 12 - start_bit
+		if _rng.randf() < 0.06 and w > 8.0:
+			# Gap: a small yard instead of a house.
+			_crates(Vector3(mid.x, 0.0, mid.y))
+		else:
+			# Facade width runs along the row direction; depth across it.
+			_building(Vector3(mid.x, 0.0, mid.y), yaw, w - 0.15, depth, floors, style, f)
+		t += w
+
+func _courtyard_well(p: Vector3) -> void:
+	var props := _props_at(p)
+	props.cylinder(p, 1.3, 1.3, 0.9, 10, Color(0.45, 0.42, 0.38))
+	_col_cylinder(p, 1.3, 0.9)
+	for side: float in [-1.0, 1.0]:
+		props.box(p + Vector3(side * 1.1, 2.0, 0), Vector3(0.14, 2.2, 0.14), IRON, KIND_METAL)
+	props.box(p + Vector3(0, 3.1, 0), Vector3(2.4, 0.14, 0.14), IRON, KIND_METAL)
+	props.cylinder(p + Vector3(0, 2.2, 0), 0.3, 0.3, 0.5, 8, IRON, KIND_METAL)
+	_new_anchor("Pozo", "Armazón del pozo", p + Vector3.UP * 2.4, Vector3(2.6, 1.8, 0.6), Vector3(2.4, 0.3, 0.3))
+
+func _fill_mansion(block: Rect2, style: Dictionary) -> void:
+	var c := Vector3(block.get_center().x, 0.0, block.get_center().y)
+	var w := block.size.x * 0.55
+	var d := block.size.y * 0.45
+	_building(c, 0.0, w, d, _rng.randi_range(4, 6), style, 15, "hip")
+	# Wings.
+	for side: float in [-1.0, 1.0]:
+		_building(c + Vector3(side * (w * 0.5 + 6.0), 0.0, d * 0.15), 0.0, 12.0, d * 0.7, 3, style, 1 | (4 if side < 0.0 else 8), "flat")
+	# Iron fence along the block with gate pillars (usable metal at the gates).
+	var props := _props_at(c)
+	var e := 2.0
+	var corners: Array[Vector3] = [
+		Vector3(block.position.x + e, 0, block.position.y + e), Vector3(block.end.x - e, 0, block.position.y + e),
+		Vector3(block.end.x - e, 0, block.end.y - e), Vector3(block.position.x + e, 0, block.end.y - e)]
+	for i in range(4):
+		var p0 := corners[i]
+		var p1 := corners[(i + 1) % 4]
+		var seg := p1 - p0
+		var mid := (p0 + p1) * 0.5
+		var yaw := atan2(seg.x, seg.z)
+		_props_at(mid).box(mid + Vector3.UP * 0.25, Vector3(0.5, 0.5, seg.length()), Color(0.45, 0.42, 0.38), KIND_PAINT, yaw)
+		_props_at(mid).box(mid + Vector3.UP * 1.45, Vector3(0.08, 0.08, seg.length()), IRON, KIND_PAINT, yaw)
+		var steps := int(seg.length() / 2.0)
+		for k in range(steps):
+			var q := p0 + seg * (float(k) + 0.5) / float(steps)
+			_props_at(q).box(q + Vector3.UP * 0.95, Vector3(0.05, 1.3, 0.05), IRON, KIND_PAINT, yaw)
+	_courtyard_well(c + Vector3(0, 0, -d * 0.5 - 10.0))
+	_courtyard_well(c + Vector3(0, 0, d * 0.5 + 10.0))
+	var gate := Vector3(c.x, 0.0, block.position.y + e)
+	for side: float in [-1.0, 1.0]:
+		var pillar := gate + Vector3(side * 3.0, 0, 0)
+		props.box(pillar + Vector3.UP * 1.4, Vector3(0.7, 2.8, 0.7), style["trim"], KIND_PAINT)
+		props.cylinder(pillar + Vector3.UP * 2.8, 0.16, 0.04, 1.0, 6, IRON, KIND_METAL)
+		_new_anchor("Verja", "Pilar de la verja", pillar + Vector3.UP * 3.2, Vector3(0.6, 1.2, 0.6), Vector3(0.7, 3.6, 0.7))
+		_col_box(pillar + Vector3.UP * 1.4, Vector3(0.7, 2.8, 0.7))
+
+func _fill_industrial(block: Rect2, style: Dictionary) -> void:
+	var c := Vector3(block.get_center().x, 0.0, block.get_center().y)
+	var long_x := block.size.x >= block.size.y
+	var shed_w := (block.size.x if long_x else block.size.y) * _rng.randf_range(0.55, 0.75)
+	var shed_d := minf((block.size.y if long_x else block.size.x) * 0.55, 34.0)
+	var yaw := 0.0 if long_x else PI * 0.5
+	var shed_c := c + (Vector3(0, 0, -block.size.y * 0.18) if long_x else Vector3(-block.size.x * 0.18, 0, 0))
+	_shed(shed_c, yaw, shed_w, shed_d, style)
+	# Smokestack and yard on the remaining side.
+	var yard := c + (Vector3(_rng.randf_range(-0.3, 0.3) * block.size.x, 0, block.size.y * 0.28) if long_x else Vector3(block.size.x * 0.28, 0, _rng.randf_range(-0.3, 0.3) * block.size.y))
+	if _rng.randf() < 0.65:
+		_smokestack(yard + Vector3(_rng.randf_range(-6, 6), 0, _rng.randf_range(-3, 3)), _rng.randf_range(38.0, 58.0))
+	else:
+		_crane(yard, _rng.randf_range(0.0, TAU), _rng.randf_range(20.0, 28.0))
+	for i in range(_rng.randi_range(2, 4)):
+		_crates(yard + Vector3(_rng.randf_range(-10, 10), 0, _rng.randf_range(-6, 6)))
+	# Iron rails across the yard (low usable metal: skate along it with Steel).
+	var rail_len := (block.size.x if long_x else block.size.y) * 0.8
+	var rail_c := yard + (Vector3(0, 0, 4) if long_x else Vector3(4, 0, 0))
+	for side: float in [-0.75, 0.75]:
+		var offset := Vector3(0, 0, side) if long_x else Vector3(side, 0, 0)
+		_props_at(rail_c + offset).box(rail_c + offset + Vector3.UP * 0.08, Vector3(rail_len, 0.16, 0.12) if long_x else Vector3(0.12, 0.16, rail_len), IRON, KIND_METAL)
+	_new_anchor("Rail", "Raíles de hierro", rail_c + Vector3.UP * 0.1, Vector3(rail_len, 0.3, 1.8) if long_x else Vector3(1.8, 0.3, rail_len))
+
+func _shed(c: Vector3, yaw: float, w: float, d: float, style: Dictionary) -> void:
+	_building_count += 1
+	var b := Basis(Vector3.UP, yaw)
+	var height := _rng.randf_range(11.0, 16.0)
+	var wall: Color = _vary(_pick(style["walls"]))
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	mass.box(c + Vector3.UP * (height * 0.5), Vector3(w, height, d), wall, KIND_PAINT, yaw, 0.75)
+	_col_box(c + Vector3.UP * (height * 0.5), Vector3(w, height, d), b)
+	# Sawtooth roof: several gables along the width.
+	var teeth := maxi(2, int(w / 12.0))
+	var tooth := w / float(teeth)
+	for i in range(teeth):
+		var tc := c + b.x * (-w * 0.5 + tooth * (float(i) + 0.5)) + Vector3.UP * height
+		mass.gable(tc, yaw + PI * 0.5, d + 0.6, tooth, 3.2, _vary(_pick(style["roofs"])), wall)
+		# Skylight strip (glow) on one slope.
+		detail.box(tc + b.x * (tooth * 0.18) + Vector3.UP * 1.7, Vector3(0.3, 0.5, d * 0.9), Color(1.0, 0.6, 0.3), KIND_GLOW if _rng.randf() < 0.5 else KIND_PAINT, yaw)
+	_col_box(c + Vector3.UP * (height + 1.6), Vector3(w, 0.4, d), b)
+	# Big doors and high windows on the long sides.
+	for side: float in [-1.0, 1.0]:
+		var n := b.z * side
+		var face := c + n * (d * 0.5)
+		var bays := maxi(2, int(w / 5.0))
+		for i in range(bays):
+			var off := -w * 0.5 + (w / float(bays)) * (float(i) + 0.5)
+			var lit := _rng.randf() < float(style["lit"])
+			detail.wall_rect(face + b.x * off + Vector3.UP * (height * 0.68) + n * 0.06, b.x, 1.0, 1.5, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+		detail.wall_rect(face + Vector3.UP * 3.0 + n * 0.06, b.x, 3.0, 3.0, n, _vary(WOOD))
+		detail.wall_rect(face + Vector3.UP * 6.2 + n * 0.08, b.x, 3.3, 0.2, n, IRON)
+	if _rng.randf() < float(style["roof_metal"]) * 2.0:
+		_roof_metal(c + Vector3.UP * (height + 3.2) + b.x * (w * 0.3), yaw, "vent", detail)
+
+func _smokestack(base: Vector3, height: float) -> void:
+	var mass := _mass_at(base)
+	var detail := _detail_at(base)
+	var r0 := 3.0
+	var r1 := 2.2
+	mass.box(base + Vector3.UP * 2.5, Vector3(r0 * 2.6, 5.0, r0 * 2.6), Color(0.33, 0.24, 0.20), KIND_PAINT)
+	mass.cylinder(base + Vector3.UP * 5.0, r0, r1, height - 5.0, 12, _vary(Color(0.44, 0.27, 0.21)), KIND_PAINT, true, 0.75)
+	_col_box(base + Vector3.UP * 2.5, Vector3(r0 * 2.6, 5.0, r0 * 2.6))
+	_col_cylinder(base + Vector3.UP * 5.0, r0, height - 5.0)
+	# Soot at the top.
+	mass.cylinder(base + Vector3.UP * (height - 3.0), r1 + 0.05, r1 + 0.05, 3.0, 12, Color(0.12, 0.11, 0.11), KIND_PAINT, true)
+	# Iron bands: a ladder of anchors up the stack.
+	var y := 12.0
+	while y < height - 1.0:
+		var t := (y - 5.0) / (height - 5.0)
+		var r := lerpf(r0, r1, t) + 0.12
+		detail.cylinder(base + Vector3.UP * (y - 0.3), r, r, 0.6, 12, IRON, KIND_METAL, false)
+		_new_anchor("Banda", "Banda de la chimenea", base + Vector3.UP * y, Vector3(r + 0.25, 0.9, 0), Vector3.ZERO, true)
+		y += 9.0
+	detail.cylinder(base + Vector3.UP * (height - 0.2), r1 + 0.35, r1 + 0.35, 0.5, 12, IRON, KIND_METAL)
+	_new_anchor("Corona", "Corona de la chimenea", base + Vector3.UP * (height + 0.1), Vector3(r1 + 0.45, 0.8, 0), Vector3.ZERO, true)
+
+func _crane(base: Vector3, yaw: float, height: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var detail := _detail_at(base)
+	var mass := _mass_at(base)
+	mass.box(base + Vector3.UP * (height * 0.5), Vector3(1.4, height, 1.4), IRON, KIND_METAL, yaw)
+	_col_box(base + Vector3.UP * (height * 0.5), Vector3(1.4, height, 1.4), b)
+	var jib_len := height * 0.8
+	var jib_c := base + Vector3.UP * (height + 0.5) + b.z * (-jib_len * 0.35)
+	mass.box(jib_c, Vector3(1.0, 1.0, jib_len), IRON, KIND_METAL, yaw)
+	_col_box(jib_c, Vector3(1.0, 1.0, jib_len), b)
+	detail.box(base + Vector3.UP * (height + 0.5) + b.z * (jib_len * 0.2), Vector3(2.2, 2.0, 2.4), Color(0.30, 0.26, 0.22), KIND_PAINT, yaw)
+	var hook := base + Vector3.UP * (height + 0.5) + b.z * (-jib_len * 0.8)
+	detail.box(hook + Vector3.DOWN * 4.0, Vector3(0.06, 8.0, 0.06), IRON, KIND_PAINT, yaw)
+	detail.box(hook + Vector3.DOWN * 8.2, Vector3(0.9, 0.5, 0.9), IRON, KIND_METAL, yaw)
+	_new_anchor("Grua", "Torre de la grúa", base + Vector3.UP * (height * 0.75), Vector3(1.8, height * 0.5, 1.8))
+	_new_anchor("Pluma", "Pluma de la grúa", jib_c + b.z * (-jib_len * 0.3), Vector3(1.4, 1.4, jib_len * 0.4))
+	_new_anchor("Gancho", "Gancho de la grúa", hook + Vector3.DOWN * 8.2, Vector3(1.0, 0.8, 1.0), Vector3(0.9, 0.5, 0.9))
+
+func _crates(p: Vector3) -> void:
+	var props := _props_at(p)
+	var yaw := _rng.randf_range(0.0, PI)
+	var size := _rng.randf_range(0.9, 1.5)
+	props.box(p + Vector3.UP * (size * 0.5), Vector3.ONE * size, _vary(Color(0.42, 0.32, 0.22)), KIND_PAINT, yaw, 0.75)
+	_col_box(p + Vector3.UP * (size * 0.5), Vector3.ONE * size, Basis(Vector3.UP, yaw))
+	if _rng.randf() < 0.5:
+		var q := p + Vector3(size * 0.9, 0, _rng.randf_range(-0.4, 0.4))
+		props.cylinder(q, 0.38, 0.38, 1.0, 8, _vary(Color(0.36, 0.26, 0.18)), KIND_PAINT)
+		props.cylinder(q + Vector3.UP * 0.2, 0.40, 0.40, 0.08, 8, IRON_RUST, KIND_PAINT, false)
+		props.cylinder(q + Vector3.UP * 0.75, 0.40, 0.40, 0.08, 8, IRON_RUST, KIND_PAINT, false)
+	if _rng.randf() < 0.4:
+		props.box(p + Vector3(0, size + 0.35, 0), Vector3(0.7, 0.7, 0.7), _vary(Color(0.46, 0.36, 0.25)), KIND_PAINT, yaw + 0.4)
+
+# ======================================================================= lamps
+
+func _lamp(p: Vector3, arm_dir: Vector3) -> void:
+	var detail := _detail_at(p)
+	var yaw := atan2(-arm_dir.x, -arm_dir.z)
+	detail.box(p + Vector3.UP * 0.35, Vector3(0.5, 0.7, 0.5), IRON, KIND_METAL, yaw)
+	detail.cylinder(p + Vector3.UP * 0.7, 0.13, 0.08, 5.6, 6, IRON, KIND_METAL, false)
+	var head := p + Vector3.UP * 6.3 + arm_dir * 0.9
+	detail.box(p + Vector3.UP * 6.25 + arm_dir * 0.45, Vector3(0.1, 0.1, 0.95), IRON, KIND_METAL, yaw)
+	detail.box(head + Vector3.DOWN * 0.3, Vector3(0.55, 0.62, 0.55), LANTERN, KIND_GLOW, yaw)
+	detail.pyramid(head + Vector3.UP * 0.02, yaw, 0.75, 0.75, 0.38, IRON, KIND_METAL)
+	_new_anchor("Farola", "Farola", head + Vector3.DOWN * 0.15, Vector3(0.9, 1.0, 0.9), Vector3(0.6, 0.7, 0.6))
+	_col_box(p + Vector3.UP * 3.2, Vector3(0.28, 6.4, 0.28))
+	_lamp_positions.append(head + Vector3.DOWN * 0.45)
+
+func _lamps_around(block: Rect2, spacing: float) -> void:
+	# Lamps stand on the pavement edge of the block, arm towards the street.
+	var e := 1.2
+	var edges := [
+		[Vector2(block.position.x, block.position.y - e), Vector2(block.end.x, block.position.y - e), Vector3(0, 0, -1)],
+		[Vector2(block.position.x, block.end.y + e), Vector2(block.end.x, block.end.y + e), Vector3(0, 0, 1)],
+		[Vector2(block.position.x - e, block.position.y), Vector2(block.position.x - e, block.end.y), Vector3(-1, 0, 0)],
+		[Vector2(block.end.x + e, block.position.y), Vector2(block.end.x + e, block.end.y), Vector3(1, 0, 0)],
+	]
+	for edge in edges:
+		var a: Vector2 = edge[0]
+		var b: Vector2 = edge[1]
+		var length := a.distance_to(b)
+		var count := int(length / spacing)
+		for i in range(count):
+			var t := (float(i) + 0.5) / float(maxi(count, 1))
+			# Alternate edges are offset so lamps on both sides of a street stagger.
+			var q := a.lerp(b, clampf(t + (0.5 / float(maxi(count, 1))) * (0.5 if edge[2].x + edge[2].z > 0.0 else 0.0), 0.0, 1.0))
+			_lamp(Vector3(q.x, 0.0, q.y), edge[2])
+
+# ===================================================================== landmarks
+
+func _build_plaza() -> void:
+	var mass := _mass_at(Vector3.ZERO)
+	mass.flat_rect(Vector3(0, 0.04, 0), 62.0, 62.0, Color(0.45, 0.41, 0.37))
+	for r: float in [46.0, 30.0, 14.0]:
+		mass.cylinder(Vector3(0, 0.02, 0), r + 1.0, r + 1.0, 0.04, 32, Color(0.36, 0.33, 0.30) if int(r) % 4 == 2 else Color(0.50, 0.46, 0.41), KIND_PAINT, true, 1.0)
+	# Iron monument: stepped plinth, obelisk with iron bands, four braziers.
+	mass.box(Vector3(0, 0.6, 0), Vector3(12, 1.2, 12), Color(0.52, 0.48, 0.43))
+	mass.box(Vector3(0, 1.8, 0), Vector3(8, 1.2, 8), Color(0.48, 0.44, 0.40))
+	_col_box(Vector3(0, 0.6, 0), Vector3(12, 1.2, 12))
+	_col_box(Vector3(0, 1.8, 0), Vector3(8, 1.2, 8))
+	mass.box(Vector3(0, 9.4, 0), Vector3(3.2, 14.0, 3.2), Color(0.20, 0.20, 0.22), KIND_METAL)
+	mass.pyramid(Vector3(0, 16.4, 0), 0.0, 3.2, 3.2, 3.2, Color(0.22, 0.22, 0.24), KIND_METAL)
+	_col_box(Vector3(0, 9.4, 0), Vector3(3.2, 14.0, 3.2))
+	_new_anchor("Monumento", "Obelisco de hierro", Vector3(0, 13.0, 0), Vector3(3.6, 7.0, 3.6))
+	_new_anchor("Monumento", "Base del obelisco", Vector3(0, 4.5, 0), Vector3(3.6, 3.0, 3.6))
+	for corner: Vector3 in [Vector3(5, 2.4, 5), Vector3(-5, 2.4, 5), Vector3(5, 2.4, -5), Vector3(-5, 2.4, -5)]:
+		mass.cylinder(corner, 0.25, 0.25, 1.4, 6, IRON, KIND_METAL)
+		mass.cylinder(corner + Vector3.UP * 1.4, 0.3, 0.75, 0.5, 8, IRON, KIND_METAL)
+		mass.cylinder(corner + Vector3.UP * 1.75, 0.55, 0.55, 0.1, 8, Color(1.0, 0.55, 0.25), KIND_GLOW)
+		_new_anchor("Brasero", "Brasero de hierro", corner + Vector3.UP * 1.2, Vector3(1.4, 2.0, 1.4), Vector3(0.6, 1.9, 0.6))
+		_lamp_positions.append(corner + Vector3.UP * 2.6)
+	# Lamp ring.
+	for i in range(12):
+		var a := TAU * float(i) / 12.0 + PI / 12.0
+		var dir := Vector3(cos(a), 0, sin(a))
+		_lamp(dir * 52.0, -dir)
+	for vp: Vector3 in [Vector3(8, 0, 40), Vector3(-30, 0, -30), Vector3(30, 0, 30)]:
+		_vial(vp)
+	# Market stalls with iron frames (two rows, east and west of the monument).
+	for side: float in [-1.0, 1.0]:
+		for k in range(5):
+			var p := Vector3(side * 34.0, 0, -24.0 + float(k) * 12.0)
+			_stall(p, side)
+	# Spawn plates: the coin-jump / Steel launch pad by the spawn point.
+	for off: Vector2 in [Vector2(0, 0), Vector2(-2.6, 0), Vector2(2.6, 0), Vector2(0, -2.6), Vector2(0, 2.6)]:
+		var plate := Vector3(SPAWN.x + off.x, 0.0, SPAWN.z + off.y)
+		_props_at(plate).box(plate + Vector3.UP * 0.04, Vector3(1.8, 0.08, 1.8), IRON_RUST, KIND_METAL)
+		_new_anchor("Placa", "Placa de hierro", plate + Vector3.UP * 0.1, Vector3(1.4, 0.25, 1.4))
+
+func _stall(p: Vector3, side: float) -> void:
+	var props := _props_at(p)
+	for corner: Vector3 in [Vector3(-2.2, 0, -1.6), Vector3(2.2, 0, -1.6), Vector3(-2.2, 0, 1.6), Vector3(2.2, 0, 1.6)]:
+		props.box(p + corner + Vector3.UP * 1.4, Vector3(0.12, 2.8, 0.12), IRON, KIND_METAL)
+	props.box(p + Vector3.UP * 2.85, Vector3(4.8, 0.1, 3.6), IRON, KIND_METAL)
+	var cloth := Color(0.46, 0.20, 0.16) if _rng.randf() < 0.5 else Color(0.30, 0.34, 0.38)
+	props.gable(p + Vector3.UP * 2.9, 0.0, 5.0, 3.8, 0.9, _vary(cloth), _vary(cloth))
+	props.box(p + Vector3.UP * 0.5 + Vector3(0, 0, -side * 0.6), Vector3(4.0, 1.0, 1.0), _vary(WOOD), KIND_PAINT)
+	_col_box(p + Vector3.UP * 0.5 + Vector3(0, 0, -side * 0.6), Vector3(4.0, 1.0, 1.0))
+	_new_anchor("Puesto", "Armazón del puesto", p + Vector3.UP * 2.6, Vector3(4.8, 0.6, 3.6))
+
+func _build_boulevard() -> void:
+	# Bulevar de Kenton: 36 m wide, from the plaza to Fortaleza Venture, with a
+	# double row of lamps and a raised median: a Steel lane straight to the keep.
+	for z in range(-80, -300, -40):
+		var c := Vector3(0, 0.05, float(z) - 20.0)
+		_mass_at(c).flat_rect(c, 17.0, 20.0, Color(0.33, 0.30, 0.28))
+		_mass_at(c).box(c + Vector3.UP * 0.2, Vector3(3.0, 0.4, 38.0), Color(0.46, 0.42, 0.37))
+	for z in range(-72, -292, -18):
+		_lamp(Vector3(-1.0, 0.4, float(z)), Vector3(-1, 0, 0))
+		_lamp(Vector3(1.0, 0.4, float(z) - 9.0), Vector3(1, 0, 0))
+	_col_box(Vector3(0, 0.2, -185), Vector3(3.0, 0.4, 220))
+
+func _build_keeps() -> void:
+	_keep(Vector3(0, 0, -370), 0.0, 1.0, "Fortaleza Venture")
+	_keep(Vector3(-225, 0, -465), 0.6, 0.72, "Fortaleza Hasting")
+	_keep(Vector3(230, 0, -252), -0.35, 0.78, "Fortaleza Lekal")
+
+## A noble keep: walled forecourt, square main block, central tower and four
+## corner towers with iron spires, stained-glass windows, iron gate.
+func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
+	_building_count += 1
+	var b := Basis(Vector3.UP, yaw)
+	var stone := Color(0.66, 0.62, 0.56)
+	var stone_dark := Color(0.52, 0.49, 0.45)
+	var slate := Color(0.25, 0.28, 0.33)
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	var bw := 56.0 * s
+	var bh := 28.0 * s
+	# Main block.
+	mass.box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), stone, KIND_PAINT, yaw, 0.72)
+	_col_box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), b)
+	mass.box(c + Vector3.UP * (bh + 0.6), Vector3(bw + 1.2, 1.2, bw + 1.2), stone_dark, KIND_PAINT, yaw)
+	# Battlements.
+	for side in range(4):
+		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
+		var right := n.cross(Vector3.UP)
+		var count := int(bw / 3.0)
+		for i in range(count):
+			if i % 2 == 0:
+				var p := c + n * (bw * 0.5 + 0.2) + right * (-bw * 0.5 + 3.0 * (float(i) + 0.5)) + Vector3.UP * (bh + 1.8)
+				detail.box(p, Vector3(1.6, 1.4, 0.8), stone_dark, KIND_PAINT, atan2(n.x, n.z))
+		# Tall stained-glass windows on every side.
+		var face := c + n * (bw * 0.5)
+		for i in range(5):
+			var off := -bw * 0.32 + bw * 0.16 * float(i)
+			var col: Color = [Color(0.95, 0.45, 0.25), Color(0.40, 0.55, 0.95), Color(0.95, 0.80, 0.35), Color(0.70, 0.35, 0.80)][(i + side) % 4]
+			var wc := face + right * off + Vector3.UP * (bh * 0.55) + n * 0.06
+			detail.wall_rect(wc, right, 1.7, 5.6 * s, n, Color(0.80, 0.76, 0.68))
+			detail.wall_rect(wc + n * 0.04, right, 1.3, 5.2 * s, n, col, KIND_GLOW)
+			detail.pyramid(wc + Vector3.UP * (5.2 * s), atan2(n.x, n.z), 2.6, 0.2, 1.2, Color(0.80, 0.76, 0.68))
+	# Central tower.
+	var tw := 22.0 * s
+	var th := 74.0 * s
+	mass.box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), _vary(stone), KIND_PAINT, yaw, 0.8)
+	_col_box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), b)
+	mass.box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), stone_dark, KIND_PAINT, yaw)
+	mass.pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s, slate)
+	_col_box(c + Vector3.UP * (th + 1.0 + 4.0 * s), Vector3(tw * 0.6, 8.0 * s, tw * 0.6), b)
+	_spire(c + Vector3.UP * (th + 1.0 + 16.0 * s), 9.0 * s, keep_name)
+	for side in range(4):
+		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
+		var right := n.cross(Vector3.UP)
+		for level in range(int(th / 9.0)):
+			if level < 3:
+				continue
+			var wc := c + n * (tw * 0.5) + Vector3.UP * (9.0 * float(level) + 4.0) + n * 0.06
+			var lit := _rng.randf() < 0.45
+			detail.wall_rect(wc, right, 1.0, 1.9, n, Color(0.82, 0.78, 0.70))
+			detail.wall_rect(wc + n * 0.04, right, 0.75, 1.65, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+		# Iron balcony half way up: an anchor on every face of the tower.
+		var balcony := c + n * (tw * 0.5 + 1.0) + Vector3.UP * (th * 0.62)
+		detail.box(balcony, Vector3(6.0, 0.25, 2.0), stone_dark, KIND_PAINT, atan2(n.x, n.z))
+		detail.box(balcony + n * 0.95 + Vector3.UP * 0.6, Vector3(6.0, 0.1, 0.1), IRON, KIND_METAL, atan2(n.x, n.z))
+		for k in range(7):
+			detail.box(balcony + n * 0.95 + right * (-3.0 + float(k)) + Vector3.UP * 0.3, Vector3(0.06, 0.6, 0.06), IRON, KIND_METAL)
+		if side == 0:
+			_vial(balcony + Vector3.UP * 0.15)
+		_new_anchor("Balcon", "Balcón de hierro (%s)" % keep_name, balcony + n * 0.9 + Vector3.UP * 0.45, Vector3(6.2, 1.0, 0.6), Vector3(6.0, 0.25, 2.0))
+	# Corner towers.
+	for i in range(4):
+		var corner := c + b.x * (bw * 0.5 * (1.0 if i % 2 == 0 else -1.0)) + b.z * (bw * 0.5 * (1.0 if i < 2 else -1.0))
+		var cr := 6.0 * s
+		var ch := 46.0 * s
+		mass.cylinder(corner, cr, cr * 0.92, ch, 12, _vary(stone), KIND_PAINT, true, 0.75)
+		_col_cylinder(corner, cr, ch)
+		mass.cylinder(corner + Vector3.UP * ch, cr + 0.8, cr + 0.8, 1.2, 12, stone_dark, KIND_PAINT)
+		mass.cylinder(corner + Vector3.UP * (ch + 1.2), cr + 0.6, 0.15, 12.0 * s, 12, slate, KIND_PAINT, false)
+		_spire(corner + Vector3.UP * (ch + 1.2 + 12.0 * s), 6.0 * s, keep_name)
+		for level in range(3):
+			var dir := (corner - c).normalized()
+			var wc := corner + dir * (cr * 0.96) + Vector3.UP * (ch * (0.35 + 0.22 * float(level)))
+			detail.wall_rect(wc, dir.cross(Vector3.UP), 0.7, 1.6, dir, Color(1.0, 0.7, 0.4) if level == 1 else Color(0.12, 0.12, 0.14), KIND_GLOW if level == 1 else KIND_PAINT)
+	# Forecourt wall with the iron gate facing the boulevard (local -Z).
+	var front := b.z
+	var fc := c + front * (bw * 0.5 + 18.0 * s)
+	var wall_len := bw + 20.0 * s
+	for side: float in [-1.0, 1.0]:
+		var seg_c := fc + b.x * (side * (wall_len * 0.25 + 4.0))
+		mass.box(seg_c + Vector3.UP * 3.5, Vector3(wall_len * 0.5 - 8.0, 7.0, 2.0), stone_dark, KIND_PAINT, yaw)
+		_col_box(seg_c + Vector3.UP * 3.5, Vector3(wall_len * 0.5 - 8.0, 7.0, 2.0), b)
+		var side_c := c + b.x * (side * (wall_len * 0.5)) + front * (bw * 0.5 + 9.0 * s)
+		mass.box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), stone_dark, KIND_PAINT, yaw)
+		_col_box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), b)
+	detail.box(fc + Vector3.UP * 4.0, Vector3(15.6, 8.0, 0.4), IRON, KIND_METAL, yaw)
+	for k in range(15):
+		detail.box(fc + b.x * (-7.0 + float(k)) + Vector3.UP * 8.4, Vector3(0.12, 0.9, 0.12), IRON, KIND_METAL, yaw)
+	_new_anchor("Porton", "Portón de hierro (%s)" % keep_name, fc + Vector3.UP * 4.0, Vector3(15.8, 8.0, 0.8), Vector3(15.6, 8.0, 0.4))
+	# Lamps flanking the gate.
+	for side: float in [-1.0, 1.0]:
+		_lamp(fc + b.x * (side * 10.5) + front * 3.0, front)
+
+func _spire(base: Vector3, height: float, keep_name: String) -> void:
+	var detail := _detail_at(base)
+	detail.cylinder(base, 0.32, 0.06, height, 8, IRON, KIND_METAL)
+	detail.cylinder(base + Vector3.UP * (height * 0.35), 0.7, 0.7, 0.25, 8, IRON, KIND_METAL)
+	_new_anchor("Aguja", "Aguja de hierro (%s)" % keep_name, base + Vector3.UP * (height * 0.4), Vector3(1.0, height * 0.8, 1.0), Vector3(0.5, height, 0.5))
+
+func _build_canton() -> void:
+	# Cantón de la Ortodoxia: an obligator hall in the skaa quarter with a tall
+	# bell tower: the one high perch over the slums.
+	var c := Vector3(-295, 0, -5)
+	var stone := Color(0.50, 0.47, 0.44)
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	_building_count += 1
+	mass.box(c + Vector3.UP * 8.0, Vector3(46, 16, 28), stone, KIND_PAINT, 0.0, 0.75)
+	_col_box(c + Vector3.UP * 8.0, Vector3(46, 16, 28))
+	mass.gable(c + Vector3.UP * 16.0, 0.0, 47.0, 29.0, 7.0, Color(0.22, 0.22, 0.24), stone)
+	for side: float in [-1.0, 1.0]:
+		_col_box(c + Vector3(0, 16.0 + 3.5 - 0.12, side * 7.25), Vector3(47, 0.24, 16.2), Basis(Vector3.RIGHT, -side * atan2(7.0, 14.5)))
+	for i in range(7):
+		var wc := Vector3(c.x - 18.0 + 6.0 * float(i), 8.0, c.z - 14.06)
+		detail.wall_rect(wc, Vector3.RIGHT, 1.1, 3.2, Vector3.FORWARD, Color(0.76, 0.72, 0.66))
+		detail.wall_rect(wc + Vector3(0, 0, -0.04), Vector3.RIGHT, 0.8, 2.9, Vector3.FORWARD, Color(0.95, 0.55, 0.30), KIND_GLOW)
+	var t := c + Vector3(-28, 0, 0)
+	mass.box(t + Vector3.UP * 21.0, Vector3(10, 42, 10), stone, KIND_PAINT, 0.0, 0.75)
+	_col_box(t + Vector3.UP * 21.0, Vector3(10, 42, 10))
+	mass.pyramid(t + Vector3.UP * 42.0, 0.0, 11.0, 11.0, 9.0, Color(0.22, 0.22, 0.24))
+	_col_box(t + Vector3.UP * 44.0, Vector3(6, 4, 6))
+	for side in range(4):
+		var n := Vector3.BACK.rotated(Vector3.UP, PI * 0.5 * float(side))
+		detail.wall_rect(t + n * 5.04 + Vector3.UP * 36.0, n.cross(Vector3.UP), 1.6, 2.6, n, Color(0.10, 0.10, 0.12))
+	detail.cylinder(t + Vector3.UP * 34.4, 1.3, 0.9, 2.2, 10, Color(0.35, 0.28, 0.18), KIND_METAL)
+	_new_anchor("Campana", "Campana del Cantón", t + Vector3.UP * 35.5, Vector3(1.8, 2.6, 0), Vector3.ZERO, true)
+	_spire(t + Vector3.UP * 51.0, 6.0, "Cantón")
+
+func _build_clock_tower() -> void:
+	var t := Vector3(150, 0, 425)
+	var stone := Color(0.60, 0.52, 0.42)
+	var mass := _mass_at(t)
+	var detail := _detail_at(t)
+	_building_count += 1
+	mass.box(t + Vector3.UP * 24.0, Vector3(12, 48, 12), stone, KIND_PAINT, 0.0, 0.72)
+	_col_box(t + Vector3.UP * 24.0, Vector3(12, 48, 12))
+	mass.box(t + Vector3.UP * 48.6, Vector3(13.4, 1.2, 13.4), Color(0.48, 0.42, 0.36))
+	mass.pyramid(t + Vector3.UP * 49.2, 0.0, 12.0, 12.0, 10.0, Color(0.36, 0.22, 0.18))
+	_col_box(t + Vector3.UP * 51.0, Vector3(7, 4, 7))
+	for side in range(4):
+		var n := Vector3.BACK.rotated(Vector3.UP, PI * 0.5 * float(side))
+		var face := t + n * 6.05 + Vector3.UP * 40.0
+		detail.wall_rect(face, n.cross(Vector3.UP), 3.0, 3.0, n, Color(0.95, 0.85, 0.62), KIND_GLOW)
+		detail.wall_rect(face + n * 0.04 + Vector3.UP * 0.9, n.cross(Vector3.UP), 0.12, 1.6, n, IRON, KIND_METAL)
+		detail.wall_rect(face + n * 0.05 + n.cross(Vector3.UP) * 0.7, n.cross(Vector3.UP), 1.2, 0.1, n, IRON, KIND_METAL)
+		_new_anchor("Reloj", "Esfera del reloj", face + n * 0.3, Vector3(6.4, 6.4, 0.6) if absf(n.z) > 0.5 else Vector3(0.6, 6.4, 6.4))
+	_spire(t + Vector3.UP * 59.2, 5.0, "Torre del reloj")
+
+func _build_walls() -> void:
+	var stone := Color(0.42, 0.40, 0.38)
+	var stone_top := Color(0.50, 0.47, 0.44)
+	# South wall (gate at x = 0) and west wall.
+	var south_segments: Array[Vector2] = [Vector2(-HALF - 14.0, -9.0), Vector2(9.0, HALF + 14.0)]
+	for seg in south_segments:
+		_wall_run(Vector3(seg.x, 0, WALL_SOUTH_Z + WALL_THICK * 0.5), Vector3(seg.y, 0, WALL_SOUTH_Z + WALL_THICK * 0.5), stone, stone_top, Vector3(0, 0, 1))
+	_wall_run(Vector3(WALL_WEST_X - WALL_THICK * 0.5, 0, -HALF - 14.0), Vector3(WALL_WEST_X - WALL_THICK * 0.5, 0, WALL_SOUTH_Z + WALL_THICK), stone, stone_top, Vector3(-1, 0, 0))
+	# Gate: arch over the opening + iron portcullis.
+	var g := Vector3(0, 0, WALL_SOUTH_Z + WALL_THICK * 0.5)
+	var mass := _mass_at(g)
+	mass.box(g + Vector3.UP * (WALL_HEIGHT - 5.0), Vector3(18.0, 10.0, WALL_THICK), stone, KIND_PAINT)
+	_col_box(g + Vector3.UP * (WALL_HEIGHT - 5.0), Vector3(18.0, 10.0, WALL_THICK))
+	_detail_at(g).box(g + Vector3(0, 8.0, -WALL_THICK * 0.5 + 0.6), Vector3(17.6, 2.0, 0.4), IRON, KIND_METAL)
+	for k in range(9):
+		_detail_at(g).box(g + Vector3(-8.0 + 2.0 * float(k), 7.5, -WALL_THICK * 0.5 + 0.6), Vector3(0.2, 3.0, 0.2), IRON, KIND_METAL)
+	_new_anchor("Rastrillo", "Rastrillo de la puerta", g + Vector3(0, 8.0, -WALL_THICK * 0.5 + 0.6), Vector3(17.6, 3.0, 0.8))
+	# Gate towers.
+	for side: float in [-1.0, 1.0]:
+		_wall_tower(g + Vector3(side * 19.0, 0, 0), 40.0)
+	# Towers along both walls.
+	for x: float in [-420.0, -260.0, 160.0, 320.0, 470.0]:
+		_wall_tower(Vector3(x, 0, WALL_SOUTH_Z + WALL_THICK * 0.5), 36.0)
+	for z: float in [-430.0, -270.0, -110.0, 60.0, 220.0, 390.0]:
+		_wall_tower(Vector3(WALL_WEST_X - WALL_THICK * 0.5, 0, z), 36.0)
+	_wall_tower(Vector3(WALL_WEST_X - WALL_THICK * 0.5, 0, WALL_SOUTH_Z + WALL_THICK * 0.5), 42.0)
+
+func _wall_run(a: Vector3, b: Vector3, stone: Color, stone_top: Color, outward: Vector3) -> void:
+	var length := a.distance_to(b)
+	var dir := (b - a) / length
+	var yaw := atan2(dir.x, dir.z)
+	var seg_len := 80.0
+	var count := int(ceil(length / seg_len))
+	for i in range(count):
+		var s0 := a + dir * (length * float(i) / float(count))
+		var s1 := a + dir * (length * float(i + 1) / float(count))
+		var c := (s0 + s1) * 0.5
+		var l := s0.distance_to(s1)
+		var mass := _mass_at(c)
+		var detail := _detail_at(c)
+		mass.box(c + Vector3.UP * (WALL_HEIGHT * 0.5), Vector3(WALL_THICK, WALL_HEIGHT, l + 0.05), _vary(stone, 0.04), KIND_PAINT, yaw, 0.7)
+		mass.box(c + Vector3.UP * (WALL_HEIGHT + 0.05), Vector3(WALL_THICK - 2.0, 0.1, l), stone_top, KIND_PAINT, yaw)
+		_col_box(c + Vector3.UP * (WALL_HEIGHT * 0.5), Vector3(WALL_THICK, WALL_HEIGHT, l), Basis(Vector3.UP, yaw))
+		# Crenellations on the outer edge, low parapet inside.
+		var merlons := int(l / 4.0)
+		for k in range(merlons):
+			var p := s0 + dir * (4.0 * (float(k) + 0.5)) + outward * (WALL_THICK * 0.5 - 0.6) + Vector3.UP * (WALL_HEIGHT + 1.0)
+			if k % 2 == 0:
+				detail.box(p, Vector3(1.2, 2.0, 2.2), stone_top, KIND_PAINT, yaw)
+			# Iron spikes every third merlon: a rail of anchors along the wall top.
+			if k % 3 == 1:
+				var spike := p + Vector3.UP * 0.2
+				detail.cylinder(spike, 0.12, 0.02, 2.4, 5, IRON, KIND_METAL, false)
+				_new_anchor("Pua", "Púa de la muralla", spike + Vector3.UP * 1.1, Vector3(0.5, 2.4, 0.5), Vector3(0.2, 2.4, 0.2))
+		detail.box(c - outward * (WALL_THICK * 0.5 - 0.3) + Vector3.UP * (WALL_HEIGHT + 0.5), Vector3(0.6, 1.0, l), stone_top, KIND_PAINT, yaw)
+		_col_box(c + outward * (WALL_THICK * 0.5 - 0.6) + Vector3.UP * (WALL_HEIGHT + 1.0), Vector3(1.2, 2.0, l), Basis(Vector3.UP, yaw))
+		# Torches along the wall walk.
+		_lamp_positions.append(c - outward * (WALL_THICK * 0.5 - 0.3) + Vector3.UP * (WALL_HEIGHT + 1.6))
+		detail.box(c - outward * (WALL_THICK * 0.5 - 0.3) + Vector3.UP * (WALL_HEIGHT + 1.4), Vector3(0.4, 0.5, 0.4), LANTERN, KIND_GLOW)
+
+func _wall_tower(c: Vector3, height: float) -> void:
+	var mass := _mass_at(c)
+	var stone := Color(0.40, 0.38, 0.36)
+	mass.box(c + Vector3.UP * (height * 0.5), Vector3(18, height, 18), _vary(stone, 0.04), KIND_PAINT, 0.0, 0.7)
+	_col_box(c + Vector3.UP * (height * 0.5), Vector3(18, height, 18))
+	mass.box(c + Vector3.UP * (height + 0.6), Vector3(19.5, 1.2, 19.5), Color(0.48, 0.45, 0.42))
+	mass.pyramid(c + Vector3.UP * (height + 1.2), 0.0, 17.0, 17.0, 7.0, Color(0.24, 0.24, 0.26))
+	_col_box(c + Vector3.UP * (height + 3.0), Vector3(11, 3.6, 11))
+	_spire(c + Vector3.UP * (height + 8.2), 4.5, "Torre de la muralla")
+	for side in range(4):
+		var n := Vector3.BACK.rotated(Vector3.UP, PI * 0.5 * float(side))
+		_detail_at(c).wall_rect(c + n * 9.04 + Vector3.UP * (height - 6.0), n.cross(Vector3.UP), 0.6, 1.4, n, Color(1.0, 0.66, 0.36), KIND_GLOW)
+
+func _build_canal() -> void:
+	var length := HALF * 2.0 + 40.0
+	var zc := (CANAL_Z0 + CANAL_Z1) * 0.5
+	var stone := Color(0.40, 0.37, 0.34)
+	# Quay walls (visual) and water surface.
+	for z: float in [CANAL_Z0, CANAL_Z1]:
+		var inward := 1.0 if z == CANAL_Z0 else -1.0
+		for i in range(14):
+			var x0 := -HALF - 20.0 + length * float(i) / 14.0
+			var x1 := x0 + length / 14.0
+			var c := Vector3((x0 + x1) * 0.5, CANAL_FLOOR * 0.5, z + inward * 0.4)
+			_mass_at(c).box(c, Vector3(x1 - x0, -CANAL_FLOOR, 0.8), stone, KIND_PAINT, 0.0, 0.6)
+			_mass_at(c).box(Vector3(c.x, 0.08, z - inward * 0.6), Vector3(x1 - x0, 0.16, 1.2), Color(0.52, 0.49, 0.45))
+	var water := MeshInstance3D.new()
+	water.name = "CanalWater"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(length, CANAL_Z1 - CANAL_Z0)
+	plane.subdivide_width = 0
+	plane.subdivide_depth = 0
+	water.mesh = plane
+	water.material_override = _water_material
+	water.position = Vector3(0, WATER_Y, zc)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+	# Steps down to the water every ~240 m (both sides).
+	for x: float in [-400.0, -150.0, 110.0, 360.0]:
+		for z: float in [CANAL_Z0, CANAL_Z1]:
+			var inward := 1.0 if z == CANAL_Z0 else -1.0
+			for k in range(3):
+				var step := Vector3(x, CANAL_FLOOR + 0.37 * float(k + 1) - 0.2, z + inward * (2.4 - 0.7 * float(k)))
+				_mass_at(step).box(step, Vector3(6.0, 0.4, 0.7), Color(0.46, 0.43, 0.40))
+				_col_box(step, Vector3(6.0, 0.4, 0.7))
+	# Iron bridges.
+	for x: float in [-330.0, -90.0, 130.0, 380.0]:
+		_bridge(Vector3(x, 0, zc))
+	# Moored barges with iron fittings (low anchors on the water).
+	for x: float in [-470.0, -220.0, 40.0, 250.0, 470.0]:
+		var bz := zc + (8.0 if int(x) % 2 == 0 else -8.0)
+		_barge(Vector3(x + _rng.randf_range(-15, 15), WATER_Y, bz))
+
+func _bridge(c: Vector3) -> void:
+	var span := CANAL_Z1 - CANAL_Z0 + 8.0
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	mass.box(c + Vector3.UP * 0.25, Vector3(10.0, 0.5, span), Color(0.36, 0.32, 0.28), KIND_PAINT)
+	_col_box(c + Vector3.UP * 0.25, Vector3(10.0, 0.5, span))
+	for side: float in [-1.0, 1.0]:
+		var x := c.x + side * 5.2
+		# Arched iron truss: chords + verticals.
+		var segs := 8
+		for i in range(segs):
+			var t0 := float(i) / float(segs)
+			var t1 := float(i + 1) / float(segs)
+			var z0 := c.z - span * 0.5 + span * t0
+			var z1 := c.z - span * 0.5 + span * t1
+			var y0 := 0.5 + sin(t0 * PI) * 5.5
+			var y1 := 0.5 + sin(t1 * PI) * 5.5
+			var p0 := Vector3(x, y0, z0)
+			var p1 := Vector3(x, y1, z1)
+			var mid := (p0 + p1) * 0.5
+			var seg := p1 - p0
+			var basis := Basis(Vector3.UP, 0.0) * Basis(Vector3.RIGHT, -atan2(seg.y, absf(seg.z)))
+			detail.box_basis(mid, basis, Vector3(0.35, 0.35, seg.length() + 0.1), IRON, KIND_METAL)
+			detail.box(Vector3(x, (0.5 + y0) * 0.5 + 0.25, z0), Vector3(0.18, maxf(y0 - 0.5, 0.1), 0.18), IRON, KIND_METAL)
+		detail.box(Vector3(x, 1.4, c.z), Vector3(0.12, 0.12, span), IRON, KIND_METAL)
+		_col_box(Vector3(x, 0.9, c.z), Vector3(0.3, 1.8, span))
+		_new_anchor("Puente", "Arco del puente de hierro", Vector3(x, 5.2, c.z), Vector3(0.8, 2.0, span * 0.5))
+		_new_anchor("Puente", "Pie del puente de hierro", Vector3(x, 1.0, c.z - span * 0.42), Vector3(0.8, 1.6, 2.5))
+		_new_anchor("Puente", "Pie del puente de hierro", Vector3(x, 1.0, c.z + span * 0.42), Vector3(0.8, 1.6, 2.5))
+	for z: float in [c.z - span * 0.5 - 1.0, c.z + span * 0.5 + 1.0]:
+		for side: float in [-1.0, 1.0]:
+			_lamp(Vector3(c.x + side * 6.4, 0, z), Vector3(side, 0, 0))
+
+func _barge(c: Vector3) -> void:
+	var props := _props_at(c)
+	props.box(c + Vector3.UP * 0.3, Vector3(16.0, 1.2, 5.0), _vary(Color(0.30, 0.22, 0.16)), KIND_PAINT, 0.0, 0.7)
+	props.box(c + Vector3.UP * 1.3, Vector3(5.0, 1.6, 3.6), _vary(Color(0.38, 0.30, 0.22)), KIND_PAINT)
+	props.box(c + Vector3(5.5, 1.1, 0), Vector3(3.0, 0.8, 3.0), IRON_RUST, KIND_METAL)
+	_col_box(c + Vector3.UP * 0.3, Vector3(16.0, 1.2, 5.0))
+	_new_anchor("Barcaza", "Carga de hierro de la barcaza", c + Vector3(5.5, 1.1, 0), Vector3(3.2, 1.0, 3.2), Vector3(3.0, 0.8, 3.0))
+
+func _build_quay(rect: Rect2, quay: String) -> void:
+	# Bollards and lamps along the quay edge.
+	var z := CANAL_Z0 - 1.6 if quay == "south" else CANAL_Z1 + 1.6
+	var x := rect.position.x + 10.0
+	var k := 0
+	while x < rect.end.x - 10.0:
+		var p := Vector3(x, 0, z)
+		if k % 2 == 0:
+			var props := _props_at(p)
+			props.cylinder(p, 0.32, 0.26, 0.9, 8, IRON, KIND_METAL)
+			props.cylinder(p + Vector3.UP * 0.9, 0.38, 0.38, 0.14, 8, IRON, KIND_METAL)
+			_new_anchor("Bolardo", "Bolardo de amarre", p + Vector3.UP * 0.5, Vector3(0.8, 1.1, 0.8), Vector3(0.6, 1.0, 0.6))
+		else:
+			_lamp(p + Vector3(0, 0, -2.0 if quay == "south" else 2.0), Vector3(0, 0, 1 if quay == "south" else -1))
+		x += 18.0
+		k += 1
+
+## Beyond the north and east edges the city goes on: cheap silhouettes with
+## collision but no metal, so leaving the playable slice is a natural dead end.
+func _build_far_filler() -> void:
+	var rng_state := _rng.state
+	var areas: Array[Rect2] = [Rect2(HALF + 12.0, -1000.0, 440.0, 1560.0), Rect2(WALL_WEST_X, -1000.0, HALF * 2.0 + 12.0 - (WALL_WEST_X + HALF), 440.0)]
+	var walls: Array = [Color(0.40, 0.35, 0.30), Color(0.46, 0.40, 0.34), Color(0.36, 0.33, 0.31)]
+	for area in areas:
+		var x := area.position.x
+		while x < area.end.x:
+			var bw := _rng.randf_range(40.0, 70.0)
+			var z := area.position.y
+			while z < area.end.y:
+				var bd := _rng.randf_range(40.0, 70.0)
+				var block := Rect2(x + 6.0, z + 6.0, bw - 12.0, bd - 12.0)
+				if not Rect2(-HALF, -HALF, HALF * 2.0, HALF * 2.0).intersects(block):
+					for i in range(_rng.randi_range(2, 4)):
+						var w := _rng.randf_range(10.0, block.size.x * 0.5)
+						var d := _rng.randf_range(10.0, block.size.y * 0.5)
+						var c := Vector3(_rng.randf_range(block.position.x + w * 0.5, block.end.x - w * 0.5), 0, _rng.randf_range(block.position.y + d * 0.5, block.end.y - d * 0.5))
+						var h := _rng.randf_range(8.0, 24.0)
+						var mass := _mass_at(c)
+						mass.box(c + Vector3.UP * (h * 0.5), Vector3(w, h, d), _vary(_pick(walls)), KIND_PAINT, 0.0, 0.75)
+						mass.gable(c + Vector3.UP * h, 0.0 if w > d else PI * 0.5, maxf(w, d) + 0.6, minf(w, d) + 0.6, minf(w, d) * 0.3, Color(0.24, 0.22, 0.22), Color(0.36, 0.32, 0.29))
+						_col_box(c + Vector3.UP * (h * 0.5), Vector3(w, h, d))
+						if _rng.randf() < 0.35:
+							var lc := c + Vector3(0, h * 0.6, -d * 0.5 - 0.05)
+							mass.wall_rect(lc, Vector3.RIGHT, 0.6, 0.8, Vector3.FORWARD, Color(1.0, 0.68, 0.38), KIND_GLOW)
+				z += bd
+			x += bw
+	_rng.state = rng_state
+
+# ================================================================ runtime systems
+
+func _build_light_pool() -> void:
+	for i in range(8):
+		var light := OmniLight3D.new()
+		light.name = "LampLight_%d" % i
+		light.light_color = Color(1.0, 0.66, 0.38)
+		light.light_energy = 1.4
+		light.omni_range = 12.0
+		light.omni_attenuation = 1.3
+		light.shadow_enabled = false
+		light.light_specular = 0.3
+		light.visible = false
+		add_child(light)
+		_light_pool.append(light)
+
+func _process(delta: float) -> void:
+	_light_timer -= delta
+	if _light_timer <= 0.0:
+		_light_timer = 0.25
+		_update_light_pool()
+	_region_timer -= delta
+	if _region_timer <= 0.0:
+		_region_timer = 0.5
+		_update_region_toast()
+	if _toast_left > 0.0 and _toast_label != null:
+		_toast_left -= delta
+		_toast_label.modulate.a = clampf(_toast_left / 0.8, 0.0, 1.0) * clampf((3.2 - _toast_left) / 0.4, 0.0, 1.0)
+
+func _camera_position() -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	return cam.global_position if cam != null else SPAWN
+
+func _update_light_pool() -> void:
+	var wanted := int(_preset.get("lamp_lights", 4))
+	var cam := _camera_position()
+	# Partial selection of the N nearest lantern positions (N ≤ 8).
+	var best: Array[int] = []
+	var best_d: Array[float] = []
+	for i in range(_lamp_positions.size()):
+		var d := _lamp_positions[i].distance_squared_to(cam)
+		if d > 3600.0:
+			continue
+		if best.size() < wanted:
+			best.append(i)
+			best_d.append(d)
+			continue
+		var worst := 0
+		for k in range(1, best_d.size()):
+			if best_d[k] > best_d[worst]:
+				worst = k
+		if d < best_d[worst]:
+			best[worst] = i
+			best_d[worst] = d
+	for i in range(_light_pool.size()):
+		var light := _light_pool[i]
+		if i < best.size():
+			light.global_position = _lamp_positions[best[i]]
+			light.visible = true
+			light.light_energy = (2.2 if _night else 1.4) * _lamp_boost
+			light.omni_range = 14.0 if _night else 12.0
+		else:
+			light.visible = false
+
+func apply_quality(preset: Dictionary) -> void:
+	if preset.is_empty():
+		return
+	_preset = preset
+	var shadows := bool(preset.get("shadows", false))
+	for mi in _mass_instances:
+		mi.visibility_range_end = minf(float(preset["far_range"]), _visibility_budget.x)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for mi in _detail_instances:
+		mi.visibility_range_end = minf(float(preset["detail_range"]), _visibility_budget.y)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for mi in _prop_instances:
+		mi.visibility_range_end = minf(float(preset["prop_range"]), _visibility_budget.z)
+	_update_light_pool()
+
+func get_benchmark_path() -> Array[Vector3]:
+	return [
+		Vector3(0, 18, 70), Vector3(0, 26, -120), Vector3(-20, 34, -260), Vector3(-60, 62, -380),
+		Vector3(60, 48, -470), Vector3(230, 40, -330), Vector3(380, 44, -160), Vector3(420, 30, 40),
+		Vector3(260, 22, 200), Vector3(60, 28, 330), Vector3(-160, 34, 440), Vector3(-420, 40, 520),
+		Vector3(-470, 26, 300), Vector3(-430, 24, 60), Vector3(-330, 46, -40), Vector3(-200, 30, -250),
+		Vector3(-80, 22, -40),
+	]
+
+func _build_toast() -> void:
+	_toast_layer = CanvasLayer.new()
+	_toast_layer.layer = 24
+	add_child(_toast_layer)
+	_toast_label = Label.new()
+	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_toast_label.offset_top = 70.0
+	_toast_label.offset_left = -300.0
+	_toast_label.offset_right = 300.0
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.add_theme_font_size_override("font_size", 26)
+	_toast_label.add_theme_color_override("font_color", Color(0.93, 0.88, 0.80))
+	_toast_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.03, 0.9))
+	_toast_label.add_theme_constant_override("outline_size", 6)
+	_toast_label.modulate.a = 0.0
+	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_layer.add_child(_toast_label)
+
+func _update_region_toast() -> void:
+	if _player == null:
+		return
+	var region := region_name_at(_player.global_position)
+	if region == _current_region:
+		return
+	_current_region = region
+	_toast_label.text = region.to_upper()
+	_toast_left = 3.2
+
+
+# ============================================================ Pass 20 content
+
+## Mist night: the mist hides distance, so the city does not draw it (and Tin,
+## which sees through the mist, extends the budget again). INF = no budget.
+func set_visibility_budget(budget: Vector3) -> void:
+	_visibility_budget = budget
+	if not _preset.is_empty():
+		apply_quality(_preset)
+
+func get_visibility_budget() -> Vector3:
+	return _visibility_budget
+
+func set_night_mode(value: bool) -> void:
+	_night = value
+	_material.set_shader_parameter("ash_amount", 0.25 if value else 0.55)
+	_update_light_pool()
+
+## Tin: lamps look brighter to a Tineye (and glare when flared).
+func set_lamp_boost(value: float) -> void:
+	if absf(value - _lamp_boost) < 0.01:
+		return
+	_lamp_boost = value
+	for light in _light_pool:
+		if light.visible:
+			light.light_energy = (2.2 if _night else 1.4) * _lamp_boost
+
+## Tin sharpens the eye: usable metal glints brighter.
+func set_metal_glint_boost(value: float) -> void:
+	_glint_boost = value
+	_material.set_shader_parameter("metal_glint_strength", 0.55 * value)
+
+func get_nearest_lamps(pos: Vector3, count: int) -> Array[Vector3]:
+	if pos.distance_squared_to(_nearest_cache_pos) > 9.0 or _nearest_cache.size() < count:
+		_nearest_cache_pos = pos
+		var idx: Array[int] = []
+		var dist: Array[float] = []
+		for i in range(_lamp_positions.size()):
+			var d := _lamp_positions[i].distance_squared_to(pos)
+			if d > 6400.0:
+				continue
+			if idx.size() < 8:
+				idx.append(i)
+				dist.append(d)
+				continue
+			var worst := 0
+			for k in range(1, dist.size()):
+				if dist[k] > dist[worst]:
+					worst = k
+			if d < dist[worst]:
+				idx[worst] = i
+				dist[worst] = d
+		var order: Array = range(idx.size())
+		order.sort_custom(func(a, b): return dist[a] < dist[b])
+		_nearest_cache.clear()
+		for o in order:
+			_nearest_cache.append(_lamp_positions[idx[o]])
+	var out: Array[Vector3] = []
+	for i in range(mini(count, _nearest_cache.size())):
+		out.append(_nearest_cache[i])
+	return out
+
+func _build_pass20_content() -> void:
+	var root := Node3D.new()
+	root.name = "Pass20"
+	add_child(root)
+	# Refuges (rest points). The plaza one is the default respawn.
+	var refuge_data := [
+		["Refugio de la Plaza", Vector3(7.0, 0.0, 52.0), PI],
+		["Patio de la Fortaleza Venture", Vector3(22.0, 0.0, -318.0), 0.0],
+		["Cantón del suburbio skaa", Vector3(-262.0, 0.0, 24.0), 0.0],
+		["Muelle del canal", Vector3(-150.0, 0.0, 177.0), PI],
+		["Avenida de las Fundiciones", Vector3(110.0, 0.0, 0.0), -PI * 0.5],
+		["Puerta de la muralla", Vector3(14.0, 0.0, 541.0), 0.0],
+	]
+	for d in refuge_data:
+		var r := REFUGE.new()
+		r.refuge_name = d[0]
+		r.position = d[1]
+		r.rotation.y = d[2]
+		root.add_child(r)
+		refuges.append(r)
+	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
+	if service != null:
+		service.call("set_default_refuge", refuges[0])
+	# Patio del Bruto (plaza SW) and the docks: things only Pewter breaks/moves.
+	var crates := [
+		Vector3(-38, 0, 30), Vector3(-36.6, 0, 31.4), Vector3(-38, 1.2, 30.2), Vector3(-34, 0, 35),
+		Vector3(-41, 0, 36), Vector3(-120, 0, 176), Vector3(-92, 0, 175), Vector3(-90.8, 0, 176.4),
+		Vector3(-60, 0, 175.5), Vector3(-310, 0, 175), Vector3(260, 0, 224), Vector3(262, 0, 225.3),
+	]
+	for i in range(crates.size()):
+		var b := BREAKABLE.new()
+		b.name = "Breakable_%02d" % i
+		b.kind = "barrel" if i % 4 == 3 else "crate"
+		b.position = crates[i]
+		root.add_child(b)
+	for c: Vector3 in [Vector3(-48, 0.05, 22), Vector3(-40, 0.05, 178)]:
+		var cart := CART.new()
+		cart.position = c
+		root.add_child(cart)
+		for side: float in [-0.85, 0.85]:
+			_props_at(c).box(Vector3(c.x + side, 0.06, c.z), Vector3(0.12, 0.12, 22.0), IRON, KIND_PAINT)
+	# Flask upgrades: rewards for reaching high places.
+	var upgrades := [Vector3(12.0, 29.3, -358.0), Vector3(-555.0, 26.05, 400.0), Vector3(156.0, 48.05, 431.0)]
+	for u in upgrades:
+		var v := VIAL.new()
+		v.kind = "upgrade"
+		v.position = u
+		root.add_child(v)
+	# Ambient noise that masks quiet sounds near it.
+	for m in [[Vector3(-300, 0, 200), 40.0, 0.35, "canal_loop"], [Vector3(100, 0, 200), 40.0, 0.35, "canal_loop"], [Vector3(330, 4, -200), 55.0, 0.5, "foundry_loop"]]:
+		var masker := MASKER.new()
+		masker.position = m[0]
+		masker.radius = m[1]
+		masker.mask = m[2]
+		masker.loop_sound = m[3]
+		root.add_child(masker)
+	# Test people (not enemies): patrols on streets, two inside closed courtyards.
+	var people := [
+		["Plaza_A", [Vector3(-25, 0, -30), Vector3(25, 0, -30), Vector3(25, 0, 30), Vector3(-25, 0, 30)], "walk"],
+		["Plaza_B", [Vector3(-55, 0, -6), Vector3(55, 0, -6)], "run"],
+		["Plaza_C", [Vector3(-30, 0, -14), Vector3(-30, 0, 12)], "crouch"],
+		["Skaa_Avenue", [Vector3(-110, 0, -90), Vector3(-110, 0, 90)], "walk"],
+		["Skaa_North", [Vector3(-500, 0, -110), Vector3(-340, 0, -110)], "walk"],
+		["Quay_South", [Vector3(-300, 0, 179), Vector3(100, 0, 179)], "walk"],
+		["Quay_North", [Vector3(-200, 0, 222), Vector3(200, 0, 222)], "run"],
+		["Boulevard", [Vector3(9, 0, -80), Vector3(9, 0, -300)], "walk"],
+		["Foundry_Avenue", [Vector3(110, 0, -100), Vector3(110, 0, 100)], "walk"],
+		["Foundry_North", [Vector3(150, 0, -110), Vector3(500, 0, -110)], "run"],
+		["Gate_Street", [Vector3(-200, 0, 543), Vector3(200, 0, 543)], "walk"],
+	]
+	var crng := RandomNumberGenerator.new()
+	crng.seed = 77
+	for i in range(mini(2, _courtyards.size())):
+		var yard: Rect2 = _courtyards[crng.randi_range(0, _courtyards.size() - 1)] if i > 0 else _courtyards_nearest(Vector2(-120, 0))
+		var g := yard.grow(-2.0)
+		people.append(["Courtyard_%d" % i, [Vector3(g.position.x, 0, g.position.y), Vector3(g.end.x, 0, g.position.y), Vector3(g.end.x, 0, g.end.y), Vector3(g.position.x, 0, g.end.y)], "walk"])
+	for d in people:
+		var person := TEST_PERSON.new()
+		person.name = "TestPerson_" + String(d[0])
+		var pts: Array[Vector3] = []
+		for p in d[1]:
+			pts.append(p)
+		person.patrol = pts
+		person.style = d[2]
+		person.position = pts[0] + Vector3.UP * 0.1
+		root.add_child(person)
+		test_people.append(person)
+	# Pass 21: guards of the Final Empire. Patrols on main streets and two fixed
+	# sentries; none on top of a refuge, none in sight of the spawn.
+	var posts := [
+		["Plaza_North", [Vector3(-20, 0, -28), Vector3(20, 0, -28)], 0.0],
+		["Plaza_West", [Vector3(-50, 0, -6)], -PI * 0.5],
+		["Boulevard", [Vector3(9, 0, -95), Vector3(9, 0, -210)], 0.0],
+		["Skaa_Avenue", [Vector3(-110, 0, -50), Vector3(-110, 0, 70)], 0.0],
+		["Quay", [Vector3(-100, 0, 181), Vector3(50, 0, 181)], 0.0],
+		["Foundry", [Vector3(160, 0, -110), Vector3(320, 0, -110)], 0.0],
+		["Gate_Patrol", [Vector3(-200, 0, 545), Vector3(-60, 0, 545)], 0.0],
+		["Gate_Sentry", [Vector3(120, 0, 545)], PI],
+	]
+	for d in posts:
+		var guard := GUARD.new()
+		guard.name = "Guard_" + String(d[0])
+		var pts: Array[Vector3] = []
+		for p in d[1]:
+			pts.append(p)
+		guard.patrol = pts
+		guard.position = pts[0] + Vector3.UP * 0.1
+		guard.rotation.y = d[2]
+		root.add_child(guard)
+		guards.append(guard)
+
+func _courtyards_nearest(to: Vector2) -> Rect2:
+	var best := _courtyards[0]
+	for c in _courtyards:
+		if c.get_center().distance_to(to) < best.get_center().distance_to(to):
+			best = c
+	return best

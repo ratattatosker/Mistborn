@@ -1,0 +1,12 @@
+{
+  "gd_static_syntax_findings": [],
+  "duplicate_class_names": {},
+  "missing_internal_resources": [],
+  "push_warning": 0,
+  "shader_unused_uniforms": [],
+  "shader_param_writes_without_uniform": [],
+  "deprecated": [],
+  "python_compileall": "PASS",
+  "traversal_line_133_is_blocked": false,
+  "tscn_missing_ext_resource": []
+}

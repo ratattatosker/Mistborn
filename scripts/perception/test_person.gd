@@ -1,0 +1,191 @@
+extends CharacterBody3D
+class_name MistbornTestPerson
+
+## Pass 20 — a TEST entity, not an enemy. It exists so Tin, listening and the
+## future AI have real bodies to work on:
+##   - walks a patrol loop (some run, some sneak crouched), pauses, rummages;
+##   - every physical action is a sound event (steps per foot contact, breath,
+##     coughs, rummaging), so it is only "audible" while it does something;
+##   - it is a listener too: hearing the player makes it stop and turn toward
+##     where it THINKS the sound came from for a few seconds (suspicion), then it
+##     resumes. `get_last_heard()` is the hook for the real AI (perception →
+##     suspicion → investigation, DEC-016). No combat, no pathfinding.
+##   - it follows world time (Focus / wheel slow it down).
+
+const RIG := preload("res://scripts/perception/humanoid_rig.gd")
+
+@export var patrol: Array[Vector3] = []
+@export_enum("walk", "run", "crouch") var style: String = "walk"
+@export var pause_chance: float = 0.35
+@export var rummage_chance: float = 0.25
+@export var hearing: float = 1.0
+## Pass 21: uniform colour override (alpha 0 = default clothes).
+var cloth_tint := Color(0, 0, 0, 0)
+
+var rig: MistbornHumanoidRig
+var state: StringName = &"patrol"
+var _target_index := 0
+var _state_left := 0.0
+var _world_scale := 1.0
+var _breath_left := 2.0
+var _voice_left := 20.0
+var _rummage_left := 0.0
+var _last_heard := {}
+var _rng := RandomNumberGenerator.new()
+var _bus: Node
+var suspicion_count := 0
+
+func _ready() -> void:
+	add_to_group("tin_detectable")
+	add_to_group("mistborn_test_person")
+	collision_layer = 8
+	collision_mask = 1
+	_rng.seed = hash(name)
+	var shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.75
+	shape.shape = capsule
+	shape.position = Vector3.UP * 0.875
+	add_child(shape)
+	rig = RIG.new()
+	rig.name = "Rig"
+	if style == "run":
+		rig.cloth_color = Color(0.30, 0.30, 0.34)
+	if cloth_tint.a > 0.0:
+		rig.cloth_color = cloth_tint
+	add_child(rig)
+	_voice_left = _rng.randf_range(12.0, 30.0)
+	call_deferred("_register")
+
+func _register() -> void:
+	_bus = get_tree().get_first_node_in_group("mistborn_sound_bus")
+	if _bus != null:
+		_bus.call("register_listener", self)
+	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
+	if wt != null:
+		wt.call("register_affected_node", self)
+
+func set_world_time_scale(scale: float) -> void:
+	_world_scale = scale
+
+func set_tin_overlay(material: Material) -> void:
+	if rig != null:
+		rig.set_tin_overlay(material)
+
+func get_last_heard() -> Dictionary:
+	return _last_heard
+
+# ------------------------------------------------------------ listener API
+
+func get_ear_position() -> Vector3:
+	return global_position + Vector3.UP * 1.6
+
+func get_listener_body_rid() -> RID:
+	return get_rid()
+
+func get_hearing_multiplier() -> float:
+	return hearing
+
+func get_hearing_precision() -> float:
+	return 0.8
+
+func on_sound_perceived(perception: Dictionary) -> void:
+	var player := get_tree().get_first_node_in_group("mistborn_player")
+	if player == null or int(perception["source_id"]) != player.get_instance_id():
+		return
+	_last_heard = perception.duplicate()
+	_last_heard["time"] = Time.get_ticks_msec()
+	if float(perception["strength"]) > 0.15 and state != &"suspicious":
+		state = &"suspicious"
+		_state_left = 3.0
+		suspicion_count += 1
+
+# ------------------------------------------------------------------ logic
+
+func _physics_process(real_delta: float) -> void:
+	var delta := real_delta * _world_scale
+	if delta <= 0.0:
+		return
+	var prev_phase := rig.get_phase()
+	var move := Vector3.ZERO
+	match state:
+		&"patrol":
+			move = _patrol_step()
+		&"pause", &"rummage":
+			_state_left -= delta
+			if state == &"rummage":
+				_rummage_left -= delta
+				if _rummage_left <= 0.0:
+					_rummage_left = 1.2
+					_emit(global_position + Vector3.UP * 0.8, 9.0, &"object")
+			if _state_left <= 0.0:
+				state = &"patrol"
+		&"suspicious":
+			_state_left -= delta
+			var p: Vector3 = _last_heard.get("estimated_position", global_position)
+			var to := Vector3(p.x - global_position.x, 0.0, p.z - global_position.z)
+			if to.length() > 0.1:
+				rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(delta * 5.0, 1.0))
+			if _state_left <= 0.0:
+				state = &"patrol"
+	var speed: float = {"walk": 1.4, "run": 3.8, "crouch": 0.9}[style]
+	velocity.x = move.x * speed
+	velocity.z = move.z * speed
+	if not is_on_floor():
+		velocity.y -= 9.8 * delta
+	else:
+		velocity.y = -0.1
+	var v := velocity
+	velocity *= _world_scale
+	move_and_slide()
+	velocity = v
+	if move.length() > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z), minf(delta * 6.0, 1.0))
+		rig.gait = StringName(style)
+	elif state == &"rummage":
+		rig.gait = &"rummage"
+	elif state == &"suspicious":
+		rig.gait = &"look"
+	else:
+		rig.gait = &"idle"
+	rig.advance(delta)
+	if move.length() > 0.01 and rig.foot_down(prev_phase):
+		var loud: float = {"walk": 7.0, "run": 16.0, "crouch": 2.0}[style]
+		_emit(global_position + Vector3.UP * 0.05, loud, &"footstep")
+	_breath_left -= delta
+	if _breath_left <= 0.0:
+		_breath_left = 1.6 if style == "run" else 3.2
+		_emit(global_position + Vector3.UP * 1.5, 6.0 if style == "run" else 3.0, &"breath")
+	_voice_left -= delta
+	if _voice_left <= 0.0:
+		_voice_left = _rng.randf_range(18.0, 40.0)
+		_emit(global_position + Vector3.UP * 1.5, 13.0, &"voice")
+
+func _patrol_step() -> Vector3:
+	if patrol.size() < 2:
+		return Vector3.ZERO
+	var target := patrol[_target_index]
+	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
+	if to.length() < 0.6:
+		_target_index = (_target_index + 1) % patrol.size()
+		var roll := _rng.randf()
+		if roll < rummage_chance:
+			state = &"rummage"
+			_state_left = _rng.randf_range(3.0, 6.0)
+			_rummage_left = 0.3
+		elif roll < rummage_chance + pause_chance:
+			state = &"pause"
+			_state_left = _rng.randf_range(1.5, 4.0)
+		return Vector3.ZERO
+	return to.normalized()
+
+func _emit(p: Vector3, loudness: float, kind: StringName) -> void:
+	if _bus == null:
+		_bus = get_tree().get_first_node_in_group("mistborn_sound_bus")
+	if _bus != null:
+		_bus.call("emit_sound", p, loudness, kind, self)
+
+func _exit_tree() -> void:
+	if _bus != null and is_instance_valid(_bus):
+		_bus.call("unregister_listener", self)

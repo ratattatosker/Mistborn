@@ -1,0 +1,97 @@
+extends Node
+class_name MistbornRefugeService
+
+## Owns rest and respawn (Pass 20). One per scene, created by main.gd.
+##   rest:    G next to a refuge → full health, flasks, metals, Pewter drag
+##            cleared, route supplies reset (group "mistborn_rest_resettable"),
+##            and that refuge becomes the respawn point.
+##   respawn: on death the player gets up at the last refuge rested at, with
+##            the same restoration (Dark Souls cadence). Without any refuge in the
+##            scene, vitals fall back to the last calm ground.
+
+signal rested(refuge_name: String)
+signal discovered(refuge_name: String)
+
+var _last_refuge: MistbornRefuge
+var _inside: MistbornRefuge
+var rest_count := 0
+var respawn_count := 0
+
+func _ready() -> void:
+	add_to_group("mistborn_refuge_service")
+
+func get_last_refuge() -> MistbornRefuge:
+	return _last_refuge
+
+func refuge_at(p: Vector3) -> MistbornRefuge:
+	for node in get_tree().get_nodes_in_group("mistborn_refuge"):
+		var r := node as MistbornRefuge
+		if r != null and r.contains(p):
+			return r
+	return null
+
+## Default respawn: the nearest refuge to the start, set by the scene.
+func set_default_refuge(refuge: MistbornRefuge) -> void:
+	if _last_refuge == null:
+		_last_refuge = refuge
+		refuge.set_lit(true)
+
+func try_rest(player: Node3D) -> bool:
+	if player == null:
+		return false
+	var r := refuge_at(player.global_position)
+	if r == null:
+		return false
+	_rest(player, r)
+	rest_count += 1
+	rested.emit(r.refuge_name)
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "rest")
+	return true
+
+func respawn_player(player: Node3D) -> void:
+	if player == null:
+		return
+	respawn_count += 1
+	if _last_refuge != null:
+		player.global_position = _last_refuge.get_respawn_point()
+		_rest(player, _last_refuge)
+	elif player.has_method("get_vitals"):
+		var vitals: MistbornPlayerVitals = player.call("get_vitals")
+		if vitals != null:
+			player.global_position = vitals.get_safe_point()
+
+func _rest(player: Node3D, refuge: MistbornRefuge) -> void:
+	if _last_refuge != null and _last_refuge != refuge:
+		_last_refuge.set_lit(false)
+	_last_refuge = refuge
+	refuge.set_lit(true)
+	if player is CharacterBody3D:
+		(player as CharacterBody3D).velocity = Vector3.ZERO
+	var vitals := player.get_node_or_null("Vitals")
+	if vitals != null:
+		vitals.call("rest")
+	var pewter := player.get_node_or_null("Pewter")
+	if pewter != null:
+		pewter.call("rest")
+	var metals := player.get_node_or_null("Metals")
+	if metals != null:
+		metals.call("refill_all")
+	var flask := player.get_node_or_null("Flask")
+	if flask != null:
+		flask.call("interrupt")
+		flask.call("refill")
+	for node in get_tree().get_nodes_in_group("mistborn_rest_resettable"):
+		if node.has_method("on_rest_reset"):
+			node.call("on_rest_reset")
+
+func _physics_process(_delta: float) -> void:
+	var player := get_tree().get_first_node_in_group("mistborn_player") as Node3D
+	if player == null:
+		return
+	var r := refuge_at(player.global_position)
+	if r != _inside:
+		_inside = r
+		if r != null:
+			discovered.emit(r.refuge_name)

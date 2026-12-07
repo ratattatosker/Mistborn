@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/traversal_test.tscn" id="1_district"]
+[ext_resource type="Script" path="res://tests/traversal_feel_pass_playtest.gd" id="2_test"]
+
+[node name="TraversalFeelPassPlaytest" type="Node"]
+script = ExtResource("2_test")
+
+[node name="District" parent="." instance=ExtResource("1_district")]

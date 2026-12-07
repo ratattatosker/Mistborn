@@ -1,0 +1,154 @@
+extends CanvasLayer
+class_name MistbornMetalHUD
+
+## Metals, flasks and health, bottom right (Pass 19, extended in Pass 20).
+## Quiet by default: one line with the selected metal (and what V/Ctrl do with
+## it), a gauge per metal that is burning, flask charges, health only when hurt.
+## Messages (refuges, empty flasks, "al límite") fade in and out.
+
+const INK := Color(0.93, 0.90, 0.84)
+const MUTED := Color(0.70, 0.67, 0.62)
+const PEWTER_COL := Color(0.72, 0.74, 0.78)
+const TIN_COL := Color(0.80, 0.86, 0.95)
+const FLARE_COL := Color(1.0, 0.78, 0.45)
+const DRAG_COL := Color(0.62, 0.45, 0.40)
+const HEALTH_COL := Color(0.78, 0.22, 0.18)
+const FLASK_COL := Color(0.55, 0.75, 0.98)
+
+var _player: MistbornPlayerController
+var _draw: Control
+var _flash := 0.0
+var _message := ""
+var _message_left := 0.0
+var _heartbeat_left := 0.0
+var _connected := false
+
+func _ready() -> void:
+	layer = 27
+	_draw = Control.new()
+	_draw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_draw.draw.connect(_on_draw)
+	add_child(_draw)
+
+func show_message(text: String, seconds: float = 2.0) -> void:
+	_message = text
+	_message_left = seconds
+
+func _connect() -> void:
+	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
+	if _player == null or _player.get_vitals() == null:
+		return
+	_connected = true
+	var vitals := _player.get_vitals()
+	vitals.damaged.connect(func(_a: float, _h: float) -> void:
+		var tin := _player.get_tin()
+		if tin == null or not tin.suppresses_pain():
+			_flash = 1.0)
+	vitals.died.connect(func() -> void: show_message("HAS CAÍDO", 2.5))
+	vitals.critical_changed.connect(func(on: bool) -> void:
+		if on:
+			show_message("AL LÍMITE · el Peltre te mantiene en pie", 2.5))
+	_player.get_metals().metal_ran_out.connect(func(m: StringName) -> void:
+		show_message("SIN %s" % _player.get_router().get_metal_name(m).to_upper(), 1.8))
+	_player.get_router().notice.connect(func(t: String) -> void: show_message(t, 1.8))
+	_player.get_flask().notice.connect(func(t: String) -> void: show_message(t, 1.5))
+	_player.get_flask().drink_applied.connect(_on_drink)
+	_player.get_pewter().state_changed.connect(_on_pewter_state)
+	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
+	if service != null:
+		service.rested.connect(func(n: String) -> void: show_message("DESCANSAS · %s" % n, 2.5))
+		service.discovered.connect(func(n: String) -> void: show_message("%s · G para descansar" % n, 2.5))
+
+func _on_drink(added: Dictionary) -> void:
+	var parts: Array[String] = []
+	for m in added.keys():
+		if m == &"pewter" or m == &"tin":
+			parts.append("+%d %s" % [int(round(float(added[m]))), _player.get_router().get_metal_name(m)])
+	show_message("Frasco: " + (", ".join(parts) if not parts.is_empty() else "metales repuestos"), 1.8)
+
+func _on_pewter_state(state: StringName) -> void:
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx == null:
+		return
+	if state == &"BURNING":
+		sfx.call("play", "pewter_on")
+	elif state == &"FLARING":
+		sfx.call("play", "flare")
+
+func _process(delta: float) -> void:
+	if not _connected:
+		_connect()
+	_flash = maxf(_flash - delta * 1.6, 0.0)
+	_message_left = maxf(_message_left - delta, 0.0)
+	if _player != null and _player.get_vitals() != null and _player.get_vitals().is_critical():
+		_heartbeat_left -= delta
+		if _heartbeat_left <= 0.0:
+			_heartbeat_left = 0.9
+			var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+			if sfx != null:
+				sfx.call("play", "heartbeat")
+	_draw.queue_redraw()
+
+func _on_draw() -> void:
+	if _player == null or not _connected:
+		return
+	var size := _draw.size
+	var font := ThemeDB.fallback_font
+	var metals := _player.get_metals()
+	var pewter := _player.get_pewter()
+	var vitals := _player.get_vitals()
+	var router := _player.get_router()
+	var flask := _player.get_flask()
+	if _flash > 0.0:
+		_draw.draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.05, 0.03, 0.28 * _flash))
+	if vitals.is_critical():
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 140.0)
+		for k in range(5):
+			_draw.draw_arc(size * 0.5, size.length() * (0.5 - 0.025 * float(k)), 0.0, TAU, 48, Color(0.5, 0.02, 0.02, (0.08 + 0.06 * pulse) * float(k + 1) / 5.0), size.y * 0.05)
+	var x := size.x - 260.0
+	var y := size.y - 34.0
+	# Selected metal and what the contextual keys do with it.
+	var sel := router.selected_metal
+	var keys := "V Visión · Ctrl Foco" if router.is_steel_iron(sel) else "V quemar · Ctrl avivar"
+	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
+	y -= 18.0
+	# Flasks.
+	var flask_text := "Frascos %d/%d · G" % [flask.charges, flask.max_charges]
+	_draw.draw_string(font, Vector2(x, y), flask_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, FLASK_COL if flask.charges > 0 else MUTED)
+	for i in range(flask.max_charges):
+		var c := Vector2(x + 132.0 + i * 14.0, y - 5.0)
+		_draw.draw_circle(c, 4.5, FLASK_COL if i < flask.charges else Color(0.3, 0.3, 0.32))
+	y -= 22.0
+	# Gauges: Pewter always (it is the body), Tin while burning or selected.
+	var gauges: Array[StringName] = [&"pewter"]
+	if metals.is_burning(&"tin") or sel == &"tin":
+		gauges.append(&"tin")
+	for metal in gauges:
+		var frac := metals.get_fraction(metal)
+		var col := PEWTER_COL if metal == &"pewter" else TIN_COL
+		var state := router.get_metal_name(metal).to_upper()
+		if metal == &"pewter" and pewter.is_dragging() and not metals.is_burning(&"pewter"):
+			col = DRAG_COL
+			state = "AGOTADO %.0f s%s" % [pewter.get_drag_left(), " (Estaño lo aplaza)" if pewter.is_drag_suppressed() else ""]
+		elif metals.is_flaring(metal):
+			col = FLARE_COL
+			state += " AVIVADO"
+		elif metals.is_burning(metal):
+			state += " ARDIENDO"
+		var alpha := 1.0 if metals.is_burning(metal) or (metal == &"pewter" and pewter.is_dragging()) else 0.45
+		_draw.draw_string(font, Vector2(x, y - 6.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(col, alpha))
+		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45 * alpha))
+		_draw.draw_rect(Rect2(x, y, 230.0 * frac, 6.0), Color(col, alpha))
+		y -= 26.0
+	# Health (only when hurt).
+	if vitals.get_health_fraction() < 0.999 or vitals.is_critical():
+		_draw.draw_string(font, Vector2(x, y - 6.0), "VIDA" + ("  · AL LÍMITE" if vitals.is_critical() else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
+		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45))
+		_draw.draw_rect(Rect2(x, y, 230.0 * vitals.get_health_fraction(), 6.0), HEALTH_COL)
+	if _message_left > 0.0:
+		var a := clampf(_message_left / 0.6, 0.0, 1.0)
+		var w := font.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var pos := Vector2((size.x - w) * 0.5, size.y * 0.36)
+		_draw.draw_string_outline(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.8 * a))
+		_draw.draw_string(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(INK, a))

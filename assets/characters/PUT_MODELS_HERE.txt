@@ -1,0 +1,20 @@
+# PERSONAJE EXTERNO — NO SE INCLUYE EN LOS ZIP DE DESARROLLO
+
+Coloca aquí TU personaje 3D real, preferiblemente un único archivo:
+
+    character.glb
+
+o, alternativamente:
+
+    character.fbx
+
+Requisitos mínimos:
+- humano 3D continuo;
+- Skeleton/Armature y skinning;
+- escala realista (aprox. altura humana);
+- materiales/texturas incluidos o embebidos;
+- preferiblemente clips Idle, Walk/Run, Jump, Fall y Land.
+
+Godot importará el GLB/FBX cuando exista dentro de esta carpeta. El ZIP principal deliberadamente NO contiene estos archivos pesados.
+
+El juego puede arrancar sin ellos: el controlador y la colisión siguen funcionando, pero no se muestra un cuerpo sustituto.

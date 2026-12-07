@@ -1,0 +1,162 @@
+extends Node
+## Pass 20 — integration in the real city:
+##   godot --headless --path . res://tests/pass20_city_playtest.tscn
+const CITY := preload("res://scenes/luthadel.tscn")
+var _city: LuthadelDistrict
+var _player: MistbornPlayerController
+var _passed := 0
+var _failed := 0
+
+func _ready() -> void:
+	call_deferred("_run")
+
+func _check(name: String, ok: bool, detail: Variant = "") -> void:
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+	print("PASS20_CITY | %s | %s | %s" % ["OK" if ok else "FAIL", name, str(detail)])
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
+
+func _wait(seconds: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+
+func _run() -> void:
+	var settings := get_node("/root/GameSettings")
+	settings.set_value("quality", 1, false)
+	settings.set_value("ambience", 1, false)
+	settings.set_value("fall_damage", true, false)
+	_city = CITY.instantiate() as LuthadelDistrict
+	add_child(_city)
+	await _frames(150)
+	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
+	var service := get_tree().get_first_node_in_group("mistborn_refuge_service") as MistbornRefugeService
+	var atmosphere := get_tree().get_root().find_child("LuthadelAtmosphere", true, false) as LuthadelAtmosphere
+	var mist := atmosphere.get_mist() as MistbornMistVolume
+
+	_check("refuges_built_default_is_plaza", _city.refuges.size() == 6 and service.get_last_refuge() == _city.refuges[0], _city.refuges.size())
+	# Rest at the plaza refuge.
+	var flask := _player.get_flask()
+	var metals := _player.get_metals()
+	_player.global_position = _city.refuges[0].global_position + Vector3(1.5, 0.2, 0)
+	await _frames(5)
+	flask.charges = 0
+	metals.set_amount(&"pewter", 5.0)
+	_player.get_vitals().health = 40.0
+	var crate := get_tree().get_first_node_in_group("mistborn_breakable") as MistbornBreakableProp
+	crate.smash()
+	var rested := service.try_rest(_player)
+	_check("rest_restores_everything", rested and flask.charges == flask.max_charges and metals.get_amount(&"pewter") == 100.0 and _player.get_vitals().health == 100.0 and not crate.broken)
+	# Death sends you back to the last refuge rested at, refilled.
+	service.try_rest(_player)
+	_player.global_position = Vector3(0, 0.2, -120)
+	await _frames(3)
+	flask.charges = 1
+	_player.get_vitals().apply_damage(1000.0)
+	await _frames(2)
+	var at_refuge := _player.global_position.distance_to(_city.refuges[0].get_respawn_point()) < 1.0
+	_check("death_respawns_at_refuge_refilled", at_refuge and flask.charges == flask.max_charges, _player.global_position)
+
+	# Mist night is the default ambience; it owns the fog.
+	var env := atmosphere.get_environment()
+	_check("mist_night_default", atmosphere.is_mist_night() and mist.is_enabled() and not env.fog_enabled, atmosphere.ambience)
+	_check("mist_visibility_about_30m", mist.get_visibility_estimate() > 25.0 and mist.get_visibility_estimate() < 60.0, mist.get_visibility_estimate())
+	await _frames(3)
+	var budget_off := _city.get_visibility_budget()
+	metals.set_burning(&"tin", true)
+	await _frames(4)
+	var density_burn := mist.get_density_scale()
+	var budget_burn := _city.get_visibility_budget()
+	_player.get_router().select_metal(&"tin")
+	Input.action_press("allomantic_focus")
+	await _frames(6)
+	var density_flare := mist.get_density_scale()
+	var moon := get_tree().get_root().find_child("AshSun", true, false) as DirectionalLight3D
+	var exposure_flare := moon.light_energy / 0.42
+	Input.action_release("allomantic_focus")
+	metals.set_burning(&"tin", false)
+	await _frames(4)
+	_check("tin_three_states_in_mist", is_equal_approx(density_burn, 0.28) and is_equal_approx(density_flare, 0.07) and is_equal_approx(mist.get_density_scale(), 1.0), [density_burn, density_flare])
+	_check("tin_extends_draw_distance_in_mist", budget_burn.x > budget_off.x * 2.0, [budget_off, budget_burn])
+	_check("tin_night_vision_exposure", exposure_flare > 1.4, exposure_flare)
+	_player.get_router().select_metal(&"steel")
+
+	# Draw order contract: mist first, Sight/Tin/echoes after it.
+	var tin_mat := _player.get_tin().get_silhouette_material()
+	_check("draw_order_mist_below_perception", mist.get_material().render_priority < 0 and tin_mat.render_priority > 0)
+
+	# Ambience toggle (what F10 / Options do).
+	settings.set_value("ambience", 0, false)
+	await _frames(3)
+	var dusk_ok := not atmosphere.is_mist_night() and not mist.is_enabled() and env.fog_enabled and _city.get_visibility_budget().x == INF
+	settings.set_value("ambience", 1, false)
+	await _frames(3)
+	_check("ambience_toggle_round_trip", dusk_ok and atmosphere.is_mist_night() and mist.is_enabled())
+
+	# Test people: present, moving, two inside closed courtyards.
+	var people := get_tree().get_nodes_in_group("mistborn_test_person")
+	var courtyard := 0
+	for p in people:
+		if String(p.name).contains("Courtyard"):
+			courtyard += 1
+	var p0 := people[0] as MistbornTestPerson
+	var start := p0.global_position
+	await _wait(2.0)
+	_check("test_people_patrol", people.size() >= 12 and courtyard == 2 and p0.global_position.distance_to(start) > 0.5, [people.size(), courtyard])
+
+	# Tin in the city reveals the bodies near the player only.
+	_player.global_position = Vector3(-15, 0.2, -20)
+	await _frames(3)
+	metals.set_burning(&"tin", true)
+	var ticks0 := int(_player.get_node("Focus").get("_physics_ticks"))
+	await _wait(0.4)
+	var tin := _player.get_tin()
+	if OS.get_environment("P20_DEBUG") != "":
+		print("DEBUG ticks=%d level=%d revealed=%d paused=%s mantle=%s pos=%s" % [int(_player.get_node("Focus").get("_physics_ticks")) - ticks0, tin.get_level(), tin.revealed_count, get_tree().paused, _player.get_mantle().is_active(), _player.global_position])
+		for p in people:
+			print("DEBUG person %s d=%.1f" % [p.name, (p as Node3D).global_position.distance_to(_player.global_position)])
+	var near_ok := false
+	var far_ok := true
+	for p in people:
+		var d := (p as Node3D).global_position.distance_to(_player.global_position)
+		if d <= tin.silhouette_range_burning - 1.0 and tin.is_revealing(p):
+			near_ok = true
+		if d > tin.silhouette_range_burning + 1.0 and tin.is_revealing(p):
+			far_ok = false
+	metals.set_burning(&"tin", false)
+	await _wait(0.3)
+	_check("tin_reveals_only_people_in_range", near_ok and far_ok and tin.revealed_count == 0, tin.revealed_count)
+
+	# Listening in the plaza hears nearby people, not the docks.
+	var listening := _player.get_listening()
+	Input.action_press("listen")
+	var heard_plaza := false
+	var heard_docks := false
+	var end_ms := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		for p in people:
+			if listening.has_trace_for(p):
+				if String(p.name).begins_with("TestPerson_Plaza"):
+					heard_plaza = true
+				if String(p.name).begins_with("TestPerson_Quay"):
+					heard_docks = true
+	Input.action_release("listen")
+	_check("listening_hears_near_not_far", heard_plaza and not heard_docks, [heard_plaza, heard_docks])
+
+	# CPU cost with everything on (headless: rendering excluded).
+	var proc := 0.0
+	var phys := 0.0
+	for i in range(120):
+		await get_tree().process_frame
+		proc += Performance.get_monitor(Performance.TIME_PROCESS)
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+	print("PASS20_CPU | process_ms=%.2f | physics_ms=%.2f" % [proc / 120.0 * 1000.0, phys / 120.0 * 1000.0])
+	_check("cpu_budget", proc / 120.0 * 1000.0 < 12.0, proc / 120.0 * 1000.0)
+	print("PASS20_CITY_RESULT | passed=%d | failed=%d" % [_passed, _failed])
+	get_tree().quit(0 if _failed == 0 else 1)

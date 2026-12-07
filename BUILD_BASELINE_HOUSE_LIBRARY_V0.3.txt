@@ -1,0 +1,23 @@
+MISTBORN 002 — FULL BASELINE
+House Library v0.3 — engine integrated
+
+This ZIP is the complete baseline to use from this point forward.
+
+Included:
+- Full Mistborn 002 project.
+- Persistent portable Luthadel House Library under libraries/luthadel/houses/.
+- Five integrated house assets.
+- Engine adapter under scripts/luthadel/house_library.gd.
+- Four metallic traversal anchors per house.
+- Static shell collision for each house.
+- Legacy 12-coin startup amount removed.
+- Consequence-free Coin Jump prewarm path.
+- Static integration/audit tools.
+
+Runtime note:
+Godot is not installed in the build environment used to prepare this archive,
+so runtime visual/collision/traversal/performance validation remains pending.
+This archive does not claim runtime validation that was not performed.
+
+From the next iteration onward, updates can be delivered incrementally while
+keeping libraries/luthadel/houses/ as the persistent local library.

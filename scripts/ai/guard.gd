@@ -1,0 +1,643 @@
+extends MistbornTestPerson
+class_name MistbornGuard
+
+## Pass 21 — a guard of the Final Empire: the first real adversary.
+##
+## Built on the Pass 20 test person (same articulated body, same footsteps and
+## breathing on the sound bus, same ear), with what makes stealth work:
+##
+##   AWARENESS 0..1 (the "detection meter", as in The Last of Us Part II).
+##     Sight fills it: view cone (55° sharp, 85° peripheral at a third of the
+##     rate), line of sight to the player's chest or head, distance, and how
+##     visible the player is right now (night vs dusk, nearby street lamps,
+##     crouching, sprinting, standing still, being high above eye level). The
+##     mist caps how far anyone can see.
+##     Hearing raises it too, but a noise alone tops out at 0.85: sounds make a
+##     guard investigate, only SEEING you starts a fight.
+##   STATES
+##     patrol → suspicious (stops, turns to the point, "?") → investigate (walks
+##     to where it THINKS the noise was — the bus only gives estimates) → search
+##     (looks around that area) → back to patrol, more watchful for a while.
+##     combat (awareness 1, "!"): shouts an alarm that other guards hear and
+##     come to, chases the last known position, strikes with a telegraphed
+##     wind-up you can step out of. Losing sight → search. If you are above it
+##     where it cannot climb (rooftops), it watches, then searches.
+##     stunned: a fast coin knocks it down for a moment.
+##   Movement has no navmesh: straight steering with whisker rays around
+##   obstacles and an unstick sidestep. Guards stay on the streets; rooftops are
+##   the Mistborn's escape (which is the point).
+##   Death of the player resets every guard to its post (checkpoint style).
+##   All perception runs at 10 Hz, staggered, to stay cheap on the target laptop.
+
+signal awareness_state_changed(state: StringName)
+signal struck_player(damage: float)
+
+const SIGHT_INTERVAL := 0.1
+const FAR_STEP := 0.2
+const FAR_DISTANCE := 90.0
+
+@export var sight_range_dusk: float = 38.0
+@export var sight_range_night: float = 26.0
+@export var cone_sharp_deg: float = 55.0
+@export var cone_peripheral_deg: float = 85.0
+@export var walk_speed: float = 1.5
+@export var investigate_speed: float = 1.9
+@export var chase_speed: float = 4.6
+@export var strike_damage: float = 22.0
+@export var strike_range: float = 1.7
+@export var strike_windup: float = 0.55
+@export var strike_cooldown: float = 1.2
+@export var search_seconds: float = 12.0
+@export var lose_sight_seconds: float = 2.5
+
+var awareness := 0.0
+var focus_point := Vector3.ZERO
+var last_known := Vector3.ZERO
+var sees_player := false
+var alarms_raised := 0
+var strikes_landed := 0
+var stuns := 0
+
+var _player: CharacterBody3D
+var _home_position := Vector3.ZERO
+var _home_rotation := 0.0
+var _sense_left := 0.0
+var _unseen_for := 0.0
+var _search_left := 0.0
+var _search_point := Vector3.ZERO
+var _search_hold := 0.0
+var _search_leg_left := 5.0
+var _strike_t := -1.0
+var _strike_cool := 0.0
+var _stun_left := 0.0
+var _watchful_left := 0.0
+var _hold_left := 0.0
+var _stuck_check := Vector3.ZERO
+var _stuck_timer := 0.0
+var _detour_left := 0.0
+var _detour := Vector3.ZERO
+var _deaths_seen := -1
+var _indicator: Label3D
+var _enabled := true
+var _settings_left := 0.0
+var _lod_accum := 0.0
+
+static var _vis_frame := -1
+static var _vis_value := 1.0
+static var _night_frame := -1
+static var _night := false
+static var _mist_cap := 999.0
+
+func _ready() -> void:
+	cloth_tint = Color(0.24, 0.16, 0.14)
+	super._ready()
+	remove_from_group("mistborn_test_person")
+	add_to_group("mistborn_guard")
+	hearing = 1.0
+	pause_chance = 0.4
+	rummage_chance = 0.0
+	_home_position = position
+	_home_rotation = rotation.y
+	_sense_left = randf() * SIGHT_INTERVAL
+	_dress()
+	_indicator = Label3D.new()
+	_indicator.name = "Awareness"
+	_indicator.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_indicator.no_depth_test = true
+	_indicator.fixed_size = true
+	_indicator.pixel_size = 0.0022
+	_indicator.font_size = 40
+	_indicator.outline_size = 10
+	_indicator.position = Vector3.UP * 2.25
+	_indicator.visible = false
+	add_child(_indicator)
+
+func _dress() -> void:
+	# Dark uniform, helmet, a cudgel and a dim lantern on the belt (emissive
+	# only: no extra light source on integrated graphics).
+	var helm := SphereMesh.new()
+	helm.radius = 0.14
+	helm.height = 0.18
+	helm.radial_segments = 10
+	helm.rings = 4
+	rig.add_prop(&"neck", helm, Vector3(0, 0.19, 0), Color(0.33, 0.32, 0.30))
+	var club := CylinderMesh.new()
+	club.top_radius = 0.035
+	club.bottom_radius = 0.025
+	club.height = 0.7
+	club.radial_segments = 6
+	rig.add_prop(&"hand_r", club, Vector3(0, -0.32, -0.25), Color(0.28, 0.20, 0.13)).rotation.x = -PI * 0.5
+	var lantern := BoxMesh.new()
+	lantern.size = Vector3(0.1, 0.14, 0.1)
+	rig.add_prop(&"hips", lantern, Vector3(-0.2, -0.05, -0.08), Color(1.0, 0.62, 0.25), 2.2)
+
+func get_awareness() -> float:
+	return awareness
+
+func is_in_combat() -> bool:
+	return state == &"combat"
+
+func get_state() -> StringName:
+	return state
+
+## Puts the guard back at its post, calm (used on player death and by tests).
+func reset_to_post() -> void:
+	global_position = _home_position
+	rotation.y = _home_rotation
+	velocity = Vector3.ZERO
+	awareness = 0.0
+	sees_player = false
+	_strike_t = -1.0
+	_stun_left = 0.0
+	_watchful_left = 0.0
+	_target_index = 0
+	_set_state(&"patrol")
+
+# ----------------------------------------------------------------- hearing
+
+func on_sound_perceived(perception: Dictionary) -> void:
+	if not _enabled or state == &"stunned":
+		return
+	var src: Object = instance_from_id(int(perception["source_id"])) if int(perception["source_id"]) >= 0 else null
+	var kind: StringName = perception["kind"]
+	var estimate: Vector3 = perception["estimated_position"]
+	var strength := float(perception["strength"])
+	_last_heard = perception.duplicate()
+	_last_heard["time"] = Time.get_ticks_msec()
+	if src != null and src is Node and (src as Node).is_in_group("mistborn_guard"):
+		# Another guard shouting: come and help.
+		if kind == &"alarm" and state != &"combat":
+			awareness = maxf(awareness, 0.6)
+			_watchful_left = 30.0
+			_begin_investigate(estimate, true)
+		return
+	if src != null and src is Node and (src as Node).is_in_group("mistborn_test_person"):
+		return  # Civilians' noises are part of the night.
+	var from_player := src != null and src == _get_player()
+	if not from_player and kind != &"impact" and kind != &"object" and kind != &"coin":
+		return
+	if state == &"combat":
+		if from_player:
+			last_known = estimate
+			_unseen_for = minf(_unseen_for, 0.5)
+		return
+	# A noise can make a guard suspicious and send it to look, never to fight.
+	var gain := 0.12 + strength * (0.55 if from_player else 0.4)
+	awareness = minf(maxf(awareness, 0.0) + gain, 0.85)
+	focus_point = estimate
+	if awareness >= 0.5 or state == &"investigate" or state == &"search":
+		_begin_investigate(estimate, false)
+	elif state != &"suspicious":
+		_set_state(&"suspicious")
+		_hold_left = 2.5
+
+## A coin flying into the guard: knocked down, then very alert.
+func receive_coin_hit(speed: float, direction: Vector3) -> void:
+	if not _enabled:
+		return
+	stuns += 1
+	_stun_left = clampf(speed * 0.08, 1.2, 3.0)
+	_strike_t = -1.0
+	velocity = Vector3(direction.x, 0.0, direction.z).normalized() * minf(speed * 0.12, 4.0)
+	awareness = maxf(awareness, 0.85)
+	focus_point = global_position - Vector3(direction.x, 0.0, direction.z).normalized() * 8.0
+	_set_state(&"stunned")
+	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+
+# ------------------------------------------------------------------- logic
+
+## Total time all guards spent in their physics step (µs, for tests/benchmark).
+static var cost_us := 0
+
+func _physics_process(real_delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_physics_body(real_delta)
+	cost_us += Time.get_ticks_usec() - t0
+
+func _physics_body(real_delta: float) -> void:
+	_settings_left -= real_delta
+	if _settings_left <= 0.0:
+		_settings_left = 0.5
+		_apply_enabled_setting()
+	if not _enabled:
+		return
+	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
+	# bigger steps; their bodies are not drawn that far away anyway.
+	var stretch := 1.0
+	var player_far := _is_far_from_player()
+	if player_far:
+		_lod_accum += real_delta
+		if _lod_accum < FAR_STEP:
+			return
+		stretch = _lod_accum / maxf(real_delta, 0.0001)
+		real_delta = _lod_accum
+		_lod_accum = 0.0
+	else:
+		_lod_accum = 0.0
+	var delta := real_delta * _world_scale
+	if delta <= 0.0:
+		return
+	_check_player_death()
+	_sense_left -= delta
+	if _sense_left <= 0.0:
+		_sense(SIGHT_INTERVAL - _sense_left)
+		_sense_left += SIGHT_INTERVAL
+	_watchful_left = maxf(_watchful_left - delta, 0.0)
+	_strike_cool = maxf(_strike_cool - delta, 0.0)
+	var prev_phase := rig.get_phase()
+	var move := Vector3.ZERO
+	var speed := walk_speed
+	var gait: StringName = &"idle"
+	match state:
+		&"patrol":
+			move = _guard_patrol_step(delta)
+			gait = &"walk"
+			if awareness > 0.3:
+				_set_state(&"suspicious")
+				_hold_left = 2.5
+		&"pause", &"rummage":
+			_state_left -= delta
+			if _state_left <= 0.0:
+				_set_state(&"patrol")
+			if awareness > 0.3:
+				_set_state(&"suspicious")
+				_hold_left = 2.5
+		&"suspicious":
+			gait = &"look"
+			_face(focus_point, delta, 4.0)
+			_hold_left -= delta
+			if awareness >= 0.55 or (_hold_left <= 0.0 and awareness > 0.35):
+				_begin_investigate(focus_point, false)
+			elif _hold_left <= 0.0 and awareness < 0.2:
+				_set_state(&"patrol")
+		&"investigate":
+			speed = investigate_speed
+			gait = &"walk"
+			if _flat_distance(focus_point) < 1.2:
+				_begin_search(focus_point)
+			else:
+				move = _steer(focus_point, delta)
+		&"search":
+			_search_left -= delta
+			if _search_hold > 0.0:
+				_search_hold -= delta
+				gait = &"look"
+			elif _flat_distance(_search_point) < 1.0 or _search_leg_left <= 0.0:
+				_search_hold = randf_range(1.2, 2.4)
+				_search_leg_left = 5.0
+				var a := randf() * TAU
+				_search_point = focus_point + Vector3(cos(a), 0.0, sin(a)) * randf_range(2.0, 6.0)
+			else:
+				_search_leg_left -= delta
+				move = _steer(_search_point, delta)
+				speed = investigate_speed
+				gait = &"walk"
+			if _search_left <= 0.0:
+				awareness = 0.0
+				_watchful_left = 30.0
+				_set_state(&"patrol")
+		&"combat":
+			gait = _combat_step(delta)
+			if gait == &"run":
+				move = _steer(last_known, delta)
+				speed = chase_speed
+		&"stunned":
+			gait = &"stagger"
+			_stun_left -= delta
+			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+			if _stun_left <= 0.0:
+				_begin_investigate(focus_point, true)
+	if state != &"stunned":
+		velocity.x = move.x * speed
+		velocity.z = move.z * speed
+	if not is_on_floor():
+		velocity.y -= 9.8 * delta
+	else:
+		velocity.y = -0.1
+	var v := velocity
+	velocity *= _world_scale * stretch
+	move_and_slide()
+	velocity = v
+	if move.length() > 0.01:
+		if state != &"combat" or not sees_player:
+			_face(global_position + move, delta, 6.0)
+		gait = &"run" if speed >= chase_speed else &"walk"
+	rig.gait = gait
+	if player_far:
+		_update_indicator()
+		return
+	rig.advance(delta)
+	if move.length() > 0.01 and rig.foot_down(prev_phase):
+		_emit(global_position + Vector3.UP * 0.05, 15.0 if speed >= chase_speed else 7.0, &"footstep")
+	_breath_left -= delta
+	if _breath_left <= 0.0:
+		_breath_left = 1.4 if state == &"combat" else 3.4
+		_emit(global_position + Vector3.UP * 1.5, 5.0 if state == &"combat" else 3.0, &"breath")
+	_update_indicator()
+
+func _combat_step(delta: float) -> StringName:
+	var player := _get_player()
+	if player == null:
+		_begin_search(last_known)
+		return &"look"
+	if sees_player:
+		_unseen_for = 0.0
+		last_known = player.global_position
+	else:
+		_unseen_for += delta
+	# Wind-up in progress: commit to it (this is the window to dodge).
+	if _strike_t >= 0.0:
+		_strike_t += delta / strike_windup * 0.7 if _strike_t < 0.7 else delta / 0.18 * 0.3
+		rig.strike_phase = _strike_t
+		_face(player.global_position, delta, 3.0)
+		if _strike_t >= 0.7 and not has_meta("_swung"):
+			set_meta("_swung", true)
+			_emit(global_position + Vector3.UP * 1.4, 9.0, &"swing")
+			_try_hit(player)
+		if _strike_t >= 1.0:
+			_strike_t = -1.0
+			remove_meta("_swung")
+			_strike_cool = strike_cooldown
+		return &"strike"
+	var to := player.global_position - global_position
+	var flat := Vector2(to.x, to.z).length()
+	var above := to.y
+	if sees_player and flat <= strike_range and absf(above) < 1.3 and _strike_cool <= 0.0:
+		_strike_t = 0.0
+		rig.strike_phase = 0.0
+		return &"strike"
+	if above > 2.5 and flat < 12.0 and _unseen_for <= lose_sight_seconds:
+		# Out of reach (roof, ledge): it cannot climb. It keeps you in view and
+		# waits; once you are out of sight it goes back to searching the street.
+		_face(player.global_position, delta, 5.0)
+		return &"alert"
+	if _unseen_for > lose_sight_seconds:
+		_begin_search(last_known)
+		return &"look"
+	if _flat_distance(last_known) < 1.0 and not sees_player:
+		_begin_search(last_known)
+		return &"look"
+	if flat <= strike_range and sees_player:
+		_face(player.global_position, delta, 6.0)
+		return &"alert"
+	return &"run"
+
+func _try_hit(player: CharacterBody3D) -> void:
+	var to := player.global_position - global_position
+	if Vector2(to.x, to.z).length() > strike_range + 0.45 or absf(to.y) > 1.4:
+		return
+	if not _line_of_sight(global_position + Vector3.UP * 1.4, player.global_position + Vector3.UP * 1.0, player):
+		return
+	var vitals := player.get_node_or_null("Vitals")
+	if vitals == null or not vitals.has_method("apply_damage"):
+		return
+	strikes_landed += 1
+	vitals.call("apply_damage", strike_damage)
+	_emit(player.global_position + Vector3.UP * 1.0, 12.0, &"impact")
+	struck_player.emit(strike_damage)
+
+# ------------------------------------------------------------------ sight
+
+func _sense(dt: float) -> void:
+	sees_player = false
+	var player := _get_player()
+	if player == null or _is_player_down(player):
+		awareness = maxf(awareness - dt * 0.3, 0.0)
+		return
+	var eye := global_position + Vector3.UP * 1.65
+	var target := player.global_position + Vector3.UP * 1.0
+	var to := target - eye
+	var dist := to.length()
+	var night := _is_night()
+	var vis := player_visibility(player)
+	var reach := (sight_range_night if night else sight_range_dusk) * (0.45 + 0.55 * vis)
+	reach = minf(reach, _mist_cap)
+	var gain := 0.0
+	if dist < reach and state != &"stunned":
+		var fwd := -global_transform.basis.z
+		var flat := Vector3(to.x, 0.0, to.z)
+		var angle := rad_to_deg(Vector3(fwd.x, 0.0, fwd.z).angle_to(flat)) if flat.length() > 0.05 else 0.0
+		var cone := 1.0 if angle <= cone_sharp_deg else (0.33 if angle <= cone_peripheral_deg else 0.0)
+		if dist < 2.0:
+			cone = maxf(cone, 0.5)  # Someone brushing past is felt, not seen.
+		if cone > 0.0 and (_line_of_sight(eye, target, player) or _line_of_sight(eye, target + Vector3.UP * 0.6, player)):
+			sees_player = true
+			var closeness := 1.0 - dist / reach
+			gain = (0.9 + 3.2 * closeness * closeness) * vis * cone
+			if dist < 4.0:
+				gain *= 2.5
+			if state == &"combat" or state == &"search" or state == &"investigate" or _watchful_left > 0.0:
+				gain *= 1.6
+	if sees_player:
+		awareness = minf(awareness + gain * dt, 1.0)
+		focus_point = player.global_position
+		if awareness >= 1.0 and state != &"combat":
+			_enter_combat(player)
+	else:
+		var floor_level := 0.35 if (state == &"investigate" or state == &"search") else 0.0
+		if state != &"combat":
+			awareness = maxf(awareness - dt * 0.16, floor_level)
+
+## How visible the player is right now, 0..1 (shared by all guards per frame).
+static func player_visibility(player: CharacterBody3D) -> float:
+	var frame := Engine.get_physics_frames()
+	if frame == _vis_frame:
+		return _vis_value
+	_vis_frame = frame
+	var tree := player.get_tree()
+	var night := false
+	var mist := tree.get_first_node_in_group("mistborn_mist_volume")
+	if mist != null and mist.has_method("is_enabled") and bool(mist.call("is_enabled")):
+		night = true
+	var light := 0.38 if night else 1.0
+	var city := tree.get_first_node_in_group("mistborn_lamp_provider")
+	if night and city != null and city.has_method("get_nearest_lamps"):
+		var lamps: Array[Vector3] = city.call("get_nearest_lamps", player.global_position, 2)
+		for l in lamps:
+			var d := l.distance_to(player.global_position + Vector3.UP)
+			if d < 10.0:
+				light = maxf(light, 0.38 + 0.62 * (1.0 - d / 10.0))
+	var v := light
+	if player.has_method("is_crouching") and bool(player.call("is_crouching")):
+		v *= 0.55
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	if speed < 0.3 and player.is_on_floor():
+		v *= 0.8
+	elif speed > 6.0:
+		v *= 1.25
+	_vis_value = clampf(v, 0.05, 1.0)
+	return _vis_value
+
+func _is_night() -> bool:
+	var frame := Engine.get_physics_frames()
+	if frame != _night_frame:
+		_night_frame = frame
+		var mist := get_tree().get_first_node_in_group("mistborn_mist_volume")
+		_night = mist != null and mist.has_method("is_enabled") and bool(mist.call("is_enabled"))
+		_mist_cap = 999.0
+		if _night and mist.has_method("get_base_density"):
+			# Guards burn no Tin: they see through the mist's base density.
+			_mist_cap = 0.6 * 3.0 / maxf(float(mist.call("get_base_density")) * 0.95, 0.0001)
+	return _night
+
+func _line_of_sight(from: Vector3, to: Vector3, player: Node) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask = 1
+	var ex: Array[RID] = [get_rid(), (player as CollisionObject3D).get_rid()]
+	q.exclude = ex
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+# ---------------------------------------------------------------- movement
+
+func _guard_patrol_step(delta: float) -> Vector3:
+	if patrol.size() < 2:
+		# Fixed sentry: hold the post, face its original direction.
+		if _flat_distance(_home_position) > 0.8:
+			return _steer(_home_position, delta)
+		rotation.y = lerp_angle(rotation.y, _home_rotation, minf(delta * 2.0, 1.0))
+		return Vector3.ZERO
+	var target := patrol[_target_index]
+	if _flat_distance(target) < 0.6:
+		_target_index = (_target_index + 1) % patrol.size()
+		if _rng.randf() < pause_chance:
+			_set_state(&"pause")
+			_state_left = _rng.randf_range(1.5, 4.0)
+		return Vector3.ZERO
+	return _steer(target, delta)
+
+func _steer(target: Vector3, delta: float) -> Vector3:
+	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
+	if to.length() < 0.3:
+		return Vector3.ZERO
+	var dir := to.normalized()
+	# Unstick: if barely moving for a while, sidestep for a moment.
+	_stuck_timer += delta
+	if _stuck_timer > 1.0:
+		if global_position.distance_to(_stuck_check) < 0.35 and _detour_left <= 0.0:
+			var side := 1.0 if randf() < 0.5 else -1.0
+			_detour = dir.rotated(Vector3.UP, side * PI * 0.5)
+			_detour_left = 1.1
+		_stuck_check = global_position
+		_stuck_timer = 0.0
+	if _detour_left > 0.0:
+		_detour_left -= delta
+		return (_detour + dir * 0.3).normalized()
+	# Whiskers: avoid walls and props ahead.
+	var space := get_world_3d().direct_space_state
+	var origin := global_position + Vector3.UP * 0.6
+	if _ray_blocked(space, origin, dir, 1.4):
+		for a in [0.6, -0.6, 1.2, -1.2]:
+			var alt := dir.rotated(Vector3.UP, a)
+			if not _ray_blocked(space, origin, alt, 1.4):
+				return alt
+	return dir
+
+func _ray_blocked(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3, length: float) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * length)
+	q.collision_mask = 1
+	var ex: Array[RID] = [get_rid()]
+	q.exclude = ex
+	return not space.intersect_ray(q).is_empty()
+
+func _face(point: Vector3, delta: float, rate: float) -> void:
+	var to := Vector3(point.x - global_position.x, 0.0, point.z - global_position.z)
+	if to.length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(delta * rate, 1.0))
+
+func _flat_distance(p: Vector3) -> float:
+	return Vector2(p.x - global_position.x, p.z - global_position.z).length()
+
+# ------------------------------------------------------------- transitions
+
+func _set_state(s: StringName) -> void:
+	if state == s:
+		return
+	state = s
+	_stuck_timer = 0.0
+	_detour_left = 0.0
+	if s != &"combat" and _strike_t >= 0.0:
+		_strike_t = -1.0
+		if has_meta("_swung"):
+			remove_meta("_swung")
+	awareness_state_changed.emit(s)
+
+func _begin_investigate(point: Vector3, hurried: bool) -> void:
+	focus_point = point
+	if hurried:
+		_watchful_left = maxf(_watchful_left, 30.0)
+	_set_state(&"investigate")
+	if randf() < 0.5:
+		_emit(global_position + Vector3.UP * 1.5, 10.0, &"murmur")
+
+func _begin_search(center: Vector3) -> void:
+	focus_point = center
+	_search_point = center
+	_search_hold = 1.0
+	_search_left = search_seconds
+	awareness = maxf(minf(awareness, 0.8), 0.4)
+	_set_state(&"search")
+
+func _enter_combat(player: CharacterBody3D) -> void:
+	last_known = player.global_position
+	_unseen_for = 0.0
+	_hold_left = 0.0
+	alarms_raised += 1
+	_set_state(&"combat")
+	# The shout is a real sound event: other guards hear it through the bus.
+	_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
+
+# ------------------------------------------------------------------ misc
+
+func _is_far_from_player() -> bool:
+	if state == &"combat" or state == &"investigate" or state == &"search":
+		return false
+	var player := _get_player()
+	return player != null and player.global_position.distance_squared_to(global_position) > FAR_DISTANCE * FAR_DISTANCE
+
+func _get_player() -> CharacterBody3D:
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
+	return _player
+
+func _is_player_down(player: Node) -> bool:
+	var vitals := player.get_node_or_null("Vitals")
+	return vitals != null and vitals.has_method("is_collapsed") and bool(vitals.call("is_collapsed"))
+
+func _check_player_death() -> void:
+	var player := _get_player()
+	if player == null:
+		return
+	var vitals := player.get_node_or_null("Vitals")
+	if vitals == null:
+		return
+	var deaths := int(vitals.get("death_count"))
+	if _deaths_seen < 0:
+		_deaths_seen = deaths
+	elif deaths != _deaths_seen:
+		_deaths_seen = deaths
+		reset_to_post()
+
+func _apply_enabled_setting() -> void:
+	var settings := get_node_or_null("/root/GameSettings")
+	var want := settings == null or bool(settings.call("get_value", "guards_enabled"))
+	if want == _enabled:
+		return
+	_enabled = want
+	visible = want
+	collision_layer = 8 if want else 0
+	if not want:
+		reset_to_post()
+		_indicator.visible = false
+
+func _update_indicator() -> void:
+	if state == &"combat":
+		_indicator.text = "!"
+		_indicator.modulate = Color(1.0, 0.22, 0.15)
+		_indicator.visible = true
+	elif awareness > 0.12:
+		_indicator.text = "?"
+		_indicator.modulate = Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.55, 0.1), clampf(awareness, 0.0, 1.0))
+		_indicator.visible = true
+	else:
+		_indicator.visible = false

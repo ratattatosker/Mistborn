@@ -1,0 +1,157 @@
+shader_type spatial;
+
+// Pass 20 — Noche de bruma: one approximate volumetric pass (Compatibility-safe).
+//
+// Why this and not stacked transparent planes: planes read as grey cards, cost
+// overdraw per layer and cut through walls. One full-screen pass that marches
+// the view ray through an animated 3D noise volume (8 steps, exponential
+// spacing, dithered) gives real depth, wisps that pass by the camera and
+// integrate with geometry through the depth buffer. Lamp halos are in-scattering
+// from the nearest lamps computed inside the march, so light and mist interact.
+// Beyond the march range the mist is treated as homogeneous (analytic).
+// Drawn first among transparents (render_priority -100): Sight threads, Tin
+// silhouettes and listening echoes are drawn after it and stay visible.
+
+render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_premul_alpha;
+
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform sampler3D noise3d : filter_linear, repeat_enable;
+
+uniform float density = 0.07;           // base extinction per metre (≈30 m visibility)
+uniform float density_scale = 1.0;      // Tin: 1 / 0.28 / 0.07
+uniform float noise_scale = 0.07;
+uniform float wisp_contrast = 1.35;
+uniform float height_floor = 0.40;      // density never below 40 % of the base, even high up
+uniform float height_falloff = 45.0;
+uniform float march_range = 42.0;
+uniform int steps = 8;
+uniform vec3 wind = vec3(0.9, 0.0, 0.35);
+uniform float world_time = 0.0;         // world clock: Focus/wheel slow the mist
+uniform vec4 mist_color : source_color = vec4(0.30, 0.34, 0.42, 1.0);
+uniform float mist_brightness = 0.72;
+uniform vec3 moon_dir = vec3(0.4, 0.75, -0.5);   // towards the moon
+uniform vec4 moon_color : source_color = vec4(0.62, 0.70, 0.88, 1.0);
+uniform vec4 lamp_color : source_color = vec4(1.0, 0.66, 0.36, 1.0);
+uniform vec4 lamps[8];                  // xyz position, w intensity (0 = unused)
+uniform int lamp_count = 0;
+uniform float lamp_falloff = 0.55;
+uniform vec3 swirl_center = vec3(0.0);
+uniform float swirl_strength = 0.0;     // 0..1 while burning metals
+uniform float swirl_radius = 6.0;
+uniform vec4 push_wave = vec4(0.0);     // xyz origin, w seconds since the push
+uniform float glare = 0.0;              // Tin flare looking at a lamp
+
+float interleaved_gradient_noise(vec2 p) {
+	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+
+float scene_distance(vec2 uv, mat4 inv_proj, out vec3 view_dir) {
+	float raw = texture(depth_tex, uv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(uv * 2.0 - 1.0, raw * 2.0 - 1.0);
+#else
+	vec3 ndc = vec3(uv * 2.0 - 1.0, raw);
+#endif
+	vec4 v = inv_proj * vec4(ndc, 1.0);
+	vec3 vp = v.xyz / v.w;
+	view_dir = normalize(vp);
+	return length(vp);
+}
+
+// Returns (density, wisp value 0..1).
+vec2 mist_density(vec3 p) {
+	// Allomantic swirl: the mist curls around a burning Allomancer.
+	vec3 d = p - swirl_center;
+	float r2 = dot(d.xz, d.xz);
+	float s = swirl_strength * exp(-r2 / (swirl_radius * swirl_radius));
+	float ang = s * (2.2 + 0.8 * sin(world_time * 0.7));
+	float ca = cos(ang);
+	float sa = sin(ang);
+	vec3 q = vec3(swirl_center.x + d.x * ca - d.z * sa, p.y + s * 1.5, swirl_center.z + d.x * sa + d.z * ca);
+	// One fetch per step: the fractal noise already has three octaves; a cheap
+	// analytic shear (not a second texture fetch) bends the wisps with height.
+	vec3 uvw = q * noise_scale - wind * world_time * 0.018;
+	uvw.xz += vec2(sin(q.y * 0.11 + world_time * 0.05), cos(q.y * 0.09 - world_time * 0.04)) * 0.35;
+	float n = texture(noise3d, uvw).r;
+	float wisps = clamp((n - 0.36) * wisp_contrast * 2.4, 0.0, 1.8);
+	float h = mix(height_floor, 1.0, exp(-max(p.y - 1.5, 0.0) / height_falloff));
+	float dens = density * h * (0.22 + wisps);
+	// Steel/Iron push: a ring of thinner mist expanding from the push.
+	if (push_wave.w > 0.0 && push_wave.w < 1.4) {
+		float rr = length(p - push_wave.xyz);
+		float front = push_wave.w * 14.0;
+		dens *= 1.0 - 0.7 * exp(-pow(rr - front, 2.0) / 6.0) * (1.0 - push_wave.w / 1.4);
+	}
+	return vec2(dens * density_scale, clamp(n, 0.0, 1.0));
+}
+
+vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
+	// Moonlit from above: the mist is brighter higher up, darker in the streets;
+	// thick wisps catch more light, so they read as volumes, not as a flat veil.
+	vec3 light = mist_color.rgb * mist_brightness * mix(0.65, 1.35, smoothstep(0.0, 45.0, p.y)) * mix(0.7, 1.3, wisp);
+	for (int k = 0; k < 8; k++) {
+		if (k >= lamp_count) {
+			break;
+		}
+		vec4 l = lamps[k];
+		vec3 to = l.xyz - p;
+		float d2 = dot(to, to);
+		light += lamp_color.rgb * l.w / (1.0 + d2 * lamp_falloff);
+	}
+	return light;
+}
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
+}
+
+void fragment() {
+	vec3 view_dir;
+	float scene_d = scene_distance(SCREEN_UV, INV_PROJECTION_MATRIX, view_dir);
+	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	vec3 ray = normalize((INV_VIEW_MATRIX * vec4(view_dir, 0.0)).xyz);
+	float march_end = min(scene_d, march_range);
+	float jitter = interleaved_gradient_noise(FRAGCOORD.xy);
+	float T = 1.0;
+	vec3 acc = vec3(0.0);
+	float prev_t = 0.0;
+	// Adaptive step count: a wall 6 m away does not need the full march.
+	int n_steps = clamp(int(ceil(float(steps) * clamp(march_end / march_range, 0.4, 1.0))), 2, steps);
+	for (int i = 0; i < 16; i++) {
+		if (i >= n_steps) {
+			break;
+		}
+		float f = (float(i) + jitter) / float(n_steps);
+		float t = march_end * f * f;  // denser samples near the camera: wisps pass by
+		float dt = max(t - prev_t, 0.0);
+		prev_t = t;
+		vec3 p = cam + ray * t;
+		vec2 dw = mist_density(p);
+		float a = 1.0 - exp(-dw.x * dt);
+		acc += T * a * in_scatter(p, ray, dw.y);
+		T *= 1.0 - a;
+	}
+	// Close the march to its end, then the homogeneous far mist.
+	float tail = march_end - prev_t;
+	if (tail > 0.0) {
+		vec3 p = cam + ray * march_end;
+		vec2 dw = mist_density(p);
+		float a = 1.0 - exp(-dw.x * tail);
+		acc += T * a * in_scatter(p, ray, dw.y);
+		T *= 1.0 - a;
+	}
+	if (scene_d > march_range) {
+		float far_len = min(scene_d, 4000.0) - march_range;
+		float h = mix(height_floor, 1.0, exp(-max(cam.y + ray.y * march_range - 1.5, 0.0) / height_falloff));
+		float a = 1.0 - exp(-density * density_scale * h * 0.75 * far_len);
+		acc += T * a * mist_color.rgb * mist_brightness;
+		T *= 1.0 - a;
+	}
+	// The moon glows through the mist (forward scattering).
+	float md = max(dot(ray, normalize(moon_dir)), 0.0);
+	float moon = pow(md, 1500.0) * 2.2 + pow(md, 18.0) * 0.14;
+	acc += (1.0 - T) * moon_color.rgb * moon;
+	acc += glare * vec3(1.0, 0.95, 0.85) * 0.9;
+	ALBEDO = acc;
+	ALPHA = clamp(1.0 - T + glare * 0.6, 0.0, 1.0);
+}

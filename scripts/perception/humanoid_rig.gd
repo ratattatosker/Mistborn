@@ -1,0 +1,205 @@
+extends Node3D
+class_name MistbornHumanoidRig
+
+## Pass 20 — articulated placeholder body for test entities.
+## Real joints (hips, spine, neck, shoulders, elbows, thighs, knees) driven by a
+## procedural gait, so poses are genuine: walking, running, crouching,
+## rummaging, idle breathing, looking around. Tin silhouettes use
+## `material_overlay` on these very meshes, so they always show the current pose.
+## A skinned GLB character can replace this later; the overlay works the same.
+
+@export var cloth_color: Color = Color(0.32, 0.27, 0.22)
+@export var cloth_dark: Color = Color(0.20, 0.18, 0.16)
+@export var skin_color: Color = Color(0.74, 0.60, 0.50)
+
+var gait: StringName = &"idle"   # idle, walk, run, crouch, rummage, look, strike, stagger, alert
+## Pass 21: 0..1 progress of a strike (0–0.7 wind-up, 0.7–1 swing).
+var strike_phase := 0.0
+var speed := 0.0
+var _phase := 0.0
+var _t := 0.0
+var _parts: Array[MeshInstance3D] = []
+var _hips: Node3D
+var _spine: Node3D
+var _neck: Node3D
+var _arm := {}
+var _fore := {}
+var _thigh := {}
+var _shin := {}
+
+func _ready() -> void:
+	var cloth := _mat(cloth_color)
+	var dark := _mat(cloth_dark)
+	var skin := _mat(skin_color)
+	_hips = _joint(self, Vector3(0, 0.95, 0))
+	_spine = _joint(_hips, Vector3(0, 0.05, 0))
+	_part(_spine, _capsule(0.19, 0.62), Vector3(0, 0.3, 0), cloth)
+	_neck = _joint(_spine, Vector3(0, 0.62, 0))
+	_part(_neck, _sphere(0.115), Vector3(0, 0.13, 0), skin)
+	_part(_neck, _box(Vector3(0.26, 0.08, 0.24)), Vector3(0, 0.23, 0.0), dark)
+	for side: float in [-1.0, 1.0]:
+		var sh := _joint(_spine, Vector3(side * 0.24, 0.55, 0))
+		_part(sh, _capsule(0.055, 0.34), Vector3(0, -0.15, 0), cloth)
+		var el := _joint(sh, Vector3(0, -0.31, 0))
+		_part(el, _capsule(0.048, 0.32), Vector3(0, -0.15, 0), skin)
+		_arm[side] = sh
+		_fore[side] = el
+		var th := _joint(_hips, Vector3(side * 0.1, 0.0, 0))
+		_part(th, _capsule(0.075, 0.48), Vector3(0, -0.23, 0), dark)
+		var kn := _joint(th, Vector3(0, -0.46, 0))
+		_part(kn, _capsule(0.062, 0.46), Vector3(0, -0.22, 0), dark)
+		_part(kn, _box(Vector3(0.1, 0.06, 0.22)), Vector3(0, -0.46, -0.05), dark)
+		_thigh[side] = th
+		_shin[side] = kn
+
+## Pass 21: attach an extra piece (helmet, weapon, lantern) to a joint. It
+## joins `_parts`, so Tin silhouettes include it.
+func add_prop(joint: StringName, mesh: Mesh, pos: Vector3, color: Color, emissive: float = 0.0) -> MeshInstance3D:
+	var parent: Node3D = self
+	match joint:
+		&"neck": parent = _neck
+		&"spine": parent = _spine
+		&"hips": parent = _hips
+		&"hand_r": parent = _fore[1.0]
+		&"hand_l": parent = _fore[-1.0]
+	var m := _mat(color)
+	if emissive > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = emissive
+	_part(parent, mesh, pos, m)
+	return _parts[_parts.size() - 1]
+
+func set_tin_overlay(material: Material) -> void:
+	for p in _parts:
+		p.material_overlay = material
+
+func get_mesh_parts() -> Array[MeshInstance3D]:
+	return _parts
+
+func advance(delta: float) -> void:
+	_t += delta
+	var cadence := 1.0
+	match gait:
+		&"walk": cadence = 1.8
+		&"run": cadence = 2.9
+		&"crouch": cadence = 1.3
+	_phase += delta * cadence * TAU * 0.5
+	var s := sin(_phase)
+	var c := cos(_phase)
+	var hips_y := 0.95
+	var lean := 0.0
+	var swing := 0.0
+	var arm_swing := 0.0
+	var knee_base := 0.05
+	match gait:
+		&"walk":
+			swing = 0.42
+			arm_swing = 0.35
+			hips_y = 0.95 + absf(c) * 0.03
+		&"run":
+			swing = 0.85
+			arm_swing = 0.75
+			lean = 0.28
+			hips_y = 0.93 + absf(c) * 0.07
+			knee_base = 0.35
+		&"crouch":
+			swing = 0.3
+			arm_swing = 0.15
+			lean = 0.35
+			hips_y = 0.66
+			knee_base = 0.9
+		&"rummage":
+			lean = 0.75
+			hips_y = 0.88
+			knee_base = 0.25
+		&"stagger":
+			lean = 0.55
+			hips_y = 0.78
+			knee_base = 0.7
+		&"alert":
+			lean = 0.12
+			hips_y = 0.9
+			knee_base = 0.25
+		&"strike":
+			lean = -0.1 if strike_phase < 0.7 else 0.35
+			hips_y = 0.9
+			knee_base = 0.3
+		_:
+			hips_y = 0.95 + sin(_t * 1.6) * 0.008
+	_hips.position.y = lerpf(_hips.position.y, hips_y, minf(delta * 10.0, 1.0))
+	_spine.rotation.x = lerpf(_spine.rotation.x, -lean, minf(delta * 8.0, 1.0))
+	var look := 0.0
+	if gait == &"look":
+		look = sin(_t * 0.9) * 0.9
+	elif gait == &"idle":
+		look = sin(_t * 0.4) * 0.25
+	_neck.rotation.y = lerpf(_neck.rotation.y, look, minf(delta * 4.0, 1.0))
+	for side: float in [-1.0, 1.0]:
+		var leg := s * swing * side
+		_thigh[side].rotation.x = leg - knee_base * 0.6
+		_shin[side].rotation.x = knee_base + maxf(0.0, -leg) * (1.2 if gait == &"run" else 0.8) + (0.0)
+		var arm := -s * arm_swing * side
+		if gait == &"rummage":
+			arm = -1.1 + sin(_t * 6.0 + side) * 0.25
+		elif gait == &"strike" and side > 0.0:
+			# Wind-up raises the weapon arm high; the swing brings it down hard.
+			arm = lerpf(0.0, -2.6, strike_phase / 0.7) if strike_phase < 0.7 else lerpf(-2.6, -0.2, (strike_phase - 0.7) / 0.3)
+		elif gait == &"alert":
+			arm = -0.7 if side > 0.0 else -0.2
+		elif gait == &"stagger":
+			arm = 0.6 * side
+		_arm[side].rotation.x = arm
+		_fore[side].rotation.x = -0.25 - (0.9 if gait == &"run" else 0.0) - (0.6 if gait == &"rummage" else 0.0)
+	# Breathing.
+	_spine.scale = Vector3.ONE * (1.0 + sin(_t * (2.6 if gait == &"run" else 1.4)) * 0.012)
+
+## True on the frame a foot touches down (two per gait cycle).
+func foot_down(prev_phase: float) -> bool:
+	return int(floor(prev_phase / PI)) != int(floor(_phase / PI))
+
+func get_phase() -> float:
+	return _phase
+
+func _joint(parent: Node3D, pos: Vector3) -> Node3D:
+	var j := Node3D.new()
+	j.position = pos
+	parent.add_child(j)
+	return j
+
+func _part(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = material
+	mi.position = pos
+	mi.visibility_range_end = 110.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	_parts.append(mi)
+
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.9
+	return m
+
+func _capsule(r: float, h: float) -> CapsuleMesh:
+	var m := CapsuleMesh.new()
+	m.radius = r
+	m.height = h
+	m.radial_segments = 8
+	m.rings = 2
+	return m
+
+func _sphere(r: float) -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 2.0
+	m.radial_segments = 10
+	m.rings = 6
+	return m
+
+func _box(size: Vector3) -> BoxMesh:
+	var m := BoxMesh.new()
+	m.size = size
+	return m

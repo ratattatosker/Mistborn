@@ -1,0 +1,99 @@
+extends Node
+## Pass 21 — guards inside the real city:
+##   godot --headless --path . res://tests/pass21_city_guards.tscn
+const CITY := preload("res://scenes/luthadel.tscn")
+var _city: LuthadelDistrict
+var _player: MistbornPlayerController
+var _passed := 0
+var _failed := 0
+
+func _ready() -> void:
+	call_deferred("_run")
+
+func _check(name: String, ok: bool, detail: Variant = "") -> void:
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+	print("PASS21_CITY | %s | %s | %s" % ["OK" if ok else "FAIL", name, str(detail)])
+
+func _frames(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
+
+func _physics_ms(frames: int) -> float:
+	var total := 0.0
+	for i in range(frames):
+		await get_tree().physics_frame
+		total += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	return total / frames
+
+func _run() -> void:
+	var settings := get_node("/root/GameSettings")
+	settings.set_value("quality", 1, false)
+	settings.set_value("ambience", 1, false)
+	settings.set_value("guards_enabled", true, false)
+	_city = CITY.instantiate() as LuthadelDistrict
+	add_child(_city)
+	await _frames(150)
+	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
+	var guards := get_tree().get_nodes_in_group("mistborn_guard")
+	_check("eight_guards_in_city", guards.size() == 8 and _city.guards.size() == 8, guards.size())
+	var start := {}
+	var start_idx := {}
+	for g in guards:
+		start[g] = (g as Node3D).global_position
+		start_idx[g] = int(g.get("_target_index"))
+	await _frames(60 * 20)
+	var grounded := true
+	var moved := 0
+	var advanced := 0
+	var patrollers := 0
+	var bad: Array = []
+	for g in guards:
+		var p := (g as Node3D).global_position
+		if p.y < -0.6 or p.y > 1.2:
+			grounded = false
+			bad.append([g.name, p])
+		if (g.get("patrol") as Array).size() >= 2:
+			patrollers += 1
+			if p.distance_to(start[g]) > 2.0:
+				moved += 1
+			# 20 s at walking pace ≈ 30 m minus pauses: at least 12 m along the route.
+			if p.distance_to(start[g]) > 12.0 or int(g.get("_target_index")) != int(start_idx[g]):
+				advanced += 1
+	_check("guards_stay_on_the_street_level", grounded, bad)
+	_check("patrols_walk_and_reach_waypoints", moved == patrollers and advanced == patrollers, [moved, advanced, patrollers])
+	var spawn_calm := true
+	for g in guards:
+		if float(g.call("get_awareness")) > 0.0:
+			spawn_calm = false
+	_check("spawn_and_plaza_refuge_not_watched", spawn_calm, _player.global_position)
+	# Walking into a guard's view in the real city gets you noticed.
+	var boulevard := _city.find_child("Guard_Boulevard", true, false) as MistbornGuard
+	var fwd := -boulevard.global_transform.basis.z
+	_player.global_position = boulevard.global_position + fwd * 6.0 + Vector3.UP * 0.2
+	_player.velocity = Vector3.ZERO
+	var noticed := false
+	for i in range(150):
+		await get_tree().physics_frame
+		if boulevard.get_awareness() > 0.3:
+			noticed = true
+			break
+	_check("guard_notices_player_in_view_in_city", noticed, boulevard.get_awareness())
+	# Cost: time spent inside the guards' own physics step, measured directly
+	# (whole-frame physics time in this sandbox varies by ±1 ms between runs).
+	_player.global_position = Vector3(0, 0.25, 46)
+	await _frames(120)
+	MistbornGuard.cost_us = 0
+	await _frames(300)
+	var near_us := MistbornGuard.cost_us / 300.0
+	_player.global_position = boulevard.global_position + Vector3(0, 0.2, 30)
+	await _frames(60)
+	MistbornGuard.cost_us = 0
+	await _frames(300)
+	var close_us := MistbornGuard.cost_us / 300.0
+	print("PASS21_CITY_COST | guards_us_per_frame spawn=%.1f next_to_a_patrol=%.1f" % [near_us, close_us])
+	_check("guards_cost_under_half_a_millisecond", near_us < 500.0 and close_us < 500.0, [near_us, close_us])
+	print("PASS21_CITY_RESULT passed=%d failed=%d" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)

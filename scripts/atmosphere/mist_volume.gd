@@ -1,0 +1,143 @@
+extends Node3D
+class_name MistbornMistVolume
+
+## Pass 20 — drives the mist pass (mist_volume.gdshader).
+##   - one full-screen quad, never culled, drawn first among transparents;
+##   - 3D noise texture generated once (64³, seamless);
+##   - every 0.2 s: the 8 nearest lamps for the halos (from the city);
+##   - every frame: world clock (Focus/wheel slow the mist), swirl around the
+##     player while any metal burns or Steel/Iron is in use, a thinning wave
+##     when a push/pull starts, Tin density scale and glare.
+## Quality presets set the step count and how many lamps light the mist.
+
+const SHADER := preload("res://scripts/atmosphere/mist_volume.gdshader")
+
+var _mesh: MeshInstance3D
+var _material: ShaderMaterial
+var _noise: NoiseTexture3D
+var _enabled := false
+var _lamp_timer := 0.0
+var _swirl := 0.0
+var _push_t := 99.0
+var _push_origin := Vector3.ZERO
+var _was_pushing := false
+var _density_scale := 1.0
+var _lamp_count := 8
+var _clock := 0.0
+var lamps_used := 0
+## Base extinction per metre (≈30 m visibility at street level without Tin).
+@export var base_density: float = 0.07
+
+func _ready() -> void:
+	add_to_group("mistborn_mist_volume")
+	_noise = NoiseTexture3D.new()
+	var fn := FastNoiseLite.new()
+	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fn.frequency = 0.06
+	fn.fractal_octaves = 3
+	fn.seed = 1789
+	_noise.width = 64
+	_noise.height = 64
+	_noise.depth = 64
+	_noise.seamless = true
+	_noise.noise = fn
+	_material = ShaderMaterial.new()
+	_material.shader = SHADER
+	_material.render_priority = -100
+	_material.set_shader_parameter("noise3d", _noise)
+	_material.set_shader_parameter("density", base_density)
+	_material.set_shader_parameter("density_scale", 1.0)
+	_mesh = MeshInstance3D.new()
+	_mesh.name = "MistQuad"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	_mesh.mesh = quad
+	_mesh.material_override = _material
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh.custom_aabb = AABB(Vector3(-100000, -100000, -100000), Vector3(200000, 200000, 200000))
+	_mesh.extra_cull_margin = 16384.0
+	add_child(_mesh)
+	set_enabled(_enabled)
+
+func set_enabled(value: bool) -> void:
+	_enabled = value
+	if _mesh != null:
+		_mesh.visible = value
+	set_process(value)
+
+func is_enabled() -> bool:
+	return _enabled
+
+func get_material() -> ShaderMaterial:
+	return _material
+
+func set_density_scale(value: float) -> void:
+	_density_scale = value
+	if _material != null:
+		_material.set_shader_parameter("density_scale", value)
+
+func get_density_scale() -> float:
+	return _density_scale
+
+func get_base_density() -> float:
+	return base_density
+
+## Distance at which the mist leaves ~5 % contrast (homogeneous approximation).
+func get_visibility_estimate() -> float:
+	return 3.0 / maxf(get_base_density() * _density_scale * 0.95, 0.0001)
+
+func set_glare(value: float) -> void:
+	if _material != null:
+		_material.set_shader_parameter("glare", value)
+
+func apply_quality(preset: Dictionary) -> void:
+	_material.set_shader_parameter("steps", int(preset.get("mist_steps", 8)))
+	_lamp_count = int(preset.get("mist_lamps", 8))
+
+func _process(delta: float) -> void:
+	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
+	_clock = float(wt.call("get_world_clock")) if wt != null else _clock + delta
+	_material.set_shader_parameter("world_time", _clock)
+	var player := get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
+	if player != null:
+		var metals := player.get_node_or_null("Metals") as MistbornMetalReserves
+		var burning := false
+		if metals != null:
+			for m in MistbornMetalReserves.METAL_ORDER:
+				if metals.is_burning(m):
+					burning = true
+					break
+		var pushing := player.has_method("is_allomancy_input_active") and bool(player.call("is_allomancy_input_active"))
+		var target := 1.0 if burning or pushing else 0.0
+		_swirl = move_toward(_swirl, target, delta * (1.2 if target > _swirl else 0.4))
+		if pushing and not _was_pushing:
+			_push_t = 0.0
+			_push_origin = player.global_position + Vector3.UP
+		_was_pushing = pushing
+		_material.set_shader_parameter("swirl_center", player.global_position + Vector3.UP * 1.2)
+		_material.set_shader_parameter("swirl_strength", _swirl)
+	_push_t += delta
+	_material.set_shader_parameter("push_wave", Vector4(_push_origin.x, _push_origin.y, _push_origin.z, _push_t if _push_t < 1.4 else 0.0))
+	_lamp_timer -= delta
+	if _lamp_timer <= 0.0:
+		_lamp_timer = 0.2
+		_update_lamps()
+
+func _update_lamps() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	var data := PackedVector4Array()
+	data.resize(8)
+	lamps_used = 0
+	if cam != null and city != null and city.has_method("get_nearest_lamps"):
+		var lamps: Array = city.call("get_nearest_lamps", cam.global_position, _lamp_count)
+		for i in range(mini(lamps.size(), 8)):
+			var p: Vector3 = lamps[i]
+			# Fade far lamps so swapping the set never pops.
+			var fade := 1.0 - smoothstep(35.0, 55.0, p.distance_to(cam.global_position))
+			if fade <= 0.0:
+				continue
+			data[lamps_used] = Vector4(p.x, p.y, p.z, 3.2 * fade)
+			lamps_used += 1
+	_material.set_shader_parameter("lamps", data)
+	_material.set_shader_parameter("lamp_count", lamps_used)
