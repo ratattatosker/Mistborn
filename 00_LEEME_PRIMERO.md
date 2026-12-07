@@ -5,7 +5,7 @@
   - Ocho lecciones cortas y una prueba final contra el reloj con medallas.
   - Caer a la bruma te devuelve al instante. Se puede saltar desde Esc.
 - Diseño, referencias y cómo ajustarlo: `docs/TUTORIAL.md`.
-- Ejecutado en Godot 4.7.2: Tutorial 14/14 (bot con entradas reales, prueba final en 21,1 s). Regresión: en curso al escribir esto; ver PROJECT_STATE.md. Sin probar con una persona: tiempo real de un primerizo, legibilidad y baliza con bruma.
+- Ejecutado en Godot 4.7.2: Tutorial 14/14 (bot con entradas reales, prueba final en 21,1 s). Regresión sin fallos: Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 56/56 y 14/14 · Pass 21 22/22 y 6/6. Sin probar con una persona: tiempo real de un primerizo, legibilidad y baliza con bruma.
 
 ---
 
