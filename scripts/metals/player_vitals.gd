@@ -90,7 +90,13 @@ func setup(pewter: MistbornPewterController, metals: MistbornMetalReserves = nul
 	if _pewter != null and not _pewter.body_crash.is_connected(_on_body_crash):
 		_pewter.body_crash.connect(_on_body_crash)
 
+## -1 follows the option; 0/1 force it (the tutorial turns falls off outside its
+## falling lesson, so an overshoot while learning never hurts).
+var fall_damage_override: int = -1
+
 func is_fall_damage_enabled() -> bool:
+	if fall_damage_override >= 0:
+		return fall_damage_override == 1
 	var settings := get_node_or_null("/root/GameSettings")
 	return settings == null or bool(settings.get_value("fall_damage"))
 

@@ -57,6 +57,7 @@ func set_open(value: bool) -> void:
 		if rig != null and rig.has_method("set_mouse_captured"):
 			rig.call("set_mouse_captured", false)
 		_sync_from_settings()
+		_sync_tutorial_buttons()
 		var resume := _controls.get("resume") as Button
 		if resume != null:
 			resume.grab_focus()
@@ -153,10 +154,22 @@ func _build() -> void:
 	_check_row(box, "guards_enabled", "Guardias en la ciudad")
 	_check_row(box, "detection_indicators", "Indicadores de detección")
 
+	# Tutorial: start it from the city; inside it, skip a lesson or leave.
+	var tutorial_row := HBoxContainer.new()
+	tutorial_row.add_theme_constant_override("separation", 10)
+	tutorial_row.alignment = BoxContainer.ALIGNMENT_END
+	box.add_child(_spacer(10))
+	box.add_child(tutorial_row)
+	_button(tutorial_row, "tutorial", "Tutorial", _on_tutorial)
+	_button(tutorial_row, "tutorial_skip", "Saltar lección", _on_tutorial_skip)
+	_button(tutorial_row, "tutorial_city", "Ir a Luthadel", _on_tutorial_city)
+	(_controls["tutorial_skip"] as Button).custom_minimum_size.x = 130
+	(_controls["tutorial_city"] as Button).custom_minimum_size.x = 130
+
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
-	box.add_child(_spacer(10))
+	box.add_child(_spacer(6))
 	box.add_child(buttons)
 	_button(buttons, "reset", "Restablecer", _on_reset)
 	_button(buttons, "benchmark", "Benchmark (F9)", _on_benchmark)
@@ -308,6 +321,33 @@ func _on_benchmark() -> void:
 	var perf := get_tree().get_first_node_in_group("mistborn_perf_panel")
 	if perf != null and perf.has_method("start_benchmark"):
 		perf.call("start_benchmark")
+
+func _tutorial_director() -> Node:
+	return get_tree().get_first_node_in_group("mistborn_tutorial")
+
+func _sync_tutorial_buttons() -> void:
+	var director := _tutorial_director()
+	var inside := director != null
+	(_controls["tutorial"] as Button).visible = not inside
+	(_controls["tutorial_skip"] as Button).visible = inside and not bool(director.call("is_in_run"))
+	(_controls["tutorial_city"] as Button).visible = inside
+
+func _on_tutorial() -> void:
+	set_open(false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/tutorial.tscn")
+
+func _on_tutorial_skip() -> void:
+	var director := _tutorial_director()
+	set_open(false)
+	if director != null:
+		director.call("skip_station")
+
+func _on_tutorial_city() -> void:
+	var director := _tutorial_director()
+	set_open(false)
+	if director != null:
+		director.call("go_to_city")
 
 func _on_quit() -> void:
 	get_tree().quit()

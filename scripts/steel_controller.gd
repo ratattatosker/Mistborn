@@ -823,6 +823,10 @@ func _end_held_action(target: MistbornTargetable) -> void:
 		_rearm_exclude_left = held_rearm_exclude_time
 	_rearm_left = 0.0
 
+## Space×2 coin pushes started so far (Coin Jump and the brake coin).
+func get_special_coin_count() -> int:
+	return _special_coin_interaction_count
+
 func get_rearm_count() -> int:
 	return _rearm_count
 

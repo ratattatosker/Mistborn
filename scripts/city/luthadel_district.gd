@@ -33,6 +33,7 @@ const CART := preload("res://scripts/metals/heavy_cart.gd")
 const TEST_PERSON := preload("res://scripts/perception/test_person.gd")
 const GUARD := preload("res://scripts/ai/guard.gd")
 const MASKER := preload("res://scripts/perception/ambient_masker.gd")
+const TUTORIAL_OFFER := preload("res://scripts/tutorial/tutorial_offer.gd")
 
 const HALF := 560.0
 const MASS_CELL := 160.0
@@ -176,6 +177,11 @@ func _ready() -> void:
 		_player.global_rotation.y = 0.0
 	_build_toast()
 	var settings := get_node_or_null("/root/GameSettings")
+	# First start: offer the tutorial once (never in headless test runs).
+	if DisplayServer.get_name() != "headless" and TUTORIAL_OFFER.should_offer(settings):
+		var offer := TUTORIAL_OFFER.new()
+		offer.name = "TutorialOffer"
+		add_child(offer)
 	apply_quality(settings.get_preset() if settings != null else {})
 
 func get_course_start() -> Vector3:

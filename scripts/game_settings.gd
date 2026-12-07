@@ -114,6 +114,9 @@ const DEFAULTS := {
 	# Pass 22
 	"pewter_reflex": true,
 	"steel_aim_on_release": false,
+	"tutorial_done": false,
+	"tutorial_offered": false,
+	"tutorial_best_time": 0.0,
 	"settings_version": SETTINGS_VERSION,
 }
 
@@ -164,8 +167,15 @@ func set_value(key: String, value: Variant, persist: bool = true) -> void:
 		save_settings()
 	changed.emit()
 
+## Restores the options; tutorial progress and the best run are not options.
+const PROGRESS_KEYS := ["tutorial_done", "tutorial_offered", "tutorial_best_time"]
+
 func reset_to_defaults() -> void:
+	var kept := {}
+	for key in PROGRESS_KEYS:
+		kept[key] = values.get(key, DEFAULTS[key])
 	values = DEFAULTS.duplicate()
+	values.merge(kept, true)
 	apply_window()
 	save_settings()
 	changed.emit()
@@ -210,5 +220,6 @@ func _sanitize() -> void:
 	values["settings_version"] = int(values.get("settings_version", SETTINGS_VERSION))
 	values["enhanced_listen_range"] = clampf(float(values["enhanced_listen_range"]), 10.0, 30.0)
 	values["enhanced_listen_scan"] = clampf(float(values["enhanced_listen_scan"]), 1.0, 5.0)
-	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release"]:
+	values["tutorial_best_time"] = maxf(float(values["tutorial_best_time"]), 0.0)
+	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release", "tutorial_done", "tutorial_offered"]:
 		values[key] = bool(values[key])
