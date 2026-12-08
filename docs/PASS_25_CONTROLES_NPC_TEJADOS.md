@@ -1,6 +1,6 @@
 # Pass 25 — Controles, NPC y tejados (decisiones del director, 2026-12-08)
 
-Ejecutado en Godot 4.7.2. Sin probar con una persona.
+Ejecutado en Godot 4.7.2. Sin probar con una persona. Captura de las chimeneas: `docs/capturas/pass25_tejados_chimeneas.jpg`.
 
 ## Qué cambia
 1. **Agacharse va en C** (antes Z). La Z queda libre.
