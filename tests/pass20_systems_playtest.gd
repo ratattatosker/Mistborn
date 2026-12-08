@@ -92,8 +92,37 @@ func _run() -> void:
 	await _test_listening_persistence_and_silence()
 	await _test_listening_masking_and_scan()
 	await _test_npc_hears_player()
+	await _test_world_coins_capped()
 	print("PASS20_SYSTEMS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+# ===================================================================== coins
+
+## Infinite coins must not pile up forever: past the cap the oldest idle coin
+## returns to the pool, and the coin just thrown is never the one recycled.
+func _test_world_coins_capped() -> void:
+	var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
+	var scene_root := _player.get_parent()
+	var start := pool.get_world_coin_count()
+	var last: MistbornCoin = null
+	for i in range(pool.max_world_coins + 30):
+		last = pool.acquire(scene_root)
+		last.global_position = _player.global_position + Vector3(40.0 + i * 0.5, 2.0, 40.0)
+	await _frames(2)
+	var count := pool.get_world_coin_count()
+	# Coin i was placed at x = player + 40 + i·0.5; recycled coins are reused
+	# and moved, so if the oldest went first every coin left has i >= 30.
+	var in_world := 0
+	var min_x := INF
+	for n in scene_root.get_children():
+		if n is MistbornCoin and (n as MistbornCoin).visible:
+			in_world += 1
+			min_x = minf(min_x, (n as MistbornCoin).global_position.x)
+	var oldest_went_first := min_x >= _player.global_position.x + 40.0 + 30.0 * 0.5 - 0.01
+	_expect(count == pool.max_world_coins and oldest_went_first and is_instance_valid(last) and last.visible and last.get_parent() == scene_root and in_world <= pool.max_world_coins + start, "PS60_world_coins_capped_oldest_recycled", {"tracked": count, "visible_in_scene": in_world, "start": start, "oldest_went_first": oldest_went_first})
+	for n in scene_root.get_children():
+		if n is MistbornCoin:
+			pool.reclaim(n)
 
 # ===================================================================== wheel
 

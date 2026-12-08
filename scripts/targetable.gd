@@ -97,10 +97,12 @@ func _build_sight_highlight() -> void:
 			_collect_highlight_meshes(owner, source_meshes, self)
 
 	# Last fallback: build an aura from this target's own collision geometry.
+	# The carrier node never enters the tree, so it is freed below.
+	var fallback_instance: MeshInstance3D = null
 	if source_meshes.is_empty():
 		var fallback_mesh := _build_fallback_highlight_mesh()
 		if fallback_mesh != null:
-			var fallback_instance := MeshInstance3D.new()
+			fallback_instance = MeshInstance3D.new()
 			fallback_instance.mesh = fallback_mesh
 			fallback_instance.transform = Transform3D.IDENTITY
 			source_meshes.append(fallback_instance)
@@ -141,6 +143,8 @@ func _build_sight_highlight() -> void:
 			if source.is_inside_tree():
 				_sight_source_nodes.append(source)
 
+	if fallback_instance != null:
+		fallback_instance.free()
 	set_process(false)
 
 func _collect_highlight_meshes(root: Node, out: Array[MeshInstance3D], owner_target: MistbornTargetable) -> void:

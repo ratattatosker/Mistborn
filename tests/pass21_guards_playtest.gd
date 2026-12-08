@@ -63,6 +63,8 @@ func _run() -> void:
 	await _test_lose_sight_search_return()
 	await _test_coin_hit_stuns()
 	await _test_death_resets_guards()
+	await _test_strike_after_killing_blow()
+	await _test_strike_after_stun_mid_swing()
 	await _test_indicator_hud()
 	await _test_listening_and_tin()
 	await _test_disable_setting()
@@ -312,6 +314,35 @@ func _test_death_resets_guards() -> void:
 	_vitals.apply_damage(1000.0)
 	await _frames(4)
 	_expect((g.get_state() == &"patrol" or g.get_state() == &"pause") and g.get_awareness() == 0.0 and g.global_position.distance_to(BASE + Vector3(2, 0.1, 0)) < 0.5, "GD17_player_death_resets_guards_to_posts", {"state": String(g.get_state())})
+
+## The blow that kills you must not leave the guard's "already swung" mark set:
+## after you get up, its next swing has to land like any other.
+func _test_strike_after_killing_blow() -> void:
+	await _reset(BASE + Vector3(0, 0.1, -1.3))
+	var g := _guard(BASE)
+	_vitals.health = 1.0
+	var d0 := _vitals.death_count
+	await _wait_for(func(): return _vitals.death_count > d0, 5.0)
+	var swung_at_death := g.has_meta("_swung") or g.strikes_landed > 0
+	await _frames(2)  # the guard notices the death on its next step
+	var stale_mark := g.has_meta("_swung")
+	await _wait(float(_vitals.collapse_recover_seconds) + 0.2)
+	_vitals.rest()
+	_player.global_position = BASE + Vector3(0, 0.1, -1.3)
+	_player.velocity = Vector3.ZERO
+	# Time the next swing from its wind-up, so re-detection speed does not count.
+	await _wait_for(func(): return g.rig.gait == &"strike", 5.0)
+	var before := g.strikes_landed
+	var t := await _wait_for(func(): return g.strikes_landed > before, 2.0)
+	# A wind-up lands in ~0.5 s; a whiffed swing never lands within this window.
+	_expect(swung_at_death and not stale_mark and t > 0.0, "GD23_guard_still_hits_after_its_killing_blow", {"swung_at_death": swung_at_death, "stale_mark": stale_mark, "t": t})
+
+func _test_strike_after_stun_mid_swing() -> void:
+	await _reset(BASE + Vector3(0, 0.1, -1.3))
+	var g := _guard(BASE)
+	var waited := await _wait_for(func(): return g.has_meta("_swung"), 5.0)
+	g.receive_coin_hit(30.0, Vector3(0, 0, 1))
+	_expect(waited >= 0.0 and not g.has_meta("_swung"), "GD24_stun_mid_swing_clears_the_swing", {"waited": waited, "state": String(g.get_state())})
 
 # --------------------------------------------------------- presentation
 

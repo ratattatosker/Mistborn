@@ -1,4 +1,4 @@
-# Estado activo del proyecto — Pass 21
+# Estado activo del proyecto — Pass 21.1
 
 - **Build:** `MISTBORN_004_PASS_021_GUARDS_STEALTH` · versión `0.1.0-pass21` · Godot 4.7.2.
 - **Escena principal:** `scenes/luthadel.tscn` (ciudad de Pass 18). Distrito antiguo de pruebas: `scenes/traversal_test.tscn`.
@@ -22,7 +22,7 @@
 | Ataques del jugador, Acero/Hierro sobre el metal de los guardias, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
 ## Validación vigente (Godot 4.7.2, ejecutada)
-Player Core 51/51 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
+Player Core 51/51 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 15/15 · Pass 19 19/19 · Pass 20 sistemas 57/57 · Pass 20 ciudad 14/14 · Pass 21 guardias 24/24 · Pass 21 ciudad 6/6 (Pass 21.1, 2026-12-08).
 Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en altavoces.
 
 ## Decisiones pendientes del usuario

@@ -27,6 +27,7 @@ func _run() -> void:
 	# Pass 20: the mist night caps draw distance on purpose; these checks are
 	# about the presets, so they run in the dusk ambience.
 	settings.set_value("ambience", 0, false)
+	var orphans_before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_city = CITY.instantiate() as LuthadelDistrict
 	add_child(_city)
 	await _frames(120)
@@ -34,6 +35,10 @@ func _run() -> void:
 	var stats := _city.get_build_stats()
 	_check("city_built", int(stats["buildings"]) > 1500 and int(stats["anchors"]) > 1000, str(stats))
 	_check("build_time_reasonable", float(stats["build_ms"]) < 4000.0, "%.0f ms" % float(stats["build_ms"]))
+	# Every node the city builds must end up in the tree or be freed: Sight's
+	# fallback highlight used to leak one MeshInstance3D per anchor (~2.200).
+	var orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) - orphans_before
+	_check("no_orphan_nodes_after_build", orphans < 100, "%d new orphan nodes" % orphans)
 	_check("spawn_on_ground", _player.is_on_floor() and absf(_player.global_position.y) < 0.6, str(_player.global_position))
 
 	# Metal coverage for the flight loop: from the air there must be usable metal in range.
