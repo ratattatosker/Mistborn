@@ -81,7 +81,8 @@ func _run() -> void:
 	Input.action_release("allomantic_focus")
 	metals.set_burning(&"tin", false)
 	await _frames(4)
-	_check("tin_three_states_in_mist", is_equal_approx(density_burn, 0.28) and is_equal_approx(density_flare, 0.07) and is_equal_approx(mist.get_density_scale(), 1.0), [density_burn, density_flare])
+	# Pass 22: burning Tin is the whole effect; Ctrl (Focus) does not change it.
+	_check("tin_two_states_in_mist", is_equal_approx(density_burn, 0.07) and is_equal_approx(density_flare, 0.07) and is_equal_approx(mist.get_density_scale(), 1.0), [density_burn, density_flare])
 	_check("tin_extends_draw_distance_in_mist", budget_burn.x > budget_off.x * 2.0, [budget_off, budget_burn])
 	_check("tin_night_vision_exposure", exposure_flare > 1.4, exposure_flare)
 	_player.get_router().select_metal(&"steel")

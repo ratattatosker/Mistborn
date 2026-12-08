@@ -211,13 +211,12 @@ func _apply_ambience_state() -> void:
 		city.call("set_night_mode", night)
 	_tin_level = -1
 
-## Tin: night vision (exposure + ambient), thinner mist, longer draw distance,
-## glare. Applied only on change, except glare which follows the gaze.
+## Tin: night vision (exposure + ambient), thinner mist, longer draw distance.
+## Applied only on change.
 func _update_perception(_delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("mistborn_player")
 	var tin := player.get_node_or_null("Tin") if player != null else null
-	var level := int(tin.call("get_level")) if tin != null else 0
-	var glare := float(tin.call("get_glare")) if tin != null else 0.0
+	var level := mini(int(tin.call("get_level")), 1) if tin != null else 0
 	if level != _tin_level:
 		_tin_level = level
 		var exposure_mult := float(tin.call("get_exposure_multiplier")) if tin != null else 1.0
@@ -226,27 +225,25 @@ func _update_perception(_delta: float) -> void:
 			_mist.call("set_density_scale", float(tin.call("get_mist_density_scale")) if tin != null and night else 1.0)
 		_environment.ambient_light_energy = _base_ambient * (1.0 + (exposure_mult - 1.0) * 1.4)
 		if not night and _environment.fog_enabled:
-			_environment.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * [1.0, 0.6, 0.3][level]
+			_environment.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * [1.0, 0.3][level]
 		var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
 		if city != null and city.has_method("set_visibility_budget"):
 			if night:
-				city.call("set_visibility_budget", [Vector3(170.0, 95.0, 60.0), Vector3(420.0, 170.0, 95.0), Vector3(900.0, 230.0, 130.0)][level])
+				city.call("set_visibility_budget", [Vector3(170.0, 95.0, 60.0), Vector3(900.0, 230.0, 130.0)][level])
 			else:
 				city.call("set_visibility_budget", Vector3(INF, INF, INF))
 	# Night vision WITHOUT touching tonemap exposure: measured in Compatibility,
 	# any exposure change shifts the unshaded Tin fill away from #008CFF. The
-	# moon, ambient and lamp light rise instead; glare is a white veil in the mist.
+	# moon, ambient and lamp light rise instead.
 	var tin_mult := float(tin.call("get_exposure_multiplier")) if tin != null else 1.0
 	_environment.tonemap_exposure = _base_exposure
 	if ambience == AMBIENCE_MIST and _sun != null:
-		_sun.light_energy = 0.42 * (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
+		_sun.light_energy = 0.42 * (1.0 + (tin_mult - 1.0) * 1.8)
 	if tin != null:
 		tin.call("set_exposure_compensation", 1.0)
 	var city_lamps := get_tree().get_first_node_in_group("mistborn_lamp_provider")
 	if city_lamps != null and city_lamps.has_method("set_lamp_boost"):
-		city_lamps.call("set_lamp_boost", 1.0 + (tin_mult - 1.0) * 1.5 + glare * 2.0)
-	if _mist != null:
-		_mist.call("set_glare", glare)
+		city_lamps.call("set_lamp_boost", 1.0 + (tin_mult - 1.0) * 1.5)
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()

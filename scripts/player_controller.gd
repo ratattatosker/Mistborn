@@ -6,6 +6,7 @@ const METAL_RESERVES = preload("res://scripts/metals/metal_reserves.gd")
 const PEWTER = preload("res://scripts/metals/pewter_controller.gd")
 const VITALS = preload("res://scripts/metals/player_vitals.gd")
 const MANTLE = preload("res://scripts/metals/ledge_mantle.gd")
+const WALL_GRAB = preload("res://scripts/metals/wall_grab.gd")
 const ROUTER = preload("res://scripts/metals/allomancy_router.gd")
 const FLASK = preload("res://scripts/metals/flask_controller.gd")
 const TIN = preload("res://scripts/metals/tin_controller.gd")
@@ -27,8 +28,10 @@ signal movement_state_changed(state: String)
 @export var face_camera_when_grounded: bool = true
 
 @export_category("Jump / Gravity")
-@export var jump_velocity: float = 4.9
-@export var gravity: float = 9.81
+## Pass 22 (feel over realism, beta feedback): heavier world, higher jump.
+## 7.75 m/s against 15 m/s² = 2.0 m apex (Pass 19–21: 4.9 / 9.81 = 1.26 m).
+@export var jump_velocity: float = 7.75
+@export var gravity: float = 15.0
 @export var gameplay_mass: float = 75.0
 @export var allomantic_air_turn_rate: float = 7.0
 @export var coyote_time: float = 0.16
@@ -59,7 +62,8 @@ signal movement_state_changed(state: String)
 ## rotating the velocity vector, and momentum-preserving ground friction. false = Pass 14.
 @export var physics_v2_enabled: bool = true
 ## Gravity multiplier while in allomantic flight (any Steel/Iron/Coin Jump since leaving the ground).
-@export_range(0.2, 1.0, 0.01) var flight_gravity_scale: float = 0.58
+## Pass 22: 0.80 of the heavier gravity (12 m/s²; Pass 21 was 5.7) — less floating.
+@export_range(0.2, 1.0, 0.01) var flight_gravity_scale: float = 0.80
 ## How fast gravity eases between normal and flight values (scale units per second).
 @export_range(0.5, 20.0, 0.5) var gravity_blend_rate: float = 4.0
 ## Quadratic air drag (1/m). Gives a natural terminal speed instead of hard clamps.
@@ -128,6 +132,7 @@ var _metals: MistbornMetalReserves
 var _pewter: MistbornPewterController
 var _vitals: MistbornPlayerVitals
 var _mantle: MistbornLedgeMantle
+var _wall_grab: MistbornWallGrab
 var _pre_move_velocity_y: float = 0.0
 # Pass 20: wheel/contextual keys, flasks, Tin and listening.
 var _router: MistbornAllomancyRouter
@@ -182,6 +187,8 @@ func _build_body_systems() -> void:
 		_mantle.name = "Mantle"
 		add_child(_mantle)
 	_mantle.setup(_pewter)
+	_wall_grab = _ensure_child("WallGrab", WALL_GRAB) as MistbornWallGrab
+	_wall_grab.setup(_pewter)
 	_router = _ensure_child("Allomancy", ROUTER) as MistbornAllomancyRouter
 	_router.setup(_metals)
 	_flask = _ensure_child("Flask", FLASK) as MistbornFlaskController
@@ -275,6 +282,9 @@ func get_vitals() -> MistbornPlayerVitals:
 func get_mantle() -> MistbornLedgeMantle:
 	return _mantle
 
+func get_wall_grab() -> MistbornWallGrab:
+	return _wall_grab
+
 func _physics_process(delta: float) -> void:
 	if _focus != null:
 		_focus.physics_step(delta)
@@ -323,10 +333,23 @@ func _physics_process(delta: float) -> void:
 		floor_max_angle = deg_to_rad(_pewter.get_floor_max_angle_deg())
 
 	# Pass 19: a ledge climb owns the body until it finishes.
+	var wish := _get_world_move_direction(Input.get_vector("move_left", "move_right", "move_forward", "move_backward"))
 	if _mantle != null:
-		var wish := _get_world_move_direction(Input.get_vector("move_left", "move_right", "move_forward", "move_backward"))
 		if _mantle.is_active() or _mantle.try_start(wish):
+			if _wall_grab != null:
+				_wall_grab.release(&"mantle")
 			_mantle.physics_step(sim_delta)
+			_update_post_move_state()
+			return
+	# Pass 22: clinging to a wall owns the body until you jump, drop or use metal.
+	if _wall_grab != null:
+		_wall_grab.tick(sim_delta)
+		if (_wall_grab.is_active() or _wall_grab.try_start(wish)) and _wall_grab.physics_step(sim_delta, wish):
+			_flight_since_takeoff = false
+			_air_gravity_scale = 1.0
+			_pre_move_velocity_y = velocity.y
+			_pre_move_velocity = velocity
+			move_and_slide()
 			_update_post_move_state()
 			return
 
@@ -623,6 +646,10 @@ func _perform_normal_jump() -> void:
 	_coyote_left = 0.0
 
 
+
+## Camera-relative world direction of a WASD vector (Coin Jump aim, wall grab).
+func get_world_move_intent(input_vec: Vector2) -> Vector3:
+	return _get_world_move_direction(input_vec)
 
 func _get_world_move_direction(input_vec: Vector2) -> Vector3:
 	# Input.get_vector returns Y=-1 for the "up" action (W). Godot's forward
@@ -945,6 +972,10 @@ func set_camera_occlusion_fade(alpha: float) -> void:
 
 func is_crouching() -> bool:
 	return _is_crouching
+
+## Pass 22: a Steel/Iron force (Q, E or a Coin Jump coin) is acting right now.
+func is_metal_force_active() -> bool:
+	return (_steel != null and _steel.is_active()) or (_iron != null and _iron.is_active())
 
 func is_allomancy_input_active() -> bool:
 	# Steel/Iron tienen acciones independientes; esta función solo indica que

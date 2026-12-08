@@ -1,4 +1,4 @@
-# Índice de documentación vigente — Pass 21
+# Índice de documentación vigente — Pass 22
 
 ## Empezar aquí
 - `00_LEEME_PRIMERO.md` — qué hay en esta build y cómo probarla.
@@ -7,6 +7,7 @@
 - `CHANGELOG.md` — historial por pase.
 
 ## Contratos vigentes
+- `docs/PASS_22_FEEDBACK_BETA.md` — feedback del beta tester: física (salto, gravedad, fuerza, caídas), Peltre instintivo, agarre a paredes, Estaño sin avivado y con contornos, Coin Jump apuntable.
 - `docs/PASS_21_GUARDIAS_SIGILO.md` — guardias, detección, indicadores, monedas como distracción; pruebas y protocolo manual.
 - `docs/PASS_20_RUEDA_PELTRE_ESTANO_BRUMA_ESCUCHA.md` — rueda, tiempo, controles, Peltre, frascos, Estaño, escucha, noche de bruma; auditoría, pruebas, protocolo manual.
 - `docs/PASS_19_PELTRE.md` — base del Peltre (superado en controles y frascos por Pass 20).

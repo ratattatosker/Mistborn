@@ -271,11 +271,15 @@ func _test_contextual_v_and_ctrl() -> void:
 	await _frames(2)
 	var tin_on := _metals.is_burning(&"tin")
 	var sight_untouched := not targeting.is_sight_toggled()
+	# Pass 22: Tin has no flare (Ctrl with Tin = Focus); Pewter shows the flare contract.
+	_router.select_metal(&"pewter")
+	_metals.set_burning(&"pewter", true)
 	Input.action_press("allomantic_focus")
 	await _wait(0.15)
-	var tin_flaring := _metals.is_flaring(&"tin")
-	var focus_with_tin := _world.is_focus_active()
+	var pewter_flaring := _metals.is_flaring(&"pewter")
+	var focus_with_pewter := _world.is_focus_active()
 	Input.action_release("allomantic_focus")
+	_metals.set_burning(&"pewter", false)
 	_router.select_metal(&"steel")
 	Input.action_press("allomantic_focus")
 	await _wait(0.15)
@@ -283,7 +287,7 @@ func _test_contextual_v_and_ctrl() -> void:
 	Input.action_release("allomantic_focus")
 	await _wait(0.1)
 	_expect(tin_on and sight_untouched, "CTX01_V_burns_selected_metal_not_sight", {})
-	_expect(tin_flaring and not focus_with_tin, "CTX02_Ctrl_flares_selected_metal", {})
+	_expect(pewter_flaring and not focus_with_pewter, "CTX02_Ctrl_flares_selected_metal", {})
 	_expect(focus_with_steel, "CTX03_Ctrl_is_focus_with_steel_iron", {})
 	Input.action_press("iron_pull")
 	_router.select_metal(&"tin")
@@ -436,11 +440,12 @@ func _test_crash_when_dry() -> void:
 	_vitals.health = 100.0
 
 func _test_balance() -> void:
-	await _reset(BASE + Vector3(10, 5.5, 10), false)
+	# Pass 22: 7.5 m (≈15 m/s under the heavier gravity) clears the 13 m/s stumble line.
+	await _reset(BASE + Vector3(10, 7.5, 10), false)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled := _vitals.is_stumbling()
-	await _reset(BASE + Vector3(10, 5.5, 10), true)
+	await _reset(BASE + Vector3(10, 7.5, 10), true)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled_pewter := _vitals.is_stumbling()
@@ -491,9 +496,10 @@ func _test_tin_levels_and_consumption() -> void:
 	Input.action_release("allomantic_focus")
 	_metals.set_burning(&"tin", false)
 	await _frames(2)
-	_expect(lvl1 == 1 and lvl2 == 2 and _tin.get_level() == 0, "TIN01_three_levels", {})
-	_expect(absf(burn - 0.4) < 0.08 and flare > 2.0, "TIN02_consumption_burn_and_flare", {"burn_1s": burn, "flare_1s": flare})
-	_expect(is_equal_approx(_tin.mist_density_burning, 0.28) and is_equal_approx(_tin.mist_density_flaring, 0.07), "TIN03_mist_density_scales", {})
+	# Pass 22: two levels only; Ctrl with Tin selected does not flare it.
+	_expect(lvl1 == 1 and lvl2 == 1 and _tin.get_level() == 0, "TIN01_two_levels_no_flare", {})
+	_expect(absf(burn - 0.4) < 0.08 and flare < 0.6, "TIN02_consumption_burn_only", {"burn_1s": burn, "ctrl_1s": flare})
+	_expect(is_equal_approx(_tin.mist_density_burning, 0.07), "TIN03_burning_clears_the_mist", {})
 	_router.select_metal(&"steel")
 
 func _test_tin_silhouettes() -> void:
@@ -503,7 +509,7 @@ func _test_tin_silhouettes() -> void:
 	near.global_position = BASE + Vector3(0, 0.1, -20)
 	var far := TEST_PERSON.new()
 	_main.add_child(far)
-	far.global_position = BASE + Vector3(0, 0.1, -60)
+	far.global_position = BASE + Vector3(0, 0.1, -90)
 	_fixtures.append(near)
 	_fixtures.append(far)
 	_box(BASE + Vector3(0, 2, -10), Vector3(8, 4, 0.5))
@@ -514,36 +520,29 @@ func _test_tin_silhouettes() -> void:
 	var far_part: MeshInstance3D = far.rig.get_mesh_parts()[0]
 	var near_on := near_part.material_overlay == _tin.get_silhouette_material()
 	var far_off := far_part.material_overlay == null
-	_router.select_metal(&"tin")
-	Input.action_press("allomantic_focus")
-	await _wait(0.4)
-	var far_on_flare := far_part.material_overlay == _tin.get_silhouette_material()
-	Input.action_release("allomantic_focus")
 	_metals.set_burning(&"tin", false)
 	await _wait(0.4)
 	var all_off := near_part.material_overlay == null and far_part.material_overlay == null
 	var color: Color = _tin.get_silhouette_material().get_shader_parameter("tin_color")
-	_expect(near_on and far_off and far_on_flare and all_off, "TIN04_silhouettes_by_range_and_state_on_real_meshes", {"near": near_on, "far_off": far_off, "far_flare": far_on_flare, "off": all_off})
+	_expect(near_on and far_off and all_off, "TIN04_silhouettes_by_range_and_state_on_real_meshes", {"near": near_on, "far_off": far_off, "off": all_off})
 	_expect(int(round(color.r * 255.0)) == 0 and int(round(color.g * 255.0)) == 140 and int(round(color.b * 255.0)) == 255, "TIN05_color_is_exactly_008CFF", {"color": color.to_html(false)})
 	_router.select_metal(&"steel")
 	near.queue_free()
 	far.queue_free()
 
+## Pass 22: Tin has no flare, so Ctrl with Tin selected is Allomantic Focus.
 func _test_tin_flare_pain() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0), true)
-	_pewter.set("_strain", 10.0)
-	_metals.set_burning(&"pewter", false)
-	await _frames(2)
-	var dragging_speed := _pewter.get_speed_multiplier()
 	_metals.set_burning(&"tin", true)
 	_router.select_metal(&"tin")
 	Input.action_press("allomantic_focus")
 	await _wait(0.2)
-	var suppressed_speed := _pewter.get_speed_multiplier()
+	var focus := _world.is_focus_active()
+	var flaring := _metals.is_flaring(&"tin")
 	Input.action_release("allomantic_focus")
 	_metals.set_burning(&"tin", false)
-	_expect(dragging_speed < 0.9 and is_equal_approx(suppressed_speed, 1.0) and _pewter.is_dragging(), "TIN06_flaring_tin_suppresses_pewter_drag", {"drag": dragging_speed, "with_tin": suppressed_speed})
-	_pewter.rest()
+	await _wait(0.1)
+	_expect(focus and not flaring, "TIN06_ctrl_with_tin_is_focus", {"focus": focus, "flaring": flaring})
 	_router.select_metal(&"steel")
 
 # ================================================================= listening

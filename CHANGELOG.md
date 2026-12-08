@@ -1,3 +1,13 @@
+## 2026-12-08 — Pass 22: feedback del beta tester (sobre Pass 20)
+- Física: gravedad 9,81 → 15; vuelo ×0,58 → ×0,80 (12 m/s²); salto 1,26 → 2,0 m; `HERO_STRENGTH` 1,40 → 2,60; metal ligero empujado hasta 200 m/s² (antes 80).
+- Caídas: seguras hasta 19 / 40 / 60 m/s (antes 13 / 27 / 45); 4 de daño por m/s (antes 9); tropiezo desde 13 m/s; cornisas a 2,4 / 4,0 m.
+- Peltre instintivo: un aterrizaje duro con Peltre en la reserva, sin quemarlo, gasta 4 + 0,8 por m/s sobre 19, aterrizas como si ardiera y no mueres. Aviso «PELTRE INSTINTIVO».
+- Agarre a paredes (`scripts/metals/wall_grab.gd`): en el aire contra una pared; resbala 1 m/s (0,15 con Peltre); Espacio salta arriba y fuera; Z suelta; Q/E sueltan; la cornisa tiene prioridad.
+- Estaño sin avivado: quemar da bruma ×0,07, siluetas a 75 m y contorno azul en la parte visible del cuerpo (relleno sólido tras paredes). Ctrl con Estaño = Foco. Fuera: deslumbramiento, supresión del dolor y aplazamiento del agotamiento.
+- Coin Jump: WASD inclina el empuje hasta 30° (se lee cada tick); la moneda sale en sentido contrario a 18 m/s (antes 8, vertical).
+- Trípode: umbral de formación 6 → 12 m/s de subida, por el empuje mayor.
+- Pruebas: nueva `tests/pass22_feedback_playtest.tscn`; Pass 19/20 actualizadas a los contratos nuevos. QA visual: `tests/tin_outline_probe.tscn`.
+
 ## 2026-12-07 — Pass 21: guardias y sigilo
 - `MistbornGuard` (`scripts/ai/guard.gd`): medidor de detección por vista (cono, luz, farolas, agachado, bruma) y oído (bus, solo estimaciones; el ruido no pasa de 0,85).
 - Estados patrulla/sospecha/investigación/búsqueda/combate/aturdido; alarma audible que atrae a otros; golpe con preparación esquivable (22, atenuado por Peltre); vigilan sin atacar si estás en un tejado; reinicio al morir.

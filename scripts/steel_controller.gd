@@ -34,7 +34,8 @@ var _special_coin_ground_force_tick_count: int = 0
 ## Q must be held this long (and you must not be rocketing upward) before a hover forms.
 ## Short taps and fast launches behave exactly as before.
 @export_range(0.05, 1.0, 0.01) var hover_formation_hold_time: float = 0.25
-@export_range(1.0, 15.0, 0.5) var hover_engage_max_rise_speed: float = 6.0
+## Pass 22: 6 -> 12 m/s, scaled with the stronger push (a tripod still forms).
+@export_range(1.0, 20.0, 0.5) var hover_engage_max_rise_speed: float = 12.0
 @export_range(1.0, 6.0, 0.1) var hover_min_height: float = 2.0
 @export_range(6.0, 33.0, 0.5) var hover_max_height: float = 28.0
 ## Hold Space / crouch while floating to raise / lower the balance height (m/s).
@@ -49,6 +50,11 @@ var _special_coin_ground_force_tick_count: int = 0
 @export_range(10.0, 70.0, 1.0) var hover_max_tilt_degrees: float = 40.0
 ## Coin Jump at hover level 1: balance height above the coin (Space held = keep floating).
 @export_range(4.0, 30.0, 0.5) var coin_hover_zenith: float = 14.0
+@export_category("Pass 22 Coin Jump aim")
+## WASD tilts the Coin Jump this far from vertical (camera-relative, re-read every tick
+## while Space is held, so you can correct the trajectory). The coin is thrown the
+## opposite way (down and back) and the push sends you up and toward WASD. 0 = Pass 21.
+@export_range(0.0, 60.0, 1.0) var coin_jump_max_tilt_degrees: float = 30.0
 
 @export_category("Pass 16 Multi-Line")
 ## Hold Q on a metal below you and Steel adds up to two more metals underneath to form a
@@ -555,6 +561,18 @@ func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vec
 	var upward_preferred := (horizontal_reaction * horizontal_weight + Vector3.UP * upward_weight).normalized()
 	return natural.lerp(upward_preferred, cone_strength).normalized()
 
+## Pass 22: the way a Coin Jump pushes you — straight up, tilted toward WASD.
+func get_coin_jump_reaction_direction() -> Vector3:
+	if _player == null or coin_jump_max_tilt_degrees <= 0.0:
+		return Vector3.UP
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	var intent: Vector3 = _player.get_world_move_intent(input)
+	intent.y = 0.0
+	if intent.length_squared() < 0.0001:
+		return Vector3.UP
+	var tilt := deg_to_rad(coin_jump_max_tilt_degrees) * minf(input.length(), 1.0)
+	return (Vector3.UP * cos(tilt) + intent.normalized() * sin(tilt)).normalized()
+
 func try_special_coin_interaction() -> bool:
 	if _player == null:
 		return false
@@ -565,7 +583,7 @@ func try_special_coin_interaction() -> bool:
 	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
 	if traversal == null:
 		return false
-	var coin := traversal.spawn_steel_coin_interaction_coin()
+	var coin := traversal.spawn_steel_coin_interaction_coin(-get_coin_jump_reaction_direction())
 	if coin == null:
 		return false
 	var target := coin.get_targetable()
@@ -652,7 +670,7 @@ func _process_special_coin_interactions(delta: float) -> void:
 		if coin_hover == "ON":
 			coin_hover_live = true
 		else:
-			acted = _apply_sustained_steelpush(target, delta, Vector3.UP, _dual_key_scale())
+			acted = _apply_sustained_steelpush(target, delta, get_coin_jump_reaction_direction(), _dual_key_scale())
 			player_received = bool(target.get_meta("allomantic_player_receives_response", false))
 		if acted:
 			_special_coin_force_tick_count += 1

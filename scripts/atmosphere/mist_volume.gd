@@ -7,7 +7,7 @@ class_name MistbornMistVolume
 ##   - every 0.2 s: the 8 nearest lamps for the halos (from the city);
 ##   - every frame: world clock (Focus/wheel slow the mist), swirl around the
 ##     player while any metal burns or Steel/Iron is in use, a thinning wave
-##     when a push/pull starts, Tin density scale and glare.
+##     when a push/pull starts, Tin density scale.
 ## Quality presets set the step count and how many lamps light the mist.
 
 const SHADER := preload("res://scripts/atmosphere/mist_volume.gdshader")
@@ -85,10 +85,6 @@ func get_base_density() -> float:
 ## Distance at which the mist leaves ~5 % contrast (homogeneous approximation).
 func get_visibility_estimate() -> float:
 	return 3.0 / maxf(get_base_density() * _density_scale * 0.95, 0.0001)
-
-func set_glare(value: float) -> void:
-	if _material != null:
-		_material.set_shader_parameter("glare", value)
 
 func apply_quality(preset: Dictionary) -> void:
 	_material.set_shader_parameter("steps", int(preset.get("mist_steps", 8)))

@@ -41,11 +41,9 @@ func _connect() -> void:
 		return
 	_connected = true
 	var vitals := _player.get_vitals()
-	vitals.damaged.connect(func(_a: float, _h: float) -> void:
-		var tin := _player.get_tin()
-		if tin == null or not tin.suppresses_pain():
-			_flash = 1.0)
+	vitals.damaged.connect(func(_a: float, _h: float) -> void: _flash = 1.0)
 	vitals.died.connect(func() -> void: show_message("HAS CAÍDO", 2.5))
+	vitals.auto_pewter_landing.connect(func(spent: float) -> void: show_message("PELTRE INSTINTIVO · −%d" % roundi(spent), 1.6))
 	vitals.critical_changed.connect(func(on: bool) -> void:
 		if on:
 			show_message("AL LÍMITE · el Peltre te mantiene en pie", 2.5))
@@ -55,6 +53,11 @@ func _connect() -> void:
 	_player.get_flask().notice.connect(func(t: String) -> void: show_message(t, 1.5))
 	_player.get_flask().drink_applied.connect(_on_drink)
 	_player.get_pewter().state_changed.connect(_on_pewter_state)
+	var grab := _player.get_wall_grab()
+	if grab != null:
+		grab.grabbed.connect(func() -> void:
+			if grab.grab_count <= 2:
+				show_message("EN LA PARED · Espacio salta · Z suelta", 2.0))
 	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
 	if service != null:
 		service.rested.connect(func(n: String) -> void: show_message("DESCANSAS · %s" % n, 2.5))
@@ -130,7 +133,7 @@ func _on_draw() -> void:
 		var state := router.get_metal_name(metal).to_upper()
 		if metal == &"pewter" and pewter.is_dragging() and not metals.is_burning(&"pewter"):
 			col = DRAG_COL
-			state = "AGOTADO %.0f s%s" % [pewter.get_drag_left(), " (Estaño lo aplaza)" if pewter.is_drag_suppressed() else ""]
+			state = "AGOTADO %.0f s" % pewter.get_drag_left()
 		elif metals.is_flaring(metal):
 			col = FLARE_COL
 			state += " AVIVADO"

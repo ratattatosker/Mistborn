@@ -1492,7 +1492,7 @@ func set_night_mode(value: bool) -> void:
 	_material.set_shader_parameter("ash_amount", 0.25 if value else 0.55)
 	_update_light_pool()
 
-## Tin: lamps look brighter to a Tineye (and glare when flared).
+## Tin: lamps look brighter to a Tineye.
 func set_lamp_boost(value: float) -> void:
 	if absf(value - _lamp_boost) < 0.01:
 		return

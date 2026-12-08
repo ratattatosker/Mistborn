@@ -1,3 +1,16 @@
+# PRIMERO — Build activa Pass 22
+
+- Build: Mistborn 004 · Pass 22 — **feedback del beta tester** sobre Pass 20. Incluye todo Pass 21.
+- Salto de 2 m y mundo más pesado (gravedad 15, vuelo ×0,80), más fuerza alomántica, caídas que duelen menos.
+- **Peltre instintivo:** un aterrizaje duro con Peltre en la reserva lo gasta y no te mata.
+- **Agarre a paredes:** en el aire, contra una pared. Espacio salta, Z suelta.
+- **Estaño sin avivado:** quemarlo (V) despeja la bruma y marca a la gente en azul, también a la vista. Ctrl con Estaño = Foco.
+- **Coin Jump apuntable:** WASD inclina el empuje hasta 30°; la moneda sale más rápida.
+- Informe, tabla de cambios y prueba de 10 minutos: `docs/PASS_22_FEEDBACK_BETA.md`.
+- Ejecutado en Godot 4.7.2: Player Core 51/51 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6 · **Pass 22 feedback 18/18**. Tacto con teclado y ratón: sin probar.
+
+---
+
 # PRIMERO — Build activa Pass 21
 
 - Build: Mistborn 004 · Pass 21 — **guardias y sigilo**: 8 guardias que te ven y te oyen, investigan, dan la alarma, te persiguen y golpean. Incluye todo Pass 20.

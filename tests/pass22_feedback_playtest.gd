@@ -1,0 +1,290 @@
+extends Node
+
+## Pass 22 — beta tester feedback on Pass 20, in the real engine:
+## higher jump and heavier world, instinctive Pewter on hard landings, wall grab,
+## aimable and faster Coin Jump, Tin without flare (burning = clear mist + outlines).
+##   godot --headless --path . res://tests/pass22_feedback_playtest.tscn
+
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
+const PERSON := preload("res://scripts/perception/test_person.gd")
+const FORCE_MODEL := preload("res://scripts/allomantic_force_model.gd")
+
+var _main: Node3D
+var _player: MistbornPlayerController
+var _metals: MistbornMetalReserves
+var _pewter: MistbornPewterController
+var _vitals: MistbornPlayerVitals
+var _passed := 0
+var _failed := 0
+const BASE := Vector3(600.0, 0.0, -600.0)
+
+func _ready() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	INPUT_ACTIONS.ensure_defaults()
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null:
+		settings.set_value("fall_damage", true, false)
+	_main = MAIN_SCENE.instantiate() as Node3D
+	_main.set("playground_mode", true)
+	add_child(_main)
+	var frames := 0
+	while _player == null and frames < 600:
+		_player = _main.get_node_or_null("Player") as MistbornPlayerController
+		await get_tree().process_frame
+		frames += 1
+	frames = 0
+	while not bool(_main.call("is_runtime_prewarm_complete")) and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+	_metals = _player.get_metals()
+	(_player.get_node("Traversal") as MistbornTraversalController).steel_coin_interaction_started.connect(_on_coin)
+	_pewter = _player.get_pewter()
+	_vitals = _player.get_vitals()
+	_box(BASE + Vector3.DOWN * 0.5, Vector3(160, 1, 160))
+	await _wait(0.2)
+
+	await _test_jump_and_gravity()
+	await _test_instinctive_pewter()
+	await _test_wall_grab()
+	await _test_coin_jump()
+	await _test_tin()
+	print("PASS22_FEEDBACK_RESULT | passed=%d | failed=%d" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+# ------------------------------------------------------------------ tests
+
+func _test_jump_and_gravity() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0), false)
+	var y0 := _player.global_position.y
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var apex := y0
+	var end_ms := Time.get_ticks_msec() + 1600
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		apex = maxf(apex, _player.global_position.y)
+	_expect(apex - y0 > 1.8 and apex - y0 < 2.3, "P22_01_jump_is_about_2m", {"h": apex - y0})
+	var flight := _player.gravity * _player.flight_gravity_scale
+	_expect(_player.gravity >= 14.0 and flight >= 11.0, "P22_02_heavier_gravity_less_floating", {"g": _player.gravity, "flight": flight})
+
+func _land_from(height: float, pewter_amount: float) -> void:
+	await _reset(BASE + Vector3(-30, height, -30), false)
+	_metals.set_amount(&"pewter", pewter_amount)
+	_vitals.health = _vitals.max_health
+	var deaths := _vitals.death_count
+	var end_ms := Time.get_ticks_msec() + 6000
+	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor() and _vitals.death_count == deaths:
+		await get_tree().physics_frame
+	await _wait(0.1)
+
+func _test_instinctive_pewter() -> void:
+	# A drop that kills without pewter in reserve...
+	await _land_from(90.0, 0.0)
+	var died_without := _vitals.death_count > 0 or _vitals.is_collapsed()
+	var impact := _vitals.last_impact_speed
+	# ...is survived with pewter in reserve, paying for it in pewter.
+	var deaths := _vitals.death_count
+	await _land_from(90.0, 100.0)
+	var spent := 100.0 - _metals.get_amount(&"pewter")
+	_expect(died_without, "P22_03_lethal_drop_without_pewter", {"impact": impact})
+	_expect(_vitals.death_count == deaths and _vitals.health > 0.0 and spent > 10.0 and _vitals.last_auto_pewter_cost > 0.0, "P22_04_hard_landing_spends_pewter_instead_of_killing", {"health": _vitals.health, "spent": spent, "impact": _vitals.last_impact_speed})
+	# A roof-height drop does not even hurt without pewter.
+	await _land_from(10.0, 0.0)
+	_expect(_vitals.last_damage == 0.0, "P22_05_10m_drop_is_safe", {"impact": _vitals.last_impact_speed})
+
+func _wall_setup() -> Vector3:
+	var wall_c := BASE + Vector3(40, 0, 0)
+	_box(wall_c + Vector3(3.0, 10.0, 0), Vector3(4.0, 20.0, 12.0))
+	return wall_c
+
+func _test_wall_grab() -> void:
+	var wall_c := _wall_setup()
+	var grab := _player.get_wall_grab()
+	# Falling next to the wall, moving into it (+X is the wall; yaw -90° faces +X).
+	await _reset(wall_c + Vector3(0.4, 8.0, 0), false, -PI * 0.5)
+	Input.action_press("move_forward")
+	await _wait(0.5)
+	var grabbed := grab.is_active()
+	Input.action_release("move_forward")
+	var y_a := _player.global_position.y
+	await _wait(1.0)
+	var slide := y_a - _player.global_position.y
+	var still := grab.is_active()
+	_expect(grabbed and still and slide < 1.3 and slide >= 0.0, "P22_06_grab_wall_and_hang_sliding_slowly", {"grabbed": grabbed, "slide_1s": slide})
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var v := _player.velocity
+	_expect(not grab.is_active() and v.y > 5.0 and v.x < -4.0 and grab.wall_jump_count > 0, "P22_07_space_wall_jumps_up_and_away", {"v": str(v)})
+	# Z lets go.
+	await _reset(wall_c + Vector3(0.4, 8.0, 0), false, -PI * 0.5)
+	Input.action_press("move_forward")
+	await _wait(0.5)
+	Input.action_release("move_forward")
+	Input.action_press("crouch")
+	await _wait(0.1)
+	_expect(not grab.is_active() and grab.last_release_reason == &"drop", "P22_08_z_lets_go", {"reason": String(grab.last_release_reason)})
+	Input.action_release("crouch")
+	# Holding Q never grabs.
+	await _reset(wall_c + Vector3(0.4, 8.0, 0), false, -PI * 0.5)
+	var count := grab.grab_count
+	Input.action_press("steel_push")
+	Input.action_press("move_forward")
+	await _wait(0.4)
+	_expect(grab.grab_count == count, "P22_09_no_grab_while_holding_steel", {})
+	_release_all()
+	# A plain jump at a wall from the street does not grab (too close to the floor).
+	await _reset(wall_c + Vector3(0.0, 0.1, 0), false, -PI * 0.5)
+	count = grab.grab_count
+	Input.action_press("move_forward")
+	await _wait(0.3)
+	_expect(grab.grab_count == count and _player.is_on_floor(), "P22_10_no_grab_standing_at_a_wall", {})
+	_release_all()
+
+var _last_coin: MistbornCoin
+
+func _on_coin(coin: MistbornCoin) -> void:
+	_last_coin = coin
+
+func _find_coin() -> MistbornCoin:
+	for i in range(10):
+		if _last_coin != null:
+			break
+		await get_tree().physics_frame
+	return _last_coin
+
+func _coin_jump(forward: bool) -> Dictionary:
+	await _reset(BASE + Vector3(0, 0.1, 30), false)
+	var x0 := _player.global_position
+	if forward:
+		Input.action_press("move_forward")
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	var coin := await _find_coin()
+	var coin_v := coin.linear_velocity if coin != null else Vector3.ZERO
+	await _wait(0.7)
+	var horizontal := Vector3(_player.velocity.x, 0, _player.velocity.z)
+	var rise := _player.global_position.y - x0.y
+	_release_all()
+	await _wait(0.1)
+	return {"coin_v": coin_v, "h": horizontal, "rise": rise}
+
+func _test_coin_jump() -> void:
+	var straight := await _coin_jump(false)
+	var aimed := await _coin_jump(true)
+	# Yaw 0 faces -Z: forward is -Z.
+	var fwd_speed := -(aimed["h"] as Vector3).z
+	_expect((straight["h"] as Vector3).length() < 1.0 and float(straight["rise"]) > 6.0, "P22_11_coin_jump_without_wasd_is_vertical_and_strong", {"h": str(straight["h"]), "rise": straight["rise"]})
+	_expect(fwd_speed > 4.0 and float(aimed["rise"]) > 4.0, "P22_12_w_tilts_the_coin_jump_forward", {"fwd": fwd_speed, "rise": aimed["rise"]})
+	var cv := aimed["coin_v"] as Vector3
+	_expect(cv.y < -10.0 and cv.z > 2.0, "P22_13_coin_is_thrown_down_and_back", {"coin_v": str(cv)})
+	# High above the street the coin reaches the ground fast.
+	await _reset(BASE + Vector3(0, 25.0, 30), false)
+	_player._coyote_left = 0.0
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.05)
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	var coin := await _find_coin()
+	var t := 0.0
+	while coin != null and is_instance_valid(coin) and not coin.has_ground_contact() and t < 2.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	_release_all()
+	_expect(coin != null and t < 0.45, "P22_14_coin_falls_25m_fast", {"seconds": t})
+	_expect(FORCE_MODEL.HERO_STRENGTH >= 2.5, "P22_15_more_push_force", {"strength": FORCE_MODEL.HERO_STRENGTH})
+
+func _test_tin() -> void:
+	await _reset(BASE + Vector3(-50, 0.1, 50), false)
+	var router := _player.get_router()
+	var tin := _player.get_tin()
+	var person := PERSON.new()
+	person.set("patrol", [])
+	_main.add_child(person)
+	person.global_position = _player.global_position + Vector3(0, 0, -20)
+	await _wait(0.3)
+	var off_overlay := _person_has_overlay(person, tin)
+	_metals.set_amount(&"tin", 100.0)
+	router.select_metal(&"tin")
+	Input.action_press("target_sight")
+	await get_tree().physics_frame
+	Input.action_release("target_sight")
+	await _wait(0.4)
+	var burning := _metals.is_burning(&"tin")
+	# The person is in plain view (no wall): it is outlined anyway.
+	var on_overlay := _person_has_overlay(person, tin)
+	_expect(not off_overlay and burning and on_overlay and is_equal_approx(tin.get_mist_density_scale(), 0.07), "P22_16_burning_tin_clears_mist_and_outlines_people_in_view", {"off": off_overlay, "on": on_overlay, "mist": tin.get_mist_density_scale()})
+	Input.action_press("allomantic_focus")
+	await _wait(0.2)
+	var flaring := _metals.is_flaring(&"tin")
+	var focus := router.ctrl_means_focus()
+	Input.action_release("allomantic_focus")
+	_expect(not flaring and focus and tin.get_level() == 1, "P22_17_tin_has_no_flare_ctrl_is_focus", {"flaring": flaring, "focus": focus})
+	_metals.set_burning(&"tin", false)
+	await _wait(0.3)
+	_expect(not _person_has_overlay(person, tin), "P22_18_no_outline_without_tin", {})
+	router.select_metal(&"steel")
+	person.queue_free()
+
+func _person_has_overlay(person: Node, tin: MistbornTinController) -> bool:
+	return tin.is_revealing(person)
+
+# ------------------------------------------------------------------ helpers
+
+func _release_all() -> void:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight"]:
+		Input.action_release(action)
+
+func _reset(position: Vector3, burn: bool, yaw: float = 0.0) -> void:
+	_release_all()
+	var grab := _player.get_wall_grab()
+	grab.release(&"reset")
+	grab.set("_cooldown_left", 0.0)
+	_player._jump_buffer_left = 0.0
+	_player._coyote_left = 0.0
+	_player._steel_coin_followup_window_left = 0.0
+	_player.global_position = position
+	_player.velocity = Vector3.ZERO
+	_last_coin = null
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	rig.set_playtest_look(rad_to_deg(yaw), -10.0)
+	_metals.set_amount(&"pewter", 100.0)
+	_metals.set_burning(&"pewter", burn)
+	_pewter.set("_was_burning", burn)
+	_vitals.health = _vitals.max_health
+	await _wait(0.05)
+
+func _box(center: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	_main.add_child(body)
+	body.global_position = center
+	return body
+
+func _wait(seconds: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+
+func _expect(ok: bool, label: String, metrics: Dictionary) -> void:
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+	print("%s | %s | %s" % ["PASS" if ok else "FAIL", label, JSON.stringify(metrics)])

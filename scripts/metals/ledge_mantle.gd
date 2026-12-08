@@ -4,7 +4,7 @@ class_name MistbornLedgeMantle
 ## Pass 19 — grab and climb ledges (rooftop running needs it; Pewter extends it).
 ##
 ## In the air, moving into a wall: if there is a walkable top within reach above
-## the feet (1.6 m on foot, 2.6 m burning Pewter) with room to stand, the player
+## the feet (2.4 m on foot, 4.0 m burning Pewter; Pass 22) with room to stand, the player
 ## pulls up onto it in a short, two-phase move (up, then over). Never while
 ## holding Steel/Iron, so it does not steal a push off a wall.
 
@@ -33,7 +33,7 @@ func is_active() -> bool:
 	return _active
 
 func get_reach() -> float:
-	return _pewter.get_ledge_reach() if _pewter != null else 1.6
+	return _pewter.get_ledge_reach() if _pewter != null else 2.4
 
 func try_start(move_dir: Vector3) -> bool:
 	if not enabled or _active or _player == null or _player.is_on_floor():
