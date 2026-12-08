@@ -6,6 +6,9 @@
 - `MISTBORN_HANDOFF_PROMPT.md` — resumen para continuar el trabajo.
 - `CHANGELOG.md` — historial por pase.
 
+## Biblia de diseño (manda sobre todo lo demás)
+- `docs/BIBLIA/00_INDICE.md` — pilares P01–P12, referencias R01–R30, especificaciones de Acero/Hierro, cámara, Peltre/Estaño, Zinc/Latón, HUD y checklist Q-xx. Incluye el análisis del vídeo de juego del 2026-12-07.
+
 ## Contratos vigentes
 - `docs/PASS_21_GUARDIAS_SIGILO.md` — guardias, detección, indicadores, monedas como distracción; pruebas y protocolo manual.
 - `docs/PASS_20_RUEDA_PELTRE_ESTANO_BRUMA_ESCUCHA.md` — rueda, tiempo, controles, Peltre, frascos, Estaño, escucha, noche de bruma; auditoría, pruebas, protocolo manual.

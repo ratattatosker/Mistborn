@@ -1,0 +1,22 @@
+# Checklist de validación de cada build (Q-xx)
+
+Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
+
+## Prioridad A (bloquea avanzar)
+- **Q-A01** Ningún tramo aéreo > 1,5 s sin un verbo útil disponible (P02).
+- **Q-A02** Ninguna acción vertical exige mirar > 15° hacia arriba (P01).
+- **Q-A03** Cero fotogramas negros o con la cámara dentro de geometría (S-CAM-05).
+- **Q-A04** El objetivo de Acero/Hierro se ve antes de pulsar y no cambia al mantener (S-AC-02).
+- **Q-A05** Nunca más de una instrucción de teclas en pantalla (S-UI-01).
+- **Q-A06** Ningún coste de recurso sin aviso previo (P08).
+
+## Prioridad B
+- **Q-B01** El personaje ocupa < 12 % de la pantalla durante el vuelo (S-CAM-02).
+- **Q-B02** El FOV/distancia cambian con la velocidad de forma suave (S-CAM-04).
+- **Q-B03** Hay pose distinta para empujar, tirar, caer, frenar y aterrizar (P07).
+- **Q-B04** Desde un tejado se identifican suelo, altura y 3 metales útiles (P06).
+- **Q-B05** Encadenar 4 anclas seguidas conserva ≥ 80 % de la velocidad (P03).
+
+## Medidas del vídeo de 2026-12-07 (punto de partida)
+Aire sin decisión ≈ 19 %; pantalla negra ≈ 5 %; instrucciones simultáneas hasta 3;
+mirada vertical requerida en Acero: sí. Objetivo de la siguiente build: 0 % / 0 % / 1 / no.
