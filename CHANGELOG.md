@@ -3,6 +3,65 @@
 - Causa del "idle de salto" (por análisis del código, no ejecutado): se buscaban nombres UAL2 (`Idle_Loop`, `Walk_Loop`...) que no existen en UAL1, mientras `Jump_Start` y `Jump_Land` sí coincidían. IDLE/RUN caían a clips procedurales cuyos huesos no existen en el rig UAL (pistas vacías), así que tras `Jump_Land` el cuerpo se quedaba congelado en su último fotograma.
 - Guardias y NPC usan el mismo GLB (`humanoid_rig.gd` delega en `MistbornExternalCharacter` en `npc_mode`).
 - Documentación UAL2 sustituida por `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`.
+## 2026-12-07 — Tutorial «Los tejados de Kelsier»
+- **Escena nueva** `scenes/tutorial.tscn`, a partir de las mejores referencias: Mario 1-1, Half-Life 2/Portal, Celeste, el Gauntlet de Titanfall 2, Mirror's Edge, la Gran Meseta de BOTW y NN/g. Detalle: `docs/TUTORIAL.md`.
+  - 8 lecciones, cada una un lugar al que solo se llega con el poder: moverse, Acero, ligero/pesado, Hierro, cadena de farolas, salto con moneda, caídas y Visión.
+  - Prueba final cronometrada con medallas (ORO ≤ 22 s, PLATA ≤ 32 s) y mejor tiempo guardado.
+  - Reaparición inmediata al caer a la bruma.
+  - Baliza ámbar sobre la meta.
+  - Pista que solo aparece si te atascas (tiempo o 2 caídas).
+  - Una frase de Kelsier por lección.
+  - Se puede ir por delante: pisar una meta posterior salta a esa lección.
+  - Placas REPETIR y A LUTHADEL.
+- **Entrada:**
+  - tarjeta con **T** en el primer arranque de Luthadel;
+  - **Esc → Tutorial** siempre;
+  - dentro, Esc → «Saltar lección» e «Ir a Luthadel»;
+  - la ayuda F1 lo menciona.
+- **Progreso** en `GameSettings`: `tutorial_done`, `tutorial_offered`, `tutorial_best_time`. «Restablecer» no los borra.
+- **Soporte:**
+  - `PlayerVitals.fall_damage_override` (el daño por caída solo está en la lección de caídas);
+  - `SteelController.get_special_coin_count()`.
+- **Prueba nueva** `tests/tutorial_playtest.tscn` (14): un bot completa el tutorial y la prueba final solo con entradas reales.
+
+## 2026-12-07 — Pass 22: movimiento, caídas, apuntado y rendimiento
+- **Calidad:**
+  - Presets como fracción de la ventana con tope (Bajo 60 %/540p, Medio 80 %/720p, Alto 100 %/900p).
+  - VSync desactivado por defecto (migración `settings_version` 22).
+  - Resolución dinámica que solo baja si la GPU es el límite y deshace la bajada si no gana un 4 %.
+  - Sin sombras del sol en la noche de bruma.
+  - Bruma, personas y farolas escaladas por preset; personas lejanas a 5 Hz.
+  - F3 muestra el trabajo de CPU y GPU y qué limita.
+- **Q/E mantenidos:** rearme cada 0,1 s cuando el impulso termina, excluyendo el anterior 0,6 s. Alcance de mantenimiento de 42 m con la fuerza bajando suave desde 35 m.
+- **Caídas:**
+  - moneda de frenado (Espacio en el aire, a más de 2,6 m del suelo);
+  - Reflejo de Peltre (opción; 2 de Peltre por m/s de exceso);
+  - daño limitado a 70 salvo exceso ≥ 14 m/s;
+  - aviso de impacto en el HUD;
+  - saltar o usar Acero/Hierro cancela el tropiezo.
+- **Cornisas:** se agarran con los poderes activos. Hierro termina en una subida de cornisa a ≤ 2,6 m del anclaje. Control aéreo de vuelo 17.
+- **Apuntado único:**
+  - Acero por intención, Hierro por retícula; se elimina F2.
+  - «Q · ESTE»: retícula quieta sobre un metal pesado.
+  - Clic izquierdo = Acero, clic derecho = Hierro; el clic que captura el ratón no dispara.
+  - Modo opcional «Acero al soltar» (estilo Dishonored, desactivado por defecto): mantener Q apunta por retícula con el marcador «SUELTA Q»; soltar empuja ese metal 0,45 s.
+- **CPU:**
+  - La selección de objetivos lanza rayos solo a los mejores candidatos.
+  - Una sola pasada compartida entre el resaltado y el HUD.
+  - Sin copias por llamada.
+- **Limpieza:**
+  - física de Pass 14;
+  - experimentos de Hierro (cuadrático, suavizado, llegada a farolas);
+  - modos de apuntado y selección direccional muerta;
+  - `allomantic_action_line.gd`, el snapshot del tether y la ruta antigua de escala 3D.
+- **F9:**
+  - sin VSync ni límite durante la prueba, con restauración al acabar;
+  - CPU (proceso, física × ticks, render) y GPU por fotograma;
+  - «Límite: CPU/GPU».
+- **Pruebas:**
+  - Nueva `tests/pass22_movement_playtest.tscn` (32).
+  - Player Core pasa a 46: se retiran 5 pruebas de código eliminado y se reescriben 4.
+  - Traversal Feel, Pass 19 y Pass 20 adaptadas.
 
 ## 2026-12-07 — Pass 21: guardias y sigilo
 - `MistbornGuard` (`scripts/ai/guard.gd`): medidor de detección por vista (cono, luz, farolas, agachado, bruma) y oído (bus, solo estimaciones; el ruido no pasa de 0,85).

@@ -19,6 +19,9 @@ var speed := 0.0
 var _phase := 0.0
 var _t := 0.0
 var _parts: Array[MeshInstance3D] = []
+## Pass 22: how far the body is drawn (set by the city from the quality preset and
+## the mist budget; nobody sees a body 110 m away through the mist).
+var draw_distance := 110.0
 var _hips: Node3D
 var _spine: Node3D
 var _neck: Node3D
@@ -56,7 +59,7 @@ func _try_build_shared_model() -> void:
 		return
 	_model = candidate
 	for mesh in _model.get_mesh_instances():
-		mesh.visibility_range_end = 110.0
+		mesh.visibility_range_end = draw_distance
 		_parts.append(mesh)
 
 func _build_procedural_body() -> void:
@@ -112,6 +115,11 @@ func set_tin_overlay(material: Material) -> void:
 
 func get_mesh_parts() -> Array[MeshInstance3D]:
 	return _parts
+
+func set_draw_distance(value: float) -> void:
+	draw_distance = value
+	for p in _parts:
+		p.visibility_range_end = value
 
 func advance(delta: float) -> void:
 	if _model != null:
@@ -213,7 +221,7 @@ func _part(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> void
 	mi.mesh = mesh
 	mi.material_override = material
 	mi.position = pos
-	mi.visibility_range_end = 110.0
+	mi.visibility_range_end = draw_distance
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	_parts.append(mi)

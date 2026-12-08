@@ -33,6 +33,7 @@ const CART := preload("res://scripts/metals/heavy_cart.gd")
 const TEST_PERSON := preload("res://scripts/perception/test_person.gd")
 const GUARD := preload("res://scripts/ai/guard.gd")
 const MASKER := preload("res://scripts/perception/ambient_masker.gd")
+const TUTORIAL_OFFER := preload("res://scripts/tutorial/tutorial_offer.gd")
 
 const HALF := 560.0
 const MASS_CELL := 160.0
@@ -176,6 +177,11 @@ func _ready() -> void:
 		_player.global_rotation.y = 0.0
 	_build_toast()
 	var settings := get_node_or_null("/root/GameSettings")
+	# First start: offer the tutorial once (never in headless test runs).
+	if DisplayServer.get_name() != "headless" and TUTORIAL_OFFER.should_offer(settings):
+		var offer := TUTORIAL_OFFER.new()
+		offer.name = "TutorialOffer"
+		add_child(offer)
 	apply_quality(settings.get_preset() if settings != null else {})
 
 func get_course_start() -> Vector3:
@@ -1426,16 +1432,40 @@ func apply_quality(preset: Dictionary) -> void:
 	if preset.is_empty():
 		return
 	_preset = preset
-	var shadows := bool(preset.get("shadows", false))
+	# Pass 22: no shadow casters at night (the moon's shadows are not drawn, see
+	# luthadel_atmosphere.gd), and the mist budget is scaled per preset instead of
+	# replacing it, so Bajo/Medio/Alto still differ in the mist.
+	var shadows := bool(preset.get("shadows", false)) and not _night
+	var budget := get_effective_visibility_budget()
 	for mi in _mass_instances:
-		mi.visibility_range_end = minf(float(preset["far_range"]), _visibility_budget.x)
+		mi.visibility_range_end = minf(float(preset["far_range"]), budget.x)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in _detail_instances:
-		mi.visibility_range_end = minf(float(preset["detail_range"]), _visibility_budget.y)
+		mi.visibility_range_end = minf(float(preset["detail_range"]), budget.y)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in _prop_instances:
-		mi.visibility_range_end = minf(float(preset["prop_range"]), _visibility_budget.z)
+		mi.visibility_range_end = minf(float(preset["prop_range"]), budget.z)
+	var people_range := get_people_draw_distance()
+	for person in test_people:
+		if is_instance_valid(person) and person.has_method("set_draw_distance"):
+			person.call("set_draw_distance", people_range)
+	for guard in guards:
+		if is_instance_valid(guard) and guard.has_method("set_draw_distance"):
+			guard.call("set_draw_distance", people_range)
 	_update_light_pool()
+
+## The mist budget scaled by the preset ("night_draw_scale": Bajo sees less of the
+## city through the mist, Alto more). INF stays INF (no budget at dusk).
+func get_effective_visibility_budget() -> Vector3:
+	var scale := float(_preset.get("night_draw_scale", 1.0))
+	return Vector3(
+		_visibility_budget.x * scale if is_finite(_visibility_budget.x) else INF,
+		_visibility_budget.y * scale if is_finite(_visibility_budget.y) else INF,
+		_visibility_budget.z * scale if is_finite(_visibility_budget.z) else INF)
+
+## How far people and guards are drawn: the preset's range, or less in the mist.
+func get_people_draw_distance() -> float:
+	return minf(float(_preset.get("people_range", 110.0)), get_effective_visibility_budget().z)
 
 func get_benchmark_path() -> Array[Vector3]:
 	return [
@@ -1488,9 +1518,13 @@ func get_visibility_budget() -> Vector3:
 	return _visibility_budget
 
 func set_night_mode(value: bool) -> void:
+	var changed := value != _night
 	_night = value
 	_material.set_shader_parameter("ash_amount", 0.25 if value else 0.55)
-	_update_light_pool()
+	if changed and not _preset.is_empty():
+		apply_quality(_preset)
+	else:
+		_update_light_pool()
 
 ## Tin: lamps look brighter to a Tineye (and glare when flared).
 func set_lamp_boost(value: float) -> void:
@@ -1621,6 +1655,7 @@ func _build_pass20_content() -> void:
 		person.patrol = pts
 		person.style = d[2]
 		person.position = pts[0] + Vector3.UP * 0.1
+		person.call("set_draw_distance", get_people_draw_distance())
 		root.add_child(person)
 		test_people.append(person)
 	# Pass 21: guards of the Final Empire. Patrols on main streets and two fixed
@@ -1644,6 +1679,7 @@ func _build_pass20_content() -> void:
 		guard.patrol = pts
 		guard.position = pts[0] + Vector3.UP * 0.1
 		guard.rotation.y = d[2]
+		guard.call("set_draw_distance", get_people_draw_distance())
 		root.add_child(guard)
 		guards.append(guard)
 

@@ -39,7 +39,6 @@ var _hint_left := 9.0
 var _marker_positions: Dictionary = {}
 var _marker_fade: Dictionary = {}
 var _time := 0.0
-var _last_aim_mode := -1
 var _last_hover_level := -1
 var _toast_text := ""
 var _toast_left := 0.0
@@ -119,8 +118,8 @@ func _build_help() -> void:
 	_help_panel.anchor_right = 0.5
 	_help_panel.anchor_top = 0.5
 	_help_panel.anchor_bottom = 0.5
-	_help_panel.offset_left = -300.0
-	_help_panel.offset_right = 300.0
+	_help_panel.offset_left = -340.0
+	_help_panel.offset_right = 340.0
 	_help_panel.offset_top = -300.0
 	_help_panel.offset_bottom = 300.0
 	_help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,24 +139,25 @@ func _build_help() -> void:
 		"LUTHADEL · CONTROLES",
 		"",
 		"WASD  mover          Shift  correr          Espacio  saltar",
-		"Espacio ×2 (mantener)  salto con moneda",
+		"Espacio ×2 (mantener)  salto con moneda · en el aire, lejos del suelo: moneda de frenado",
 		"",
-		"Q  Acero — empuja el metal que te lleva adonde miras (WASD lo inclina)",
-		"     puede estar detrás: flecha en el borde · apunta justo a algo ligero para lanzarlo",
-		"E  Hierro — tira del metal que marca la retícula",
-		"V  Visión alomántica (líneas azules)",
-		"Ctrl (mantener) con Acero/Hierro elegidos  Foco — tiempo bala; Q/E preparan el anclaje",
+		"Q / clic izq.  Acero — empuja el metal que te lleva adonde miras (WASD lo inclina)",
+		"     retícula quieta sobre un metal pesado: «Q · ESTE», empujas ese (frenar, invertir)",
+		"     apunta justo a algo ligero para lanzarlo · si está detrás: flecha en el borde",
+		"E / clic der.  Hierro — tira del metal que marca la retícula",
+		"Q/E mantenidos  al acabar un impulso se engancha el siguiente metal",
 		"Q + E a la vez  empuja uno y tira de otro (más control, no más fuerza)",
+		"Opción «Acero al soltar»: mantén Q para apuntar («SUELTA Q»), suelta para empujar",
 		"Q mantenido sobre metal bajo tus pies  trípode y flotación",
 		"   flotando: Espacio sube · Z baja · WASD te desplaza",
 		"Tab (mantener)  rueda de metales · suelta para elegir · Esc cancela",
-		"V  con Acero/Hierro: Visión · con otro metal: quemarlo/apagarlo",
-		"Ctrl  con Acero/Hierro: Foco · con otro metal: avivarlo",
+		"V  con Acero/Hierro: Visión (líneas azules) · con otro metal: quemarlo/apagarlo",
+		"Ctrl  con Acero/Hierro: Foco (tiempo bala; Q/E preparan el anclaje) · con otro: avivarlo",
 		"R  Peltre directo · G  beber frasco / descansar en un refugio",
 		"F (mantener)  escuchar · F10  atardecer / noche de bruma",
 		"",
-		"F1 controles · F2 apuntado (híbrido/retícula/dirección) · F4 flotación",
-		"Esc opciones · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
+		"F1 controles · F4 flotación · rueda del ratón: cambiar metal · botón central: fijarlo",
+		"Esc opciones y tutorial · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
 	_style_label(label, 15, COL_INK)
 	_help_panel.add_child(label)
@@ -208,16 +208,6 @@ func _process(delta: float) -> void:
 		_overlay.queue_redraw()
 
 func _poll_mode_changes() -> void:
-	if _targeting != null:
-		var mode := int(_targeting.aim_mode)
-		if _last_aim_mode != -1 and mode != _last_aim_mode:
-			var mode_name := "HÍBRIDO (Acero según adónde vas, Hierro lo que miras)"
-			if mode == 0:
-				mode_name = "RETÍCULA (lo que miras)"
-			elif mode == 1:
-				mode_name = "DIRECCIÓN (según WASD, modo Pass 14)"
-			_show_toast("Apuntado: " + mode_name)
-		_last_aim_mode = mode
 	if _steel != null:
 		var level := int(_steel.hover_level)
 		if _last_hover_level != -1 and level != _last_hover_level:
@@ -296,10 +286,16 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 		iron_target = null
 	if steel_target != null and steel_target == iron_target:
 		var mode := 1 if steel_on else (2 if iron_on else 0)
-		result.append({"target": steel_target, "key": "both", "mode": mode, "label": "Q · E"})
+		var both_label := "SUELTA Q · E" if not steel_on and _steel != null and _steel.is_aiming_for_release() else "Q · E"
+		result.append({"target": steel_target, "key": "both", "mode": mode, "label": both_label})
 		return result
 	if steel_target != null:
-		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": "Q"})
+		# Pass 22: "Q · ESTE" = you rested the reticle on this heavy metal; Q pushes off it.
+		var steel_label := "Q · ESTE" if not steel_on and _targeting.is_steel_prediction_explicit() else "Q"
+		# Pass 22 optional "Acero al soltar": Q is held and only aiming; releasing pushes this.
+		if not steel_on and _steel != null and _steel.is_aiming_for_release():
+			steel_label = "SUELTA Q"
+		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": steel_label})
 	if iron_target != null:
 		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E"})
 	return result

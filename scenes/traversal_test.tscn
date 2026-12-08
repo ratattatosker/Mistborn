@@ -11,4 +11,3 @@ enable_debug_overlay = true
 enable_traversal_trial_tools = true
 external_world_provided = true
 enable_minimap = false
-rendering_scale_3d = 0.72

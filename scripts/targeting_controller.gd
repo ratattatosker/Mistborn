@@ -13,16 +13,6 @@ enum TargetingMode {
 	TRAVERSAL
 }
 
-enum AimMode {
-	## Pass 15 default: Q/E use the metal highlighted near the reticle. What you see is what
-	## you push/pull, independent of WASD/Space.
-	RETICLE,
-	## Pass 14 behaviour: holding WASD/Space picks the metal whose reaction best matches that
-	## direction, even off-screen or behind you.
-	MOVEMENT_INTENT,
-	## Pass 17 default: each power uses its own policy (steel_aim_policy / iron_aim_policy).
-	HYBRID
-}
 
 enum PowerAimPolicy {
 	## The metal under / nearest the reticle (magnet).
@@ -32,11 +22,22 @@ enum PowerAimPolicy {
 }
 
 @export_category("Aim")
-@export var aim_mode: AimMode = AimMode.HYBRID
-## HYBRID: Steel pushes you away from the metal, so it chooses by intent (the metal is usually
-## behind or below you). Iron pulls you toward the metal, so what you look at is right.
+## Pass 22: one aim system (the former HYBRID mode; RETICLE, MOVEMENT_INTENT and F2 are gone).
+## Steel pushes you away from the metal, so it chooses by intent (the metal is usually
+## behind or below you) unless you hold the reticle on a heavy metal (explicit pick).
+## Iron pulls you toward the metal, so what you look at is right.
 @export var steel_aim_policy: PowerAimPolicy = PowerAimPolicy.INTENT
 @export var iron_aim_policy: PowerAimPolicy = PowerAimPolicy.RETICLE
+@export_category("Explicit Steel (Pass 22)")
+## Resting the reticle briefly on a heavy metal (one that would move YOU, such as the lamp
+## in front of you) makes it THE Steel target ("Q · ESTE" on the HUD), so you can brake
+## or reverse off it. Without that, Steel keeps choosing by intent.
+@export var steel_explicit_enabled: bool = true
+@export_range(0.0, 0.5, 0.01) var steel_explicit_dwell: float = 0.10
+## The explicit pick holds until the reticle leaves this multiple of the entry radius.
+@export_range(1.0, 4.0, 0.1) var steel_explicit_release_factor: float = 2.0
+## Metals closer than this on screen (normalized) count as tied; then heavier, then nearer wins.
+@export_range(0.0, 0.05, 0.002) var steel_explicit_tie_tolerance: float = 0.012
 @export_category("Intent Aim (Pass 17)")
 ## Metals whose force points more than ~60 degrees away from your intent are ignored.
 @export_range(-0.2, 0.95, 0.01) var intent_min_alignment: float = 0.5
@@ -62,8 +63,6 @@ enum PowerAimPolicy {
 @export var max_target_distance: float = FORCE_MODEL.SHARED_RANGE
 @export_range(0.10, 0.80, 0.01) var auto_screen_radius: float = 0.42
 @export_range(10.0, 80.0, 1.0) var allomantic_use_cone_half_angle_degrees: float = 45.0
-@export_range(30.0, 120.0, 1.0) var directional_acquisition_half_angle_degrees: float = 82.0
-@export_range(0.0, 0.5, 0.01) var minimum_intent_alignment: float = 0.15
 @export_range(0.30, 1.30, 0.01) var sight_screen_soft_limit: float = 1.25
 @export var screen_weight: float = 10.0
 @export var distance_weight: float = 0.42
@@ -72,7 +71,8 @@ enum PowerAimPolicy {
 @export var target_change_hysteresis: float = 0.52
 @export var keep_current_target: bool = true
 @export var action_target_lost_grace: float = 0.20
-@export var focus_refresh_interval: float = 0.08
+## Pass 22: matches the prediction cache (0.06 s) so one pass serves highlight and HUD.
+@export var focus_refresh_interval: float = 0.06
 @export var line_refresh_interval: float = 0.08
 @export_range(4.0, 40.0, 0.5) var line_origin_follow_sharpness: float = 24.0
 @export_range(4.0, 40.0, 0.5) var line_target_follow_sharpness: float = 18.0
@@ -81,7 +81,6 @@ enum PowerAimPolicy {
 @export_category("Context")
 @export var targeting_mode: TargetingMode = TargetingMode.EXPLORATION
 @export_range(0.0, 1.0, 0.01) var traversal_accessibility_weight: float = 0.24
-@export_range(0.0, 8.0, 0.05) var grounded_action_direction_weight: float = 2.8
 
 @export_category("Soft Lock")
 @export var lock_uses_hold: bool = true
@@ -125,8 +124,6 @@ var _focus_prepared_action: StringName = StringName("")
 var _allomantic_action_name: StringName = StringName("")
 var _manual_cycle_suppression := 0.0
 var _action_target_lost_left := 0.0
-var _last_completed_action_target: MistbornTargetable
-var _last_completed_action_name: StringName = StringName("")
 var _last_candidate_count := 0
 var _last_sight_count := 0
 var _last_best_score: float = INF
@@ -147,6 +144,11 @@ var _intent_pick: Dictionary = {}
 ## Pass 17: a metal the player picked by hand (wheel cycle, lock, context/Focus selection).
 ## It overrides the intent pick until it is used and released, or after a few idle seconds.
 var _manual_choice: MistbornTargetable
+var _steel_explicit: MistbornTargetable
+var _steel_dwell_candidate: MistbornTargetable
+var _steel_dwell_time := 0.0
+var _steel_explicit_tick := 0.0
+const STEEL_EXPLICIT_TICK := 1.0 / 30.0
 var _manual_choice_left: float = 0.0
 const MANUAL_CHOICE_IDLE_TIMEOUT: float = 3.0
 var _sight_occluded: Dictionary = {}
@@ -205,9 +207,6 @@ func _process(delta: float) -> void:
 	var focus_held := Input.is_action_pressed("allomantic_focus") and _ctrl_means_focus()
 	_set_sight_active(_sight_toggled or (sight_during_focus and focus_held))
 
-	if InputMap.has_action("toggle_aim_mode") and Input.is_action_just_pressed("toggle_aim_mode"):
-		toggle_aim_mode()
-
 	if Input.is_action_just_pressed("target_cycle_next"):
 		_cycle_target(1)
 	if Input.is_action_just_pressed("target_cycle_previous"):
@@ -216,7 +215,7 @@ func _process(delta: float) -> void:
 	if _focus_refresh_left <= 0.0:
 		# RETICLE aim: the highlighted metal is always the reticle pick, even with Sight on
 		# (Sight draws its own wider set of threads separately).
-		_refresh_focus((_sight_active or _locked) and not _uses_reticle_rules())
+		_refresh_focus(false)
 		_focus_refresh_left = focus_refresh_interval
 
 	# Active Steel/Iron actions are fixed-target by contract. Input/camera changes
@@ -235,7 +234,7 @@ func _process(delta: float) -> void:
 	if not _locked and not _action_active and _manual_cycle_suppression <= 0.0:
 		if _focus_target != null:
 			_set_target(_focus_target)
-		elif not _sight_active or _uses_reticle_rules():
+		else:
 			_clear_target()
 
 	if _locked and _lock_validation_left <= 0.0:
@@ -247,6 +246,7 @@ func _process(delta: float) -> void:
 			_set_target(_focus_target)
 
 	_update_manual_choice(delta)
+	_update_steel_explicit(delta)
 	_refresh_predictions(delta)
 	_update_focus_prepared_action_target()
 	_update_preview_state()
@@ -346,17 +346,30 @@ func _sanitize_target_references() -> void:
 	if _focus_prepared_target != null and not is_instance_valid(_focus_prepared_target):
 		_focus_prepared_target = null
 		_focus_prepared_action = StringName("")
-	if _last_completed_action_target != null and not is_instance_valid(_last_completed_action_target):
-		_last_completed_action_target = null
-		_last_completed_action_name = StringName("")
 
 func _refresh_focus(allow_sight_range: bool) -> void:
+	if not _action_active and not allow_sight_range:
+		# Pass 16: the highlight IS the magnet pick (what Q/E will grab), never a different
+		# rule. Pass 22 (CPU): that pick is all this needs, so skip the full candidate pass
+		# (a ray per metal on screen) and share the result with the HUD prediction cache.
+		_refresh_predictions_now()
+		var first: StringName = &"iron" if _policy_for(&"steel") == PowerAimPolicy.INTENT else &"steel"
+		var second: StringName = &"steel" if first == &"iron" else &"iron"
+		var magnet_pick := get_cached_prediction(first)
+		if magnet_pick == null and _policy_for(second) == PowerAimPolicy.RETICLE:
+			magnet_pick = get_cached_prediction(second)
+		_focus_target = magnet_pick
+		_reticle_center_target = magnet_pick
+		_last_best_score = _score_target(_focus_target) if _focus_target != null else INF
+		if _sight_active or _locked:
+			_last_sight_count = _sight_line_targets_cache.size()
+		return
 	var candidates := _collect_candidates(allow_sight_range)
 	_last_candidate_count = candidates.size()
 	_reticle_center_target = _find_reticle_center_target(candidates)
-	var best_target := _best_from(candidates)
+	var best_target: MistbornTargetable = candidates[0] if not candidates.is_empty() else null
 	_focus_target = _apply_target_hysteresis(best_target, candidates)
-	if _uses_reticle_rules() and not _action_active:
+	if not _action_active:
 		# Pass 16: the highlight IS the magnet pick (what Q/E will grab), never a different rule.
 		var first: StringName = &"iron" if _policy_for(&"steel") == PowerAimPolicy.INTENT else &"steel"
 		var second: StringName = &"steel" if first == &"iron" else &"iron"
@@ -414,20 +427,17 @@ func _get_targetables() -> Array[MistbornTargetable]:
 		_target_cache_refresh_left = TARGET_CACHE_REFRESH_INTERVAL
 	elif _player != null and is_instance_valid(_player) and _player.global_position.distance_squared_to(_nearby_center) > NEARBY_RECENTER_DISTANCE * NEARBY_RECENTER_DISTANCE:
 		_refresh_nearby_cache()
-	var valid_targets: Array[MistbornTargetable] = []
-	var stale := false
-	for target in _nearby_cache:
-		# queue_free() leaves the reference in the array until the next refresh.
-		if not is_instance_valid(target):
-			stale = true
-			continue
-		valid_targets.append(target)
-	if stale:
-		_nearby_cache = valid_targets.duplicate()
-	return valid_targets
+	# Pass 22 (CPU): callers only iterate, so hand out the bubble itself instead of a
+	# fresh copy per call (this ran many times per frame). queue_free() leaves stale
+	# references until the next refresh; prune them in place.
+	for i in range(_nearby_cache.size() - 1, -1, -1):
+		if not is_instance_valid(_nearby_cache[i]):
+			_nearby_cache.remove_at(i)
+	return _nearby_cache
 
 func _collect_candidates(allow_sight_range: bool) -> Array[MistbornTargetable]:
 	var ranked: Array[MistbornTargetable] = []
+	var scored: Array = []
 	var context := _get_effective_targeting_mode()
 	var acquisition_action := _get_current_allomantic_input_action()
 	var use_cone_active := not _action_active and (acquisition_action == &"steel" or acquisition_action == &"iron") and (Input.is_action_pressed("steel_push") or Input.is_action_pressed("iron_pull"))
@@ -440,12 +450,11 @@ func _collect_candidates(allow_sight_range: bool) -> Array[MistbornTargetable]:
 			continue
 		if context == TargetingMode.TRAVERSAL and not _is_traversal_candidate_accessible(target):
 			continue
-		# Explicit 3D movement intent is a hard acquisition gate on ground and in air.
-		# An acquired action target is exempt until the player releases its power key.
-		if _has_traversal_intent() and not _action_active and not _is_current_allomantic_input_directionally_compatible(target):
-			continue
-		ranked.append(target)
-	ranked.sort_custom(_target_sort)
+		scored.append([_score_target(target), target])
+	# Pass 22 (CPU): score each metal once instead of on every sort comparison.
+	scored.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	for entry in scored:
+		ranked.append(entry[1])
 	var limit := sight_max_lines if allow_sight_range else 12
 	if ranked.size() > limit:
 		ranked.resize(limit)
@@ -528,6 +537,14 @@ func _collect_sight_line_targets() -> Array[MistbornTargetable]:
 func _target_sort(a: MistbornTargetable, b: MistbornTargetable) -> bool:
 	return _score_target(a) < _score_target(b)
 
+## Pass 22 (CPU): same number as _screen_metrics()["normalized"] without building a
+## Dictionary; INF when the viewport is not ready. Callers check is_position_behind first.
+func _screen_normalized(point: Vector3) -> float:
+	var viewport_size := _camera.get_viewport().get_visible_rect().size
+	if viewport_size.x <= 1.0 or viewport_size.y <= 1.0:
+		return INF
+	return (viewport_size * 0.5).distance_to(_camera.unproject_position(point)) / minf(viewport_size.x, viewport_size.y)
+
 func _screen_metrics(point: Vector3) -> Dictionary:
 	var viewport_size := _camera.get_viewport().get_visible_rect().size
 	if viewport_size.x <= 1.0 or viewport_size.y <= 1.0:
@@ -537,7 +554,7 @@ func _screen_metrics(point: Vector3) -> Dictionary:
 	var normalized := center.distance_to(screen_position) / minf(viewport_size.x, viewport_size.y)
 	return {"valid": true, "normalized": normalized, "position": screen_position, "center": center}
 
-func _is_target_valid(target: MistbornTargetable, allow_sight_range: bool, check_line_of_sight: bool = true, requested_action_name: StringName = StringName("")) -> bool:
+func _is_target_valid(target: MistbornTargetable, allow_sight_range: bool, check_line_of_sight: bool = true, _requested_action_name: StringName = StringName("")) -> bool:
 	if target == null or not is_instance_valid(target) or not target.selectable or not target.is_metallic:
 		return false
 	var point := target.get_target_point()
@@ -547,25 +564,10 @@ func _is_target_valid(target: MistbornTargetable, allow_sight_range: bool, check
 		allowed_range = target.max_range_override if allowed_range <= 0.0 else minf(allowed_range, target.max_range_override)
 	if allowed_range > 0.0 and distance > allowed_range:
 		return false
-	var action_name := requested_action_name if requested_action_name == &"steel" or requested_action_name == &"iron" else _get_current_allomantic_input_action()
-	var directional_traversal := _is_directional_traversal_acquisition(action_name)
-	# Directional traversal is intentionally not camera-frustum limited. A target may
-	# be behind or outside the viewport when its allomantic reaction matches the
-	# player's desired horizontal travel direction. The camera remains a tie-breaker
-	# in the traversal ranking, not a hard eligibility gate.
-	if not directional_traversal and _camera.is_position_behind(point):
+	if _camera.is_position_behind(point):
 		return false
-	if not directional_traversal:
-		var metrics := _screen_metrics(point)
-		if not metrics.get("valid", false):
-			return false
-		var normalized: float = metrics["normalized"]
-		if allow_sight_range:
-			if normalized > sight_screen_soft_limit:
-				return false
-		else:
-			if normalized > auto_screen_radius:
-				return false
+	if _screen_normalized(point) > (sight_screen_soft_limit if allow_sight_range else auto_screen_radius):
+		return false
 	if check_line_of_sight and target.requires_line_of_sight and not _has_line_of_sight(target, point):
 		return false
 	return true
@@ -579,21 +581,12 @@ func _is_allomantic_use_cone_valid(target: MistbornTargetable, action_name: Stri
 	if action != &"steel" and action != &"iron":
 		return false
 
-	if _has_traversal_intent():
-		var desired := _get_desired_travel_direction()
-		var reaction := target.get_allomantic_player_reaction_direction(action, _player)
-		return _is_reaction_forward_or_neutral(desired, reaction)
-
-	# Without explicit movement intent, use the camera's view cone.
+	# The camera's view cone.
 	var point: Vector3 = target.get_allomantic_action_point(action, _player.global_position, _player.is_on_floor())
 	var cone_direction := point - _camera.global_position
 	if cone_direction.length_squared() <= 0.0001:
 		return true
-	var forward := -_camera.global_transform.basis.z
-	if forward.length_squared() <= 0.0001:
-		return false
-	var dot := clampf(forward.normalized().dot(cone_direction.normalized()), -1.0, 1.0)
-	return dot >= cos(deg_to_rad(allomantic_use_cone_half_angle_degrees))
+	return _is_direction_within_cone(-_camera.global_transform.basis.z, cone_direction, allomantic_use_cone_half_angle_degrees)
 
 static func _is_direction_within_cone(forward: Vector3, to_target: Vector3, half_angle_degrees: float) -> bool:
 	if forward.length_squared() <= 0.0001 or to_target.length_squared() <= 0.0001:
@@ -625,8 +618,6 @@ func _is_action_target_valid(target: MistbornTargetable, requested_action_name: 
 	if action_name == &"iron" and not target.iron_pullable:
 		return false
 	var owns_active_action := _action_active and target == _action_target
-	if not owns_active_action and _has_traversal_intent() and not _is_current_allomantic_input_directionally_compatible(target):
-		return false
 	var point := target.get_target_point()
 	var distance := _camera.global_position.distance_to(point)
 	var allowed_range := max_target_distance
@@ -636,8 +627,7 @@ func _is_action_target_valid(target: MistbornTargetable, requested_action_name: 
 		return false
 	# Once acquired, the action target remains valid if the player changes input or
 	# camera direction. Intent is used only at acquisition, never as auto-retargeting.
-	var directional := owns_active_action or _is_directional_traversal_acquisition(action_name)
-	if not directional and _camera.is_position_behind(point):
+	if not owns_active_action and _camera.is_position_behind(point):
 		return false
 	return not target.requires_line_of_sight or _has_line_of_sight(target, point)
 
@@ -690,11 +680,10 @@ func _get_reticle_center_target() -> MistbornTargetable:
 func _score_target(target: MistbornTargetable) -> float:
 	if target == null or not is_instance_valid(target) or _camera == null:
 		return INF
-	var metrics := _screen_metrics(target.get_target_point())
-	if not metrics.get("valid", false):
+	var normalized := _screen_normalized(target.get_target_point())
+	if normalized == INF:
 		return INF
 	var context := _get_effective_targeting_mode()
-	var normalized: float = metrics["normalized"]
 	var distance := _camera.global_position.distance_to(target.get_target_point())
 	var distance_ratio := distance / maxf(max_target_distance, 0.001)
 	var score := normalized * screen_weight + distance_ratio * distance_weight
@@ -702,12 +691,6 @@ func _score_target(target: MistbornTargetable) -> float:
 	score -= target.target_accessibility * (traversal_accessibility_weight if context == TargetingMode.TRAVERSAL else 0.16)
 	score -= target.target_size_priority * (0.20 if context == TargetingMode.TRAVERSAL else 0.10)
 	score -= _get_context_priority(target, context) * 0.45
-	if _uses_reticle_rules():
-		pass
-	elif context == TargetingMode.TRAVERSAL:
-		score -= _get_directional_accessibility(target) * 8.0
-	elif _player != null and _player.is_on_floor() and (_get_current_allomantic_input_action() == &"steel" or _get_current_allomantic_input_action() == &"iron") and _has_directional_input():
-		score -= _get_directional_accessibility(target) * grounded_action_direction_weight
 	if target == _current_target:
 		score -= sticky_target_bonus
 	var reticle_target := _get_reticle_center_target()
@@ -736,181 +719,12 @@ func _get_effective_targeting_mode() -> TargetingMode:
 		return TargetingMode.TRAVERSAL
 	return TargetingMode.EXPLORATION
 
-static func build_traversal_intent_direction(input_vec: Vector2, jump_pressed: bool, camera_basis: Basis) -> Vector3:
-	# Input.get_vector returns Y=-1 for W. Flatten camera axes so pitch does not
-	# contaminate the WASD plane. Holding Space contributes a real upward intent.
-	var forward := -camera_basis.z
-	var right := camera_basis.x
-	forward.y = 0.0
-	right.y = 0.0
-	if forward.length_squared() > 0.0001:
-		forward = forward.normalized()
-	if right.length_squared() > 0.0001:
-		right = right.normalized()
-	var desired := right * input_vec.x + forward * -input_vec.y
-	if jump_pressed:
-		desired += Vector3.UP
-	return desired.normalized() if desired.length_squared() > 0.0001 else Vector3.ZERO
-
-func _get_desired_travel_direction() -> Vector3:
-	if _player == null or _camera == null:
-		return Vector3.ZERO
-	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var jump_pressed := Input.is_action_pressed("jump")
-	if input_vec.length_squared() > 0.01 or jump_pressed:
-		return build_traversal_intent_direction(input_vec, jump_pressed, _camera.global_transform.basis)
-	if _player.velocity.length_squared() > 4.0:
-		return _player.velocity.normalized()
-	var forward := -_camera.global_transform.basis.z
-	return forward.normalized() if forward.length_squared() > 0.001 else Vector3.FORWARD
-
-func _is_directional_traversal_acquisition(action_name: StringName = StringName("")) -> bool:
-	if _player == null or not _has_traversal_intent():
-		return false
-	var action := action_name
-	if action != &"steel" and action != &"iron":
-		action = _get_current_allomantic_input_action()
-	return action == &"steel" or action == &"iron"
-
-func _has_directional_input() -> bool:
-	return Input.get_vector("move_left", "move_right", "move_forward", "move_backward").length_squared() > 0.01
-
-func _has_traversal_intent() -> bool:
-	if _uses_reticle_rules():
-		return false
-	return _has_directional_input() or Input.is_action_pressed("jump")
-
 func _get_current_allomantic_input_action() -> StringName:
 	if Input.is_action_pressed("steel_push") and not Input.is_action_pressed("iron_pull"):
 		return &"steel"
 	if Input.is_action_pressed("iron_pull") and not Input.is_action_pressed("steel_push"):
 		return &"iron"
 	return _allomantic_action_name
-
-func _is_current_allomantic_input_directionally_compatible(target: MistbornTargetable) -> bool:
-	if target == null or not is_instance_valid(target):
-		return false
-	var action_name := _get_current_allomantic_input_action()
-	if action_name != &"steel" and action_name != &"iron":
-		return true
-	if not _has_traversal_intent():
-		return true
-	var desired := _get_desired_travel_direction()
-	if desired.length_squared() <= 0.001:
-		return true
-	var action_direction := _get_action_direction_for_target(target, action_name)
-	return _is_reaction_forward_or_neutral(desired, action_direction)
-
-static func _horizontal_alignment(desired: Vector3, reaction_direction: Vector3) -> float:
-	var desired_flat := Vector3(desired.x, 0.0, desired.z)
-	var reaction_flat := Vector3(reaction_direction.x, 0.0, reaction_direction.z)
-	if desired_flat.length_squared() <= 0.001 or reaction_flat.length_squared() <= 0.001:
-		return 0.0
-	return clampf(desired_flat.normalized().dot(reaction_flat.normalized()), -1.0, 1.0)
-
-static func _full_3d_alignment(desired: Vector3, reaction_direction: Vector3) -> float:
-	if desired.length_squared() <= 0.001 or reaction_direction.length_squared() <= 0.001:
-		return -1.0
-	return clampf(desired.normalized().dot(reaction_direction.normalized()), -1.0, 1.0)
-
-static func _is_reaction_forward_or_neutral(desired: Vector3, reaction_direction: Vector3) -> bool:
-	# Retained name for compatibility. This is now full 3D intent alignment.
-	# Perpendicular or opposing forces are not useful enough to be auto-selected.
-	return _full_3d_alignment(desired, reaction_direction) >= 0.10
-
-func _get_action_direction_for_target(target: MistbornTargetable, action_name: StringName) -> Vector3:
-	if _player == null or target == null or not is_instance_valid(target):
-		return Vector3.ZERO
-	return target.get_allomantic_player_reaction_direction(action_name, _player)
-
-func _get_traversal_intent_action_score(target: MistbornTargetable, desired: Vector3, action_name: StringName) -> Dictionary:
-	var action_direction: Vector3 = _get_action_direction_for_target(target, action_name)
-	if action_direction.length_squared() <= 0.001 or desired.length_squared() <= 0.001:
-		return {"alignment": -1.0, "intent_alignment": -1.0, "screen": INF, "distance": INF, "hard_compatible": false, "score": INF}
-	var intent_alignment := _full_3d_alignment(desired, action_direction)
-	var hard_compatible := intent_alignment >= minimum_intent_alignment
-	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
-	var metrics := _screen_metrics(point)
-	var screen_score: float = float(metrics.get("normalized", 9.0)) if metrics.get("valid", false) else INF
-	var distance: float = _player.global_position.distance_to(point)
-	# Full 3D input alignment is the primary ranking signal. Screen position, distance
-	# and authored priority only resolve near-equal physical reactions.
-	var score: float = -intent_alignment * 8.0 + screen_score * 1.5 + distance * 0.035 - target.selection_priority * 0.40
-	return {"alignment": intent_alignment, "intent_alignment": intent_alignment, "screen": screen_score, "distance": distance, "hard_compatible": hard_compatible, "score": score}
-
-func _sort_traversal_ranked(a: Dictionary, b: Dictionary) -> bool:
-	# Full 3D physical reaction alignment is the primary score. Input W, Space,
-	# or their combinations are represented by a unit 3D intent vector. Screen
-	# readability and distance are tie-breakers only; no force is synthesized.
-	# 4) shorter distance;
-	# 5) authored target priority/accessibility as tie-breakers.
-	var aa := a.get("info", {}) as Dictionary
-	var bb := b.get("info", {}) as Dictionary
-	var a_alignment: float = float(aa.get("intent_alignment", aa.get("alignment", -1.0)))
-	var b_alignment: float = float(bb.get("intent_alignment", bb.get("alignment", -1.0)))
-	if not is_equal_approx(a_alignment, b_alignment):
-		return a_alignment > b_alignment
-	var a_screen: float = float(aa.get("screen", INF))
-	var b_screen: float = float(bb.get("screen", INF))
-	if not is_equal_approx(a_screen, b_screen):
-		return a_screen < b_screen
-	var a_distance: float = float(aa.get("distance", INF))
-	var b_distance: float = float(bb.get("distance", INF))
-	if not is_equal_approx(a_distance, b_distance):
-		return a_distance < b_distance
-	var a_target := a.get("target") as MistbornTargetable
-	var b_target := b.get("target") as MistbornTargetable
-	if a_target == null or b_target == null:
-		return a_target != null
-	if not is_equal_approx(a_target.selection_priority, b_target.selection_priority):
-		return a_target.selection_priority > b_target.selection_priority
-	return a_target.target_accessibility > b_target.target_accessibility
-
-func _build_traversal_ranked_candidates(candidates: Array[MistbornTargetable], desired: Vector3, action_name: StringName) -> Array[MistbornTargetable]:
-	var ranked: Array[Dictionary] = []
-	for target: MistbornTargetable in candidates:
-		if target == null or not is_instance_valid(target):
-			continue
-		var info: Dictionary = _get_traversal_intent_action_score(target, desired, action_name)
-		if not bool(info.get("hard_compatible", false)):
-			continue
-		ranked.append({"target": target, "score": float(info.get("score", INF)), "info": info})
-	ranked.sort_custom(_sort_traversal_ranked)
-	var result: Array[MistbornTargetable] = []
-	for item: Dictionary in ranked:
-		var target := item.get("target") as MistbornTargetable
-		if target != null and is_instance_valid(target):
-			result.append(target)
-	return result
-
-func _select_best_traversal_target_for_intent(candidates: Array[MistbornTargetable], desired: Vector3, action_name: StringName, current: MistbornTargetable = null) -> MistbornTargetable:
-	var ranked := _build_traversal_ranked_candidates(candidates, desired, action_name)
-	if not ranked.is_empty():
-		return ranked[0]
-	if current != null and is_instance_valid(current):
-		var current_info: Dictionary = _get_traversal_intent_action_score(current, desired, action_name)
-		if bool(current_info.get("hard_compatible", false)):
-			return current
-	return null
-
-func _update_active_traversal_target_from_intent() -> void:
-	# Legacy compatibility hook intentionally disabled: active actions are fixed-target.
-	return
-
-func best_alignment_for_target(target: MistbornTargetable, desired: Vector3, action_name: StringName) -> float:
-	return float(_get_traversal_intent_action_score(target, desired, action_name).get("alignment", -1.0))
-
-func _get_allomantic_action_direction(target: MistbornTargetable) -> Vector3:
-	if Input.is_action_pressed("steel_push") and not Input.is_action_pressed("iron_pull"):
-		return _get_action_direction_for_target(target, &"steel")
-	if Input.is_action_pressed("iron_pull") and not Input.is_action_pressed("steel_push"):
-		return _get_action_direction_for_target(target, &"iron")
-	return _get_action_direction_for_target(target, _allomantic_action_name)
-
-func _get_directional_accessibility(target: MistbornTargetable) -> float:
-	var desired := _get_desired_travel_direction()
-	var reaction := _get_allomantic_action_direction(target)
-	return _full_3d_alignment(desired, reaction)
 
 func _is_traversal_candidate_accessible(target: MistbornTargetable, action_name: StringName = StringName("")) -> bool:
 	if target == null or not is_instance_valid(target):
@@ -925,62 +739,9 @@ func _is_traversal_candidate_accessible(target: MistbornTargetable, action_name:
 		return false
 	if not _action_active and not _is_allomantic_use_cone_valid(target, action_name):
 		return false
-	if _has_traversal_intent() and not _action_active:
-		var desired := _get_desired_travel_direction()
-		var reaction := _get_action_direction_for_target(target, action_name)
-		if not _is_reaction_forward_or_neutral(desired, reaction):
-			return false
 	return true
 
-func _collect_traversal_candidates(action_name: StringName = StringName("")) -> Array[MistbornTargetable]:
-	if action_name != &"steel" and action_name != &"iron":
-		action_name = _get_current_allomantic_input_action()
-	var result: Array[MistbornTargetable] = []
-	for target: MistbornTargetable in _get_targetables():
-		if target == null or not is_instance_valid(target):
-			continue
-		if not target.selectable or not target.is_metallic:
-			continue
-		if action_name != &"steel" and action_name != &"iron":
-			continue
-		if not _is_traversal_candidate_accessible(target, action_name):
-			continue
-		if not _is_action_target_valid(target, action_name):
-			continue
-		result.append(target)
-	return result
-
-func get_traversal_recovery_target(max_distance: float = 24.0, _screen_radius: float = 0.62) -> MistbornTargetable:
-	if _player == null or _camera == null:
-		return null
-	var action_name := _get_current_allomantic_input_action()
-	if action_name != &"steel" and action_name != &"iron":
-		return null
-	var candidates := _collect_traversal_candidates(action_name)
-	var desired := _get_desired_travel_direction()
-	if desired.length_squared() <= 0.001:
-		return null
-	var local_candidates: Array[MistbornTargetable] = []
-	for target: MistbornTargetable in candidates:
-		var point := target.get_target_point()
-		var distance := _player.global_position.distance_to(point)
-		if distance <= 0.75 or distance > max_distance:
-			continue
-		# Recovery is still directional traversal: do not discard a valid target merely
-		# because its marker is outside the viewport. The ranking below still uses
-		# screen position as a tie-breaker.
-		local_candidates.append(target)
-	var best := _select_best_traversal_target_for_intent(local_candidates, desired, action_name)
-	if best != null:
-		_set_target(best)
-	return best
-
-func _best_from(candidates: Array[MistbornTargetable]) -> MistbornTargetable:
-	return candidates[0] if not candidates.is_empty() else null
-
 func _apply_target_hysteresis(best_target: MistbornTargetable, candidates: Array[MistbornTargetable]) -> MistbornTargetable:
-	if _get_effective_targeting_mode() == TargetingMode.TRAVERSAL and _has_traversal_intent():
-		return best_target
 	if best_target == null or _current_target == null or not is_instance_valid(_current_target):
 		return best_target
 	if best_target == _current_target:
@@ -991,74 +752,17 @@ func _apply_target_hysteresis(best_target: MistbornTargetable, candidates: Array
 	var current_score := _score_target(_current_target)
 	return _current_target if best_score + target_change_hysteresis >= current_score else best_target
 
-func get_next_traversal_target(current: MistbornTargetable) -> MistbornTargetable:
-	if not _has_traversal_intent():
-		return null
-	var desired := _get_desired_travel_direction()
-	if desired.length_squared() <= 0.001:
-		return null
-	var action_name := _allomantic_action_name
-	if action_name != &"steel" and action_name != &"iron":
-		if Input.is_action_pressed("steel_push") and not Input.is_action_pressed("iron_pull"):
-			action_name = &"steel"
-		elif Input.is_action_pressed("iron_pull") and not Input.is_action_pressed("steel_push"):
-			action_name = &"iron"
-		else:
-			return null
-	var candidates := _collect_traversal_candidates(action_name)
-	if candidates.is_empty():
-		return null
-	return _select_best_traversal_target_for_intent(candidates, desired, action_name, current)
-
-func set_traversal_action_target(target: MistbornTargetable) -> bool:
-	if target == null or not is_instance_valid(target):
-		return false
-	var action_name := _get_current_allomantic_input_action()
-	if action_name != &"steel" and action_name != &"iron":
-		action_name = _allomantic_action_name
-	if action_name == &"steel" or action_name == &"iron":
-		if not _is_traversal_candidate_accessible(target, action_name) or not _is_action_target_valid(target, action_name):
-			return false
-		if not _is_allomantic_use_cone_valid(target, action_name):
-			return false
-	_action_active = true
-	_action_target = target
-	_focus_prepared_target = null
-	_focus_prepared_action = StringName("")
-	_set_target(target)
-	_action_target_lost_left = action_target_lost_grace
-	_allomantic_action_name = action_name
-	return true
-
+## Mouse wheel: step through the metals on screen (or in Sight). A running Steel/Iron
+## action owns its target until release, so cycling is ignored while one runs.
 func _cycle_target(direction: int) -> void:
-	var traversal_mode := _get_effective_targeting_mode() == TargetingMode.TRAVERSAL or (_player != null and not _player.is_on_floor())
-	var candidates: Array[MistbornTargetable]
-	if traversal_mode:
-		# A discrete Steel/Iron impulse owns its target until release. Cycling while
-		# the button is held would silently violate that contract.
-		if _action_active:
-			return
-		var action_name := _get_current_allomantic_input_action()
-		if action_name != &"steel" and action_name != &"iron":
-			action_name = _allomantic_action_name
-		if action_name != &"steel" and action_name != &"iron":
-			return
-		candidates = _collect_traversal_candidates(action_name)
-		var desired := _get_desired_travel_direction()
-		if desired.length_squared() > 0.001:
-			candidates = _build_traversal_ranked_candidates(candidates, desired, action_name)
-	elif _sight_active:
-		candidates = _collect_sight_candidates()
-	else:
-		candidates = _collect_candidates(false)
+	if _action_active:
+		return
+	var candidates: Array[MistbornTargetable] = _collect_sight_candidates() if _sight_active else _collect_candidates(false)
 	if candidates.is_empty():
 		_clear_target()
 		return
 	var current_index := candidates.find(_current_target)
 	var selected: MistbornTargetable = candidates[0] if current_index < 0 else candidates[posmod(current_index + direction, candidates.size())]
-	if _action_active and traversal_mode:
-		_action_target = selected
-		_action_target_lost_left = action_target_lost_grace
 	_set_target(selected)
 	_manual_cycle_suppression = 0.65
 
@@ -1371,119 +1075,98 @@ func _update_sight_lines() -> void:
 			_smoothed_line_targets.erase(key)
 			_smoothed_line_sides.erase(key)
 
+## One Q/E action = one acquisition: exactly the target the HUD marks for that power
+## (get_predicted_action_target). Pass 22: a held key may call this again once its
+## previous action has ended (held rearm), never while an action runs.
 func acquire_action_target(action_name: StringName) -> MistbornTargetable:
-	# One fresh Q/E press = one acquisition. Explicit WASD/Space intent picks only
-	# a target whose natural physical reaction helps that 3D direction. No fallback
-	# to a reticle target that would pull/push the player somewhere else.
 	if action_name != &"steel" and action_name != &"iron":
 		return null
 	if _player == null or _camera == null or _action_active:
 		return _action_target if _action_active else null
-
-	if _uses_reticle_rules():
-		var predicted := get_predicted_action_target(action_name)
-		if predicted != null:
-			_clear_recent_action_target()
-		return predicted
-
-	var candidates := _collect_action_candidates(action_name)
-	if candidates.is_empty():
-		return null
-	var fresh_candidates := _remove_recent_action_target(candidates, action_name)
-	var selection_pool := fresh_candidates if not fresh_candidates.is_empty() else candidates
-
-	if _has_traversal_intent():
-		var desired := _get_desired_travel_direction()
-		if desired.length_squared() > 0.001:
-			var ranked := _build_traversal_ranked_candidates(selection_pool, desired, action_name)
-			if ranked.is_empty():
-				return null
-			_clear_recent_action_target()
-			return ranked[0]
-
-	var center := _find_reticle_center_target(selection_pool)
-	if center != null:
-		_clear_recent_action_target()
-		return center
-	selection_pool.sort_custom(_action_acquisition_sort)
-	var selected: MistbornTargetable = selection_pool[0] if not selection_pool.is_empty() else null
-	if selected != null:
-		_clear_recent_action_target()
-	return selected
-
-func _remove_recent_action_target(candidates: Array[MistbornTargetable], action_name: StringName) -> Array[MistbornTargetable]:
-	if _last_completed_action_target == null or not is_instance_valid(_last_completed_action_target):
-		return candidates
-	if _last_completed_action_name != action_name:
-		return candidates
-	var filtered: Array[MistbornTargetable] = []
-	for candidate: MistbornTargetable in candidates:
-		if candidate == null or not is_instance_valid(candidate):
-			continue
-		if candidate != _last_completed_action_target:
-			filtered.append(candidate)
-	return filtered
-
-func _clear_recent_action_target() -> void:
-	_last_completed_action_target = null
-	_last_completed_action_name = StringName("")
-
-func _collect_action_candidates(action_name: StringName) -> Array[MistbornTargetable]:
-	var result: Array[MistbornTargetable] = []
-	for target: MistbornTargetable in _get_targetables():
-		if target == null or not is_instance_valid(target):
-			continue
-		if not _is_action_candidate_valid(target, action_name):
-			continue
-		result.append(target)
-	return result
+	return get_predicted_action_target(action_name)
 
 func _is_action_candidate_valid(target: MistbornTargetable, action_name: StringName) -> bool:
+	var normalized := _action_screen_distance(target, action_name)
+	if normalized > auto_screen_radius:
+		return false
+	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
+	return not target.requires_line_of_sight or _has_line_of_sight(target, point)
+
+## Pass 22 (CPU): every action-candidate rule except line of sight, cheapest first.
+## Returns the action point's screen distance, or INF when the metal is not usable.
+func _action_screen_distance(target: MistbornTargetable, action_name: StringName) -> float:
 	if target == null or not is_instance_valid(target) or not target.selectable or not target.is_metallic:
-		return false
+		return INF
 	if action_name == &"steel" and not target.steel_pushable:
-		return false
+		return INF
 	if action_name == &"iron" and not target.iron_pullable:
-		return false
+		return INF
 	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
 	var distance := _player.global_position.distance_to(point)
 	var allowed_range := max_target_distance
 	if target.max_range_override > 0.0:
 		allowed_range = target.max_range_override if allowed_range <= 0.0 else minf(allowed_range, target.max_range_override)
 	if allowed_range > 0.0 and distance > allowed_range:
-		return false
+		return INF
+	if _camera.is_position_behind(point):
+		return INF
 	if not _is_allomantic_use_cone_valid(target, action_name):
-		return false
-	var directional_traversal := _is_directional_traversal_acquisition(action_name)
-	if not directional_traversal and _camera.is_position_behind(point):
-		return false
-	if not directional_traversal:
-		var metrics := _screen_metrics(point)
-		if not metrics.get("valid", false) or float(metrics["normalized"]) > auto_screen_radius:
-			return false
-	if target.requires_line_of_sight and not _has_line_of_sight(target, point):
-		return false
-	if _has_traversal_intent():
-		var desired := _get_desired_travel_direction()
-		var reaction := _get_action_direction_for_target(target, action_name)
-		if not _is_reaction_forward_or_neutral(desired, reaction):
-			return false
-	return true
+		return INF
+	return _screen_normalized(point)
 
-func _action_acquisition_sort(a: MistbornTargetable, b: MistbornTargetable) -> bool:
-	var a_metrics := _screen_metrics(a.get_allomantic_visual_point())
-	var b_metrics := _screen_metrics(b.get_allomantic_visual_point())
-	var a_screen: float = float(a_metrics.get("normalized", INF))
-	var b_screen: float = float(b_metrics.get("normalized", INF))
-	if not is_equal_approx(a_screen, b_screen):
-		return a_screen < b_screen
-	var a_distance := _player.global_position.distance_to(a.get_allomantic_visual_point())
-	var b_distance := _player.global_position.distance_to(b.get_allomantic_visual_point())
-	if not is_equal_approx(a_distance, b_distance):
-		return a_distance < b_distance
-	if not is_equal_approx(a.selection_priority, b.selection_priority):
-		return a.selection_priority > b.selection_priority
-	return a.target_accessibility > b.target_accessibility
+## Pass 22 (CPU): the reticle magnet without a ray per candidate. Usable metals are
+## filtered by cheap rules first; line of sight is checked lazily, best first, so a
+## typical pick costs one or two rays instead of one per metal on screen.
+## Order: precise aim, then (with `sticky`) the highlighted metal, then best magnet score.
+func _pick_by_reticle(action_name: StringName, exclude: Array, sticky: bool) -> MistbornTargetable:
+	var cheap: Array[MistbornTargetable] = []
+	for target: MistbornTargetable in _get_targetables():
+		if exclude.has(target):
+			continue
+		if _action_screen_distance(target, action_name) <= auto_screen_radius:
+			cheap.append(target)
+	if exclude.is_empty():
+		_last_candidate_count = cheap.size()
+	if cheap.is_empty():
+		return null
+	var los_cache: Dictionary = {}
+	# 1. Precise aim always wins: a metal right under the reticle.
+	var precise: Array = []
+	for target: MistbornTargetable in cheap:
+		var normalized := _screen_normalized(target.get_allomantic_visual_point())
+		if normalized <= magnet_precise_radius:
+			precise.append([normalized, target])
+	if not precise.is_empty():
+		precise.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		for entry in precise:
+			if _reticle_los(entry[1], action_name, los_cache):
+				return entry[1]
+	# 2. Sticky: keep the metal already highlighted while it stays inside the magnet area,
+	#    so the marker does not jump between two lamps as the camera sways.
+	if sticky and _current_target != null and is_instance_valid(_current_target) and cheap.has(_current_target):
+		if _reticle_los(_current_target, action_name, los_cache):
+			return _current_target
+	# 3. Best magnet score inside the wide reticle area.
+	var scored: Array = []
+	for target: MistbornTargetable in cheap:
+		scored.append([_magnet_score(target), target])
+	scored.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	for entry in scored:
+		if float(entry[0]) == INF:
+			break
+		if _reticle_los(entry[1], action_name, los_cache):
+			return entry[1]
+	return null
+
+func _reticle_los(target: MistbornTargetable, action_name: StringName, cache: Dictionary) -> bool:
+	if not target.requires_line_of_sight:
+		return true
+	if cache.has(target):
+		return bool(cache[target])
+	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
+	var visible := _has_line_of_sight(target, point)
+	cache[target] = visible
+	return visible
 
 func _is_fixed_action_target_valid(target: MistbornTargetable) -> bool:
 	if target == null or not is_instance_valid(target) or not target.selectable or not target.is_metallic:
@@ -1509,7 +1192,6 @@ func begin_action_target(target: MistbornTargetable, action_name: StringName = S
 	_set_target(target)
 	_action_target_lost_left = action_target_lost_grace
 	_allomantic_action_name = action_name if action_name == &"steel" or action_name == &"iron" else StringName("")
-	_clear_recent_action_target()
 	return true
 
 func end_action_target(action_name: StringName = StringName("")) -> void:
@@ -1520,11 +1202,6 @@ func end_action_target(action_name: StringName = StringName("")) -> void:
 		return
 	if _manual_choice != null and _action_target == _manual_choice:
 		_clear_manual_choice()
-	if _action_target != null and is_instance_valid(_action_target):
-		var completed_name := action_name if action_name == &"steel" or action_name == &"iron" else _allomantic_action_name
-		if completed_name == &"steel" or completed_name == &"iron":
-			_last_completed_action_target = _action_target
-			_last_completed_action_name = completed_name
 	_allomantic_action_name = StringName("")
 	_action_active = false
 	_action_target = null
@@ -1532,10 +1209,6 @@ func end_action_target(action_name: StringName = StringName("")) -> void:
 	_focus_prepared_action = StringName("")
 
 func end_all_action_targets() -> void:
-	if _action_target != null and is_instance_valid(_action_target):
-		if _allomantic_action_name == &"steel" or _allomantic_action_name == &"iron":
-			_last_completed_action_target = _action_target
-			_last_completed_action_name = _allomantic_action_name
 	_allomantic_action_name = StringName("")
 	_action_active = false
 	_action_target = null
@@ -1553,48 +1226,6 @@ func is_iron_action_active() -> bool:
 func get_action_target() -> MistbornTargetable:
 	return _action_target if is_action_target_active() else null
 
-func get_allomantic_target() -> MistbornTargetable:
-	if is_action_target_active():
-		return _action_target
-
-	var action_name := _get_current_allomantic_input_action()
-	var airborne_traversal := _player != null and (action_name == &"steel" or action_name == &"iron") and _has_traversal_intent()
-	if airborne_traversal:
-		var desired := _get_desired_travel_direction()
-		if desired.length_squared() > 0.001:
-			var traversal_candidates := _collect_traversal_candidates(action_name)
-			var ranked := _build_traversal_ranked_candidates(traversal_candidates, desired, action_name)
-			if not ranked.is_empty():
-				var traversal_target := ranked[0]
-				_set_target(traversal_target)
-				return traversal_target
-
-	var use_action_acquisition := Input.is_action_pressed("steel_push") or Input.is_action_pressed("iron_pull") or _allomantic_action_name == &"steel" or _allomantic_action_name == &"iron"
-	# Grounded/look acquisition remains reticle-led; airborne traversal uses the
-	# dedicated directional/recovery ranking above. This keeps normal targeting
-	# comfortable without allowing a backwards airborne action target.
-	var candidates := _collect_candidates(use_action_acquisition)
-	var center := _find_reticle_center_target(candidates)
-	var center_usable := false
-	if center != null:
-		if action_name == &"steel":
-			center_usable = center.steel_pushable
-		elif action_name == &"iron":
-			center_usable = center.iron_pullable
-	if center_usable:
-		_set_target(center)
-		return center
-
-	var current_target_cone_ok := not use_action_acquisition or _is_allomantic_use_cone_valid(_current_target, action_name)
-	if _current_target != null and is_instance_valid(_current_target) and current_target_cone_ok and _is_action_target_valid(_current_target):
-		_set_target(_current_target)
-		return _current_target
-
-	var target := _best_from(candidates)
-	if target != null:
-		_set_target(target)
-	return target
-
 ## Pass 15: the target a fresh Q (steel) / E (iron) press would use RIGHT NOW. No side effects.
 ## In RETICLE aim mode this is exactly what acquire_action_target() returns.
 func get_predicted_action_target(action_name: StringName) -> MistbornTargetable:
@@ -1602,52 +1233,40 @@ func get_predicted_action_target(action_name: StringName) -> MistbornTargetable:
 		return null
 	if action_name != &"steel" and action_name != &"iron":
 		return null
-	if aim_mode == AimMode.MOVEMENT_INTENT:
-		return _current_target if _current_target != null and is_instance_valid(_current_target) else null
 	if _policy_for(action_name) == PowerAimPolicy.INTENT:
 		return _pick_by_intent(action_name, [])
-	var candidates := _collect_action_candidates(action_name)
-	# 1. Precise aim always wins: a metal right under the reticle.
-	var precise := _find_magnet_center(candidates)
-	if precise != null:
-		return precise
-	# 2. Sticky: keep the metal already highlighted while it stays inside the magnet area,
-	#    so the marker does not jump between two lamps as the camera sways.
-	if _current_target != null and is_instance_valid(_current_target) and candidates.has(_current_target):
-		return _current_target
-	# 3. Best magnet score inside the wide reticle area.
-	var best: MistbornTargetable = null
-	var best_score := INF
-	for target: MistbornTargetable in candidates:
-		var score := _magnet_score(target)
-		if score < best_score:
-			best_score = score
-			best = target
-	if best != null:
-		return best
+	var picked := _pick_by_reticle(action_name, [], true)
+	if picked != null:
+		return picked
 	# 4. Airborne Steel with nothing on screen: metal under your feet.
 	if action_name == &"steel" and magnet_underfoot_fallback and not _player.is_on_floor():
 		return _find_underfoot_steel_target([])
 	return null
 
-func _find_magnet_center(candidates: Array[MistbornTargetable]) -> MistbornTargetable:
-	var best: MistbornTargetable = null
-	var best_distance := INF
-	for target: MistbornTargetable in candidates:
-		var metrics := _screen_metrics(target.get_allomantic_visual_point())
-		if not metrics.get("valid", false):
+## Pass 22 (CPU): the usable metal nearest the reticle inside magnet_precise_radius, with
+## a ray only for the few metals that close to the centre.
+func _find_precise_action_target(action_name: StringName) -> MistbornTargetable:
+	var precise: Array = []
+	for target: MistbornTargetable in _get_targetables():
+		var normalized := _screen_normalized(target.get_allomantic_visual_point()) if is_instance_valid(target) else INF
+		if normalized > magnet_precise_radius:
 			continue
-		var normalized: float = metrics["normalized"]
-		if normalized <= magnet_precise_radius and normalized < best_distance:
-			best_distance = normalized
-			best = target
-	return best
+		if _action_screen_distance(target, action_name) > auto_screen_radius:
+			continue
+		precise.append([normalized, target])
+	if precise.is_empty():
+		return null
+	precise.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var los_cache: Dictionary = {}
+	for entry in precise:
+		if _reticle_los(entry[1], action_name, los_cache):
+			return entry[1]
+	return null
 
 func _magnet_score(target: MistbornTargetable) -> float:
-	var metrics := _screen_metrics(target.get_allomantic_visual_point())
-	if not metrics.get("valid", false):
+	var normalized := _screen_normalized(target.get_allomantic_visual_point())
+	if normalized == INF:
 		return INF
-	var normalized: float = metrics["normalized"]
 	var distance := _player.global_position.distance_to(target.get_allomantic_visual_point())
 	var distance_ratio := distance / maxf(max_target_distance, 0.001)
 	return normalized + distance_ratio * magnet_distance_weight - _get_sight_profile_weight(target) * magnet_mass_weight
@@ -1699,20 +1318,7 @@ func acquire_secondary_action_target(action_name: StringName, exclude: Array) ->
 		return null
 	if _policy_for(action_name) == PowerAimPolicy.INTENT:
 		return _pick_by_intent(action_name, exclude)
-	var candidates: Array[MistbornTargetable] = []
-	for target: MistbornTargetable in _collect_action_candidates(action_name):
-		if not exclude.has(target):
-			candidates.append(target)
-	var precise := _find_magnet_center(candidates)
-	if precise != null:
-		return precise
-	var best: MistbornTargetable = null
-	var best_score := INF
-	for target: MistbornTargetable in candidates:
-		var score := _magnet_score(target)
-		if score < best_score:
-			best_score = score
-			best = target
+	var best := _pick_by_reticle(action_name, exclude, false)
 	if best == null and action_name == &"steel" and magnet_underfoot_fallback and not _player.is_on_floor():
 		best = _find_underfoot_steel_target(exclude)
 	return best
@@ -1795,40 +1401,108 @@ func _clear_manual_choice() -> void:
 	_manual_choice_left = 0.0
 	_prediction_refresh_left = 0.0
 
+## Pass 22 explicit Steel. Cheap per frame: screen projection for every nearby metal, a
+## line-of-sight ray only for the one or two inside the small precise radius.
+func _update_steel_explicit(delta: float) -> void:
+	if not steel_explicit_enabled or steel_reticle_override or _player == null or _camera == null:
+		_set_steel_explicit(null)
+		_steel_dwell_candidate = null
+		return
+	# A running action owns its target; the selection freezes until release.
+	if _action_active:
+		return
+	# ~30 checks per second are plenty for a 0.1 s dwell and spare the per-frame loop.
+	_steel_explicit_tick += delta
+	if _steel_explicit_tick < STEEL_EXPLICIT_TICK:
+		return
+	delta = _steel_explicit_tick
+	_steel_explicit_tick = 0.0
+	if _steel_explicit != null:
+		if is_instance_valid(_steel_explicit) and _find_steel_reticle_metal(magnet_precise_radius * steel_explicit_release_factor, _steel_explicit) == _steel_explicit:
+			return
+		_set_steel_explicit(null)
+	var candidate := _find_steel_reticle_metal(magnet_precise_radius)
+	if candidate != _steel_dwell_candidate:
+		_steel_dwell_candidate = candidate
+		_steel_dwell_time = 0.0
+	if candidate == null:
+		return
+	_steel_dwell_time += delta
+	if _steel_dwell_time >= steel_explicit_dwell:
+		_set_steel_explicit(candidate)
+
+func _set_steel_explicit(target: MistbornTargetable) -> void:
+	if target == _steel_explicit:
+		return
+	_steel_explicit = target
+	_steel_dwell_time = 0.0
+	_prediction_refresh_left = 0.0
+
+## Heavy Steel metal (it would move you) closest to the reticle within `radius`, with a
+## clear line. Ties on screen go to the heavier metal, then the nearer one. With `only`,
+## answers whether that one metal still qualifies.
+func _find_steel_reticle_metal(radius: float, only: MistbornTargetable = null) -> MistbornTargetable:
+	var origin := _allomantic_origin()
+	var found: Array = []
+	var pool: Array = [only] if only != null else _get_targetables()
+	for entry in pool:
+		var target := entry as MistbornTargetable
+		if target == null or not is_instance_valid(target) or not target.selectable or not target.is_metallic or not target.steel_pushable:
+			continue
+		var point := target.get_allomantic_visual_point()
+		if _camera.is_position_behind(point):
+			continue
+		var normalized := _screen_normalized(point)
+		if normalized > radius:
+			continue
+		var distance := origin.distance_to(point)
+		var allowed_range := FORCE_MODEL.SHARED_RANGE
+		if target.max_range_override > 0.0:
+			allowed_range = minf(allowed_range, target.max_range_override)
+		if distance > allowed_range:
+			continue
+		found.append([normalized, target.get_allomantic_mass(), distance, target])
+	if found.size() > 1:
+		var tie := steel_explicit_tie_tolerance
+		found.sort_custom(func(a, b):
+			if absf(float(a[0]) - float(b[0])) > tie:
+				return float(a[0]) < float(b[0])
+			if not is_equal_approx(float(a[1]), float(b[1])):
+				return float(a[1]) > float(b[1])
+			return float(a[2]) < float(b[2]))
+	for item in found:
+		var target := item[3] as MistbornTargetable
+		var point := target.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
+		if target.requires_line_of_sight and not has_line_of_sight_from(origin, target, point):
+			continue
+		if not target.would_player_receive_response(&"steel", _player):
+			continue
+		return target
+	return null
+
+## The heavy metal the reticle rested on, if it still qualifies (Pass 22).
+func get_steel_explicit() -> MistbornTargetable:
+	return _steel_explicit if _steel_explicit != null and is_instance_valid(_steel_explicit) else null
+
+## True when the Steel prediction (the HUD marker) is the explicit pick rather than intent.
+func is_steel_prediction_explicit() -> bool:
+	var chosen := get_steel_explicit()
+	return chosen != null and chosen == get_cached_prediction(&"steel")
+
 func get_manual_choice() -> MistbornTargetable:
 	return _manual_choice if _manual_choice != null and is_instance_valid(_manual_choice) else null
 
-func toggle_aim_mode() -> void:
-	# HYBRID -> RETICLE -> MOVEMENT_INTENT -> HYBRID
-	match aim_mode:
-		AimMode.HYBRID:
-			aim_mode = AimMode.RETICLE
-		AimMode.RETICLE:
-			aim_mode = AimMode.MOVEMENT_INTENT
-		_:
-			aim_mode = AimMode.HYBRID
-	_intent_pick.clear()
-	_focus_refresh_left = 0.0
-
-func get_aim_mode_name() -> String:
-	match aim_mode:
-		AimMode.HYBRID:
-			return "HÍBRIDO"
-		AimMode.RETICLE:
-			return "RETÍCULA"
-	return "DIRECCIÓN"
-
-## Reticle rules (screen magnet, no WASD gating) apply in RETICLE and HYBRID.
-func _uses_reticle_rules() -> bool:
-	return aim_mode != AimMode.MOVEMENT_INTENT
+## Pass 22 optional "Acero al soltar": Steel aims with the reticle (what you look at is
+## what you push), set by the Steel controller from the setting.
+var steel_reticle_override: bool = false
 
 func _policy_for(action_name: StringName) -> PowerAimPolicy:
-	if aim_mode == AimMode.HYBRID:
-		return steel_aim_policy if action_name == &"steel" else iron_aim_policy
-	return PowerAimPolicy.RETICLE
+	if action_name == &"steel":
+		return PowerAimPolicy.RETICLE if steel_reticle_override else steel_aim_policy
+	return iron_aim_policy
 
 func is_intent_policy(action_name: StringName) -> bool:
-	return aim_mode == AimMode.HYBRID and _policy_for(action_name) == PowerAimPolicy.INTENT
+	return _policy_for(action_name) == PowerAimPolicy.INTENT
 
 ## Pass 17: travel direction the intent policy aims for (camera look, tilted by WASD).
 func get_aim_intent_direction() -> Vector3:
@@ -1884,9 +1558,15 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 	var origin := _allomantic_origin()
 	# Precise aim at a metal that would fly away (lighter than you, unsupported) means
 	# "throw THAT": the projectile use of Steel/Iron always beats travel intent.
-	var precise := _find_magnet_center(_collect_action_candidates(action_name))
+	var precise := _find_precise_action_target(action_name)
 	if precise != null and not exclude.has(precise) and not precise.would_player_receive_response(action_name, _player):
 		return precise
+	# Pass 22: a heavy metal you rested the reticle on is a deliberate choice. Only fresh
+	# presses honour it; the held-key rearm (non-empty exclude) keeps travelling by intent.
+	if action_name == &"steel" and exclude.is_empty():
+		var chosen := get_steel_explicit()
+		if chosen != null:
+			return chosen
 	var desired := get_aim_intent_direction()
 	var ranked: Array = []
 	for target: MistbornTargetable in _get_targetables():
@@ -1968,11 +1648,12 @@ func is_offscreen(target: MistbornTargetable) -> bool:
 	return screen.x < 0.0 or screen.y < 0.0 or screen.x > size.x or screen.y > size.y
 
 func get_targetables_snapshot() -> Array[MistbornTargetable]:
-	return _get_targetables()
+	return _get_targetables().duplicate()
 
 var _predicted_steel: MistbornTargetable
 var _predicted_iron: MistbornTargetable
 var _prediction_refresh_left := 0.0
+const PREDICTION_REFRESH_INTERVAL := 0.06
 
 func _refresh_predictions(delta: float) -> void:
 	_prediction_refresh_left -= delta
@@ -1982,7 +1663,10 @@ func _refresh_predictions(delta: float) -> void:
 		if _predicted_iron != null and not is_instance_valid(_predicted_iron):
 			_predicted_iron = null
 		return
-	_prediction_refresh_left = 0.06
+	_refresh_predictions_now()
+
+func _refresh_predictions_now() -> void:
+	_prediction_refresh_left = PREDICTION_REFRESH_INTERVAL
 	_predicted_steel = get_predicted_action_target(&"steel")
 	_predicted_iron = get_predicted_action_target(&"iron")
 

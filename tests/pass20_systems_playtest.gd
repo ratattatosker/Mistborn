@@ -36,6 +36,8 @@ func _run() -> void:
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
 		settings.set_value("fall_damage", true, false)
+		# Pass 22: these suites check the base fall rules; the Pewter Reflex has its own tests.
+		settings.set_value("pewter_reflex", false, false)
 		settings.set_value("pewter_flare_on_sprint", false, false)
 		settings.set_value("enhanced_listen", true, false)
 		settings.set_value("enhanced_listen_scan", 1.0, false)
@@ -436,11 +438,14 @@ func _test_crash_when_dry() -> void:
 	_vitals.health = 100.0
 
 func _test_balance() -> void:
-	await _reset(BASE + Vector3(10, 5.5, 10), false)
+	# Pass 22: only a landing that hurts (faster than the 13 m/s safe speed) makes
+	# you stumble, so the drop is 12 m instead of 5.5 m.
+	await _reset(BASE + Vector3(10, 12.0, 10), false)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled := _vitals.is_stumbling()
-	await _reset(BASE + Vector3(10, 5.5, 10), true)
+	_vitals.health = 100.0
+	await _reset(BASE + Vector3(10, 12.0, 10), true)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled_pewter := _vitals.is_stumbling()
