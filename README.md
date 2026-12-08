@@ -15,8 +15,9 @@ Build actual: ver `BUILD_ID.txt` y `VERSION.txt`.
 - `CHANGELOG.md` — historial por pase. Documentos e informes antiguos: `docs/historico/`.
 
 ## Pruebas
-- Regresión completa (todas las suites, sin ventana): `tools/run_regression.sh /ruta/a/godot`.
+- Regresión completa (todas las suites, sin ventana): `tools/run_regression.sh` usa el `godot` del PATH; `tools/run_regression.sh /ruta/a/godot` usa otro binario.
   Imprime PASS/FAIL por suite y termina con código 0 solo si todas pasan.
+- Sesiones de Claude Code en la nube: el entorno «mistborn» instala Godot 4.7.2 en `/usr/local/bin/godot` al arrancar (descarga oficial de GitHub, comprobada con SHA-512) e importa el proyecto.
 - Pruebas estáticas en Python: `cd tools && python3 -m unittest test_traversal_district_static`.
 
 ## Estructura
