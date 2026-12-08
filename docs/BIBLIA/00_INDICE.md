@@ -18,6 +18,7 @@ Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 | **S-UI** | Lectura, HUD, tutorial | `08_LECTURA_HUD_TUTORIAL.md` |
 | **V-xx** | Problemas detectados en vídeo de juego | `01_ANALISIS_VIDEO_2026-12-07.md` |
 | **Q-xx** | Checklist de validación de cada build | `09_CHECKLIST.md` |
+| **S-ART** | Arte conceptual de referencia (Souls & Forge) y propuestas: modelo único, aterrizaje con moneda | `10_ARTE_CONCEPTUAL.md` |
 
 ## Cómo se usa
 

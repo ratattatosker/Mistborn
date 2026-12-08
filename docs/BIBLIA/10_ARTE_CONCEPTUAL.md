@@ -1,0 +1,80 @@
+# Arte conceptual de referencia (S-ART)
+
+Fuente: `concept_art_mistborn.zip`, enviado por el director el 2026-12-08. Son 18 imágenes del proyecto de fans
+«Mistborn» de **Souls & Forge** (2021, sin ánimo de lucro, © de sus autores).
+Se usan **solo como referencia de dirección**: no se copian al juego ni se calcan (P12).
+Las imágenes no están en el repositorio; los nombres de archivo son los del zip.
+
+## Qué se ve
+
+| Archivo | Contenido | Regla que sacamos |
+|---|---|---|
+| image04, 05, 20 | Balaustradas y azoteas de Luthadel bajo cielo rojo de ceniza; la ciudad es un bosque de agujas | S-ART-01, 02 |
+| image21, 24 | Calle estrecha de noche con faroles ámbar, pasarelas entre edificios, figura con capa; callejón skaa con luz sucia | S-ART-01, 03 |
+| image22 | Bocetos de ambiente: tejados al atardecer, figuras con capa en el aire | S-ART-01 |
+| image23 | **Perfil de alturas de Luthadel**: casas bajas, torres cada vez más altas y Kredik Shaw como un racimo de agujas | S-ART-02 |
+| image33 | **Hoja de diseño de recorrido**: tejados y balcones (verde) como puntos de llegada, callejones (naranja) como suelo, arcos rojos de salto entre ellos, farolas como objetos trepables, piezas modulares (ventanas, chimeneas) | S-ART-03 |
+| image09, 25, 34, 35 | Interiores nobles: mármol, vidrieras de colores muy saturados, luz que entra en haces | S-ART-04 |
+| image10, 24 | Skaa: peto, gorra, ropa gris y sucia, descalzos o con botas rotas | S-ART-05 |
+| image26 | Vin: pelo corto, camisa, cinturón de tela, descalza; la capa de bruma hecha de **tiras** | S-ART-05, 06 |
+| image27, 28 | Guardias y soldados: cuero y placas marrones, escudos grandes, espadas, ballesta, cascos | S-ART-05, 07 |
+| image29 | Seis variantes de un mismo personaje con abrigo largo (obligadores o nobles; ojos claveteados de Inquisidor) | S-ART-05 |
+| image30 (GIF) | **Descenso con moneda**: salta de una cornisa, deja caer algo recto hacia abajo, la capa se abre, frena en el aire y aterriza de pie y tranquilo | S-PE-03-B |
+
+## Reglas
+
+- **S-ART-01 — Dos paletas.**
+  - Atardecer de ceniza: cielo rojo y naranja, siluetas negras.
+  - Noche de bruma: azul frío y luz ámbar de farol en charcos.
+  - La luz cálida de faroles y ventanas marca dónde hay gente y metal. Nuestras capturas actuales son demasiado planas en azul oscuro: faltan charcos de luz ámbar y ventanas encendidas.
+- **S-ART-02 — Perfil de alturas.**
+  - La ciudad sube por escalones legibles: casas bajas, torres y Kredik Shaw.
+  - Las agujas son puntos de referencia para orientarse (P06) y anclas de Acero/Hierro.
+  - Desde cualquier tejado tiene que verse una aguja más alta a la que ir.
+- **S-ART-03 — Diseñar por nodos.** Un bloque de ciudad se diseña como en image33:
+  - puntos de llegada en tejados y balcones a alturas variadas;
+  - callejones como ruta de suelo;
+  - arcos de salto entre ellos que el Acero o el salto cargado cubren;
+  - farolas y chimeneas como anclas o asideros;
+  - piezas modulares (ventanas, chimeneas, balcones) para variar sin modelar cada casa.
+- **S-ART-04 — Las vidrieras son luz de juego.**
+  - En interiores nobles, una vidriera iluminada es la fuente natural del deslumbramiento del Estaño (S-ES-03).
+  - Mismo sistema que el farol: deslumbra a quien aviva y la mira de frente.
+- **S-ART-05 — Cada rol se lee por la silueta, no por el color.**
+  - Skaa: peto y gorra.
+  - Guardia: escudo, casco, peso.
+  - Noble u obligador: abrigo largo hasta el suelo.
+  - Vin: pequeña, con la capa en tiras.
+  - En la bruma el color se pierde, la silueta no. Además, las siluetas del Estaño son todas de un mismo azul (#008CFF).
+- **S-ART-06 — La capa de bruma son tiras, no una tela entera.** La capa procedural de Pass 23 debería abrirse en tiras al caer y al frenar (image26, image30).
+- **S-ART-07 — El metal se ve.** Cascos, hebillas, escudos con remaches y espadas son lo que el jugador empujará y tirará (S-AC-07), así que deben brillar y leerse a distancia.
+
+## Propuestas pendientes de decisión del director (2026-12-08)
+
+### S-ART-08 — Un solo modelo para todos los personajes (provisional)
+- **Sí**, con una condición: el mismo esqueleto y la misma malla base, pero cada rol lleva **1–2 piezas de silueta** encima (casco y escudo, abrigo largo, gorra y peto) y una paleta propia.
+- Ventajas:
+  - las animaciones (UAL1) sirven para todos;
+  - una sola importación;
+  - cambiar de modelo más adelante no toca la lógica.
+- Riesgo si solo se recolorea: de noche, en la bruma y con siluetas azules del Estaño, no se distingue a un guardia de un noble. Eso rompe el sigilo (Pass 21) y la lectura de quién lleva metal (S-AC-07).
+- El jugador conserva la capa de bruma, para no confundirlo nunca con un NPC.
+
+### S-PE-03-B — Aterrizaje con moneda («parry a la caída»)
+- Es la alternativa a la Z con Peltre de Pass 24. Coincide con el GIF image30 y con el canon (Vin frena caídas empujando monedas).
+- **Propuesta:** Espacio pulsado en los últimos ~0,3 s antes del impacto suelta una moneda bajo los pies y da un empujón seco.
+  - Anula la velocidad de caída, con pausa de impacto, clang y polvo.
+  - Aterrizas de pie, sin daño y sin coste de Peltre.
+  - Gasta una moneda; sin monedas, no hay parry.
+- Encaja con lo que ya hay:
+  - Espacio mantenido en el aire ya es «Empujar abajo» (Pass 23): frena de forma continua, pero imprecisa y costosa;
+  - el toque a tiempo es la versión perfecta del mismo verbo;
+  - el círculo de tiempo de Pass 24 sirve tal cual.
+- Qué pasa con el Peltre: deja de necesitar la Z y vuelve a ser pasivo (absorbe daño si fallas el parry). Además se queda el salto cargado.
+- La Z queda solo para la capa y para agacharse. Desaparece el conflicto entre tocar y mantener la Z.
+- Riesgo (comprobado en el código, `_update_jump_bible`): hoy una pulsación de Espacio en el aire hace dos cosas según la distancia al suelo.
+  - Más de 2,6 m: empieza «Empujar abajo».
+  - Menos: es un salto guardado para cuando toques suelo.
+  - A 15–20 m/s, 0,3 s antes del impacto son 4,5–6 m, dentro de la zona de «Empujar abajo».
+  - Regla: si el aterrizaje dolería (el anillo no está en blanco) y faltan ≤ 0,3 s, la pulsación es parry. Si no, se queda como hoy.
+  - En caídas seguras no cambia nada.
