@@ -51,7 +51,7 @@ por velocidad objetivo en vez de fuerzas).
 |---|---|---|
 | 1 | Quitar avivar Estaño | Ctrl ya no aviva el Estaño. Quemarlo da lo que daba avivarlo: bruma ×0,07 (de ~45 a ~640 m de visibilidad), siluetas a 110 m y oído ×2,4. No tiene el coste extra, el deslumbramiento ni el alivio del dolor de avivar. La pista del HUD y de la rueda dice solo «V quemar» |
 | 2 | Acero en el aire | Q empieza con un golpe de 15 m/s × alcance en la dirección del empuje, y sigue empujando al 70 % durante 0,25 s, que se apaga hasta 0,8 s. Ahí el empuje se agota. Si Q sigue pulsada y estás en el aire, engancha el siguiente metal **cuando empiezas a caer**. Una pulsación nueva empuja cuando tú quieras |
-| 2 | Acero sobre metal debajo | En el aire, si el metal está debajo de ti (cono de 35°), el golpe va recto hacia arriba, como «Empujar abajo». El empuje que sigue va por las líneas. Sobre tres metales alrededor (trípode) subes de golpe y te quedas en equilibrio arriba: desde 12 m, a ~27 m |
+| 2 | Acero sobre un trípode | En el aire, si el metal está debajo y con otros metales te rodea (un trípode podría formarse), el golpe va recto hacia arriba: es la suma de los tres empujes. Subes de golpe y te quedas en equilibrio arriba: desde 12 m, a ~27 m. Con un solo metal, el golpe va en línea recta lejos de él, como siempre |
 | 2 | Hierro en el aire | E empieza con un golpe de 12 m/s × alcance hacia el ancla. Luego vas hacia ella a 26 m/s (45 m/s²), frenando lo justo para llegar sin rebotar, y la deriva lateral se apaga (25 m/s²) |
 | 2 | Mantenerse en el aire | Gravedad completa en vuelo (antes ×0,60 mientras actuaba un metal). La altura la dan los golpes, no flotar |
 | 3 | Salto con moneda dinámico, manteniendo | Desde un salto: golpe de 21 m/s × alcance hacia arriba. Mantener Espacio da un apoyo del 70 % de la gravedad que se apaga en 1 s: la velocidad de subida solo baja, nunca sube. Soltar mientras subes duplica la gravedad hasta la cima (altura variable, como *Celeste*) |
@@ -75,7 +75,8 @@ quemar en `tin_controller.gd`:
 ## Medidas antes y después
 
 Sonda: `godot --headless --path . res://tests/feel_metrics_probe.tscn`. El «antes» es la medida de esta mañana con el
-modelo anterior.
+modelo anterior, salvo las dos filas de Q sobre una placa: esas son `-- --legacy` (sin golpes, empuje que no se agota,
+gravedad de vuelo ×0,60) con la placa en el mismo sitio que ahora, a ras de suelo bajo el origen alomántico.
 
 | Medida | Antes | Ahora |
 |---|---|---|
@@ -87,8 +88,8 @@ modelo anterior.
 | Espacio×2 cayendo a 20 m/s, a 25 m del suelo | empieza a frenar a 0,13 s; parado a 0,87 s, a 14,3 m | rebote al instante: +8,6 m/s, a 23,4 m |
 | Andar + rebotes encadenados (Espacio×2 al bajar de 4,5 m) | — | 9 rebotes en 10 s sin tocar el suelo, 64 m, cimas de 6,7–7,3 m |
 | Q en el aire, ancla 2 m detrás: velocidad a 0,1 / 0,25 / 0,5 / 1 s | 4,7 / 11,7 / 22,6 / 31,9 m/s | 17,4 / 21,9 / 26,9 / 27,6 m/s (el empuje se agota a 0,8 s) |
-| Q sobre una placa a tus pies: toque / 0,2 s / 0,4 s / 0,8 s | pendiente | 8,7 / 14,2 / 20,9 / 25,8 m |
-| Q sobre una placa, mantenida 2,5 s | 53 m (empuja todo el rato) | 31,8 m: al agotarse el empuje entra el equilibrio (hover) y te sostiene arriba |
+| Q sobre una placa a tus pies: toque / 0,2 s / 0,4 s / 0,8 s | 0,2 / 4,1 / 15,5 / 47,0 m | 8,7 / 14,2 / 20,9 / 25,8 m |
+| Q sobre una placa, mantenida 2,5 s | 75,4 m (empuja todo el rato) | 31,8 m: al agotarse el empuje entra el equilibrio (hover) y te sostiene arriba |
 | Hierro a un ancla a 31,6 m | 3,6 s, con un vaivén de ida y vuelta | 1,42 s, sin vaivén |
 | Hierro a una farola a 25 m (6 m de alto) | se acerca en 1,65 s | 1,15 s |
 | Hierro a una pared a 25 m (8 m de alto) | 1,85 s, llega a 7,9 m/s | 1,18 s, a 12,5 m/s |
@@ -120,7 +121,7 @@ Detalle en `docs/TUTORIAL.md`.
 | Golpe de Q | `steel_kick_speed` (`steel_controller.gd`) | 15 | 0 = sin golpe |
 | Empuje de Q sobre ti | `steel_player_sustain`, `steel_sustain_full_seconds`, `steel_sustain_end_seconds` | 0,7 · 0,25 s · 0,8 s | 1,0 · — · 99 (no se agota) |
 | Q mantenida espera a caer | `held_rearm_max_rise_speed` | −1 m/s | 30 = engancha enseguida |
-| Golpe recto sobre metal debajo | `_kick_player` (`steel_controller.gd`), cono `push_below_cone_degrees` | 35° | quitar la condición: golpe por la línea |
+| Golpe recto sobre un trípode | `_kick_player` y `_tripod_surrounds` (`steel_controller.gd`) | si te rodean | quitar la condición: golpe por la línea |
 | Golpe del salto con moneda | `coin_kick_speed` | 21 | sin equivalente: el modelo anterior (tope de subida de 15 m/s) se ha borrado |
 | Rebote en el aire | `coin_bounce_kick_speed` | 15 | 0 = sin rebote |
 | Apoyo de Espacio mantenido | `space_push_support`, `space_push_support_seconds` | 0,7 g · 1 s | — |

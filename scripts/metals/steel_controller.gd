@@ -565,12 +565,23 @@ func _kick_player(target: MistbornTargetable, speed: float) -> void:
 	if not target.would_player_receive_response(&"steel", _player):
 		return
 	var reaction := _get_mechanical_steel_reaction_direction(target)
-	# Off a metal below you in the air the kick is straight up (like Empujar abajo), so it
-	# never throws you sideways off a tripod; the held force after it still follows the lines.
-	if not _player.is_on_floor() and _is_below_player(target, push_below_cone_degrees):
+	# Metals all around you below (a tripod) push you straight up together, so the kick does
+	# not throw you off the balance. One metal pushes you straight away from it, as always.
+	if not _player.is_on_floor() and _tripod_surrounds(target):
 		reaction = Vector3.UP
 	var distance := _get_target_action_distance(target)
 	_player.apply_allomantic_kick(reaction, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
+
+## The primary metal is below you and, with the metals around it, surrounds you (a tripod
+## could form): the same search and test as the Pass 16 tripod.
+func _tripod_surrounds(primary: MistbornTargetable) -> bool:
+	if not tripod_enabled or _targeting == null or not _is_below_player(primary, tripod_cone_degrees):
+		return false
+	var points: Array = [primary.get_allomantic_action_point(&"steel", _player.global_position, false)]
+	for t in _targeting.find_underfoot_steel_targets([primary], 8, tripod_cone_degrees, tripod_max_distance):
+		if _receives(t):
+			points.append(t.get_allomantic_action_point(&"steel", _player.global_position, false))
+	return HOVER_MODEL.anchors_surround(_player.get_allomantic_origin(), points)
 
 ## Share of the full force a held Q still has on YOU (see steel_player_sustain).
 func _player_sustain() -> float:
