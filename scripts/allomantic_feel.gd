@@ -33,6 +33,7 @@ var _last_air_vy := 0.0
 var anchor_feedback_count := 0
 var dust_count := 0
 var hit_stop_count := 0
+var parry_feedback_count := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -49,6 +50,25 @@ func _connect_powers() -> void:
 		steel.steel_target_used.connect(_on_power_used.bind(&"steel"))
 	if iron != null:
 		iron.iron_target_used.connect(_on_power_used.bind(&"iron"))
+	if _player.has_signal("coin_landing_parry"):
+		_player.coin_landing_parry.connect(_on_coin_landing_parry)
+
+## S-PE-03-B: the coin parry is a hit — a high clang, a jolt and a short hit-stop that
+## ignores the anchor cooldown (it is the moment the player timed).
+func _on_coin_landing_parry(impact_speed: float) -> void:
+	parry_feedback_count += 1
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "steel_anchor", anchor_volume_db + 3.0, 1.6)
+	if _rig != null:
+		_rig.add_shake(shake_on_anchor * clampf(impact_speed / 20.0, 0.5, 1.2))
+	if hit_stop_enabled:
+		var authority := _world_time()
+		if authority != null:
+			authority.request_lease(HIT_STOP_LEASE, hit_stop_scale, hit_stop_scale)
+			_hit_stop_left = hit_stop_seconds * 1.5
+			_cooldown_left = hit_stop_cooldown
+			hit_stop_count += 1
 
 func _process(delta: float) -> void:
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)

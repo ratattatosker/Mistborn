@@ -694,9 +694,9 @@ func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vec
 # Bible S-AC-04: Empujar abajo (Space held in the air)
 # ---------------------------------------------------------------------------------------
 
-## Start "Empujar abajo": the best anchored metal below you (you rise off it), else one
-## coin dropped and Steelpushed (the canonical coin jump / brake). Replaces a running Q
-## push or an older coin push. The same force resolver as Q does all the physics.
+## Start "Empujar abajo": the best anchored metal below you (you rise off it). No coin:
+## coins are only dropped by Space×2 (begin_coin_push). Replaces a running Q push or an
+## older coin push. The same force resolver as Q does all the physics.
 func begin_push_below() -> bool:
 	if _player == null or _targeting == null:
 		return false
@@ -710,6 +710,12 @@ func begin_push_below() -> bool:
 		_publish_lines()
 		steel_target_used.emit(anchor)
 		return true
+	return false
+
+## Space×2 in bible mode: one coin dropped under you and Steelpushed while Space is held.
+func begin_coin_push() -> bool:
+	if _player == null or _targeting == null:
+		return false
 	if try_special_coin_interaction():
 		_push_below_coin_count += 1
 		return true

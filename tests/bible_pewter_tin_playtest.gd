@@ -3,11 +3,13 @@ extends "res://tests/bible_steel_iron_playtest.gd"
 ## Bible S-PE / S-ES (docs/BIBLIA/06_PELTRE_ESTANO.md) — Pewter and Tin, in the real engine.
 ##   godot --headless --path . res://tests/bible_pewter_tin_playtest.tscn
 ##
-##  T1 S-PE-03 a timed Z landing without Pewter cushions the fall (less damage, no stumble).
-##  T2 S-PE-03 a timed Z landing with Pewter burning takes no damage and spends nothing.
-##  T3 S-PE-03 mashing Z does not work: a second press inside the lockout is ignored.
-##  T4 S-PE-01 Pewter + Z held on the ground charges a higher jump (and adds strain);
-##     without Pewter, Z + Space is an ordinary jump.
+##  T1 S-PE-03-B Space×2 just before a landing that would hurt (coin parry), no Pewter:
+##     no damage, no stumble.
+##  T2 S-PE-03-B the same with Pewter burning: no damage and no Pewter spent.
+##  T3 S-PE-03-B a single press at the right moment is no parry (no coin), and Space×2
+##     far too early is only a coin brake, not a parry.
+##  T4 S-PE-01 Pewter + C held on the ground charges a higher jump (and adds strain);
+##     without Pewter, C + Space is an ordinary jump.
 ##  T5 S-PE-02 drag lowers the stumble threshold: an ordinary landing trips you.
 ##  T6 S-ES-03 flaring Tin into a lamp's glare whites you out; merely burning does not.
 ##  T7 S-ES-03/04 a loud sound close by deafens: flaring from farther than burning;
@@ -59,25 +61,29 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ helpers
 
-## Drops from `height` over the bible floor (top at y = 0). If `press_at` > 0, Z is
-## pressed once when the predicted time to impact falls under `press_at` seconds.
-func _fall(height: float, press_at: float, pewter_burning: bool) -> void:
+## Drops from `height` over the bible floor (top at y = 0). If `press_at` > 0, Space is
+## tapped when the time to impact falls under `press_at` seconds: twice (Space×2, the
+## first tap 0.12 s earlier) when `double`, else once.
+func _fall(height: float, press_at: float, pewter_burning: bool, double: bool = true) -> void:
 	await _reset(BIBLE_BASE + Vector3(20, height, 20), 0.0, -10.0)
 	_metals.set_amount(&"pewter", 100.0)
 	_metals.set_burning(&"pewter", pewter_burning)
 	_vitals.health = _vitals.max_health
-	var pressed := press_at <= 0.0
+	var taps_left := 0 if press_at <= 0.0 else (2 if double else 1)
 	var end_ms := Time.get_ticks_msec() + 8000
 	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
-		if not pressed:
+		if taps_left > 0:
 			var h := _player.global_position.y - BIBLE_BASE.y
 			var v := maxf(-_player.velocity.y, 0.1)
-			if h / v <= press_at:
-				Input.action_press("crouch")
-				pressed = true
+			var due := press_at + (0.12 if taps_left == 2 else 0.0)
+			if h / v <= due:
+				Input.action_press("jump")
+				await get_tree().physics_frame
+				Input.action_release("jump")
+				taps_left -= 1
 		await get_tree().physics_frame
 	await get_tree().physics_frame
-	Input.action_release("crouch")
+	Input.action_release("jump")
 	await _wait(0.1)
 
 # ------------------------------------------------------------------ Pewter
@@ -86,54 +92,41 @@ func _test_timed_landing_cushions() -> void:
 	await _fall(16.0, 0.0, false)
 	var plain := _vitals.last_damage
 	var plain_impact := _vitals.last_impact_speed
-	await _fall(16.0, 0.12, false)
+	var parries_before: int = _player.coin_parry_count
+	await _fall(16.0, 0.2, false)
 	var timed := _vitals.last_damage
 	var timed_flag := _vitals.last_timed_landing
 	var stumbled := _vitals.is_stumbling()
-	_expect(plain > 0.0 and timed_flag and timed < plain and not stumbled,
-		"T1_timed_Z_landing_without_pewter_cushions_the_fall",
-		{"impact": plain_impact, "damage_plain": plain, "damage_timed": timed, "timed": timed_flag, "stumbled": stumbled})
+	_expect(plain > 0.0 and timed_flag and timed == 0.0 and not stumbled and _player.coin_parry_count == parries_before + 1,
+		"T1_space_x2_coin_parry_without_pewter_takes_no_damage",
+		{"impact": plain_impact, "damage_plain": plain, "damage_parry": timed, "timed": timed_flag, "stumbled": stumbled, "landing_speed": _vitals.last_impact_speed})
 	_vitals.health = _vitals.max_health
 
 func _test_timed_landing_heroic() -> void:
 	await _fall(48.0, 0.0, true)
 	var plain := _vitals.last_damage
 	var impact := _vitals.last_impact_speed
-	var pewter_before := 100.0
-	await _fall(48.0, 0.12, true)
+	await _fall(48.0, 0.2, true)
 	var timed := _vitals.last_damage
-	var spent := pewter_before - _metals.get_amount(&"pewter")
 	_expect(plain > 0.0 and _vitals.last_timed_landing and timed == 0.0 and _vitals.last_reflex_cost == 0.0 and not _vitals.is_stumbling(),
-		"T2_timed_Z_landing_with_pewter_is_heroic_no_damage_no_cost",
-		{"impact": impact, "damage_plain": plain, "damage_timed": timed, "pewter_spent_burning": spent, "reflex_cost": _vitals.last_reflex_cost})
+		"T2_space_x2_coin_parry_with_pewter_no_damage_no_cost",
+		{"impact": impact, "damage_plain": plain, "damage_parry": timed, "reflex_cost": _vitals.last_reflex_cost})
 	_metals.set_burning(&"pewter", false)
 	_vitals.health = _vitals.max_health
 
 func _test_mashing_does_not_work() -> void:
-	# Press far too early, then again inside the lockout, right before the impact.
-	await _reset(BIBLE_BASE + Vector3(20, 16.0, -20), 0.0, -10.0)
-	var first_done := false
-	var second_done := false
-	var end_ms := Time.get_ticks_msec() + 8000
-	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
-		var h := _player.global_position.y - BIBLE_BASE.y
-		var v := maxf(-_player.velocity.y, 0.1)
-		if not first_done and h / v <= 0.45:
-			# A tap (held Z would open the cloak brake and soften the fall by itself).
-			Input.action_press("crouch")
-			await get_tree().physics_frame
-			Input.action_release("crouch")
-			first_done = true
-		elif first_done and not second_done and h / v <= 0.12:
-			Input.action_press("crouch")
-			second_done = true
-		await get_tree().physics_frame
-	await get_tree().physics_frame
-	Input.action_release("crouch")
-	await _wait(0.1)
-	_expect(first_done and second_done and not _vitals.last_timed_landing and _vitals.last_damage > 0.0,
-		"T3_mashing_Z_does_not_time_the_landing",
-		{"timed": _vitals.last_timed_landing, "damage": _vitals.last_damage})
+	var parries_before: int = _player.coin_parry_count
+	var coins_before: Array[int] = _steel.get_push_below_counts()
+	await _fall(16.0, 0.2, false, false)
+	var single_timed := _vitals.last_timed_landing
+	var single_damage := _vitals.last_damage
+	var coins_single: int = _steel.get_push_below_counts()[1] - coins_before[1]
+	await _fall(40.0, 1.6, false)
+	var early_timed := _vitals.last_timed_landing
+	var coins_early: int = _steel.get_push_below_counts()[1] - coins_before[1] - coins_single
+	_expect(not single_timed and single_damage > 0.0 and coins_single == 0 and not early_timed and coins_early == 1 and _player.coin_parry_count == parries_before,
+		"T3_single_press_is_no_parry_and_early_space_x2_is_only_a_brake",
+		{"single_timed": single_timed, "single_damage": single_damage, "coins_single": coins_single, "early_timed": early_timed, "coins_early": coins_early})
 	_vitals.health = _vitals.max_health
 
 func _jump_peak(charge_seconds: float, pewter_burning: bool) -> Dictionary:
@@ -171,7 +164,7 @@ func _test_charged_jump() -> void:
 	var no_pewter: Dictionary = await _jump_peak(0.9, false)
 	var ratio := float(charged["height"]) / maxf(float(plain["height"]), 0.01)
 	_expect(float(charged["charge"]) > 0.99 and ratio > 1.8 and float(charged["strain_added"]) > 0.5 and float(no_pewter["multiplier"]) == 1.0,
-		"T4_pewter_and_held_Z_charge_a_higher_jump_that_costs_effort",
+		"T4_pewter_and_held_C_charge_a_higher_jump_that_costs_effort",
 		{"plain": plain, "charged": charged, "no_pewter": no_pewter, "height_ratio": ratio})
 
 func _test_drag_stumbles() -> void:

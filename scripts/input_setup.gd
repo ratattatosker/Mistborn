@@ -16,7 +16,8 @@ static func ensure_defaults() -> void:
 	_add_key_action("move_right", KEY_D)
 	_add_key_action("jump", KEY_SPACE)
 	_add_key_action("sprint", KEY_SHIFT)
-	_add_key_action("crouch", KEY_Z)
+	# Agacharse va en C (2026-12-08). Z queda libre; se reemplaza por si había una Z guardada.
+	_replace_key_action("crouch", KEY_C)
 	_replace_key_action("allomantic_focus", KEY_CTRL)
 	_add_key_action("toggle_debug", KEY_F3)
 	_add_key_action("toggle_help", KEY_F1)

@@ -53,13 +53,10 @@ func _connect() -> void:
 		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 		if sfx != null:
 			sfx.call("play", "pewter_on"))
-	vitals.timed_landing.connect(func(with_pewter: bool, impact_speed: float) -> void:
-		if impact_speed < 7.0:
+	vitals.timed_landing.connect(func(_with_pewter: bool, impact_speed: float) -> void:
+		if impact_speed < 4.0:
 			return
-		show_message("ATERRIZAJE DE PELTRE" if with_pewter else "ATERRIZAJE · amortiguado", 1.0)
-		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
-		if sfx != null:
-			sfx.call("play", "pewter_on" if with_pewter else "impact", -6.0, 1.1))
+		show_message("ATERRIZAJE CON MONEDA", 1.0))
 	vitals.critical_changed.connect(func(on: bool) -> void:
 		if on:
 			show_message("AL LÍMITE · el Peltre te mantiene en pie", 2.5))
@@ -233,8 +230,8 @@ func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVital
 		title = "IMPACTO MORTAL"
 	var hint := "Mantén Espacio: empuja abajo (metal o moneda)"
 	if _player.bible_controls:
-		# Bible S-PE-03: the landing itself is a skill.
-		hint += " · Z al tocar: " + ("aterriza sin daño" if _player.get_pewter() != null and _player.get_pewter().is_burning() else "amortigua")
+		# Bible S-PE-03-B: the landing itself is a skill; a coin only ever comes from Space×2.
+		hint = "Espacio×2: moneda que frena · justo al tocar (círculo blanco): aterriza sin daño"
 	if float(warning.get("reflex_cost", 0.0)) > 0.5:
 		hint += " · el Peltre absorberá parte"
 	var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x

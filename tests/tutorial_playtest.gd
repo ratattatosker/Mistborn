@@ -134,11 +134,9 @@ func _play_coin_jump() -> void:
 	await _walk_to(Vector3(0, 0, -147.5), 8.0)
 	_look(0.0, 10.0)
 	await _wait(0.2)
-	# Bible S-AC-04: jump and keep Space held; after push_below_hold_delay in the air the
-	# same press drops a coin and pushes off it (no double tap any more).
-	Input.action_press("jump")
-	await _wait(0.2 + 0.8)
-	Input.action_release("jump")
+	# Director 2026-12-08: a coin only comes from Space×2. Jump, tap again in the air and
+	# keep the second press held: one coin under you, pushed while held.
+	await _coin_jump(0.8)
 	# Rise, then steer the fall onto the tower.
 	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
 	Input.action_press("move_forward")
@@ -154,12 +152,28 @@ func _play_brake() -> void:
 	Input.action_release("move_forward")
 	await _brake_until_landed(9.0)
 
-## What the lesson asks: hold Space while falling, let go once slow, again if needed.
+## Space×2 with the second press held for `hold` seconds.
+func _coin_jump(hold: float) -> void:
+	Input.action_press("jump")
+	await _wait(0.06)
+	Input.action_release("jump")
+	await _wait(0.1)
+	Input.action_press("jump")
+	await _wait(hold)
+	Input.action_release("jump")
+
+## What the lesson asks: Space×2 while falling and keep the second press held; let go
+## once slow, again if needed.
 func _brake_until_landed(timeout: float) -> void:
 	var end_ms := Time.get_ticks_msec() + int(timeout * 1000.0)
 	var holding := false
 	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
 		if not holding and _player.velocity.y < -7.0:
+			Input.action_press("jump")
+			await get_tree().physics_frame
+			Input.action_release("jump")
+			await get_tree().physics_frame
+			await get_tree().physics_frame
 			Input.action_press("jump")
 			holding = true
 		elif holding and _player.velocity.y > -2.0:
@@ -208,10 +222,8 @@ func _play_run() -> void:
 	await _walk_to(Vector3(15.5, 0, -318.5), 6.0)
 	_look(0.0, 10.0)
 	await _wait(0.2)
-	# Bible S-AC-04: one held press (jump, then Empujar abajo), never a double tap.
-	Input.action_press("jump")
-	await _wait(0.2 + 0.8)
-	Input.action_release("jump")
+	# Space×2: jump, then the held second press is the coin jump.
+	await _coin_jump(0.8)
 	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
 	Input.action_press("move_forward")
 	await _until(func() -> bool: return _player.global_position.z < -325.0, 4.0)

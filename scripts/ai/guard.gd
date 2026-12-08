@@ -90,6 +90,7 @@ static var _mist_cap := 999.0
 
 func _ready() -> void:
 	cloth_tint = Color(0.24, 0.16, 0.14)
+	npc_kind = &"guardia"
 	super._ready()
 	remove_from_group("mistborn_test_person")
 	add_to_group("mistborn_guard")

@@ -124,10 +124,8 @@ func get_safe_point() -> Vector3:
 func get_safe_impact_speed() -> float:
 	return _pewter.get_safe_impact_speed() if _pewter != null else 13.0
 
-## Bible S-PE-03: a timed landing without Pewter adds this to the safe impact speed
-## (a cushioned landing, like a roll). With Pewter burning a timed landing takes no
-## damage at all and costs nothing: the skill is the reward, not the reserve.
-@export var timed_landing_bonus_speed: float = 8.0
+## Bible S-PE-03-B: a coin-parried landing (Space×2 just before impact) takes no
+## damage, costs no Pewter and never stumbles, with or without Pewter.
 var last_timed_landing: bool = false
 ## Bible S-PE-02: during Pewter drag the legs give: landings this fast stumble
 ## (mild drag → severe drag), so even an ordinary jump can trip you.
@@ -152,12 +150,8 @@ func on_landed(impact_speed: float, timed: bool = false) -> void:
 	var safe := get_safe_impact_speed()
 	var balanced := _pewter != null and _pewter.prevents_stumble()
 	if timed:
-		var heroic := _pewter != null and _pewter.is_burning()
-		timed_landing.emit(heroic, impact_speed)
-		if heroic:
-			return  # S-PE-03: heroic landing — no damage, no Pewter spent, no stumble
-		safe += timed_landing_bonus_speed
-		balanced = true  # a cushioned landing never stumbles
+		timed_landing.emit(_pewter != null and _pewter.is_burning(), impact_speed)
+		return  # S-PE-03-B: coin landing — no damage, no Pewter spent, no stumble
 	if not balanced and get_stumble_threshold() < stumble_impact_speed and impact_speed >= get_stumble_threshold():
 		_stumble_left = stumble_seconds * 1.4
 		drag_stumble_count += 1
@@ -221,6 +215,33 @@ static func predict_impact_speed(v0: float, height: float, g: float, k: float) -
 	var v02 := maxf(v0, 0.0) * maxf(v0, 0.0)
 	return sqrt(maxf(vt2 - (vt2 - v02) * exp(-2.0 * k * height), 0.0))
 
+## The ground under the player if the fall goes on untouched: {height, speed, time,
+## safe}; empty when rising, grounded or nothing is below within the probe. Unlike the
+## IMPACTO warning it ignores metals acting now (the coin parry asks it mid-push).
+func predict_landing() -> Dictionary:
+	if _player == null or _player.is_on_floor() or _player.velocity.y > -1.0:
+		return {}
+	var space := _player.get_world_3d().direct_space_state
+	var from := _player.global_position + Vector3.UP * 0.1
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * impact_warning_max_probe)
+	q.collision_mask = 1
+	q.exclude = [_player.get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return {}
+	var height := from.y - (hit["position"] as Vector3).y
+	var g := float(_player.get("gravity")) if _player.get("gravity") != null else 9.81
+	var scale := float(_player.call("get_air_gravity_scale")) if _player.has_method("get_air_gravity_scale") else 1.0
+	var k := float(_player.get("air_drag_coefficient")) if _player.get("air_drag_coefficient") != null else 0.0
+	var v0 := -_player.velocity.y
+	var speed := predict_impact_speed(v0, height, g * scale, k)
+	return {
+		"height": height,
+		"speed": speed,
+		"time": height / maxf((v0 + speed) * 0.5, 0.1),
+		"safe": get_safe_impact_speed(),
+	}
+
 func _update_impact_warning(delta: float) -> void:
 	_warning_check_left -= delta
 	if _warning_check_left > 0.0:
@@ -236,28 +257,13 @@ func _update_impact_warning(delta: float) -> void:
 	if (steel != null and bool(steel.call("is_active"))) or (iron != null and bool(iron.call("is_active"))):
 		_warning = none
 		return
-	var space := _player.get_world_3d().direct_space_state
-	var from := _player.global_position + Vector3.UP * 0.1
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * impact_warning_max_probe)
-	q.collision_mask = 1
-	q.exclude = [_player.get_rid()]
-	var hit := space.intersect_ray(q)
-	if hit.is_empty():
+	var landing := predict_landing()
+	if landing.is_empty():
 		_warning = none
 		return
-	var height := from.y - (hit["position"] as Vector3).y
-	var g := float(_player.get("gravity")) if _player.get("gravity") != null else 9.81
-	var scale := float(_player.call("get_air_gravity_scale")) if _player.has_method("get_air_gravity_scale") else 1.0
-	var k := float(_player.get("air_drag_coefficient")) if _player.get("air_drag_coefficient") != null else 0.0
-	var v0 := -_player.velocity.y
-	# Bible S-AC-06: while the cloak brake is held, its extra downward drag counts too
-	# (terminal fall speed cloak_terminal_fall_speed), so IMPACTO does not warn of a
-	# landing the cloak is already softening.
-	if bool(_player.get("cloak_brake_active")):
-		var vt := maxf(float(_player.get("cloak_terminal_fall_speed")), 1.0)
-		k += g * scale / (vt * vt)
-	var speed := predict_impact_speed(v0, height, g * scale, k)
-	var safe := get_safe_impact_speed()
+	var height: float = landing["height"]
+	var speed: float = landing["speed"]
+	var safe: float = landing["safe"]
 	var excess := speed - safe
 	if excess <= 0.0:
 		_warning = none
@@ -277,7 +283,7 @@ func _update_impact_warning(delta: float) -> void:
 	_warning = {
 		"level": level if damage > 0.5 else 0,
 		"speed": speed,
-		"time": height / maxf((v0 + speed) * 0.5, 0.1),
+		"time": landing["time"],
 		"damage": damage,
 		"height": height,
 		"reflex_cost": covered * reflex_pewter_per_speed,

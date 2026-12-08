@@ -34,9 +34,9 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26.
 ## Estado de implementación (2026-12-08, Pass 24, ejecutado en Godot 4.7.2: T1–T7 7/7; capturas en `docs/capturas/pass24_peltre_estano_capturas.jpg`; sin probar con una persona)
 | Código | Estado |
 |---|---|
-| S-PE-01 | Hecho: salto cargado (Z mantenida en el suelo con Peltre ardiendo, hasta ×1,45, cuesta fatiga). Carrera, aguante y equilibrio ya existían (Pass 19/20). Pendiente: cargar cuerpos y cajas. |
+| S-PE-01 | Hecho: salto cargado (C mantenida en el suelo con Peltre ardiendo, hasta ×1,45, cuesta fatiga). Carrera, aguante y equilibrio ya existían (Pass 19/20). Pendiente: cargar cuerpos y cajas. |
 | S-PE-02 | Hecho: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
-| S-PE-03 | Hecho: Z al tocar suelo (ventana de 0,30 s, sin machacar). Con Peltre: aterrizaje heroico sin coste. Sin Peltre: amortiguado. Círculo de tiempo sobre el anillo de aterrizaje. Sin voltereta. |
+| S-PE-03 | Hecho, rehecho el 2026-12-08 por decisión del director: **aterrizaje con moneda**. Espacio×2 cuya segunda pulsación cae en los últimos 0,35 s antes de un aterrizaje que dolería: la moneda corta la caída a 5 m/s y ese aterrizaje no hace daño, no gasta Peltre y no hace tropezar, con o sin Peltre. Una sola pulsación no suelta moneda. Círculo de tiempo sobre el anillo (blanco = ahora). La Z ya no hace nada. Sin voltereta. |
 | S-PE-04 | Pendiente (pasada de combate, junto con S-AC-07). |
 | S-ES-01 / S-ES-02 | Ya cubiertos en Pass 20 (bruma, siluetas, escucha). |
 | S-ES-03 | Hecho: un farol de frente o un ruido fuerte cerca te aturden (blanco o imagen doble, pitido, 1–2 s, inmunidad de 3 s). Pendiente: enemigos que lo usan a propósito. |

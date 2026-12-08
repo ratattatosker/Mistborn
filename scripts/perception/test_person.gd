@@ -25,6 +25,14 @@ const PERSON_FAR_STEP := 0.2
 @export var hearing: float = 1.0
 ## Pass 21: uniform colour override (alpha 0 = default clothes).
 var cloth_tint := Color(0, 0, 0, 0)
+## Director 2026-12-08: all NPCs are character.glb; the kind is only a colour filter.
+## Empty = from the patrol style (run = mensajero, otherwise skaa).
+const NPC_TINTS := {
+	&"skaa": Color(0.80, 0.72, 0.62),
+	&"mensajero": Color(0.62, 0.68, 0.84),
+	&"guardia": Color(0.88, 0.42, 0.36),
+}
+var npc_kind: StringName = &""
 
 var rig: MistbornHumanoidRig
 var state: StringName = &"patrol"
@@ -57,6 +65,9 @@ func _ready() -> void:
 	add_child(shape)
 	rig = RIG.new()
 	rig.name = "Rig"
+	if npc_kind == &"":
+		npc_kind = &"mensajero" if style == "run" else &"skaa"
+	rig.model_tint = NPC_TINTS.get(npc_kind, Color.WHITE)
 	if style == "run":
 		rig.cloth_color = Color(0.30, 0.30, 0.34)
 	if cloth_tint.a > 0.0:

@@ -79,20 +79,18 @@ func _run() -> void:
 		print("MOTES_DIAG ", {"pos": motes.global_position, "cam": cam.global_position, "player": _player.global_position, "visible": motes.is_visible_in_tree(), "amount": motes.amount, "speed_scale": motes.speed_scale, "time_scale": Engine.time_scale, "cull_mask": cam.cull_mask, "layers": motes.layers, "pm": motes.process_mode, "can_process": motes.can_process(), "far": cam.far, "near": cam.near})
 	await _shot("05_high_speed", {"speed": _player.velocity.length(), "motes": motes != null and motes.emitting, "motes_ratio": motes.color.a if motes != null else -1.0, "cam_dist": _rig.get_node("Camera3D").position.z})
 
-	# Cloak brake: Z held while falling with no metal.
+	# Falling with no metal: the cloak is only visual (it streams up as you fall).
 	_player.global_position = home + Vector3.UP * 24.0
 	_player.velocity = Vector3(0.0, -14.0, 0.0)
-	Input.action_press("crouch")
 	await _settle(8)
-	await _shot("06_cloak_brake", {"cloak": _player.cloak_brake_active, "vy": _player.velocity.y})
-	Input.action_release("crouch")
+	await _shot("06_cloak_fall", {"vy": _player.velocity.y})
 	await _settle(60)
 
 	var hud := _main.find_child("AllomancyHUD", true, false)
 	if hud != null:
 		hud.get("_help_panel").visible = true
 	await _settle(5)
-	await _shot("07_help_card", {"cloak_after_landing": _player.cloak_brake_active, "fps": Engine.get_frames_per_second()})
+	await _shot("07_help_card", {"fps": Engine.get_frames_per_second()})
 	get_tree().quit()
 
 func _call(node: Object, method: String) -> Variant:

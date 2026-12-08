@@ -41,9 +41,11 @@ signal movement_state_changed(state: String)
 var coin_brake_count: int = 0
 @export_category("Biblia S-AC (Acero/Hierro)")
 ## Bible controls (docs/BIBLIA/04_ACERO_HIERRO.md). On: Steel intent ignores most of the
-## camera pitch (S-AC-01) and Space held in the air is "Empujar abajo" (S-AC-04: the best
-## anchored metal below you, else one coin). No Space×2 double tap (V05).
-## Off: the Pass 22 scheme (double tap coin, pitch-steered intent), kept for old tests.
+## camera pitch (S-AC-01) and Space held in the air is "Empujar abajo" on an anchored
+## metal below you (S-AC-04). A coin is ONLY ever dropped with Space×2 (director,
+## 2026-12-08): jump + second tap = coin jump; in the air = coin brake; just before a
+## landing that would hurt = coin landing (parry).
+## Off: the Pass 22 scheme (single-press brake coin, pitch-steered intent), kept for old tests.
 @export var bible_controls: bool = true
 ## S-AC-04: holding the jump press this long while airborne turns it into Empujar abajo.
 @export_range(0.05, 0.6, 0.01) var push_below_hold_delay: float = 0.20
@@ -54,12 +56,6 @@ var coin_brake_count: int = 0
 @export_range(0.0, 1.0, 0.05) var steel_intent_pitch_weight: float = 0.3
 @export_range(0.0, 30.0, 1.0) var steel_intent_max_pitch_degrees: float = 15.0
 var push_below_count: int = 0
-## S-AC-06 «Freno de capa»: Z (agacharse) mantenido en el aire, sin Acero/Hierro activos,
-## abre la capa. Baja la velocidad máxima de caída a este valor. No planea: no da
-## avance horizontal (P12). Solo con bible_controls.
-@export var cloak_brake_enabled: bool = true
-@export_range(6.0, 30.0, 0.5) var cloak_terminal_fall_speed: float = 11.0
-var cloak_brake_active: bool = false
 ## P07: landing faster than this (m/s down) plays the crouched "Pewter" landing.
 @export_range(6.0, 30.0, 0.5) var heavy_landing_speed: float = 12.0
 @export_range(0.15, 1.2, 0.05) var heavy_landing_pose_seconds: float = 0.45
@@ -68,15 +64,20 @@ var cloak_brake_active: bool = false
 @export_range(0.0, 30.0, 1.0) var brake_lean_degrees: float = 12.0
 var _push_below_armed: bool = false
 var _push_below_hold: float = 0.0
-## Bible S-PE-03 (R23): landing is a skill. A fresh press of Z (crouch) in the air
-## counts if you touch the ground within this window. A press starts a lockout, so
-## mashing Z does not work: the press has to be timed.
-@export_range(0.1, 0.6, 0.02) var timed_landing_window: float = 0.30
-@export_range(0.2, 1.5, 0.05) var timed_landing_lockout: float = 0.60
-var timed_landing_count: int = 0
-var _landing_press_age: float = INF
-var _landing_lockout: float = 0.0
-## Bible S-PE-01 (R11): charged jump. With Pewter burning, holding Z (crouch) on the
+## Bible S-PE-03-B «aterrizaje con moneda» (director, 2026-12-08): the second tap of
+## Space×2 lands within coin_landing_window seconds of a landing that would hurt =
+## a parry. The coin is pushed, the fall is cut to coin_parry_fall_speed and that
+## landing takes no damage and never stumbles, with or without Pewter.
+signal coin_landing_parry(impact_speed: float)
+@export_range(0.1, 0.8, 0.02) var coin_landing_window: float = 0.35
+@export_range(0.0, 15.0, 0.5) var coin_parry_fall_speed: float = 5.0
+## How long a parry protects the landing (you tap late and still fall a little).
+@export_range(0.3, 3.0, 0.1) var coin_parry_hold_seconds: float = 1.5
+var coin_parry_count: int = 0
+var coin_landing_count: int = 0
+var _coin_parry_left: float = 0.0
+var _jump_tap_age: float = INF
+## Bible S-PE-01 (R11): charged jump. With Pewter burning, holding C (crouch) on the
 ## ground charges for charged_jump_seconds; Space then jumps up to
 ## charged_jump_max_multiplier higher (on top of Pewter's own jump). The effort adds
 ## Pewter strain (P08: power you pay for later in drag).
@@ -348,7 +349,8 @@ func _physics_process(delta: float) -> void:
 	_update_timers(sim_delta)
 	_update_ground_state(sim_delta)
 	_update_crouch()
-	_update_landing_timing(sim_delta)
+	_coin_parry_left = maxf(_coin_parry_left - sim_delta, 0.0)
+	_jump_tap_age += sim_delta
 	_update_jump_charge(sim_delta)
 	if _pewter != null:
 		_pewter.physics_step(sim_delta)
@@ -472,9 +474,6 @@ func _update_ground_state(_delta: float) -> void:
 
 func _apply_vertical_gravity(delta: float) -> void:
 	if is_on_floor():
-		# The cloak brake is only judged in the air; clear it on the ground so the HUD
-		# label and the lean do not stay on after landing.
-		cloak_brake_active = false
 		return
 	_apply_flight_gravity_v2(delta)
 
@@ -494,21 +493,6 @@ func _apply_flight_gravity_v2(delta: float) -> void:
 	if air_drag_coefficient > 0.0 and speed > 0.01:
 		var drag := air_drag_coefficient * speed * speed * delta
 		velocity -= velocity / speed * minf(drag, speed)
-	# Bible S-AC-06 cloak brake: extra drag on the DOWNWARD speed only, sized so the
-	# terminal fall speed becomes cloak_terminal_fall_speed. Horizontal speed untouched.
-	cloak_brake_active = (
-		bible_controls
-		and cloak_brake_enabled
-		and Input.is_action_pressed("crouch")
-		and not steel_active
-		and not iron_active
-		and not (_steel != null and _steel.is_hovering())
-		and velocity.y < 0.0
-	)
-	if cloak_brake_active:
-		var vt := maxf(cloak_terminal_fall_speed, 1.0)
-		var kc := gravity * _air_gravity_scale / (vt * vt)
-		velocity.y += minf(kc * velocity.y * velocity.y * delta, -velocity.y)
 
 ## Pass 14: tell the camera how hard metal is accelerating the player (speed gained per second
 ## while a power is acting). The camera turns it into a small FOV "kick"; zero when no power acts.
@@ -659,15 +643,25 @@ func _update_jump() -> void:
 	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
 		_perform_normal_jump()
 
-## Bible S-AC-04 jump: tap = jump (buffered, coyote). In the air, Space is "Empujar abajo":
-## a fresh press high enough above the ground starts it at once; a press that began as a
-## jump starts it once held push_below_hold_delay while airborne (jump + hold = coin jump).
-## One action per press, never a double tap. Releasing Space ends the push (Steel side).
+## Bible S-AC-04 jump: tap = jump (buffered, coyote). In the air, Space held is "Empujar
+## abajo" on an anchored metal below you: a fresh press high enough above the ground
+## starts it at once; a press that began as a jump starts it once held
+## push_below_hold_delay while airborne. A coin is only dropped by Space×2: a second
+## fresh press within steel_coin_double_tap_window while airborne (S-PE-03-B parry
+## when it comes just before a landing that would hurt). Releasing Space ends the push.
 func _update_jump_bible() -> void:
 	if Input.is_action_just_pressed("jump"):
 		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
 			_vitals.cancel_stumble()
 		_steel_coin_followup_window_left = 0.0
+		var second_tap := _jump_tap_age <= steel_coin_double_tap_window and not is_on_floor()
+		_jump_tap_age = 0.0
+		if second_tap:
+			_jump_tap_age = INF  # a third press starts a new pair
+			_push_below_armed = false
+			_jump_buffer_left = 0.0
+			_start_coin_push()
+			return
 		if _can_air_coin_brake():
 			if _start_push_below():
 				return
@@ -685,6 +679,28 @@ func _update_jump_bible() -> void:
 	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
 		_perform_normal_jump()
 
+## Space×2 in the air: drop one coin and Steelpush it while Space stays held (coin jump
+## right after a jump, coin brake while falling). If the landing it comes before would
+## hurt and is at most coin_landing_window away, it is a parry (S-PE-03-B).
+func _start_coin_push() -> bool:
+	if not _push_below_allowed() or not _steel.has_method("begin_coin_push"):
+		return false
+	var landing: Dictionary = _vitals.predict_landing() if _vitals != null else {}
+	var parry := (
+		not landing.is_empty()
+		and float(landing["speed"]) > float(landing["safe"])
+		and float(landing["time"]) <= coin_landing_window
+	)
+	if not bool(_steel.call("begin_coin_push")):
+		return false
+	coin_brake_count += 1
+	if parry:
+		coin_parry_count += 1
+		_coin_parry_left = coin_parry_hold_seconds
+		velocity.y = maxf(velocity.y, -coin_parry_fall_speed)
+		coin_landing_parry.emit(float(landing["speed"]))
+	return true
+
 func _push_below_allowed() -> bool:
 	if _steel == null or is_on_floor():
 		return false
@@ -700,7 +716,6 @@ func _start_push_below() -> bool:
 	_jump_buffer_left = 0.0
 	_push_below_armed = false
 	push_below_count += 1
-	coin_brake_count += 1
 	return true
 
 ## Pass 22: a climb (ledge or Iron arrival) ends any running Steel/Iron action, and
@@ -924,15 +939,6 @@ func _update_rotation(delta: float) -> void:
 	visual_world_rotation.y = lerp_angle(visual_world_rotation.y, desired_world_yaw, minf(turn_speed * delta, 1.0))
 	_visual.global_rotation = visual_world_rotation
 
-func _update_landing_timing(delta: float) -> void:
-	_landing_press_age += delta
-	_landing_lockout = maxf(_landing_lockout - delta, 0.0)
-	if not bible_controls:
-		return
-	if Input.is_action_just_pressed("crouch") and not is_on_floor() and _landing_lockout <= 0.0:
-		_landing_press_age = 0.0
-		_landing_lockout = timed_landing_lockout
-
 func _update_jump_charge(delta: float) -> void:
 	var charging := (
 		bible_controls
@@ -950,12 +956,9 @@ func _update_jump_charge(delta: float) -> void:
 func get_jump_charge() -> float:
 	return _jump_charge
 
-## Seconds since the last counted landing press in the air (INF if none is pending).
-func get_landing_press_age() -> float:
-	return _landing_press_age
-
-func is_landing_press_pending() -> bool:
-	return _landing_press_age <= timed_landing_window
+## True while a coin parry protects the next landing (S-PE-03-B).
+func is_coin_parry_armed() -> bool:
+	return _coin_parry_left > 0.0
 
 func _update_crouch() -> void:
 	var want_crouch := Input.is_action_pressed("crouch")
@@ -993,12 +996,11 @@ func _update_post_move_state() -> void:
 	_last_horizontal_speed = Vector3(velocity.x, 0.0, velocity.z).length()
 	var just_landed := is_on_floor() and not _was_on_floor
 	if just_landed and _vitals != null:
-		var timed := bible_controls and _landing_press_age <= timed_landing_window
+		var timed := bible_controls and _coin_parry_left > 0.0
 		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0), timed)
 		if timed:
-			timed_landing_count += 1
-			_landing_press_age = INF
-			_landing_lockout = 0.0
+			coin_landing_count += 1
+			_coin_parry_left = 0.0
 			if -_pre_move_velocity_y > 6.0 and _visual != null and _visual.has_method("play_heavy_landing"):
 				_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
 	# Bible P07: a hard landing is a crouched (Pewter) landing, sold by the body.
@@ -1047,7 +1049,7 @@ func _feed_power_pose() -> void:
 	if _visual.has_method("set_body_lean"):
 		var lean := 0.0
 		if bible_controls and not is_on_floor():
-			var braking := cloak_brake_active or (_steel != null and _steel.is_pushing_below() and velocity.y < 0.0)
+			var braking := _steel != null and _steel.is_pushing_below() and velocity.y < 0.0
 			if braking:
 				lean = -deg_to_rad(brake_lean_degrees)
 			elif kind == &"" and velocity.y < -8.0:

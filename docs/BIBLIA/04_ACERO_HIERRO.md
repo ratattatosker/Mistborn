@@ -69,9 +69,9 @@ sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrá
 | S-AC-01 | Hecho: el intent no depende de la inclinación de la cámara (elevación fija + ±15°). |
 | S-AC-02 | Hecho: rueda entre los 3 mejores, estados LEJOS/TAPADO, objetivo fijo al mantener. |
 | S-AC-03 | Hecho: línea fina, TÚ/METAL, arco de trayectoria con Foco. |
-| S-AC-04 | Hecho: Empujar abajo (Espacio mantenido; metal anclado, si no una moneda; inclinación WASD ≤ 25°; sin doble toque). |
+| S-AC-04 | Hecho: Empujar abajo con Espacio mantenido sobre un metal anclado debajo (inclinación WASD ≤ 25°). **Decisión del director (2026-12-08): una moneda solo sale con Espacio×2.** Salto + segunda pulsación = salto con moneda; cayendo = frena mientras mantienes; justo antes de un aterrizaje que dolería = aterrizaje con moneda (S-PE-03). |
 | S-AC-05 | Parcial: bolsa visible; monedas aún infinitas (decisión pendiente). |
-| S-AC-06 | Hecho: freno de capa (Z), que también cuenta en el anillo de aterrizaje y en el aviso IMPACTO. Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
+| S-AC-06 | Freno de capa **retirado** (director, 2026-12-08: la capa de bruma es solo visual). Agacharse va en C. Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
 | S-AC-07 | Pendiente (con guardias). |
 | S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa, zumbido mientras actúa y capa procedural que se tensa al anclar. |
 | S-HI-01 | Cubierto por la llegada de Pass 22 y la física; sin código nuevo. |

@@ -148,8 +148,7 @@ func _recompute() -> void:
 		StringName(request.get("action", &"")),
 		request.get("point", Vector3.ZERO),
 		arc_push_seconds,
-		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH,
-		_player.cloak_terminal_fall_speed if _player.cloak_brake_active else 0.0
+		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH
 	)
 	var space := _player.get_world_3d().direct_space_state
 	var kept := PackedVector3Array()
@@ -216,10 +215,10 @@ func _redraw() -> void:
 				_mesh.surface_add_vertex(center + (tangent * cos(a0) + bitangent * sin(a0)) * float(ring))
 				_mesh.surface_set_color(_landing_color)
 				_mesh.surface_add_vertex(center + (tangent * cos(a1) + bitangent * sin(a1)) * float(ring))
-		# S-PE-03 timing circle: only for a landing that would hurt. It closes onto the
-		# ring as the impact nears and turns white inside the Z window.
+		# S-PE-03-B timing circle: only for a landing that would hurt. It closes onto the
+		# ring as the impact nears and turns white inside the Space×2 coin-landing window.
 		if is_timing_circle_visible():
-			var in_window := _landing_time <= _player.timed_landing_window
+			var in_window := _landing_time <= _player.coin_landing_window
 			var r := ring_radius * (1.0 + 3.0 * clampf(_landing_time / 1.2, 0.0, 1.0))
 			var col := COL_TIMING if in_window else Color(_landing_color, 0.55)
 			for s in range(segments):

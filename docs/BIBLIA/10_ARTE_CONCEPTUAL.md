@@ -49,7 +49,19 @@ Las imágenes no están en el repositorio; los nombres de archivo son los del zi
 - **S-ART-06 — La capa de bruma son tiras, no una tela entera.** La capa procedural de Pass 23 debería abrirse en tiras al caer y al frenar (image26, image30).
 - **S-ART-07 — El metal se ve.** Cascos, hebillas, escudos con remaches y espadas son lo que el jugador empujará y tirará (S-AC-07), así que deben brillar y leerse a distancia.
 
-## Propuestas pendientes de decisión del director (2026-12-08)
+## Decisiones del director (2026-12-08)
+- **Modelos:** todos los personajes son `character.glb`. El tipo de NPC es solo un **filtro de color** sobre el modelo (guardia, skaa, mensajero). No se añaden piezas nuevas. Hecho en `humanoid_rig.gd` (`apply_tint`) y `test_person.gd` (`NPC_TINTS`).
+- **Aterrizaje con moneda:** adoptado (S-PE-03), pero **la moneda solo sale con Espacio×2**, nunca con una pulsación.
+- **La capa de bruma es solo visual** (también en el GIF): el freno de capa con Z se retiró. Agacharse va en C.
+- **Saltos pequeños:** image33 no pide un recorrido rápido por tejados. Pide que, si quieres, puedas ir de tejado en tejado a saltitos sin metales, porque todos los metales se agotan. Hecho: ver S-ART-09.
+
+### S-ART-09 — Saltos pequeños sin metales (hecho)
+- Dentro de una hilera, dos casas vecinas difieren como mucho en una planta y comparten el tipo de tejado.
+- Si el escalón entre sus tejados supera 2,3 m, el tejado bajo lleva una chimenea medianera que lo parte en dos saltos (salto normal 1,26 m + agarre 1,6 m = 2,86 m).
+- Medido en la ciudad: 1 583 uniones, 1 138 con chimenea, escalón máximo 2,1 m. Un bot sin ningún metal sube y baja 8 uniones (las más altas y una muestra) sin daño.
+- De paso se corrigieron tres fallos de colisión de los tejados a dos aguas que impedían andar por ellos (ver `docs/PASS_25_CONTROLES_NPC_TEJADOS.md`).
+
+## Propuestas originales (2026-12-08, ya decididas arriba)
 
 ### S-ART-08 — Un solo modelo para todos los personajes (provisional)
 - **Sí**, con una condición: el mismo esqueleto y la misma malla base, pero cada rol lleva **1–2 piezas de silueta** encima (casco y escudo, abrigo largo, gorra y peto) y una paleta propia.

@@ -145,8 +145,9 @@ func _build_help() -> void:
 	label.text = "\n".join([
 		"LUTHADEL · CONTROLES",
 		"",
-		"WASD  mover          Shift  correr          Espacio  saltar",
-		"Espacio en el aire (mantener)  EMPUJAR ABAJO: el metal de debajo, o una moneda · salta y mantén = salto con moneda",
+		"WASD  mover          Shift  correr          Espacio  saltar          C  agacharse",
+		"Espacio×2  MONEDA: salta y vuelve a pulsar = salto con moneda · cayendo = frena · justo al tocar suelo = aterrizaje sin daño",
+		"Espacio en el aire (mantener)  EMPUJAR ABAJO el metal de debajo (sin moneda)",
 		"",
 		"Q / clic izq.  Acero — empuja el metal que te lleva hacia donde vas (cámara + WASD; para subir: Espacio)",
 		"     retícula quieta sobre un metal pesado: «Q · ESTE», empujas ese (frenar, invertir)",
@@ -156,8 +157,8 @@ func _build_help() -> void:
 		"Q + E a la vez  empuja uno y tira de otro (más control, no más fuerza)",
 		"Opción «Acero al soltar»: mantén Q para apuntar («SUELTA Q»), suelta para empujar",
 		"Q mantenido sobre metal bajo tus pies  trípode y flotación",
-		"   flotando: Espacio sube · Z baja · WASD te desplaza",
-		"Z  en el aire: CAPA (caes más despacio) · justo al tocar suelo: ATERRIZAJE · con Peltre, en el suelo: SALTO CARGADO",
+		"   flotando: Espacio sube · C baja · WASD te desplaza",
+		"C mantenida en el suelo con Peltre ardiendo, luego Espacio: SALTO CARGADO",
 		"Rueda del ratón  cambia entre los 3 mejores metales para ir adonde vas",
 		"Marcadores: TÚ = te mueves tú · METAL = sale volando él · LEJOS / TAPADO = no se puede",
 		"En el aire: círculo donde caerás (blanco bien, ámbar duele) · con Foco: el arco del empujón",
@@ -508,8 +509,6 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 			var low := not infinite and traversal.get_coin_count() <= 3
 			canvas.draw_circle(Vector2(x + 4.0, origin.y - 4.0), 3.0, Color(COL_INK, 0.22))
 			canvas.draw_string(_font, Vector2(x + 14.0, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_EMBER if low else COL_DIM)
-		if _player.cloak_brake_active:
-			canvas.draw_string(_font, Vector2(origin.x, origin.y - 58.0), "CAPA · frenando la caída", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_INK, 0.8))
 	if _player != null:
 		var speed := _player.velocity.length()
 		if speed > 8.0:

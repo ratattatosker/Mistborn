@@ -36,6 +36,12 @@ var _shin := {}
 const EXTERNAL_CHARACTER := preload("res://scripts/external_character.gd")
 var _model: MistbornExternalCharacter
 var _model_phase := 0.0
+## Director 2026-12-08: every NPC is the same character.glb; what kind of NPC it is
+## shows only as a colour filter multiplied over the model's own materials (set by
+## the owner before the rig enters the tree; white = the model as it is).
+var model_tint := Color.WHITE
+## One tinted copy per (material, tint), shared by every NPC of that kind.
+static var _tinted_cache := {}
 
 func uses_shared_model() -> bool:
 	return _model != null
@@ -61,6 +67,36 @@ func _try_build_shared_model() -> void:
 	for mesh in _model.get_mesh_instances():
 		mesh.visibility_range_end = draw_distance
 		_parts.append(mesh)
+	apply_tint(_model.get_mesh_instances(), model_tint)
+
+## Multiplies `tint` over the albedo of every surface of `meshes` (a colour filter:
+## textures and shading stay; only standard materials are tinted). Returns how many
+## surfaces were tinted. Static so tests can check it without a GLB installed.
+static func apply_tint(meshes: Array[MeshInstance3D], tint: Color) -> int:
+	if tint.is_equal_approx(Color.WHITE):
+		return 0
+	var tinted := 0
+	for mesh in meshes:
+		if mesh == null or mesh.mesh == null:
+			continue
+		for i in range(mesh.mesh.get_surface_count()):
+			var base := mesh.get_active_material(i) as BaseMaterial3D
+			if base == null:
+				continue
+			var key := "%d|%s" % [base.get_instance_id(), tint.to_html()]
+			var copy: BaseMaterial3D = _tinted_cache.get(key)
+			if copy == null:
+				copy = base.duplicate() as BaseMaterial3D
+				copy.albedo_color = Color(
+					base.albedo_color.r * tint.r,
+					base.albedo_color.g * tint.g,
+					base.albedo_color.b * tint.b,
+					base.albedo_color.a
+				)
+				_tinted_cache[key] = copy
+			mesh.set_surface_override_material(i, copy)
+			tinted += 1
+	return tinted
 
 func _build_procedural_body() -> void:
 	var cloth := _mat(cloth_color)

@@ -7,12 +7,14 @@ extends "res://tests/pass22_movement_playtest.gd"
 ##  B1 Steel intent barely follows the camera pitch (S-AC-01, V01).
 ##  B2 "Empujar abajo" coin push leans at most 25° with WASD (S-AC-04).
 ##  B3 Space pressed high in the air pushes an anchored metal below you (not a coin).
-##  B4 With no metal below, the same press drops ONE coin; no double-tap window (V05).
-##  B5 A tap on the ground is only a jump; jump + hold becomes Empujar abajo.
-##  B6 Two quick taps near the ground never throw a coin.
+##  B4 With no metal below, a single press (held) drops NO coin; Space×2 drops exactly one
+##     (director, 2026-12-08: a coin only ever comes from Space×2).
+##  B5 A tap on the ground is only a jump; jump + hold with no metal below throws no coin.
+##  B6 Space×2 from the ground is the coin jump: one coin, higher than a plain jump.
 ##  B7 The trajectory model matches free fall (landing ring / arc, S-AC-03, S-CAM-06).
 ##  B8 Anchor clang pitch falls with mass (S-AC-08).
-##  B9 Cloak brake caps the fall speed near cloak_terminal_fall_speed (S-AC-06).
+##  B9 The cloak is only visual: holding crouch in the air does not slow the fall.
+##  B11 Crouch is C (director, 2026-12-08) and the cloak-brake API is gone.
 ##  B10 The mouse wheel steps through the best intent metals (S-AC-02).
 
 const AIM_MODEL := preload("res://scripts/allomantic_aim_model.gd")
@@ -116,17 +118,26 @@ func _test_push_below_coin() -> void:
 	Input.action_press("jump")
 	await _wait(0.6)
 	Input.action_release("jump")
+	var single: Array[int] = _steel.get_push_below_counts()
+	await _wait(0.6)
+	Input.action_press("jump")
+	await _wait(0.08)
+	Input.action_release("jump")
+	await _wait(0.08)
+	Input.action_press("jump")
+	await _wait(0.4)
+	var vy_held := _player.velocity.y
+	Input.action_release("jump")
 	var counts: Array[int] = _steel.get_push_below_counts()
-	var window: float = _player._steel_coin_followup_window_left
-	_expect(counts[1] == counts_before[1] + 1 and counts[0] == counts_before[0] and window <= 0.0,
-		"B4_no_metal_below_drops_one_coin_and_arms_no_double_tap", {"coins": counts[1] - counts_before[1], "metal": counts[0] - counts_before[0], "double_tap_window": window})
+	_expect(single[1] == counts_before[1] and counts[1] == counts_before[1] + 1 and counts[0] == counts_before[0],
+		"B4_single_press_drops_no_coin_space_x2_drops_one", {"coins_single": single[1] - counts_before[1], "coins_double": counts[1] - single[1], "metal": counts[0] - counts_before[0], "vy_while_held": vy_held})
 	await _wait_landed(8.0)
 
 func _test_ground_tap_and_hold() -> void:
 	_clear_anchors()
 	await _reset(BIBLE_BASE + Vector3(-40, 0.2, -40), 0.0, -10.0)
 	await _wait_landed(1.0)
-	var before: int = _player.push_below_count
+	var counts_before: Array[int] = _steel.get_push_below_counts()
 	Input.action_press("jump")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -134,27 +145,44 @@ func _test_ground_tap_and_hold() -> void:
 	await _wait(0.1)
 	var jumped := _player.velocity.y > 1.0 or not _player.is_on_floor()
 	await _wait_landed(2.0)
-	var tap_pushes: int = _player.push_below_count - before
 	Input.action_press("jump")
 	await _wait(0.6)
-	var hold_pushes: int = _player.push_below_count - before - tap_pushes
 	Input.action_release("jump")
-	_expect(jumped and tap_pushes == 0 and hold_pushes == 1, "B5_ground_tap_jumps_and_jump_plus_hold_is_empujar_abajo", {"jumped": jumped, "tap_pushes": tap_pushes, "hold_pushes": hold_pushes})
-	await _wait_landed(8.0)
+	await _wait_landed(2.0)
+	var counts: Array[int] = _steel.get_push_below_counts()
+	_expect(jumped and counts[1] == counts_before[1] and counts[0] == counts_before[0], "B5_ground_tap_jumps_and_jump_plus_hold_throws_no_coin",
+		{"jumped": jumped, "coins": counts[1] - counts_before[1], "metal": counts[0] - counts_before[0]})
 
 func _test_double_tap_no_coin() -> void:
 	_clear_anchors()
 	await _reset(BIBLE_BASE + Vector3(-40, 0.2, 40), 0.0, -10.0)
 	await _wait_landed(1.0)
-	var counts_before: Array[int] = _steel.get_push_below_counts()
-	for i in range(2):
-		Input.action_press("jump")
-		await _wait(0.06)
-		Input.action_release("jump")
-		await _wait(0.08)
+	var start_y := _player.global_position.y
+	var plain_peak := start_y
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	for i in range(120):
+		await get_tree().physics_frame
+		plain_peak = maxf(plain_peak, _player.global_position.y)
 	await _wait_landed(2.0)
+	var counts_before: Array[int] = _steel.get_push_below_counts()
+	var coin_peak := _player.global_position.y
+	Input.action_press("jump")
+	await _wait(0.06)
+	Input.action_release("jump")
+	await _wait(0.08)
+	Input.action_press("jump")
+	for i in range(150):
+		await get_tree().physics_frame
+		coin_peak = maxf(coin_peak, _player.global_position.y)
+		if i == 30:
+			Input.action_release("jump")
+	await _wait_landed(6.0)
 	var counts: Array[int] = _steel.get_push_below_counts()
-	_expect(counts[1] == counts_before[1], "B6_two_quick_taps_near_the_ground_throw_no_coin", {"coins": counts[1] - counts_before[1]})
+	_expect(counts[1] == counts_before[1] + 1 and coin_peak - start_y > (plain_peak - start_y) + 1.0, "B6_space_x2_from_the_ground_is_the_coin_jump",
+		{"coins": counts[1] - counts_before[1], "plain_height": plain_peak - start_y, "coin_height": coin_peak - start_y})
 
 func _test_trajectory_free_fall() -> void:
 	var points := TRAJECTORY.simulate(Vector3.ZERO, Vector3.ZERO, 9.81, 1.0, 0.0, 0.01, 1.0)
@@ -174,24 +202,24 @@ func _test_cloak_brake() -> void:
 	await _reset(BIBLE_BASE + Vector3(40, 60.0, -40), 0.0, -10.0)
 	_player.velocity = Vector3(0, -20.0, 0)
 	Input.action_press("crouch")
-	await _wait(2.0)
-	var vy := _player.velocity.y
-	var active: bool = _player.cloak_brake_active
+	await _wait(1.0)
+	var vy_crouch := _player.velocity.y
 	Input.action_release("crouch")
-	_expect(active and vy > -(_player.cloak_terminal_fall_speed + 2.0), "B9_cloak_brake_caps_the_fall_speed", {"vy": vy, "terminal": _player.cloak_terminal_fall_speed})
+	await _reset(BIBLE_BASE + Vector3(40, 60.0, -40), 0.0, -10.0)
+	_player.velocity = Vector3(0, -20.0, 0)
+	await _wait(1.0)
+	var vy_free := _player.velocity.y
+	_expect(absf(vy_crouch - vy_free) < 1.0 and vy_free < -22.0, "B9_the_cloak_is_only_visual_crouch_does_not_slow_the_fall", {"vy_crouch": vy_crouch, "vy_free": vy_free})
 	await _wait_landed(8.0)
-	await _wait(0.2)
-	# B11: the landing ring / IMPACTO use the same cloak drag, and the flag clears on the ground.
-	var vt: float = _player.cloak_terminal_fall_speed
-	var free := TRAJECTORY.simulate(Vector3.ZERO, Vector3(0, -20, 0), 9.81, 1.0, 0.0, 0.02, 2.0)
-	var cloaked := TRAJECTORY.simulate(Vector3.ZERO, Vector3(0, -20, 0), 9.81, 1.0, 0.0, 0.02, 2.0, &"", Vector3.ZERO, 0.0, TRAJECTORY.FORCE_MODEL.HERO_STRENGTH, vt)
-	var free_end := TRAJECTORY.speed_at(free, free.size() - 1, 0.02)
-	var cloak_end := TRAJECTORY.speed_at(cloaked, cloaked.size() - 1, 0.02)
-	var k_cloak := 9.81 / (vt * vt)
-	var vitals_cloak := MistbornPlayerVitals.predict_impact_speed(20.0, 30.0, 9.81, k_cloak)
-	_expect(free_end > 35.0 and absf(cloak_end - vt) < 1.0 and absf(vitals_cloak - vt) < 1.0 and not _player.cloak_brake_active,
-		"B11_cloak_brake_counts_in_the_landing_prediction_and_clears_on_landing",
-		{"free_end": free_end, "cloak_end": cloak_end, "vitals_cloak": vitals_cloak, "terminal": vt, "flag_on_ground": _player.cloak_brake_active})
+	var crouch_on_c := false
+	for e in InputMap.action_get_events("crouch"):
+		if e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_C:
+			crouch_on_c = true
+		elif e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_Z:
+			crouch_on_c = false
+			break
+	_expect(crouch_on_c and not ("cloak_brake_active" in _player) and not ("cloak_terminal_fall_speed" in _player),
+		"B11_crouch_is_c_and_the_cloak_brake_is_gone", {"crouch_on_c": crouch_on_c})
 
 func _test_motes_lead_the_camera() -> void:
 	# B12: at speed the mist motes are born ahead of the camera along the velocity

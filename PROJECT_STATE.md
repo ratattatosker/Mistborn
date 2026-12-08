@@ -1,4 +1,4 @@
-# Estado activo del proyecto — Pass 24 (biblia)
+# Estado activo del proyecto — Pass 25
 
 - **Build:** `MISTBORN_004_PASS_022_MOVEMENT_PERFORMANCE` · versión `0.1.0-pass22` · Godot 4.7.2.
 - **Escena principal:** `scenes/luthadel.tscn` (ciudad de Pass 18). Distrito antiguo de pruebas: `scenes/traversal_test.tscn`.
@@ -8,6 +8,7 @@
 ## Sistemas vigentes
 | Sistema | Estado | Documento |
 |---|---|---|
+| Pass 25: C agacharse, capa solo visual, moneda solo con Espacio×2, aterrizaje con moneda, NPC con filtro de color, tejados a saltitos, colisiones de tejados a dos aguas corregidas | implementado, probado en Godot 4.7.2 (16 suites, 279 casos, 0 fallos); sin probar con una persona; FPS de las chimeneas sin medir | `docs/PASS_25_CONTROLES_NPC_TEJADOS.md` |
 | Biblia S-PE/S-ES (Pass 24): aterrizaje con Z a tiempo, salto cargado, fatiga y arrastre visibles, aturdimiento del Estaño por luz y ruido | implementado, probado en Godot 4.7.2 (7/7; regresión 15 suites, 276 casos, 0 fallos) y con capturas; sin probar con una persona | `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md` |
 | Biblia S-AC/S-CAM (Pass 23): intent sin inclinación, Empujar abajo con Espacio, TÚ/METAL, cámara, tacto, previsualización, capa | implementado, probado en Godot 4.7.2 (12 suites, 269 casos, 0 fallos) y con capturas; poses/capa del GLB sin ver; sin probar con una persona | `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` |
 | Acero / Hierro / Coin Jump / targeting / Visión / Foco | implementado, probado | `docs/CURRENT_ALLOMANCY_SPEC.md` (cabecera Pass 22), `docs/PASS_15..17_*.md` |
@@ -28,7 +29,7 @@
 | Ataques del jugador (S-PE-04), cargar cuerpos, cazadores de alománticos, Acero/Hierro sobre el metal de los guardias, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
 ## Validación vigente (Godot 4.7.2, ejecutada)
-Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
+Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
 Player Core pasa de 51 a 46 porque se retiraron 5 pruebas del código eliminado en Pass 22.
 Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en altavoces.
 

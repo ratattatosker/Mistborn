@@ -17,12 +17,13 @@
   - Retícula quieta sobre un metal pesado = «Q · ESTE», empujas ese.
   - **Opcional, para comparar:** Opciones → Juego → «Acero al soltar» (estilo Dishonored): mantienes Q para apuntar («SUELTA Q») y al soltar empujas.
 - **Q/E mantenidos** enganchan el siguiente metal cuando acaba el impulso.
-- **Pass 24 (biblia Peltre/Estaño, ejecutado en Godot 4.7.2, 15 suites sin fallos):**
-  - **Z justo al tocar el suelo** = aterrizaje: con Peltre, sin daño; sin Peltre, amortiguado. El círculo blanco sobre el anillo marca el momento.
-  - **Con Peltre ardiendo, Z mantenida en el suelo y luego Espacio** = salto cargado.
-  - La fatiga del Peltre se ve junto a su barra.
-  - Avivar Estaño cerca de un farol o de un ruido fuerte te aturde.
-  - Ver `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.
+- **Pass 25 (controles del director, ejecutado en Godot 4.7.2, 16 suites sin fallos):**
+  - **C** agacharse. La capa es solo visual.
+  - **Moneda = siempre Espacio×2:** salta y vuelve a pulsar = salto con moneda; cayendo = frena; justo al tocar suelo (círculo blanco) = aterrizaje sin daño.
+  - **C mantenida + Peltre, luego Espacio** = salto cargado.
+  - Puedes ir de tejado en tejado a saltitos sin metales (chimeneas medianeras como escalones).
+  - Ver `docs/PASS_25_CONTROLES_NPC_TEJADOS.md`.
+- **Pass 24 (sigue vigente):** barra de fatiga del Peltre; avivar Estaño cerca de un farol o de un ruido fuerte te aturde. Ver `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.
 - **Pass 23 (biblia, ejecutado en Godot 4.7.2, 12 suites sin fallos):** para subir ya no hay que mirar arriba. Espacio mantenido en el aire empuja el metal de debajo (o una moneda). Saltar y mantener = salto con moneda. Ya no se usa el doble Espacio. Ver `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`.
 - **Caídas:**
   - Espacio en el aire frena con una moneda.

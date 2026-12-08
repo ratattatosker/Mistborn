@@ -1,3 +1,13 @@
+## 2026-12-08 — Pass 25: controles, NPC y tejados (decisiones del director, ejecutado en Godot 4.7.2)
+- Agacharse en C. La capa de bruma es solo visual: freno de capa retirado.
+- La moneda solo sale con Espacio×2 (salto con moneda, frenado). Espacio mantenido en el aire solo empuja un metal anclado debajo.
+- Aterrizaje con moneda: Espacio×2 justo antes de un aterrizaje que dolería = sin daño, sin coste, sin tropiezo (sustituye a la Z con Peltre).
+- Salto cargado con C + Peltre.
+- NPC: `character.glb` con un filtro de color por tipo (guardia, skaa, mensajero).
+- Tejados a saltitos sin metales: vecinos con ≤ 1 planta de diferencia y mismo tejado; chimenea medianera si el escalón supera 2,3 m.
+- Corregidas las colisiones de los tejados a dos aguas (estaban invertidas, el alero hacía de techo, sin pared en los hastiales, caballete afilado).
+- 16 suites, 279 casos, 0 fallos. Detalle: `docs/PASS_25_CONTROLES_NPC_TEJADOS.md`.
+
 ## 2026-12-08 — Pass 24: biblia Peltre y Estaño (ejecutado en Godot 4.7.2)
 - S-PE-03 aterrizaje a tiempo:
   - Z al tocar suelo (ventana de 0,30 s, bloqueo de 0,6 s contra machacar);
