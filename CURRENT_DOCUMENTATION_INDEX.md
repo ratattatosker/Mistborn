@@ -45,6 +45,7 @@ Tres documentos forman el contrato maestro. Si dos documentos chocan, manda el p
 - `docs/AUDITORIA_NUMEROS_2026-12-08.md` — números medidos de Acero, Hierro, Peltre y Estaño, comparados con referencias verificables.
 - `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md` — **manda en salto, gravedad del vuelo, aterrizaje y moneda (disparo)**: petición del director, medidas antes/después y cómo volver atrás.
 - `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md` — investigación de gravedad; sigue mandando en el tope de 15 m/s de Espacio y en la bruma del Estaño.
+- `docs/INVESTIGACION_MOVIMIENTO_FEEL_2026-12-08.md` — investigación (sin cambios de código): el salto de un solo Space medido en Luthadel (1,80 m, la cámara lo tapa al seguirlo 1:1) y propuesta para rehacer el núcleo de Acero/Hierro por velocidad objetivo en vez de fuerzas. Probe: `tests/single_jump_camera_probe.gd`.
 
 ## Histórico (no vigente)
 - **Regla:** todo documento vigente aparece arriba. El resto está en `docs/historico/`, aunque su título o su texto digan «CURRENT», «actual», «vigente» o «fuente de verdad». Los más engañosos llevan además en su primera línea un aviso «Vigencia (2026-12-08): HISTÓRICO».
