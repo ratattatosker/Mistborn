@@ -84,7 +84,8 @@ Referentes acordados para Acero (y base para los demás):
   110 m, oído ×2,4). Los valores anteriores (×0,35, 75 m, ×1,6) pasan a ser un **ajuste de
   accesibilidad**.
 - **Siluetas:** como The Last of Us Part II.
-- **Escuchar es una mecánica del Estaño**, no un sistema aparte.
+- **Escuchar es una mecánica del Estaño**, no un sistema aparte: con el Estaño ardiendo, **Ctrl mantenido
+  escucha** (igual que Ctrl es el Foco con Acero/Hierro elegidos). F deja de escuchar.
 - **Riesgo** (aturdimiento por luz o ruido al quemar): lo decide la investigación.
 
 ## Peltre
@@ -92,6 +93,10 @@ Referentes acordados para Acero (y base para los demás):
 - Sirve para **cargar y esconder cuerpos** y para **derribos silenciosos**.
 - **Combate cuerpo a cuerpo como Assassin's Creed IV: Black Flag.**
 - **Frasco de Peltre = Estus de Dark Souls.**
+
+## Frascos
+- **Cada metal tiene su propio frasco, distinto de los demás.** El de Peltre funciona como el Estus.
+  El frasco único actual (+45 a todos los metales) desaparece.
 
 ## Controles
 - Todo el esquema contextual debe funcionar, no solo Shift. Investigar todos los juegos con este tipo
