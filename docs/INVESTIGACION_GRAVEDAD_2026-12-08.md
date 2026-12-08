@@ -1,5 +1,9 @@
 # Gravedad y números de los poderes: investigación y cambios (2026-12-08)
 
+> **Actualización (mismo día, director):** `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md` cambia el salto
+> (1,80 m, caída ×2), la gravedad del vuelo (completa también al subir sin metal) y la moneda (disparo instantáneo).
+> Las cifras de salto y salto con moneda de abajo son las de antes de ese cambio.
+
 Responde a dos preguntas del director: ¿hay suficiente gravedad? ¿Los números de todos los poderes serán
 divertidos? Sigue a `docs/AUDITORIA_NUMEROS_2026-12-08.md`, que tiene las medidas de partida.
 

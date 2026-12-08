@@ -4,8 +4,9 @@ extends Node
 ## with real inputs, to compare them with reference games. It prints numbers and has no
 ## pass/fail (see docs/AUDITORIA_NUMEROS_2026-12-08.md).
 ##   godot --headless --path . res://tests/feel_metrics_probe.tscn
-## Add "-- --legacy" to measure the numbers before the 2026-12-08 research (symmetric jump,
-## floating flight fall, uncapped Space push).
+## Add "-- --legacy" to measure the numbers before the 2026-12-08 research and the director's
+## changes (2 m symmetric jump, floating flight, uncapped Space push, skid on landing, no instant
+## coin-jump launch). The coin is a shot either way, and the coin jump's preset horizontal speed stays.
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
@@ -46,7 +47,10 @@ func _run() -> void:
 	_targeting = _player.get_node("Targeting") as MistbornTargetingController
 	var legacy := OS.get_cmdline_user_args().has("--legacy")
 	if legacy:
+		_player.jump_velocity = 7.75
 		_player.jump_fall_gravity_scale = 1.0
+		_player.landing_carry_speed = 999.0
+		_player.coin_jump_launch_speed = 0.0
 		_steel.space_push_max_rise_speed = 34.0
 	if settings != null:
 		settings.set_value("flight_fast_fall", not legacy, false)
@@ -60,6 +64,9 @@ func _run() -> void:
 	await _jump(true)
 	for hold in [0.02, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0]:
 		await _coin_jump(hold)
+	await _coin_jump_running(0.3)
+	await _landing_slide()
+	await _coin_brake()
 	await _steel_push_air()
 	await _steel_push_up_from_ground()
 	await _iron_pull()
@@ -154,6 +161,77 @@ func _coin_jump(hold: float) -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	var fast := gs != null and bool(gs.get_value("flight_fast_fall"))
 	_out("coin_jump_hold_%.2fs%s" % [hold, "" if fast else "_slow_fall"], {"height_m": snappedf(apex - y0, 0.01), "t_apex_s": snappedf(t_apex + 0.1, 0.01), "air_s": snappedf(t_land + 0.1, 0.01), "peak_vy_mps": snappedf(vmax, 0.01)})
+	await _wait_landed(6.0)
+
+## Sprint, jump, Space×2 held `hold` s: horizontal speed of the coin jump and its height.
+func _coin_jump_running(hold: float) -> void:
+	await _reset(BASE + Vector3(-120, 0.1, 120), false)
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	await _wait(1.0)
+	var run_speed := _hspeed()
+	var y0 := _player.global_position.y
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	Input.action_press("jump")
+	var apex := y0
+	var t := 0.0
+	var h_at := {}
+	while t < 8.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if t > hold:
+			Input.action_release("jump")
+		apex = maxf(apex, _player.global_position.y)
+		for mark in [0.05, 0.3, 1.0]:
+			if not h_at.has(str(mark)) and t >= mark:
+				h_at[str(mark)] = snappedf(_hspeed(), 0.01)
+		if t > 0.3 and _player.is_on_floor():
+			break
+	_release_all()
+	_out("coin_jump_running_hold_%.2fs" % hold, {"run_mps": snappedf(run_speed, 0.01), "h_speed_at_s": h_at, "height_m": snappedf(apex - y0, 0.01)})
+	await _wait_landed(6.0)
+
+## Land at 25 m/s horizontal with no input: how far you slide on the ground.
+func _landing_slide() -> void:
+	await _reset(BASE + Vector3(-160, 6.0, -160), false)
+	_player.velocity = Vector3(0, 0, -25.0)
+	var landed_at := Vector3.INF
+	var t := 0.0
+	while t < 4.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if landed_at == Vector3.INF and _player.is_on_floor():
+			landed_at = _player.global_position
+		if landed_at != Vector3.INF and _hspeed() < 0.05:
+			break
+	var slide := Vector2(_player.global_position.x - landed_at.x, _player.global_position.z - landed_at.z).length() if landed_at != Vector3.INF else -1.0
+	_out("landing_slide_from_25mps", {"slide_m": snappedf(slide, 0.01)})
+
+## Falling at 20 m/s, 25 m up: Space×2. Time until the fall starts to slow, and lowest point.
+func _coin_brake() -> void:
+	await _reset(BASE + Vector3(-150, 25.0, 150), false)
+	_player.velocity = Vector3(0, -20.0, 0)
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await get_tree().physics_frame
+	Input.action_press("jump")
+	var t := 0.0
+	var t_slow := -1.0
+	var max_fall := 0.0
+	while t < 2.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		max_fall = maxf(max_fall, -_player.velocity.y)
+		if t_slow < 0.0 and -_player.velocity.y < max_fall - 2.0:
+			t_slow = t
+		if _player.velocity.y >= 0.0:
+			break
+	_release_all()
+	_out("coin_brake_falling_20mps", {"t_slowing_s": snappedf(t_slow, 0.01), "t_stopped_s": snappedf(t, 0.01), "height_left_m": snappedf(_player.global_position.y - BASE.y, 0.01)})
 	await _wait_landed(6.0)
 
 ## Push off a fixed anchor 2 m behind, in the air (no ground friction): acceleration and

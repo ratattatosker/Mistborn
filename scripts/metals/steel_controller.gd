@@ -55,6 +55,7 @@ var _special_coin_ground_force_tick_count: int = 0
 ## instead of with its square, so it can be dosed by hand (human timing error is ~10-14 % of
 ## the interval). Q on an anchor is not capped: it stays the cannon.
 @export_range(6.0, 34.0, 0.5) var space_push_max_rise_speed: float = 15.0
+var _coin_push_vertical_only: bool = false
 ## Rise speed band (m/s) below the cap in which the push eases toward holding.
 const SPACE_PUSH_RISE_EASE: float = 3.0
 
@@ -720,10 +721,12 @@ func begin_push_below() -> bool:
 		return true
 	return false
 
-## Space×2 in bible mode: one coin dropped under you and Steelpushed while Space is held.
-func begin_coin_push() -> bool:
+## Space×2 in bible mode: one coin shot under you and Steelpushed while Space is held.
+## vertical_only (a coin jump out of a ground jump): straight down, WASD does not lean it.
+func begin_coin_push(vertical_only: bool = false) -> bool:
 	if _player == null or _targeting == null:
 		return false
+	_coin_push_vertical_only = vertical_only
 	if try_special_coin_interaction():
 		_push_below_coin_count += 1
 		return true
@@ -793,9 +796,21 @@ func _space_push_strength(target: MistbornTargetable, reaction: Vector3) -> floa
 	var hold := minf(_player.get_effective_gravity_acceleration() / maxf(accel * maxf(up, 0.1), 0.001), full)
 	return lerpf(hold, full, ease)
 
-## Coin pushes go straight down (you straight up); in bible mode WASD leans it.
+## The newest Space×2 coin is supported, so pushing it moves you (true at once for a shot
+## that hit the ground; false when it hit nothing or a person).
+func is_coin_push_anchored() -> bool:
+	if _special_coin_interactions.is_empty():
+		return false
+	var coin := _special_coin_interactions.back().get("coin") as MistbornCoin
+	if coin == null or not is_instance_valid(coin) or not coin.has_ground_contact():
+		return false
+	var target := coin.get_targetable()
+	return target != null and is_instance_valid(target) and target.would_player_receive_response(&"steel", _player)
+
+## Coin pushes go straight down (you straight up); in bible mode WASD leans it, except
+## for a coin jump out of a ground jump (its horizontal speed is fixed by the player).
 func _coin_push_reaction() -> Vector3:
-	if _player == null or not _player.bible_controls:
+	if _player == null or not _player.bible_controls or _coin_push_vertical_only:
 		return Vector3.UP
 	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	if input_vec.length_squared() <= 0.01:
@@ -823,7 +838,7 @@ func try_special_coin_interaction() -> bool:
 		return false
 
 	# A new Space×2 is a fresh fixed-target Steelpush. It replaces both an older coin
-	# push and a currently held Q action. Older coins remain physical world objects.
+	# push and a currently held Q action. Older shot coins vanish a moment after release.
 	if _active:
 		_stop()
 	_finish_special_coin_interactions()

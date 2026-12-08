@@ -11,6 +11,8 @@ const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 ## Returns the predicted positions, first entry = origin, one entry per `dt`.
 ## action_name: &"" (free flight), &"steel" (pushed away from metal_point) or
 ## &"iron" (pulled toward it). strength = FORCE_MODEL.HERO_STRENGTH for the player.
+## after_push_gravity_scale (>= 0) replaces gravity_scale from push_time + after_push_grace
+## on: with no metal acting the player falls and climbs with full gravity (2026-12-08).
 static func simulate(
 	origin: Vector3,
 	velocity: Vector3,
@@ -22,7 +24,9 @@ static func simulate(
 	action_name: StringName = &"",
 	metal_point: Vector3 = Vector3.ZERO,
 	push_time: float = 0.0,
-	strength: float = FORCE_MODEL.HERO_STRENGTH
+	strength: float = FORCE_MODEL.HERO_STRENGTH,
+	after_push_gravity_scale: float = -1.0,
+	after_push_grace: float = 0.0
 ) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	points.append(origin)
@@ -42,7 +46,10 @@ static func simulate(
 				var accel := FORCE_MODEL.player_acceleration(distance, strength)
 				accel *= FORCE_MODEL.soft_cap_factor(v.length())
 				v += dir * accel * dt
-		v.y -= gravity * gravity_scale * dt
+		var g_scale := gravity_scale
+		if after_push_gravity_scale >= 0.0 and t >= push_time + after_push_grace:
+			g_scale = after_push_gravity_scale
+		v.y -= gravity * g_scale * dt
 		var speed := v.length()
 		if drag > 0.0 and speed > 0.01:
 			v -= v / speed * minf(drag * speed * speed * dt, speed)

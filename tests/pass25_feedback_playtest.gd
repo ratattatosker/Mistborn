@@ -67,7 +67,8 @@ func _test_jump_and_gravity() -> void:
 	while Time.get_ticks_msec() < end_ms:
 		await get_tree().physics_frame
 		apex = maxf(apex, _player.global_position.y)
-	_expect(apex - y0 > 1.8 and apex - y0 < 2.3, "P25_01_jump_is_about_2m", {"h": apex - y0})
+	# Director 2026-12-08: about the body's height (1.86 m) or a little less.
+	_expect(apex - y0 > 1.6 and apex - y0 < 1.95, "P25_01_jump_is_about_body_height", {"h": apex - y0})
 	var flight := _player.gravity * _player.flight_gravity_scale
 	_expect(_player.gravity >= 14.0 and flight >= 8.5, "P25_02_heavier_gravity_less_floating", {"g": _player.gravity, "flight": flight})
 
@@ -183,12 +184,14 @@ func _coin_jump(forward: bool) -> Dictionary:
 	await get_tree().physics_frame
 	var coin := await _find_coin()
 	var coin_v := coin.linear_velocity if coin != null else Vector3.ZERO
+	var grounded := coin != null and coin.has_ground_contact()
+	var offset := coin.global_position - _player.global_position if coin != null else Vector3.INF
 	await _wait(0.7)
 	var horizontal := Vector3(_player.velocity.x, 0, _player.velocity.z)
 	var rise := _player.global_position.y - x0.y
 	_release_all()
 	await _wait(0.1)
-	return {"coin_v": coin_v, "h": horizontal, "rise": rise}
+	return {"coin_v": coin_v, "h": horizontal, "rise": rise, "grounded": grounded, "offset": offset}
 
 func _test_coin_jump() -> void:
 	var straight := await _coin_jump(false)
@@ -197,9 +200,12 @@ func _test_coin_jump() -> void:
 	var fwd_speed := -(aimed["h"] as Vector3).z
 	_expect((straight["h"] as Vector3).length() < 1.0 and float(straight["rise"]) > 6.0, "P25_13_coin_jump_without_wasd_is_vertical_and_strong", {"h": str(straight["h"]), "rise": straight["rise"]})
 	_expect(fwd_speed > 4.0 and float(aimed["rise"]) > 4.0, "P25_14_w_tilts_the_coin_jump_forward", {"fwd": fwd_speed, "rise": aimed["rise"]})
-	var cv := aimed["coin_v"] as Vector3
-	var sv := straight["coin_v"] as Vector3
-	_expect(cv.y < -10.0 and cv.z > 2.0 and sv.y < -15.0, "P25_15_coin_is_thrown_fast_down_and_back", {"coin_v": str(cv), "straight_coin_v": str(sv)})
+	# Director 2026-12-08: the coin is a shot. It is on the ground under you the moment
+	# you press (a coin jump out of a ground jump goes straight down, WASD or not).
+	var so := straight["offset"] as Vector3
+	var ao := aimed["offset"] as Vector3
+	var under := func(o: Vector3) -> bool: return o.y < -0.5 and Vector2(o.x, o.z).length() < 1.0
+	_expect(bool(straight["grounded"]) and bool(aimed["grounded"]) and under.call(so) and under.call(ao), "P25_15_coin_is_a_shot_on_the_ground_under_you_at_once", {"straight": str(so), "aimed": str(ao), "grounded": [straight["grounded"], aimed["grounded"]]})
 	# High above the street the coin reaches the ground fast.
 	await _reset(BASE + Vector3(0, 25.0, 30), false)
 	Input.action_press("jump")

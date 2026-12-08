@@ -30,10 +30,11 @@
 | Acero/Hierro sobre la armadura de los guardias (S-AC-07): empujar derriba, tirar arrastra, contra una pared te mueves tú | implementado, probado (5/5); sin probar con una persona; desarme pendiente | `docs/AUDITORIA_2026-12-08.md` |
 | Auditoría y números medidos; HUD más legible, aviso IMPACTO al final de la caída, ficha F1 en tres bloques, opción «Caída rápida en vuelo», integración continua, `character.glb` instalado | implementado, probado | `docs/AUDITORIA_2026-12-08.md`, `docs/AUDITORIA_NUMEROS_2026-12-08.md` |
 | Investigación de gravedad y números: el salto cae ×1,5 (sube igual), en vuelo se cae con gravedad completa sin metal, Espacio mantenido sube como mucho a 15 m/s, Estaño quemando = bruma ×0,35 | implementado, probado (6/6 y regresión); sin probar con una persona | `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md` |
+| Menos flotación y moneda como disparo (director): salto de 1,80 m que cae ×2, en vuelo sin metal gravedad completa también al subir, salto con moneda que lanza al instante a 12 m/s con 7 m/s horizontales fijos, aterrizaje sin patinar, Espacio×2 = disparo instantáneo (moneda en el suelo al momento; desaparece al soltar) | implementado, probado (11/11 y regresión); sin probar con una persona | `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md` |
 | Ataques del jugador (S-PE-04), cargar cuerpos, cazadores de alománticos, desarme, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
 ## Validación vigente (Godot 4.7.2, ejecutada)
-Pass 25 feedback 20/20 · Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6 · Guardias y metal 5/5 · Gravedad y números 6/6. Regresión del 2026-12-08: 19 suites, 0 fallos.
+Pass 25 feedback 20/20 · Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6 · Guardias y metal 5/5 · Gravedad y números 11/11. Regresión del 2026-12-08: 19 suites, 0 fallos.
 Player Core pasa de 51 a 46 porque se retiraron 5 pruebas del código eliminado en Pass 22.
 Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en altavoces.
 
@@ -47,9 +48,10 @@ Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en
 7. Feedback beta: el tester pide quitar avivar el Estaño. Se mantuvo por la biblia (S-ES-04). ¿Se quita?
 8. Hecho el 2026-12-08 de otra forma: el vuelo sigue a ×0,60 al subir, pero al caer sin metal la gravedad es completa (`docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`). Las cadenas del tutorial no se han tocado.
 9. Feedback beta: con 4 de daño por m/s, el límite de 70 ya no se alcanza. ¿Se deja así?
-10. Feedback beta: el bot de la prueba cronometrada pasa de 21,3 s (oro) a 26,8 s (plata); con la caída rápida, 24,3 s. El oro (22 s) estaba calibrado con el bot. ¿Se recalibra?
+10. Feedback beta: el bot de la prueba cronometrada pasa de 21,3 s (oro) a 26,8 s (plata); con la caída rápida, 24,3 s; con menos flotación, 25,1 s. El oro (22 s) estaba calibrado con el bot. ¿Se recalibra?
 11. Hecho el 2026-12-08: quemar Estaño = bruma ×0,35, avivar = ×0,07. Revierte lo que pidió el beta tester en Pass 25; para volver, `mist_density_burning` = 0.07. ¿Se queda así tras jugarlo?
-12. Hecho el 2026-12-08: la «Caída rápida en vuelo» es la de serie; se puede desactivar en Opciones.
+12. Hecho el 2026-12-08: la opción, ahora «Vuelo sin flotar», viene activada de serie (sin metal, gravedad completa al subir y al caer); se puede desactivar en Opciones.
 13. Tras jugarlo: ¿el tope de 15 m/s de Espacio mantenido es el bueno? Con 0,7 s de pulsación, antes subías 41 m y ahora 20,6 m. Subir el tope da más altura por pulsación, pero cuesta más dosificar (`space_push_max_rise_speed`).
+14. Tras jugarlo: ¿los valores de la moneda-disparo y del salto son los buenos? Lanzamiento 12 m/s, horizontal 7 m/s, aterrizaje 5,5 m/s, salto 1,80 m (`docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md`).
 
 Historial completo de pases: `CHANGELOG.md`. Estados de pases anteriores: documentos `docs/PASS_*` y `docs/historico/` (históricos). Qué documento manda en cada tema: `CURRENT_DOCUMENTATION_INDEX.md`.

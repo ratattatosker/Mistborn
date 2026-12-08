@@ -148,7 +148,9 @@ func _recompute() -> void:
 		StringName(request.get("action", &"")),
 		request.get("point", Vector3.ZERO),
 		arc_push_seconds,
-		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH
+		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH,
+		1.0 if show_arc and _player.call("_is_flight_fast_fall_enabled") else -1.0,
+		_player.steel_chain_momentum_grace if StringName(request.get("action", &"")) == &"steel" else _player.iron_chain_momentum_grace
 	)
 	var space := _player.get_world_3d().direct_space_state
 	var kept := PackedVector3Array()

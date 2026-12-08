@@ -1,7 +1,18 @@
+# PRIMERO — Menos flotación y moneda como disparo (2026-12-08)
+
+- **Moneda (Espacio×2) = disparo:** llega al suelo al instante y te empuja (o te frena) en el momento. Desaparece al soltar. Sin suelo a 35 m, no sale.
+- **Salto con moneda:** sale disparado al instante. Andando o corriendo lleva siempre la misma velocidad horizontal (7 m/s) hacia donde pulses.
+- **Salto normal:** 1,80 m (algo menos que el cuerpo) y cae más rápido.
+- **Aterrizar no patina:** te paras en un paso o dos.
+- **Vuelo:** sin metal actuando, gravedad completa también al subir (Opciones → «Vuelo sin flotar»).
+- Detalle y cómo volver atrás: `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md`.
+
+---
+
 # PRIMERO — Gravedad y números (2026-12-08)
 
-- **El salto cae más rápido de lo que sube.** Sigue midiendo 2 m.
-- **En vuelo, si caes sin metal, caes con la gravedad completa.** Se desactiva en Opciones → «Caída rápida en vuelo».
+- **El salto cae más rápido de lo que sube.**
+- **En vuelo, si caes sin metal, caes con la gravedad completa.**
 - **Salto con moneda más fácil de dosificar:** hasta 0,3 s de Espacio, igual que antes; después, unos 15 m más por cada segundo pulsado.
 - **Estaño:** quemarlo aclara la bruma (de ~45 a ~130 m); avivarlo la despeja.
 - Por qué, fuentes y medidas: `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`.

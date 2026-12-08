@@ -13,9 +13,10 @@ const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 @export_category("Steel Coin Interaction")
 @export var steel_coin_spawn_height: float = 1.35
 @export var steel_coin_spawn_forward_offset: float = 0.62
-## Pass 14: downward flick speed (m/s) of the Space×2 coin. 0 = Pass 13 plain drop.
-## Pass 25 (beta feedback: "las monedas caen muy lento"): 8 -> 18 m/s.
-@export_range(0.0, 30.0, 0.5) var steel_coin_initial_drop_speed: float = 18.0
+## Director 2026-12-08: the Space×2 coin is a shot (no flight time). It reaches whatever
+## is within this distance along the push's aim at once; past it there is nothing to push.
+## Pass 14/25 threw a physical coin instead (8, then 18 m/s).
+@export_range(5.0, 60.0, 0.5) var steel_coin_shot_range: float = FORCE_MODEL.SHARED_RANGE
 
 var _player: MistbornPlayerController
 var _targeting: MistbornTargetingController
@@ -85,7 +86,16 @@ func spawn_steel_coin_interaction_coin(throw_direction: Vector3 = Vector3.DOWN) 
 	)
 	coin.global_position = spawn_position
 	coin.global_rotation = Vector3(0.0, spawn_yaw, 0.0)
-	coin.begin_steel_special_drop(steel_coin_initial_drop_speed, throw_direction)
+	if not coin.begin_steel_special_shot(_player.get_allomantic_origin(), throw_direction, steel_coin_shot_range):
+		# Nothing in range: the shot is not spent.
+		if not infinite_test_coins:
+			_coin_count += 1
+			coin_inventory_changed.emit(_coin_count)
+		if pool != null:
+			pool.reclaim(coin)
+		else:
+			coin.queue_free()
+		return null
 	steel_coin_interaction_started.emit(coin)
 	return coin
 
@@ -131,7 +141,7 @@ func prewarm_steel_coin_interaction() -> void:
 		return
 	coin.name = "__SteelSpecialPrewarm"
 	coin.global_position = _player.global_position + Vector3.UP * steel_coin_spawn_height
-	coin.begin_steel_special_drop()
+	coin.begin_steel_special_shot(_player.get_allomantic_origin(), Vector3.DOWN, steel_coin_shot_range)
 	for _i in range(8):
 		if not is_instance_valid(coin):
 			return

@@ -29,7 +29,9 @@ signal movement_state_changed(state: String)
 @export_category("Jump / Gravity")
 ## Pass 25 (beta feedback: feel over realism): heavier world, higher jump.
 ## 7.75 m/s against 15 m/s² = 2.0 m apex (before: 4.9 / 9.81 = 1.26 m).
-@export var jump_velocity: float = 7.75
+## Director 2026-12-08: about the body's own height (1.86 m) or a little less:
+## 7.25 m/s = 1.75 m apex (measured ~1.8 m with the capsule).
+@export var jump_velocity: float = 7.25
 @export var gravity: float = 15.0
 @export var gameplay_mass: float = 75.0
 @export var coyote_time: float = 0.16
@@ -111,7 +113,8 @@ var _jump_charge: float = 0.0
 ## Research 2026-12-08: a ground jump falls faster than it rises (Psychonauts 2 uses ×1.5 on the
 ## way down; Mario raises gravity at the apex). Applies from the apex down to the takeoff height
 ## only, so the jump keeps its 2 m height and long drops keep their fall-damage calibration.
-@export_range(1.0, 3.0, 0.05) var jump_fall_gravity_scale: float = 1.5
+## Director 2026-12-08 ("debería caer más rápido"): 1.5 -> 2.0.
+@export_range(1.0, 3.0, 0.05) var jump_fall_gravity_scale: float = 2.0
 ## Quadratic air drag (1/m). Gives a natural terminal speed instead of hard clamps.
 @export_range(0.0, 0.02, 0.0005) var air_drag_coefficient: float = 0.003
 ## Sideways acceleration WASD can apply in allomantic flight (m/s²). Turn rate = this / speed,
@@ -123,6 +126,16 @@ var _jump_charge: float = 0.0
 @export_range(0.0, 30.0, 0.5) var flight_air_brake: float = 7.0
 ## Ground friction (m/s²) while sliding faster than run speed after a landing.
 @export_range(0.0, 60.0, 0.5) var momentum_ground_friction: float = 14.0
+## Director 2026-12-08 (feel over realism): a landing keeps at most this horizontal speed
+## (or your run speed while you hold a direction), so you stop within a step or two
+## instead of skidding on your flight momentum.
+@export_range(0.0, 20.0, 0.5) var landing_carry_speed: float = 5.5
+## Director 2026-12-08: a coin jump (or Empujar abajo) started from a ground jump
+## launches at once at this rise speed instead of building it up through the force...
+@export_range(0.0, 30.0, 0.5) var coin_jump_launch_speed: float = 12.0
+## ...and carries this fixed horizontal speed in the WASD direction (none without WASD),
+## the same walking or running, instead of your real momentum.
+@export_range(0.0, 20.0, 0.5) var coin_jump_horizontal_speed: float = 7.0
 ## Ground friction (m/s²) while Steel/Iron is actively moving you along the floor.
 @export_range(0.0, 30.0, 0.5) var powered_ground_friction: float = 4.0
 @export_category("Pass 16 Multi-Line")
@@ -175,6 +188,7 @@ var _air_gravity_scale: float = 1.0
 var _flight_since_takeoff: bool = false
 var _jump_arc_active: bool = false
 var _jump_takeoff_y: float = 0.0
+var _landing_brake_pending: bool = false
 # Pass 19: metals, Pewter, health and ledges.
 var _metals: MistbornMetalReserves
 var _pewter: MistbornPewterController
@@ -537,11 +551,12 @@ func _apply_flight_gravity(delta: float) -> void:
 		# Flight starting during a jump fall: drop the jump-fall extra at once, then ease as before.
 		_air_gravity_scale = minf(_air_gravity_scale, 1.0)
 		var target_scale := flight_gravity_scale
-		# Option "flight_fast_fall" (on by default since the 2026-12-08 research): falling with no
-		# metal acting uses full gravity: powered launch, lighter climb, faster fall. The short
-		# Steel chain / Iron release graces still count as acting, so chains keep their arc.
+		# Option "flight_fast_fall" (on by default): with no metal acting, full gravity. The
+		# 2026-12-08 research did this for falls; the director's "less floating" (same day)
+		# extends it to the climb after a push. The short Steel chain / Iron release graces
+		# still count as acting, so chains keep their arc.
 		var grace := _steel_chain_momentum_grace_left > 0.0 or _iron_fall_assist_grace_left > 0.0
-		if velocity.y < 0.0 and not steel_active and not iron_active and not grace and _is_flight_fast_fall_enabled():
+		if not steel_active and not iron_active and not grace and _is_flight_fast_fall_enabled():
 			target_scale = 1.0
 		_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
 	velocity.y -= gravity * _air_gravity_scale * delta
@@ -736,15 +751,35 @@ func _start_coin_push() -> bool:
 		and float(landing["speed"]) > float(landing["safe"])
 		and float(landing["time"]) <= coin_landing_window
 	)
-	if not _steel.begin_coin_push():
+	# A coin jump straight out of a ground jump (no metal since takeoff, still rising or at
+	# the apex) is "pre-programmed": vertical push, instant launch, fixed horizontal speed.
+	var from_ground_jump := bible_controls and not _flight_since_takeoff and velocity.y > -2.0 and not parry
+	if not _steel.begin_coin_push(from_ground_jump):
 		return false
 	coin_brake_count += 1
+	if from_ground_jump and _steel.is_coin_push_anchored():
+		_launch_from_space_push(true)
 	if parry:
 		coin_parry_count += 1
 		_coin_parry_left = coin_parry_hold_seconds
 		velocity.y = maxf(velocity.y, -coin_parry_fall_speed)
 		coin_landing_parry.emit(float(landing["speed"]))
 	return true
+
+## Director 2026-12-08 (feel over realism): instant rise speed, and for a coin jump a fixed
+## horizontal speed along WASD (zero without WASD), whatever the real momentum was.
+func _launch_from_space_push(set_horizontal: bool) -> void:
+	velocity.y = maxf(velocity.y, coin_jump_launch_speed)
+	_flight_since_takeoff = true
+	_jump_arc_active = false
+	if not set_horizontal:
+		return
+	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	var dir := _get_world_move_direction(input_vec)
+	dir.y = 0.0
+	var h := dir.normalized() * coin_jump_horizontal_speed if input_vec.length_squared() > 0.01 and dir.length_squared() > 0.0001 else Vector3.ZERO
+	velocity.x = h.x
+	velocity.z = h.z
 
 func _push_below_allowed() -> bool:
 	if _steel == null or is_on_floor():
@@ -756,8 +791,11 @@ func _push_below_allowed() -> bool:
 func _start_push_below() -> bool:
 	if not _push_below_allowed() or not _steel.has_method("begin_push_below"):
 		return false
+	var from_ground_jump := bible_controls and not _flight_since_takeoff and velocity.y > -2.0
 	if not _steel.begin_push_below():
 		return false
+	if from_ground_jump:
+		_launch_from_space_push(false)
 	_jump_buffer_left = 0.0
 	_push_below_armed = false
 	push_below_count += 1
@@ -888,6 +926,10 @@ func _update_horizontal_movement(delta: float) -> void:
 	var steel_q_active := _steel != null and _steel.is_active()
 	if on_floor:
 		var powered := iron_propulsion_active or steel_q_active
+		if _landing_brake_pending:
+			_landing_brake_pending = false
+			if not powered:
+				horizontal = horizontal.limit_length(maxf(landing_carry_speed, target_speed if has_ground_intent else 0.0))
 		if powered:
 			# Metal is moving you along the floor: low friction so the force reads as a
 			# slide instead of fighting the run controller.
@@ -1039,6 +1081,8 @@ func _set_crouching(value: bool, force: bool = false) -> void:
 func _update_post_move_state() -> void:
 	_last_horizontal_speed = Vector3(velocity.x, 0.0, velocity.z).length()
 	var just_landed := is_on_floor() and not _was_on_floor
+	if just_landed:
+		_landing_brake_pending = true
 	if just_landed and _vitals != null:
 		var timed := bible_controls and _coin_parry_left > 0.0
 		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0), timed)

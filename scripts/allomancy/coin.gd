@@ -4,6 +4,11 @@ extends RigidBody3D
 ## Faster fall only for the special Steel coin interaction. Normal world coins
 ## and the shared allomantic force model retain their existing values.
 const STEEL_SPECIAL_DROP_GRAVITY_SCALE: float = 3.0
+## Director 2026-12-08: the Space×2 coin is a shot. It is placed at once where the
+## ray hits, stays put while pushed and vanishes this long after the push ends.
+const SHOT_LINGER_SECONDS: float = 0.6
+## What a shot can hit: world geometry (1) and people/guards (8).
+const SHOT_COLLISION_MASK: int = 1 | 8
 
 @export_category("Coin")
 @export var coin_radius: float = 0.16
@@ -27,6 +32,8 @@ var _world_time_scale: float = 1.0
 var _base_gravity_scale: float = 1.0
 var _base_linear_damp: float = 0.15
 var _base_angular_damp: float = 1.25
+var _shot := false
+var _vanish_left := -1.0
 @export var auto_collect_on_contact: bool = true
 @export var pickup_radius: float = 0.82
 @export var pickup_center_height: float = 0.90
@@ -156,7 +163,23 @@ func _physics_process(delta: float) -> void:
 	var world_delta := delta * _world_time_scale
 	_pickup_lock_left = maxf(_pickup_lock_left - world_delta, 0.0)
 	_process_projectile_collision(delta)
+	if _vanish_left >= 0.0:
+		_vanish_left -= delta
+		if _vanish_left < 0.0:
+			_vanish()
+			return
 	_process_auto_pickup()
+
+## A spent shot leaves the world: back to the inventory (if counted) and the pool.
+func _vanish() -> void:
+	_vanish_left = -1.0
+	var player := _player_ref
+	if player == null or not is_instance_valid(player) or not collect_into_inventory(player):
+		var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
+		if pool != null and is_instance_valid(pool):
+			pool.reclaim(self)
+		else:
+			queue_free()
 
 
 func _process_auto_pickup() -> void:
@@ -238,6 +261,32 @@ func begin_steel_special_drop(initial_down_speed: float = 0.0, direction: Vector
 		_projectile_material.emission = Color(0.78, 0.60, 0.18, 1.0)
 		_projectile_material.emission_energy_multiplier = 3.0
 
+## Space×2 shot: cast from `origin` along `direction` up to `max_distance` and place the
+## coin where it hits, in the same frame. A hit on world geometry is a supported coin
+## (any later push moves you at once). Returns false when nothing was hit in range.
+func begin_steel_special_shot(origin: Vector3, direction: Vector3, max_distance: float) -> bool:
+	begin_steel_special_drop(0.0, direction)
+	_projectile_active = false
+	_shot = true
+	var world := get_world_3d()
+	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.DOWN
+	if world == null:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * maxf(max_distance, 0.1))
+	query.collision_mask = SHOT_COLLISION_MASK
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	var exclude_ids: Array[RID] = [get_rid()]
+	if _player_ref != null and is_instance_valid(_player_ref):
+		exclude_ids.append(_player_ref.get_rid())
+	query.exclude = exclude_ids
+	var hit := world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	global_position = hit["position"]
+	_settle_on_hit(hit, dir * 60.0, true)
+	return true
+
 func _process_projectile_collision(delta: float) -> void:
 	if not _projectile_active:
 		return
@@ -267,6 +316,11 @@ func _process_projectile_collision(delta: float) -> void:
 	var hit := world.direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
+	_settle_on_hit(hit, linear_velocity, false)
+
+## Puts the coin against what it hit (sound, guard knock-down, support). A shot treats
+## any world surface as support; a thrown coin only the floor, and keeps falling otherwise.
+func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> void:
 	var collider_variant: Variant = hit.get("collider")
 	var hit_position: Variant = hit.get("position", global_position)
 	var hit_normal: Variant = hit.get("normal", Vector3.UP)
@@ -288,16 +342,16 @@ func _process_projectile_collision(delta: float) -> void:
 			var visual_up := get_safe_look_up(normal)
 			_visual_mesh.look_at(global_position + normal, visual_up)
 	# Pass 21: the clink is a real sound event — guards come to look (distraction).
-	var impact_speed := linear_velocity.length()
+	var impact_speed := impact_velocity.length()
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
 		bus.call("emit_sound", global_position, clampf(6.0 + impact_speed * 0.35, 8.0, 20.0), &"coin", self)
 	if collider_variant is CharacterBody3D and (collider_variant as Node).has_method("receive_coin_hit"):
-		(collider_variant as Node).call("receive_coin_hit", impact_speed, linear_velocity.normalized())
+		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized())
 	if collider_variant is MistbornTargetable:
 		var collider: MistbornTargetable = collider_variant
 		if collider.has_method("receive_coin_hit"):
-			var direction: Vector3 = linear_velocity.normalized()
+			var direction: Vector3 = impact_velocity.normalized()
 			collider.call("receive_coin_hit", 30.0, direction)
 
 		# The special coin remains a physical Steel target after contact. Its active
@@ -309,7 +363,7 @@ func _process_projectile_collision(delta: float) -> void:
 		var hit_is_ground_layer: bool = false
 		if collider_variant is CollisionObject3D:
 			hit_is_ground_layer = (collider_variant as CollisionObject3D).get_collision_layer_value(1)
-		floor_contact = hit_is_ground_layer and normal_for_ground.y >= 0.55
+		floor_contact = hit_is_ground_layer and (shot or normal_for_ground.y >= 0.55)
 
 	if floor_contact:
 		_ground_contact = true
@@ -325,11 +379,17 @@ func _process_projectile_collision(delta: float) -> void:
 			_pickup_lock_left = maxf(_pickup_lock_left, 0.35)
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
-		freeze = false
+		# A shot coin stays exactly where it hit (it is gone again a moment later).
+		freeze = shot
 		_projectile_active = false
 		set_base_gravity_scale(1.0)
 		if not _steel_special_response_pending and _projectile_material != null:
 			_projectile_material.emission_enabled = false
+	elif shot:
+		# A shot that hit a person: no support, the coin just rests there until it vanishes.
+		_ground_contact = false
+		linear_velocity = Vector3.ZERO
+		freeze = true
 	else:
 		# A wall/target hit does not finish the special Steel interaction. The coin
 		# remains physical and continues toward the floor.
@@ -387,6 +447,8 @@ func record_steel_special_force_tick(ground_phase: bool) -> void:
 		_steel_special_ground_force_ticks += 1
 
 func finish_steel_special_interaction() -> void:
+	if _shot and _vanish_left < 0.0:
+		_vanish_left = SHOT_LINGER_SECONDS
 	_steel_special_response_pending = false
 	_steel_special_protected = false
 	auto_collect_on_contact = true
@@ -410,11 +472,14 @@ func get_debug_state() -> Dictionary:
 		"steel_special_phase": phase,
 		"steel_special_force_ticks": _steel_special_force_ticks,
 		"steel_special_ground_force_ticks": _steel_special_ground_force_ticks,
-		"physical_body": "RigidBody3D"
+		"physical_body": "RigidBody3D",
+		"shot": _shot
 	}
 
 
 func prepare_for_pool() -> void:
+	_shot = false
+	_vanish_left = -1.0
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE
@@ -445,6 +510,8 @@ func prepare_for_pool() -> void:
 		_projectile_material.emission_enabled = false
 
 func prepare_for_world() -> void:
+	_shot = false
+	_vanish_left = -1.0
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE

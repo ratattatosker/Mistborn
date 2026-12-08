@@ -4,6 +4,8 @@ extends Node
 ## the ground jump falls faster than it rises (only down to the takeoff height), the
 ## Space-held Coin Jump climbs at a capped speed (height about linear in hold time),
 ## flight falls with full gravity when no metal acts, and burning Tin only thins the mist.
+## Director, same day (feel over realism): the Space×2 coin is a shot that lands at once,
+## a coin jump launches at once with a fixed horizontal speed, landings do not skid.
 ##   godot --headless --path . res://tests/gravity_numbers_playtest.tscn
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
@@ -48,6 +50,11 @@ func _run() -> void:
 	await _test_coin_jump_height_is_linear_in_hold()
 	await _test_flight_fall_uses_full_gravity(settings)
 	await _test_tin_thins_mist_and_flaring_clears_it()
+	await _test_coin_is_a_shot_with_instant_launch()
+	await _test_coin_jump_horizontal_speed_is_preset()
+	await _test_landing_does_not_skid()
+	await _test_coin_brake_acts_at_once()
+	await _test_shot_coins_vanish_and_need_ground_in_range()
 	print("GRAVITY_NUMBERS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -80,7 +87,7 @@ func _test_jump_falls_faster_than_it_rises() -> void:
 			break
 	var h := apex - y0
 	var fall := t_land - t_apex
-	_expect(h > 1.9 and h < 2.2 and t_land > 0.0 and fall < t_apex - 0.04 and land_speed > 8.8 and land_speed < 9.9, "GN1_jump_keeps_2m_and_falls_faster_than_it_rises", {"h": h, "rise_s": t_apex, "fall_s": fall, "land_mps": land_speed})
+	_expect(h > 1.6 and h < 1.95 and t_land > 0.0 and fall < t_apex - 0.06 and land_speed > 9.4 and land_speed < 10.6, "GN1_jump_is_body_height_and_falls_faster_than_it_rises", {"h": h, "rise_s": t_apex, "fall_s": fall, "land_mps": land_speed})
 
 func _test_plain_drop_keeps_normal_gravity() -> void:
 	# A drop that is not a jump uses plain gravity: the fall-damage calibration is unchanged.
@@ -165,7 +172,132 @@ func _test_tin_thins_mist_and_flaring_clears_it() -> void:
 	# Visibility ~ 1/density: off ~45 m, burning ~130 m, flaring ~640 m.
 	_expect(is_equal_approx(off, 1.0) and burn >= 0.25 and burn <= 0.4 and flare < 0.1, "GN6_burning_tin_thins_the_mist_flaring_clears_it", {"off": off, "burning": burn, "flaring": flare})
 
+func _test_coin_is_a_shot_with_instant_launch() -> void:
+	await _reset(BASE + Vector3(80, 0.1, 0))
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	var coins_before := _coins_in_world()
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var coin := _newest_coin(coins_before)
+	var grounded := coin != null and coin.has_ground_contact()
+	var vy := _player.velocity.y
+	Input.action_release("jump")
+	await _wait_landed(6.0)
+	_expect(grounded and vy >= _player.coin_jump_launch_speed - 0.5, "GN7_coin_is_a_shot_and_the_coin_jump_launches_at_once", {"coin_grounded": grounded, "vy_after_2_frames": vy})
+
+func _test_coin_jump_horizontal_speed_is_preset() -> void:
+	var walk := await _moving_coin_jump(false)
+	var run := await _moving_coin_jump(true)
+	var preset := _player.coin_jump_horizontal_speed
+	_expect(absf(walk - preset) < 0.6 and absf(run - preset) < 0.6, "GN8_coin_jump_horizontal_speed_is_preset_walking_or_running", {"walking": walk, "running": run, "preset": preset})
+
+func _test_landing_does_not_skid() -> void:
+	await _reset(BASE + Vector3(-100, 6.0, -100))
+	_player.velocity = Vector3(0, 0, -25.0)
+	var landed_at := Vector3.INF
+	var end_ms := Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		if landed_at == Vector3.INF and _player.is_on_floor():
+			landed_at = _player.global_position
+		if landed_at != Vector3.INF and Vector2(_player.velocity.x, _player.velocity.z).length() < 0.05:
+			break
+	var slide := Vector2(_player.global_position.x - landed_at.x, _player.global_position.z - landed_at.z).length() if landed_at != Vector3.INF else INF
+	_expect(slide < 1.5, "GN9_landing_at_25mps_stops_within_a_step_or_two", {"slide_m": slide})
+
+func _test_coin_brake_acts_at_once() -> void:
+	await _reset(BASE + Vector3(100, 25.0, 100))
+	_player.velocity = Vector3(0, -20.0, 0)
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await get_tree().physics_frame
+	Input.action_press("jump")
+	var fall_at_press := -_player.velocity.y
+	var frames := 0
+	var slowing := -1
+	while frames < 60 and not _player.is_on_floor():
+		await get_tree().physics_frame
+		frames += 1
+		if slowing < 0 and -_player.velocity.y < fall_at_press - 1.0:
+			slowing = frames
+	_release_all()
+	await _wait_landed(6.0)
+	_expect(slowing > 0 and slowing <= 8, "GN10_coin_brake_slows_the_fall_at_once", {"frames_until_slowing": slowing})
+
+func _test_shot_coins_vanish_and_need_ground_in_range() -> void:
+	await _reset(BASE + Vector3(-120, 0.1, 80))
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	var before := _coins_in_world()
+	Input.action_press("jump")
+	await _wait(0.3)
+	Input.action_release("jump")
+	var during := _coins_in_world()
+	await _wait(1.2)
+	var after := _coins_in_world()
+	await _wait_landed(6.0)
+	# 60 m above the floor: nothing within the shot's range, so no coin and no push.
+	await _reset(BASE + Vector3(-120, 60.0, 80))
+	_player.velocity = Vector3.ZERO
+	var high_before := _coins_in_world()
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await get_tree().physics_frame
+	Input.action_press("jump")
+	await _wait(0.2)
+	var high_during := _coins_in_world()
+	var high_vy := _player.velocity.y
+	_release_all()
+	await _wait_landed(8.0)
+	_expect(during == before + 1 and after == before and high_during == high_before and high_vy < 0.0, "GN11_shot_coins_vanish_after_release_and_need_ground_in_range", {"before": before, "during": during, "after": after, "high": [high_before, high_during], "high_vy": high_vy})
+
 # ------------------------------------------------------------------ helpers
+
+## Coins out in the world (not parked in the pool).
+func _coins_in_world() -> int:
+	var n := 0
+	for node in get_tree().get_nodes_in_group("mistborn_coin_body"):
+		var c := node as MistbornCoin
+		if c != null and c.visible and c.is_inside_tree() and not (c.get_parent() is MistbornCoinPool):
+			n += 1
+	return n
+
+func _newest_coin(count_before: int) -> MistbornCoin:
+	if _coins_in_world() <= count_before:
+		return null
+	for node in get_tree().get_nodes_in_group("mistborn_coin_body"):
+		var c := node as MistbornCoin
+		if c != null and c.visible and c.is_steel_special_response_pending():
+			return c
+	return null
+
+## Walk or sprint, jump, Space×2 held 0.3 s: horizontal speed 0.4 s into the coin jump.
+func _moving_coin_jump(sprint: bool) -> float:
+	await _reset(BASE + Vector3(60, 0.1, -80))
+	if sprint:
+		Input.action_press("sprint")
+	Input.action_press("move_forward")
+	await _wait(0.8)
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	Input.action_press("jump")
+	await _wait(0.4)
+	var h := Vector2(_player.velocity.x, _player.velocity.z).length()
+	_release_all()
+	await _wait_landed(6.0)
+	return h
+
+# ------------------------------------------------------------------ old helpers
 
 ## Jump, Space×2 with Space held for `hold` seconds. Returns [height above start, peak rise speed].
 func _coin_jump(hold: float) -> Array[float]:

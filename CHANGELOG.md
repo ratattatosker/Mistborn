@@ -1,3 +1,13 @@
+## 2026-12-08 — Menos flotación y moneda como disparo, a petición del director (ejecutado en Godot 4.7.2)
+- Detalle, medidas antes/después y cómo volver atrás: `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md`.
+- Moneda (Espacio×2): disparo instantáneo. Un rayo de 35 m la deja en el suelo ese mismo fotograma; la fuerza actúa al momento (frenar empieza en 0,1 s). Sin suelo a 35 m no sale. Desaparece 0,6 s después de soltar.
+- Salto con moneda tras un salto normal: lanza al instante a 12 m/s y lleva 7 m/s horizontales fijos en la dirección de WASD (andando o corriendo; sin WASD, recto).
+- Vuelo: sin metal actuando, gravedad completa también al subir. La opción pasa a llamarse «Vuelo sin flotar».
+- Salto normal: 2,06 → 1,80 m; cae ×2 (antes ×1,5).
+- Aterrizaje: como mucho 5,5 m/s (o tu carrera si pulsas una dirección). A 25 m/s: patina 0,71 m (antes 18,1).
+- Vista previa del arco con la misma gravedad tras el empuje. Textos del tutorial: «dispara una moneda».
+- Pruebas: `gravity_numbers_playtest` 11/11; ajustadas P25_01, P25_15 y GN1.
+
 ## 2026-12-08 — Gravedad y números, tras investigar (ejecutado en Godot 4.7.2)
 - Investigación y medidas antes/después: `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`.
 - Salto normal: sube igual (2,06 m en 0,52 s) y baja ×1,5 hasta la altura de despegue (0,53 → 0,45 s). Las caídas largas no cambian.
