@@ -94,8 +94,6 @@ Estados: `OFF`, `BURNING`, `FLARING`, `DRAG`, `EXHAUSTED` (`get_state()`). No se
 
 ## 7. Estaño (sentido visual) — separado de Visión, escucha y Bronce
 
-> **Superado en Pass 22:** el Estaño ya no se aviva (Ctrl con Estaño = Foco). Quemarlo da bruma ×0,07, siluetas a 75 m y contorno azul también a la vista. Ver `docs/PASS_22_FEEDBACK_BETA.md`.
-
 | | Quemando (V) | Avivando (Ctrl) |
 |---|---|---|
 | Bruma | densidad ×0,28 | ×0,07 |

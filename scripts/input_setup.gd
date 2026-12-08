@@ -7,17 +7,20 @@ static func ensure_defaults() -> void:
 		InputMap.erase_action("dash")
 	if InputMap.has_action("mode_wheel"):
 		InputMap.erase_action("mode_wheel")
+	# Pass 22: a single aim system; F2 no longer switches modes.
+	if InputMap.has_action("toggle_aim_mode"):
+		InputMap.erase_action("toggle_aim_mode")
 	_add_key_action("move_forward", KEY_W)
 	_add_key_action("move_backward", KEY_S)
 	_add_key_action("move_left", KEY_A)
 	_add_key_action("move_right", KEY_D)
 	_add_key_action("jump", KEY_SPACE)
 	_add_key_action("sprint", KEY_SHIFT)
-	_add_key_action("crouch", KEY_Z)
+	# Agacharse va en C (2026-12-08). Z queda libre; se reemplaza por si había una Z guardada.
+	_replace_key_action("crouch", KEY_C)
 	_replace_key_action("allomantic_focus", KEY_CTRL)
 	_add_key_action("toggle_debug", KEY_F3)
 	_add_key_action("toggle_help", KEY_F1)
-	_add_key_action("toggle_aim_mode", KEY_F2)
 	_add_key_action("cycle_hover_level", KEY_F4)
 	_add_key_action("reset_traversal_trial_start", KEY_F5)
 	_add_key_action("toggle_traversal_trial", KEY_F6)
@@ -25,11 +28,14 @@ static func ensure_defaults() -> void:
 	_add_key_action("toggle_renderer", KEY_F8)
 	_add_key_action("release_mouse", KEY_ESCAPE)
 
-	# Q/E son las entradas directas de Steel/Iron.
+	# Q/E son las entradas directas de Steel/Iron. Pass 22: también clic izquierdo
+	# (Acero) y clic derecho (Hierro); los botones laterales se mantienen.
 	_replace_mouse_action("steel_push", MOUSE_BUTTON_XBUTTON1)
 	_replace_mouse_action("iron_pull", MOUSE_BUTTON_XBUTTON2)
 	_add_key_action("steel_push", KEY_Q)
 	_add_key_action("iron_pull", KEY_E)
+	_add_key_action("steel_push", KEY_NONE, MOUSE_BUTTON_LEFT)
+	_add_key_action("iron_pull", KEY_NONE, MOUSE_BUTTON_RIGHT)
 
 
 	_add_key_action("target_lock", KEY_NONE, MOUSE_BUTTON_MIDDLE)

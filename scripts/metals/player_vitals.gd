@@ -5,15 +5,15 @@ class_name MistbornPlayerVitals
 ##
 ## Damage: every hit/fall goes through `apply_damage()`; Pewter scales it down
 ## (×0.70 burning, ×0.50 flaring). Falls hurt above the safe impact speed that
-## Pewter sets (13 / 27 / 45 m/s).
+## Pewter sets (13 / 27 / 45 m/s). Pass 22: one fall takes at most 70 HP unless it
+## is extreme, the Pewter Reflex pays a dangerous landing in pewter instead of
+## health, and get_impact_warning() predicts the landing for the HUD.
 ## Healing: without Pewter the body heals slowly (1.5 HP/s after 6 s). Burning
 ## Pewter heals fast and PAYS for it in pewter (canon: the body burns pewter to
 ## heal). Healing never comes from a vial directly: vials refill metal.
 ## Al límite (critical): a blow that would kill you while Pewter burns leaves you
 ## at 1 HP instead; the body then drains extra pewter to stay alive. If Pewter
 ## stops or runs out before you recover to 25 HP, you die.
-## Pass 22: a hard landing with Pewter in reserve (not burning) spends a burst of
-## Pewter instead: you land as if it burned, and the landing cannot kill you.
 ## Death: you get up at the last refuge you rested at (or the last calm ground
 ## if there is no refuge in the scene). Can be disabled: Options → "Daño por caída"
 ## only disables FALL damage; other damage sources are unaffected.
@@ -22,11 +22,14 @@ signal damaged(amount: float, health: float)
 signal collapsed
 signal died
 signal critical_changed(active: bool)
-signal auto_pewter_landing(pewter_spent: float)
+## Pass 22: the body flared pewter by reflex to absorb a landing.
+signal pewter_reflex(pewter_spent: float, speed_absorbed: float)
+## Bible S-PE-03: a timed landing (Z at the moment of impact). with_pewter = heroic
+## landing with Pewter burning (no damage, no cost); otherwise a cushioned landing.
+signal timed_landing(with_pewter: bool, impact_speed: float)
 
 @export var max_health: float = 100.0
-## Pass 22: 9 -> 4 HP per m/s over the safe speed (falls hurt less).
-@export var damage_per_speed: float = 4.0
+@export var damage_per_speed: float = 9.0
 @export_category("Natural healing (no pewter)")
 @export var regen_delay: float = 6.0
 @export var regen_per_second: float = 1.5
@@ -35,13 +38,25 @@ signal auto_pewter_landing(pewter_spent: float)
 @export var critical_exit_health: float = 25.0
 ## Extra pewter per second the body burns to stay alive while critical.
 @export var critical_pewter_drain: float = 3.0
-@export_category("Instinctive Pewter on hard landings (Pass 22)")
-@export var auto_pewter_on_hard_landing: bool = true
-@export var auto_pewter_base_cost: float = 4.0
-## Pewter per m/s of impact above the unprotected safe speed.
-@export var auto_pewter_cost_per_speed: float = 0.8
+@export_category("Falls (Pass 22)")
+## One fall never takes more than this, unless it is extreme (see below): a mistake
+## in the air costs a lot but does not kill you from full health.
+@export var fall_damage_cap: float = 70.0
+## Landings this much faster than the safe speed are extreme and are not capped
+## (13 + 14 = 27 m/s without Pewter: about 42 m with normal gravity, ~80 m in
+## allomantic flight).
+@export var fall_uncapped_excess_speed: float = 14.0
+## Pewter Reflex: with pewter in the reserve (and the option on), a dangerous
+## landing is paid in pewter instead of health (canon: the body burns pewter to
+## endure). Pewter units per m/s above the safe speed.
+@export var reflex_pewter_per_speed: float = 2.0
+@export_category("Impact warning (Pass 22)")
+@export var impact_warning_max_probe: float = 140.0
+@export var impact_warning_interval: float = 0.08
 @export_category("Landing balance")
-@export var stumble_impact_speed: float = 13.0
+## Pass 22: only a landing faster than the safe speed (one that hurts) makes you
+## stumble; a jump or a Steel/Iron action cancels the stumble.
+@export var stumble_impact_speed: float = 9.0
 @export var stumble_seconds: float = 0.35
 @export_range(0.05, 1.0, 0.05) var stumble_speed_multiplier: float = 0.3
 @export var collapse_recover_seconds: float = 1.2
@@ -60,9 +75,13 @@ var _critical := false
 var _stumble_left := 0.0
 var last_impact_speed := 0.0
 var last_damage := 0.0
-var last_auto_pewter_cost := 0.0
 var pewter_spent_healing := 0.0
 var death_count := 0
+var reflex_count := 0
+var last_reflex_cost := 0.0
+var last_impact_capped := false
+var _warning := {"level": 0, "speed": 0.0, "time": 0.0, "damage": 0.0, "height": 0.0}
+var _warning_check_left := 0.0
 
 func _ready() -> void:
 	_player = get_parent() as CharacterBody3D
@@ -74,7 +93,13 @@ func setup(pewter: MistbornPewterController, metals: MistbornMetalReserves = nul
 	if _pewter != null and not _pewter.body_crash.is_connected(_on_body_crash):
 		_pewter.body_crash.connect(_on_body_crash)
 
+## -1 follows the option; 0/1 force it (the tutorial turns falls off outside its
+## falling lesson, so an overshoot while learning never hurts).
+var fall_damage_override: int = -1
+
 func is_fall_damage_enabled() -> bool:
+	if fall_damage_override >= 0:
+		return fall_damage_override == 1
 	var settings := get_node_or_null("/root/GameSettings")
 	return settings == null or bool(settings.get_value("fall_damage"))
 
@@ -97,58 +122,178 @@ func get_safe_point() -> Vector3:
 	return _safe_point
 
 func get_safe_impact_speed() -> float:
-	return _pewter.get_safe_impact_speed() if _pewter != null else 19.0
+	return _pewter.get_safe_impact_speed() if _pewter != null else 13.0
+
+## Bible S-PE-03-B: a coin-parried landing (Space×2 just before impact) takes no
+## damage, costs no Pewter and never stumbles, with or without Pewter.
+var last_timed_landing: bool = false
+## Bible S-PE-02: during Pewter drag the legs give: landings this fast stumble
+## (mild drag → severe drag), so even an ordinary jump can trip you.
+@export var drag_stumble_speed_mild: float = 7.0
+@export var drag_stumble_speed_severe: float = 4.5
+var drag_stumble_count: int = 0
+
+func get_stumble_threshold() -> float:
+	if _pewter != null and _pewter.is_dragging() and not _pewter.is_drag_suppressed() and not _pewter.is_burning():
+		return lerpf(drag_stumble_speed_mild, drag_stumble_speed_severe, _pewter.get_drag_severity())
+	return stumble_impact_speed
 
 ## Called by the player on the first grounded frame, with the downward speed it
 ## had just before touching the ground.
-func on_landed(impact_speed: float) -> void:
+func on_landed(impact_speed: float, timed: bool = false) -> void:
 	last_impact_speed = impact_speed
 	last_damage = 0.0
-	if impact_speed >= stumble_impact_speed and (_pewter == null or not _pewter.prevents_stumble()):
-		_stumble_left = stumble_seconds
-	last_auto_pewter_cost = 0.0
+	last_reflex_cost = 0.0
+	last_impact_capped = false
+	last_timed_landing = timed
+	_warning = {"level": 0, "speed": 0.0, "time": 0.0, "damage": 0.0, "height": 0.0}
+	var safe := get_safe_impact_speed()
+	var balanced := _pewter != null and _pewter.prevents_stumble()
+	if timed:
+		timed_landing.emit(_pewter != null and _pewter.is_burning(), impact_speed)
+		return  # S-PE-03-B: coin landing — no damage, no Pewter spent, no stumble
+	if not balanced and get_stumble_threshold() < stumble_impact_speed and impact_speed >= get_stumble_threshold():
+		_stumble_left = stumble_seconds * 1.4
+		drag_stumble_count += 1
+	var excess := impact_speed - safe
 	if not is_fall_damage_enabled():
+		if impact_speed >= maxf(stumble_impact_speed, safe) and not balanced:
+			_stumble_left = stumble_seconds
 		return
-	var excess := impact_speed - get_safe_impact_speed()
 	if excess <= 0.0:
 		return
-	if _try_auto_pewter_landing(impact_speed):
-		return
-	apply_damage(excess * damage_per_speed)
+	var reflex := _pay_reflex(excess)
+	if reflex >= excess - 0.001:
+		return  # fully absorbed: no damage, no stumble
+	excess -= reflex
+	if impact_speed >= stumble_impact_speed and not balanced:
+		_stumble_left = stumble_seconds
+	var damage := excess * damage_per_speed
+	if impact_speed - safe < fall_uncapped_excess_speed and damage > fall_damage_cap:
+		damage = fall_damage_cap
+		last_impact_capped = true
+	apply_damage(damage)
 
-## Pass 22 (beta feedback): a hard landing with Pewter in reserve but not burning
-## spends a burst of Pewter instead of hurting you badly. The burst lands you as if
-## Pewter were burning and never kills you. Partial pewter gives partial protection.
-func _try_auto_pewter_landing(impact_speed: float) -> bool:
-	if not auto_pewter_on_hard_landing or _pewter == null or _metals == null or _pewter.is_burning():
-		return false
-	var excess_normal := impact_speed - _pewter.safe_impact_speed_normal
-	var cost := auto_pewter_base_cost + maxf(excess_normal, 0.0) * auto_pewter_cost_per_speed
+func is_pewter_reflex_enabled() -> bool:
+	var settings := get_node_or_null("/root/GameSettings")
+	return settings == null or bool(settings.get_value("pewter_reflex"))
+
+## Spends pewter for up to `excess` m/s of the impact. Returns the m/s absorbed.
+func _pay_reflex(excess: float) -> float:
+	if not is_pewter_reflex_enabled() or _pewter == null or _metals == null:
+		return 0.0
+	if _metals.get_amount(&"pewter") <= 0.0 or reflex_pewter_per_speed <= 0.0:
+		return 0.0
+	var cost := excess * reflex_pewter_per_speed
 	var paid := _metals.consume(&"pewter", cost)
 	if paid <= 0.0:
-		return false
-	last_auto_pewter_cost = paid
-	var share := clampf(paid / cost, 0.0, 1.0)
-	var safe := lerpf(_pewter.safe_impact_speed_normal, _pewter.safe_impact_speed_burning, share)
-	var damage := maxf(impact_speed - safe, 0.0) * damage_per_speed * lerpf(1.0, _pewter.damage_taken_multiplier, share)
-	if share >= 0.999:
-		damage = minf(damage, maxf(health - critical_floor, 0.0))
-	auto_pewter_landing.emit(paid)
-	if damage > 0.0:
-		_apply_raw_damage(damage)
-	return true
+		return 0.0
+	var absorbed := excess * clampf(paid / cost, 0.0, 1.0)
+	reflex_count += 1
+	last_reflex_cost = paid
+	pewter_reflex.emit(paid, absorbed)
+	return absorbed
+
+## A jump or a Steel/Iron action gets you out of a stumble at once.
+func cancel_stumble() -> void:
+	_stumble_left = 0.0
+
+## Pass 22: what the current fall will do if nothing changes. Updated in
+## physics_step while falling. level 0 = harmless, 1 = hurts, 2 = hurts a lot
+## (capped), 3 = extreme (can kill). "time" is seconds to impact.
+func get_impact_warning() -> Dictionary:
+	return _warning
+
+## Impact speed after falling `height` metres from `v0` (m/s down) with gravity g and
+## quadratic drag k (same model as the player's flight physics).
+static func predict_impact_speed(v0: float, height: float, g: float, k: float) -> float:
+	if height <= 0.0:
+		return maxf(v0, 0.0)
+	if k <= 0.000001:
+		return sqrt(maxf(v0, 0.0) * maxf(v0, 0.0) + 2.0 * g * height)
+	var vt2 := g / k
+	var v02 := maxf(v0, 0.0) * maxf(v0, 0.0)
+	return sqrt(maxf(vt2 - (vt2 - v02) * exp(-2.0 * k * height), 0.0))
+
+## The ground under the player if the fall goes on untouched: {height, speed, time,
+## safe}; empty when rising, grounded or nothing is below within the probe. Unlike the
+## IMPACTO warning it ignores metals acting now (the coin parry asks it mid-push).
+func predict_landing() -> Dictionary:
+	if _player == null or _player.is_on_floor() or _player.velocity.y > -1.0:
+		return {}
+	var space := _player.get_world_3d().direct_space_state
+	var from := _player.global_position + Vector3.UP * 0.1
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * impact_warning_max_probe)
+	q.collision_mask = 1
+	q.exclude = [_player.get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return {}
+	var height := from.y - (hit["position"] as Vector3).y
+	var g := float(_player.get("gravity")) if _player.get("gravity") != null else 9.81
+	var scale := float(_player.call("get_air_gravity_scale")) if _player.has_method("get_air_gravity_scale") else 1.0
+	var k := float(_player.get("air_drag_coefficient")) if _player.get("air_drag_coefficient") != null else 0.0
+	var v0 := -_player.velocity.y
+	var speed := predict_impact_speed(v0, height, g * scale, k)
+	return {
+		"height": height,
+		"speed": speed,
+		"time": height / maxf((v0 + speed) * 0.5, 0.1),
+		"safe": get_safe_impact_speed(),
+	}
+
+func _update_impact_warning(delta: float) -> void:
+	_warning_check_left -= delta
+	if _warning_check_left > 0.0:
+		return
+	_warning_check_left = impact_warning_interval
+	var none := {"level": 0, "speed": 0.0, "time": 0.0, "damage": 0.0, "height": 0.0}
+	if _player == null or _player.is_on_floor() or _player.velocity.y > -1.0 or not is_fall_damage_enabled():
+		_warning = none
+		return
+	# Steel (Q or a brake coin) or Iron acting right now may be braking the fall.
+	var steel := _player.get_node_or_null("Steel")
+	var iron := _player.get_node_or_null("Iron")
+	if (steel != null and bool(steel.call("is_active"))) or (iron != null and bool(iron.call("is_active"))):
+		_warning = none
+		return
+	var landing := predict_landing()
+	if landing.is_empty():
+		_warning = none
+		return
+	var height: float = landing["height"]
+	var speed: float = landing["speed"]
+	var safe: float = landing["safe"]
+	var excess := speed - safe
+	if excess <= 0.0:
+		_warning = none
+		return
+	var covered := 0.0
+	if is_pewter_reflex_enabled() and _metals != null and reflex_pewter_per_speed > 0.0:
+		covered = minf(_metals.get_amount(&"pewter") / reflex_pewter_per_speed, excess)
+	var damage := (excess - covered) * damage_per_speed
+	var extreme := excess >= fall_uncapped_excess_speed
+	if not extreme:
+		damage = minf(damage, fall_damage_cap)
+	var level := 1
+	if damage >= 35.0:
+		level = 2
+	if extreme and damage >= health:
+		level = 3
+	_warning = {
+		"level": level if damage > 0.5 else 0,
+		"speed": speed,
+		"time": landing["time"],
+		"damage": damage,
+		"height": height,
+		"reflex_cost": covered * reflex_pewter_per_speed,
+	}
 
 func apply_damage(amount: float) -> void:
 	if amount <= 0.0 or is_collapsed():
 		return
 	if _pewter != null:
 		amount *= _pewter.get_damage_taken_multiplier()
-	_apply_raw_damage(amount)
-
-## Damage already scaled by Pewter.
-func _apply_raw_damage(amount: float) -> void:
-	if amount <= 0.0 or is_collapsed():
-		return
 	last_damage = amount
 	_since_damage = 0.0
 	if health - amount <= 0.0:
@@ -164,6 +309,10 @@ func _apply_raw_damage(amount: float) -> void:
 	else:
 		health -= amount
 	damaged.emit(amount, health)
+
+func _tin_suppresses_pain() -> bool:
+	var tin := _player.get_node_or_null("Tin") if _player != null else null
+	return tin != null and bool(tin.call("suppresses_pain"))
 
 func _pewter_flowing() -> bool:
 	return _pewter != null and _pewter.is_burning() and _metals != null and _metals.get_amount(&"pewter") > 0.0
@@ -205,6 +354,7 @@ func rest() -> void:
 
 func physics_step(delta: float) -> void:
 	_since_damage += delta
+	_update_impact_warning(delta)
 	if _collapsed_left > 0.0:
 		_collapsed_left = maxf(_collapsed_left - delta, 0.0)
 	_stumble_left = maxf(_stumble_left - delta, 0.0)
@@ -217,7 +367,8 @@ func physics_step(delta: float) -> void:
 	# Healing.
 	if health < max_health:
 		var rate := _pewter.get_heal_rate() if _pewter != null else 0.0
-		var delay := _pewter.heal_delay_after_damage if _pewter != null else 1.0
+		# Flaring tin dulls the pain: pewter healing starts at once.
+		var delay := 0.0 if _tin_suppresses_pain() else (_pewter.heal_delay_after_damage if _pewter != null else 1.0)
 		if rate > 0.0 and _since_damage >= delay and _metals != null:
 			var want := minf(rate * delta, max_health - health)
 			var cost := want * _pewter.pewter_per_health

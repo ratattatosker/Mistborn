@@ -1,13 +1,39 @@
+# PRIMERO — Tutorial
+
+- **Nuevo: tutorial jugable.**
+  - En el primer arranque, pulsa **T** cuando lo ofrezca. Cuando quieras: **Esc → Tutorial**.
+  - Ocho lecciones cortas y una prueba final contra el reloj con medallas.
+  - Caer a la bruma te devuelve al instante. Se puede saltar desde Esc.
+- Diseño, referencias y cómo ajustarlo: `docs/TUTORIAL.md`.
+- Ejecutado en Godot 4.7.2: Tutorial 14/14 (bot con entradas reales, prueba final en 21,1 s). Regresión sin fallos: Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 56/56 y 14/14 · Pass 21 22/22 y 6/6. Sin probar con una persona: tiempo real de un primerizo, legibilidad y baliza con bruma.
+
+---
+
 # PRIMERO — Build activa Pass 22
 
-- Build: Mistborn 004 · Pass 22 — **feedback del beta tester** sobre Pass 20. Incluye todo Pass 21.
-- Salto de 2 m y mundo más pesado (gravedad 15, vuelo ×0,80), más fuerza alomántica, caídas que duelen menos.
-- **Peltre instintivo:** un aterrizaje duro con Peltre en la reserva lo gasta y no te mata.
-- **Agarre a paredes:** en el aire, contra una pared. Espacio salta, Z suelta.
-- **Estaño sin avivado:** quemarlo (V) despeja la bruma y marca a la gente en azul, también a la vista. Ctrl con Estaño = Foco.
-- **Coin Jump apuntable:** WASD inclina el empuje hasta 30°; la moneda sale más rápida.
-- Informe, tabla de cambios y prueba de 10 minutos: `docs/PASS_22_FEEDBACK_BETA.md`.
-- Ejecutado en Godot 4.7.2: Player Core 51/51 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6 · **Pass 22 feedback 18/18**. Tacto con teclado y ratón: sin probar.
+- Build: Mistborn 004 · Pass 22 — **movimiento, caídas, apuntado y rendimiento**. Incluye todo Pass 21.
+- **Ratón:** clic izquierdo = Acero, clic derecho = Hierro (Q/E siguen). F2 ya no existe: hay un solo apuntado.
+  - Acero va adonde miras.
+  - Retícula quieta sobre un metal pesado = «Q · ESTE», empujas ese.
+  - **Opcional, para comparar:** Opciones → Juego → «Acero al soltar» (estilo Dishonored): mantienes Q para apuntar («SUELTA Q») y al soltar empujas.
+- **Q/E mantenidos** enganchan el siguiente metal cuando acaba el impulso.
+- **Pass 25 (controles del director, ejecutado en Godot 4.7.2, 16 suites sin fallos):**
+  - **C** agacharse. La capa es solo visual.
+  - **Moneda = siempre Espacio×2:** salta y vuelve a pulsar = salto con moneda; cayendo = frena; justo al tocar suelo (círculo blanco) = aterrizaje sin daño.
+  - **C mantenida + Peltre, luego Espacio** = salto cargado.
+  - Puedes ir de tejado en tejado a saltitos sin metales (chimeneas medianeras como escalones).
+  - Ver `docs/PASS_25_CONTROLES_NPC_TEJADOS.md`.
+- **Pass 24 (sigue vigente):** barra de fatiga del Peltre; avivar Estaño cerca de un farol o de un ruido fuerte te aturde. Ver `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.
+- **Pass 23 (biblia, ejecutado en Godot 4.7.2, 12 suites sin fallos):** para subir ya no hay que mirar arriba. Espacio mantenido en el aire empuja el metal de debajo (o una moneda). Saltar y mantener = salto con moneda. Ya no se usa el doble Espacio. Ver `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`.
+- **Caídas:**
+  - Espacio en el aire frena con una moneda.
+  - El Reflejo de Peltre absorbe golpes (Opciones → Juego).
+  - El daño de una caída normal no pasa de 70.
+  - Un aviso «IMPACTO» te avisa antes de tocar el suelo.
+- **Cornisas** con los poderes activos; Hierro termina subiéndote al anclaje.
+- **Calidad:** Bajo/Medio/Alto ya se distinguen. VSync viene desactivado. **F9** dice si el límite es la CPU o la GPU.
+- Informe, ajustes y prueba de 10 minutos: `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md`.
+- Ejecutado en Godot 4.7.2: Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6. FPS en tu gráfica: sin medir (F9).
 
 ---
 
@@ -127,8 +153,7 @@ No hay alternancia de Iron A/B durante el juego. Iron utiliza un único modelo a
 - La fuerza se añade a la velocidad existente. No se reemplaza ni se proyecta el vector de movimiento.
 - La gravedad permanece activa. El balanceo y las trayectorias curvas emergen de fuerza radial + gravedad + inercia.
 - Se usa el resolver compartido de masa y soporte para decidir si se mueve el personaje o el objetivo.
-- La bonificación cuadrática de cono superior está desactivada por defecto (`quadratic_propulsion_boost = 0.0`).
-- La asistencia contextual de llegada a farolas se conserva como experimento separado, pero está desactivada por defecto. Puede activarse manualmente desde `Player/Iron` en el Inspector.
+- Pass 22: la bonificación cuadrática de cono superior y la asistencia contextual de llegada a farolas se eliminaron (estaban desactivadas). La llegada es ahora una subida de cornisa a ≤ 2,6 m del anclaje.
 
 El contrato técnico completo está en `docs/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md` y `docs/CURRENT_ALLOMANCY_SPEC.md`.
 
@@ -217,7 +242,7 @@ El distrito actual contiene edificios estáticos y monedas dinámicas, pero no e
 
 
 
-Para importar el modelo y clips incluidos en UAL2 Standard, sigue `docs/UAL2_MODEL_AND_ANIMATION_IMPORT_GUIDE.md`.
+Para importar el modelo y clips incluidos en UAL1 Standard, sigue `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`.
 
 
 ## Cambios Pass 10 — estado vigente

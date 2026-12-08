@@ -10,8 +10,9 @@ or:
 The documented Quaternius-based GLB is a rig-only character source: it contains
 the human mesh and Skeleton3D but no embedded animation clips. The mesh is not
 bundled in the development ZIP; place the asset in this folder when used.
-The Mistborn runtime supplies skeletal AnimationPlayer clips for the required
-locomotion states when the external asset has no animations.
+The project uses Universal Animation Library 1 Standard (43 embedded clips; see
+docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md). If the asset has no clips, the
+runtime supplies procedural fallback clips.
 
 Required initial states:
   Idle / Walk / Run / Jump / Fall / Land

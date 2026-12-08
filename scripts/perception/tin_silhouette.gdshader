@@ -3,10 +3,9 @@ shader_type spatial;
 // Pass 20 — Tin body silhouettes (DEC-008, P-06).
 // Used as `material_overlay` on the real, animated meshes of a detectable body,
 // so the silhouette always has the body's current pose (no proxy capsules).
-// Per fragment: where the scene depth says something opaque is in front of the
-// body (the hidden parts) it is filled solid. Pass 22: where the body is in view
-// it gets a blue OUTLINE (rim) and a faint tint instead, so people read inside
-// the mist too and Tin is more than clearing the fog.
+// Per fragment: drawn ONLY where the scene depth says something opaque is in
+// front of the body (the hidden parts). Where the body is directly visible the
+// fragment is discarded, so there is no blue double layer over it.
 // Fill colour is exactly #008CFF (0, 140, 255); `exposure_compensation` undoes
 // the night-vision exposure so the displayed colour stays that value.
 
@@ -17,8 +16,6 @@ uniform vec4 tin_color : source_color = vec4(0.0, 0.5490196, 1.0, 1.0);
 uniform float fill_alpha = 1.0;
 uniform float exposure_compensation = 1.0;
 uniform float depth_bias = 0.08;
-uniform float outline_alpha = 1.0;
-uniform float visible_tint_alpha = 0.18;
 
 float scene_view_z(vec2 uv, mat4 inv_proj) {
 	float raw = texture(depth_tex, uv).r;
@@ -34,11 +31,9 @@ float scene_view_z(vec2 uv, mat4 inv_proj) {
 void fragment() {
 	float scene_z = scene_view_z(SCREEN_UV, INV_PROJECTION_MATRIX);
 	// View space looks down -Z: a more negative z is farther away.
-	ALBEDO = tin_color.rgb / max(exposure_compensation, 0.001);
 	if (VERTEX.z > scene_z - depth_bias) {
-		float rim = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
-		ALPHA = max(smoothstep(0.55, 0.9, rim) * outline_alpha, visible_tint_alpha);
-	} else {
-		ALPHA = fill_alpha;
+		discard;
 	}
+	ALBEDO = tin_color.rgb / max(exposure_compensation, 0.001);
+	ALPHA = fill_alpha;
 }

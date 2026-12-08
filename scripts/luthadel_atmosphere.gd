@@ -63,6 +63,10 @@ var _tin_level := -1
 var _ash: GPUParticles3D
 var _camera: Camera3D
 var _world_time_registered := false
+# Pass 22: cached group lookups (these ran several times per frame).
+var _player_ref: Node
+var _tin_ref: Node
+var _city_ref: Node
 
 func _ready() -> void:
 	add_to_group("quality_aware")
@@ -102,14 +106,6 @@ func apply_quality(preset: Dictionary) -> void:
 	if _environment != null:
 		_environment.glow_enabled = enable_glow and bool(preset.get("glow", true))
 		_environment.fog_density = fog_density * float(preset.get("fog_density_scale", 1.0))
-	if _sun != null:
-		var shadows := bool(preset.get("shadows", false))
-		_sun.shadow_enabled = shadows
-		if shadows:
-			_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			_sun.directional_shadow_max_distance = float(preset.get("shadow_distance", 60.0))
-			_sun.shadow_blur = 1.2
-			_sun.shadow_opacity = 0.75
 	if _ash != null:
 		var amount := int(preset.get("ash_amount", ash_amount))
 		if _ash.amount != amount:
@@ -118,6 +114,22 @@ func apply_quality(preset: Dictionary) -> void:
 	if _mist != null:
 		_mist.call("apply_quality", preset)
 	_apply_ambience_state()
+
+## Pass 22: sun shadows only at dusk. At night the moon is a dim fill (0.42) whose
+## shadows barely show, yet they cost a full depth pass over the city.
+func _apply_sun_shadows() -> void:
+	if _sun == null:
+		return
+	var shadows := bool(_preset.get("shadows", false)) and ambience != AMBIENCE_MIST
+	_sun.shadow_enabled = shadows
+	if shadows:
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		_sun.directional_shadow_max_distance = float(_preset.get("shadow_distance", 60.0))
+		_sun.shadow_blur = 1.2
+		_sun.shadow_opacity = 0.75
+
+func has_sun_shadows() -> bool:
+	return _sun != null and _sun.shadow_enabled
 
 # ======================================================== Pass 20 ambience
 
@@ -206,17 +218,21 @@ func _apply_ambience_state() -> void:
 			_ash.emitting = true
 	env.ambient_light_energy = _base_ambient
 	env.tonemap_exposure = _base_exposure
+	_apply_sun_shadows()
 	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider") if is_inside_tree() else null
 	if city != null and city.has_method("set_night_mode"):
 		city.call("set_night_mode", night)
 	_tin_level = -1
 
-## Tin: night vision (exposure + ambient), thinner mist, longer draw distance.
-## Applied only on change.
+## Tin: night vision (exposure + ambient), thinner mist, longer draw distance,
+## glare. Applied only on change, except glare which follows the gaze.
 func _update_perception(_delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("mistborn_player")
-	var tin := player.get_node_or_null("Tin") if player != null else null
-	var level := mini(int(tin.call("get_level")), 1) if tin != null else 0
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("mistborn_player")
+		_tin_ref = _player_ref.get_node_or_null("Tin") if _player_ref != null else null
+	var tin := _tin_ref if _tin_ref != null and is_instance_valid(_tin_ref) else null
+	var level := int(tin.call("get_level")) if tin != null else 0
+	var glare := float(tin.call("get_glare")) if tin != null else 0.0
 	if level != _tin_level:
 		_tin_level = level
 		var exposure_mult := float(tin.call("get_exposure_multiplier")) if tin != null else 1.0
@@ -225,25 +241,32 @@ func _update_perception(_delta: float) -> void:
 			_mist.call("set_density_scale", float(tin.call("get_mist_density_scale")) if tin != null and night else 1.0)
 		_environment.ambient_light_energy = _base_ambient * (1.0 + (exposure_mult - 1.0) * 1.4)
 		if not night and _environment.fog_enabled:
-			_environment.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * [1.0, 0.3][level]
-		var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+			_environment.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * [1.0, 0.6, 0.3][level]
+		var city := _get_city()
 		if city != null and city.has_method("set_visibility_budget"):
 			if night:
-				city.call("set_visibility_budget", [Vector3(170.0, 95.0, 60.0), Vector3(900.0, 230.0, 130.0)][level])
+				city.call("set_visibility_budget", [Vector3(170.0, 95.0, 60.0), Vector3(420.0, 170.0, 95.0), Vector3(900.0, 230.0, 130.0)][level])
 			else:
 				city.call("set_visibility_budget", Vector3(INF, INF, INF))
 	# Night vision WITHOUT touching tonemap exposure: measured in Compatibility,
 	# any exposure change shifts the unshaded Tin fill away from #008CFF. The
-	# moon, ambient and lamp light rise instead.
+	# moon, ambient and lamp light rise instead; glare is a white veil in the mist.
 	var tin_mult := float(tin.call("get_exposure_multiplier")) if tin != null else 1.0
 	_environment.tonemap_exposure = _base_exposure
 	if ambience == AMBIENCE_MIST and _sun != null:
-		_sun.light_energy = 0.42 * (1.0 + (tin_mult - 1.0) * 1.8)
+		_sun.light_energy = 0.42 * (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
 	if tin != null:
 		tin.call("set_exposure_compensation", 1.0)
-	var city_lamps := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	var city_lamps := _get_city()
 	if city_lamps != null and city_lamps.has_method("set_lamp_boost"):
-		city_lamps.call("set_lamp_boost", 1.0 + (tin_mult - 1.0) * 1.5)
+		city_lamps.call("set_lamp_boost", 1.0 + (tin_mult - 1.0) * 1.5 + glare * 2.0)
+	if _mist != null:
+		_mist.call("set_glare", glare)
+
+func _get_city() -> Node:
+	if _city_ref == null or not is_instance_valid(_city_ref):
+		_city_ref = get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	return _city_ref
 
 func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()

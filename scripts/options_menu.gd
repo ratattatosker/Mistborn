@@ -57,6 +57,7 @@ func set_open(value: bool) -> void:
 		if rig != null and rig.has_method("set_mouse_captured"):
 			rig.call("set_mouse_captured", false)
 		_sync_from_settings()
+		_sync_tutorial_buttons()
 		var resume := _controls.get("resume") as Button
 		if resume != null:
 			resume.grab_focus()
@@ -128,10 +129,10 @@ func _build() -> void:
 	box.add_child(subtitle)
 
 	_section(box, "GRÁFICOS")
-	_option_row(box, "quality", "Calidad", ["Bajo · 540p", "Medio · 720p", "Alto · 900p"])
-	_check_row(box, "auto_resolution", "Resolución dinámica (baja la resolución si bajan los FPS)")
+	_option_row(box, "quality", "Calidad", ["Bajo · 60 % (≤540p)", "Medio · 80 % (≤720p)", "Alto · 100 % (≤900p)"])
+	_check_row(box, "auto_resolution", "Resolución dinámica (solo baja si así ganas FPS)")
 	_option_row(box, "target_fps", "Objetivo de FPS", ["30", "60"])
-	_check_row(box, "vsync", "Sincronización vertical")
+	_check_row(box, "vsync", "Sincronización vertical (puede fijar 30 FPS en equipos justos)")
 	_check_row(box, "fullscreen", "Pantalla completa")
 	_check_row(box, "show_perf", "Mostrar panel de rendimiento (F3)")
 
@@ -144,6 +145,8 @@ func _build() -> void:
 	_section(box, "JUEGO")
 	_option_row(box, "ambience", "Ambiente (F10)", ["Atardecer de ceniza", "Noche de bruma"])
 	_check_row(box, "fall_damage", "Daño por caída (el Peltre te protege)")
+	_check_row(box, "pewter_reflex", "Reflejo de Peltre (un golpe fuerte gasta peltre antes que vida)")
+	_check_row(box, "steel_aim_on_release", "Acero al soltar (mantén Q para apuntar, suelta para empujar)")
 	_check_row(box, "pewter_flare_on_sprint", "Correr aviva el Peltre (además de Ctrl)")
 	_check_row(box, "enhanced_listen", "Escucha mejorada (pitido de localización)")
 	_slider_row(box, "enhanced_listen_range", "Alcance del pitido", 10.0, 30.0, 1.0)
@@ -151,10 +154,22 @@ func _build() -> void:
 	_check_row(box, "guards_enabled", "Guardias en la ciudad")
 	_check_row(box, "detection_indicators", "Indicadores de detección")
 
+	# Tutorial: start it from the city; inside it, skip a lesson or leave.
+	var tutorial_row := HBoxContainer.new()
+	tutorial_row.add_theme_constant_override("separation", 10)
+	tutorial_row.alignment = BoxContainer.ALIGNMENT_END
+	box.add_child(_spacer(10))
+	box.add_child(tutorial_row)
+	_button(tutorial_row, "tutorial", "Tutorial", _on_tutorial)
+	_button(tutorial_row, "tutorial_skip", "Saltar lección", _on_tutorial_skip)
+	_button(tutorial_row, "tutorial_city", "Ir a Luthadel", _on_tutorial_city)
+	(_controls["tutorial_skip"] as Button).custom_minimum_size.x = 130
+	(_controls["tutorial_city"] as Button).custom_minimum_size.x = 130
+
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
-	box.add_child(_spacer(10))
+	box.add_child(_spacer(6))
 	box.add_child(buttons)
 	_button(buttons, "reset", "Restablecer", _on_reset)
 	_button(buttons, "benchmark", "Benchmark (F9)", _on_benchmark)
@@ -306,6 +321,33 @@ func _on_benchmark() -> void:
 	var perf := get_tree().get_first_node_in_group("mistborn_perf_panel")
 	if perf != null and perf.has_method("start_benchmark"):
 		perf.call("start_benchmark")
+
+func _tutorial_director() -> Node:
+	return get_tree().get_first_node_in_group("mistborn_tutorial")
+
+func _sync_tutorial_buttons() -> void:
+	var director := _tutorial_director()
+	var inside := director != null
+	(_controls["tutorial"] as Button).visible = not inside
+	(_controls["tutorial_skip"] as Button).visible = inside and not bool(director.call("is_in_run"))
+	(_controls["tutorial_city"] as Button).visible = inside
+
+func _on_tutorial() -> void:
+	set_open(false)
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/tutorial.tscn")
+
+func _on_tutorial_skip() -> void:
+	var director := _tutorial_director()
+	set_open(false)
+	if director != null:
+		director.call("skip_station")
+
+func _on_tutorial_city() -> void:
+	var director := _tutorial_director()
+	set_open(false)
+	if director != null:
+		director.call("go_to_city")
 
 func _on_quit() -> void:
 	get_tree().quit()

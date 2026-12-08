@@ -77,6 +77,10 @@ func get_hearing_precision() -> float:
 	return p
 
 func on_sound_perceived(perception: Dictionary) -> void:
+	# Pass 24 (S-ES-03): a loud sound close by can overload a Tin-burning ear.
+	var tin := _tin()
+	if tin != null and tin.has_method("on_sound"):
+		tin.call("on_sound", perception)
 	var id := int(perception["source_id"])
 	_traces[id] = {
 		"pos": perception["estimated_position"],

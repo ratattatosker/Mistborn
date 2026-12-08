@@ -7,8 +7,6 @@
 - Opciones (Esc) → JUEGO → "Daño por caída" para desactivarlo.
 
 ## Qué hace (medido en Godot 4.7.2)
-
-> **Superado en Pass 22:** gravedad 15 m/s², salto de 2,0 m, caída segura 19/40/60 m/s, 4 de daño por m/s, cornisas a 2,4/4,0 m y Peltre instintivo al aterrizar. Ver `docs/PASS_22_FEEDBACK_BETA.md`.
 | | Sin Peltre | Ardiendo | Avivado |
 |---|---|---|---|
 | Salto | 1,26 m | 2,61 m | 3,76 m |

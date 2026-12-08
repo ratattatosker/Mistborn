@@ -38,8 +38,11 @@ var _was_focus := false
 var _hint_left := 9.0
 var _marker_positions: Dictionary = {}
 var _marker_fade: Dictionary = {}
+var _who_moves_cache: Dictionary = {}
+var _reticle_status: Dictionary = {}
+var _reticle_status_left := 0.0
 var _time := 0.0
-var _last_aim_mode := -1
+var _drag_amount := 0.0
 var _last_hover_level := -1
 var _toast_text := ""
 var _toast_left := 0.0
@@ -119,10 +122,13 @@ func _build_help() -> void:
 	_help_panel.anchor_right = 0.5
 	_help_panel.anchor_top = 0.5
 	_help_panel.anchor_bottom = 0.5
-	_help_panel.offset_left = -300.0
-	_help_panel.offset_right = 300.0
-	_help_panel.offset_top = -300.0
-	_help_panel.offset_bottom = 300.0
+	_help_panel.offset_left = -340.0
+	_help_panel.offset_right = 340.0
+	_help_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_help_panel.offset_top = -280.0
+	_help_panel.offset_bottom = 280.0
+	# Grows from the centre: a longer card stays on screen instead of running off the bottom.
+	_help_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.045, 0.04, 0.90)
@@ -139,28 +145,33 @@ func _build_help() -> void:
 	label.text = "\n".join([
 		"LUTHADEL · CONTROLES",
 		"",
-		"WASD  mover          Shift  correr          Espacio  saltar",
-		"Espacio ×2 (mantener)  salto con moneda · WASD inclina el empuje hacia allí",
-		"En el aire contra una pared  agarrarte · Espacio salta · Z suelta",
+		"WASD  mover          Shift  correr          Espacio  saltar          C  agacharse",
+		"Espacio×2  MONEDA: salta y vuelve a pulsar = salto con moneda · cayendo = frena · justo al tocar suelo = aterrizaje sin daño",
+		"Espacio en el aire (mantener)  EMPUJAR ABAJO el metal de debajo (sin moneda)",
 		"",
-		"Q  Acero — empuja el metal que te lleva adonde miras (WASD lo inclina)",
-		"     puede estar detrás: flecha en el borde · apunta justo a algo ligero para lanzarlo",
-		"E  Hierro — tira del metal que marca la retícula",
-		"V  Visión alomántica (líneas azules)",
-		"Ctrl (mantener) con Acero/Hierro elegidos  Foco — tiempo bala; Q/E preparan el anclaje",
+		"Q / clic izq.  Acero — empuja el metal que te lleva hacia donde vas (cámara + WASD; para subir: Espacio)",
+		"     retícula quieta sobre un metal pesado: «Q · ESTE», empujas ese (frenar, invertir)",
+		"     apunta justo a algo ligero para lanzarlo · si está detrás: flecha en el borde",
+		"E / clic der.  Hierro — tira del metal que marca la retícula",
+		"Q/E mantenidos  al acabar un impulso se engancha el siguiente metal",
 		"Q + E a la vez  empuja uno y tira de otro (más control, no más fuerza)",
+		"Opción «Acero al soltar»: mantén Q para apuntar («SUELTA Q»), suelta para empujar",
 		"Q mantenido sobre metal bajo tus pies  trípode y flotación",
-		"   flotando: Espacio sube · Z baja · WASD te desplaza",
+		"   flotando: Espacio sube · C baja · WASD te desplaza",
+		"C mantenida en el suelo con Peltre ardiendo, luego Espacio: SALTO CARGADO",
+		"Rueda del ratón  cambia entre los 3 mejores metales para ir adonde vas",
+		"Marcadores: TÚ = te mueves tú · METAL = sale volando él · LEJOS / TAPADO = no se puede",
+		"En el aire: círculo donde caerás (blanco bien, ámbar duele) · con Foco: el arco del empujón",
 		"Tab (mantener)  rueda de metales · suelta para elegir · Esc cancela",
-		"V  con Acero/Hierro: Visión · con otro metal: quemarlo/apagarlo",
-		"Ctrl  con Acero/Hierro/Estaño: Foco · con otro metal: avivarlo",
+		"V  con Acero/Hierro: Visión (líneas azules) · con otro metal: quemarlo/apagarlo",
+		"Ctrl  con Acero/Hierro: Foco (tiempo bala, cámara al hombro; Q/E preparan el anclaje) · con otro: avivarlo",
 		"R  Peltre directo · G  beber frasco / descansar en un refugio",
 		"F (mantener)  escuchar · F10  atardecer / noche de bruma",
 		"",
-		"F1 controles · F2 apuntado (híbrido/retícula/dirección) · F4 flotación",
-		"Esc opciones · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
+		"F1 controles · F4 flotación · botón central del ratón: fijar el metal",
+		"Esc opciones y tutorial · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
-	_style_label(label, 15, COL_INK)
+	_style_label(label, 14, COL_INK)
 	_help_panel.add_child(label)
 	_help_panel.visible = false
 	_hud_layer.add_child(_help_panel)
@@ -189,15 +200,35 @@ func _process(delta: float) -> void:
 		_ripple_t = 0.0
 	_was_focus = focus_on
 	_ripple_t = minf(_ripple_t + delta / 0.55, 1.0)
+	# Pass 24 (S-PE-02 / S-ES-03): Pewter drag and Tin overload on the same grade.
+	var drag_target := 0.0
+	var white := 0.0
+	var double := 0.0
+	if _player != null and _player.bible_controls:
+		var pewter := _player.get_pewter()
+		if pewter != null and pewter.is_dragging() and not pewter.is_drag_suppressed() and not pewter.is_burning():
+			drag_target = lerpf(0.35, 1.0, pewter.get_drag_severity())
+		var tin := _player.get_tin()
+		if tin != null and tin.is_stunned():
+			var amount := tin.get_stun_amount()
+			if tin.get_stun_kind() == &"light":
+				white = amount * 0.92
+			else:
+				double = amount
+	_drag_amount = move_toward(_drag_amount, drag_target, delta / 0.8)
 	if _fx_material != null:
 		# Sight grade is lighter while Focus already owns the screen.
 		_fx_material.set_shader_parameter("sight_amount", _sight_amount * (1.0 - _focus_amount * 0.5))
 		_fx_material.set_shader_parameter("focus_amount", _focus_amount)
 		_fx_material.set_shader_parameter("ripple_t", _ripple_t)
+		_fx_material.set_shader_parameter("drag_amount", _drag_amount)
+		_fx_material.set_shader_parameter("stun_white", white)
+		_fx_material.set_shader_parameter("stun_double", double)
+		_fx_material.set_shader_parameter("fx_time", _time)
 	if _fx_rect != null:
 		# Pass 18: the grade reads the screen texture (a full-screen copy + pass).
-		# Skip it entirely when neither Sight nor Focus is showing: free FPS on iGPUs.
-		_fx_rect.visible = _sight_amount > 0.001 or _focus_amount > 0.001
+		# Skip it entirely when nothing is showing: free FPS on iGPUs.
+		_fx_rect.visible = _sight_amount > 0.001 or _focus_amount > 0.001 or _drag_amount > 0.001 or white > 0.001 or double > 0.001
 
 	_poll_mode_changes()
 	_toast_left = maxf(_toast_left - delta, 0.0)
@@ -209,16 +240,6 @@ func _process(delta: float) -> void:
 		_overlay.queue_redraw()
 
 func _poll_mode_changes() -> void:
-	if _targeting != null:
-		var mode := int(_targeting.aim_mode)
-		if _last_aim_mode != -1 and mode != _last_aim_mode:
-			var mode_name := "HÍBRIDO (Acero según adónde vas, Hierro lo que miras)"
-			if mode == 0:
-				mode_name = "RETÍCULA (lo que miras)"
-			elif mode == 1:
-				mode_name = "DIRECCIÓN (según WASD, modo Pass 14)"
-			_show_toast("Apuntado: " + mode_name)
-		_last_aim_mode = mode
 	if _steel != null:
 		var level := int(_steel.hover_level)
 		if _last_hover_level != -1 and level != _last_hover_level:
@@ -260,6 +281,7 @@ func _draw_overlay(canvas: Control) -> void:
 			pos = pos.lerp(screen, 1.0 - exp(-30.0 * dt))
 			_marker_positions[key] = pos
 			_draw_target_marker(canvas, pos, int(entry["mode"]), vis, String(entry["label"]))
+			_draw_who_moves(canvas, pos, int(entry.get("moves", 0)), vis)
 		else:
 			_marker_positions.erase(key)
 			_draw_offscreen_arrow(canvas, size, point, int(entry["mode"]), vis, String(entry["label"]))
@@ -268,6 +290,7 @@ func _draw_overlay(canvas: Control) -> void:
 			_marker_fade.erase(key)
 			_marker_positions.erase(key)
 
+	_draw_blocked_reticle_metal(canvas, size, entries, dt)
 	_draw_reticle(canvas, center, any_on_screen)
 	_draw_status(canvas, size, steel_on, iron_on)
 	if _focus_amount > 0.01:
@@ -283,6 +306,11 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 	if _targeting == null or _camera == null:
 		return result
 	var steel_target: MistbornTargetable = null
+	# Bible S-AC-04: Empujar abajo (Space) shows its anchor like a live Steel push.
+	if _steel != null and _steel.has_method("is_pushing_below") and _steel.is_pushing_below():
+		var below := _steel.get_push_below_target()
+		if below != null:
+			result.append({"target": below, "key": "steel_below", "mode": 1, "label": "ESPACIO", "moves": _who_moves(below, &"steel")})
 	if steel_on and _steel.is_q_action_active():
 		var lines := _steel.get_live_line_targets()
 		steel_target = lines[0] as MistbornTargetable if not lines.is_empty() else null
@@ -297,13 +325,87 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 		iron_target = null
 	if steel_target != null and steel_target == iron_target:
 		var mode := 1 if steel_on else (2 if iron_on else 0)
-		result.append({"target": steel_target, "key": "both", "mode": mode, "label": "Q · E"})
+		var both_label := "SUELTA Q · E" if not steel_on and _steel != null and _steel.is_aiming_for_release() else "Q · E"
+		result.append({"target": steel_target, "key": "both", "mode": mode, "label": both_label, "moves": _who_moves(steel_target, &"steel")})
 		return result
 	if steel_target != null:
-		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": "Q"})
+		# Pass 22: "Q · ESTE" = you rested the reticle on this heavy metal; Q pushes off it.
+		var steel_label := "Q · ESTE" if not steel_on and _targeting.is_steel_prediction_explicit() else "Q"
+		# Pass 22 optional "Acero al soltar": Q is held and only aiming; releasing pushes this.
+		if not steel_on and _steel != null and _steel.is_aiming_for_release():
+			steel_label = "SUELTA Q"
+		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": steel_label, "moves": _who_moves(steel_target, &"steel")})
 	if iron_target != null:
-		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E"})
+		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E", "moves": _who_moves(iron_target, &"iron")})
 	return result
+
+## Bible S-AC-02/03 (V03): who the push/pull will move, shown BEFORE pressing.
+## 1 = you (the metal holds: anchored or heavier), 2 = the metal flies, 0 = unknown.
+## Cached a short while per metal/action: the answer needs the support/mass resolver.
+func _who_moves(target: MistbornTargetable, action_name: StringName) -> int:
+	if target == null or not is_instance_valid(target) or _player == null:
+		return 0
+	var key := str(target.get_instance_id()) + String(action_name)
+	var cached: Array = _who_moves_cache.get(key, [])
+	if not cached.is_empty() and _time - float(cached[0]) < 0.25:
+		return int(cached[1])
+	var value := 1 if target.would_player_receive_response(action_name, _player) else 2
+	_who_moves_cache[key] = [_time, value]
+	if _who_moves_cache.size() > 64:
+		_who_moves_cache.clear()
+	return value
+
+## Bible S-AC-02 (R10): a metal under the reticle that cannot be used is drawn grey
+## ("LEJOS", out of range) or crossed out ("TAPADO", something in the way).
+func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array, dt: float) -> void:
+	if _player == null or not _player.bible_controls or _targeting == null:
+		return
+	_reticle_status_left -= dt
+	if _reticle_status_left <= 0.0:
+		_reticle_status_left = 0.1
+		_reticle_status = _targeting.get_reticle_metal_status()
+	if _reticle_status.is_empty():
+		return
+	var target := _reticle_status.get("target") as MistbornTargetable
+	if target == null or not is_instance_valid(target):
+		return
+	for entry in entries:
+		if entry["target"] == target:
+			return
+	var point := target.get_allomantic_visual_point()
+	if _camera.is_position_behind(point):
+		return
+	var pos := _camera.unproject_position(point)
+	if not Rect2(Vector2.ZERO, size).has_point(pos):
+		return
+	var col := Color(COL_DIM, 0.55)
+	var r := 10.0
+	var pts := PackedVector2Array([pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r), pos + Vector2(-r, 0), pos + Vector2(0, -r)])
+	canvas.draw_polyline(pts, col, 1.4, true)
+	var blocked := String(_reticle_status.get("state", "")) == "BLOQUEADO"
+	if blocked:
+		var x := Color(COL_EMBER, 0.75)
+		canvas.draw_line(pos + Vector2(-r, -r), pos + Vector2(r, r), x, 1.6, true)
+		canvas.draw_line(pos + Vector2(-r, r), pos + Vector2(r, -r), x, 1.6, true)
+	var text := "TAPADO" if blocked else "LEJOS"
+	canvas.draw_string(_font, pos + Vector2(r + 6.0, 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+
+## Small tag under a marker: "TÚ" (blue, you fly) or "METAL" (ember, it flies).
+func _draw_who_moves(canvas: Control, pos: Vector2, moves: int, vis: float) -> void:
+	if moves == 0:
+		return
+	var you := moves == 1
+	var col := COL_BLUE if you else COL_EMBER
+	col.a *= vis
+	var text := "TÚ" if you else "METAL"
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var base := pos + Vector2(0.0, 26.0)
+	# Arrow: points up toward the marker when the metal moves, down (toward you) when you do.
+	var dir := Vector2.DOWN if you else Vector2.UP
+	var tip := base + dir * 5.0
+	var side := Vector2(4.0, 0.0)
+	canvas.draw_colored_polygon(PackedVector2Array([tip, base - dir * 2.0 + side, base - dir * 2.0 - side]), col)
+	canvas.draw_string(_font, base + Vector2(-width * 0.5, 17.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 
 ## Arrow on the screen edge pointing at a metal behind you or off-screen.
 func _draw_offscreen_arrow(canvas: Control, size: Vector2, point: Vector3, mode: int, vis: float, label: String) -> void:
@@ -398,6 +500,15 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 		var label := "EQUILIBRIO · " + ("TRÍPODE" if kind == "TRIPODE" else ("MONEDA" if kind == "MONEDA" else "UN ANCLAJE"))
 		var bob := 0.5 + 0.5 * sin(_time * 3.0)
 		canvas.draw_string(_font, Vector2(origin.x, origin.y - 40.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_BLUE, 0.65 + 0.3 * bob))
+	if _player != null and _player.bible_controls:
+		# S-AC-05: the coin bag is always visible (∞ while test coins are infinite).
+		var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
+		if traversal != null:
+			var infinite := bool(traversal.get("infinite_test_coins"))
+			var coins := "MONEDAS  " + ("∞" if infinite else str(traversal.get_coin_count()))
+			var low := not infinite and traversal.get_coin_count() <= 3
+			canvas.draw_circle(Vector2(x + 4.0, origin.y - 4.0), 3.0, Color(COL_INK, 0.22))
+			canvas.draw_string(_font, Vector2(x + 14.0, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_EMBER if low else COL_DIM)
 	if _player != null:
 		var speed := _player.velocity.length()
 		if speed > 8.0:

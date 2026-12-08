@@ -1,3 +1,15 @@
+> **Cabecera Pass 23 (manda sobre Pass 22).** Con `Player.bible_controls = true` (por defecto), el intent de Acero usa el yaw de la cámara + WASD con elevación fija. La inclinación de la cámara solo influye ±15°. Espacio mantenido en el aire = Empujar abajo: el metal anclado de debajo; si no hay, una moneda. Saltar y mantener = salto con moneda. **El doble toque Espacio×2 ya no existe.** Detalle en `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Ejecutado en Godot 4.7.2 (B1–B12 12/12).
+>
+> **Cabecera Pass 22 (manda sobre lo que se contradiga más abajo).** Detalle en `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md`.
+> - **Alcance:** una acción empieza a ≤ 35 m; una acción en marcha sigue hasta 42 m (`HOLD_RANGE`), con la fuerza bajando suave entre 35 y 42 m.
+> - **Rearme con la tecla mantenida** (enmienda a «Sólo una nueva pulsación puede adquirir otro objetivo»): cuando el impulso de Q/E termina y la tecla sigue pulsada, se busca otro metal cada 0,1 s, excluyendo el anterior durante 0,6 s. Mientras un impulso está activo el objetivo sigue fijo. Tras una subida a cornisa no hay rearme hasta soltar.
+> - **Apuntado único:** Acero por intención; Hierro por retícula. Los modos RETÍCULA y DIRECCIÓN y la tecla F2 ya no existen.
+>   - Selección explícita de Acero «Q · ESTE»: retícula quieta 0,1 s sobre un metal pesado. Solo cuenta para pulsaciones nuevas.
+>   - Clic izquierdo = Acero y clic derecho = Hierro, además de Q/E.
+> - **Hierro:** siempre tirón radial puro. El impulso cuadrático del cono superior, el suavizado de llegada y la asistencia de llegada a farolas se eliminaron. A ≤ 2,6 m de un anclaje con superficie encima, el tirón termina con una subida de cornisa.
+> - **Física:** la rama de Pass 14 (tope de caída asistida `allomantic_max_fall_speed`, giro aéreo por rotación) se eliminó; rige la física de vuelo de Pass 15 (gravedad de vuelo, arrastre cuadrático y control aéreo por fuerza, 17 m/s²). Las secciones de Pass 10 y Pass 14 sobre esos valores son históricas.
+> - **Caídas:** moneda de frenado (Espacio en el aire, a más de 2,6 m del suelo), Reflejo de Peltre, daño limitado a 70 salvo caídas extremas y aviso de impacto.
+
 > **Cabecera Pass 20.** Los contratos de Acero, Hierro, targeting, Coin Jump y Visión de este documento siguen vigentes. Cambios posteriores: Ctrl es el Foco **solo** con Acero/Hierro elegidos y V es la Visión **solo** con Acero/Hierro elegidos (`docs/PASS_20_RUEDA_PELTRE_ESTANO_BRUMA_ESCUCHA.md` §2). El Foco es un lease del controlador de tiempo (§3). Los valores del Foco en este texto son de Pass 13; los vigentes son los de Pass 15 (mundo ×0,05, jugador ×0,14).
 
 # MISTBORN — CURRENT ALLOMANCY SPEC
@@ -17,7 +29,7 @@ Toda acción alomántica usa una esfera de **35 m de radio** centrada en el juga
 - El primer frame válido fija un único objetivo.
 - Mientras la tecla permanezca pulsada, la interacción continúa sobre ese mismo objetivo.
 - Soltar termina.
-- Sólo una nueva pulsación puede adquirir otro objetivo.
+- Sólo una nueva pulsación puede adquirir otro objetivo. *(Pass 22: o el rearme con la tecla mantenida cuando el impulso anterior ya terminó; ver cabecera.)*
 - En una nueva pulsación, el objetivo usado inmediatamente antes se excluye si existe otra alternativa válida, incluso si WASD (por ejemplo W) sigue mantenido; si no existe otra alternativa, puede reutilizarse como respaldo.
 - La cámara sigue bajo control del jugador; no hay auto-yaw hacia el objetivo.
 
@@ -89,10 +101,11 @@ Al pulsar E, Iron adquiere y fija un único objetivo para esa pulsación. Mientr
 `Q` starts a sustained Steelpush on the selected fixed target. `Space×2` starts the same interaction on a newly spawned coin, with the initial force locked strictly downward. Both use `MistbornSteelController._apply_sustained_steelpush()` and the same `MistbornTargetable.apply_allomantic_interaction()` resolver each physics tick. The shared target resolver checks actual physical ground contact before allowing a target to inherit floor support; after contact, the normal mass/support resolver applies unchanged. There is no 0.78 s timer or direct player-velocity boost. A fresh Space×2 replaces the previous active Coin Steelpush; the old coin remains physical. Both obey the shared 35 m range and the same force/mass authority. See `docs/STEEL_COIN_SHARED_STEELPUSH_001.md`.
 
 ## Iron Lamp Arrival / Perch
+*(Pass 22: the optional lamp-arrival guidance described here was removed; arrival is now the ledge-mantle climb, see header.)*
 Tall lamp tips and sufficiently broad static metal anchors are mountable traversal targets; narrow rails, coins and characters are not. The contextual lamp-arrival guidance remains available as an Inspector experiment but is disabled by default. Under the default canonical radial-pull configuration, Iron does not take over to steer the player onto a perch; the player must use radial forces, carried momentum and physical collision to land. If the optional assist is enabled, it guides outside/above the pole/head before settling onto the physical top, without positional teleport.
 
 
-### Iron upper-cone quadratic assist — optional experiment
+### Iron upper-cone quadratic assist — optional experiment (removed in Pass 22)
 The upper-cone quadratic multiplier remains available as a game-feel experiment, but its default Inspector value is `quadratic_propulsion_boost = 0.0`. At that default, every direction receives multiplier `1.0`; no upward propulsion bonus is active. Setting a positive boost manually enables the optional quadratic magnitude adjustment without changing the canonical radial force direction or target lock.
 
 

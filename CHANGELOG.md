@@ -1,12 +1,156 @@
-## 2026-12-08 — Pass 22: feedback del beta tester (sobre Pass 20)
-- Física: gravedad 9,81 → 15; vuelo ×0,58 → ×0,80 (12 m/s²); salto 1,26 → 2,0 m; `HERO_STRENGTH` 1,40 → 2,60; metal ligero empujado hasta 200 m/s² (antes 80).
-- Caídas: seguras hasta 19 / 40 / 60 m/s (antes 13 / 27 / 45); 4 de daño por m/s (antes 9); tropiezo desde 13 m/s; cornisas a 2,4 / 4,0 m.
-- Peltre instintivo: un aterrizaje duro con Peltre en la reserva, sin quemarlo, gasta 4 + 0,8 por m/s sobre 19, aterrizas como si ardiera y no mueres. Aviso «PELTRE INSTINTIVO».
-- Agarre a paredes (`scripts/metals/wall_grab.gd`): en el aire contra una pared; resbala 1 m/s (0,15 con Peltre); Espacio salta arriba y fuera; Z suelta; Q/E sueltan; la cornisa tiene prioridad.
-- Estaño sin avivado: quemar da bruma ×0,07, siluetas a 75 m y contorno azul en la parte visible del cuerpo (relleno sólido tras paredes). Ctrl con Estaño = Foco. Fuera: deslumbramiento, supresión del dolor y aplazamiento del agotamiento.
-- Coin Jump: WASD inclina el empuje hasta 30° (se lee cada tick); la moneda sale en sentido contrario a 18 m/s (antes 8, vertical).
-- Trípode: umbral de formación 6 → 12 m/s de subida, por el empuje mayor.
-- Pruebas: nueva `tests/pass22_feedback_playtest.tscn`; Pass 19/20 actualizadas a los contratos nuevos. QA visual: `tests/tin_outline_probe.tscn`.
+## 2026-12-08 — Pass 25: controles, NPC y tejados (decisiones del director, ejecutado en Godot 4.7.2)
+- Agacharse en C. La capa de bruma es solo visual: freno de capa retirado.
+- La moneda solo sale con Espacio×2 (salto con moneda, frenado). Espacio mantenido en el aire solo empuja un metal anclado debajo.
+- Aterrizaje con moneda: Espacio×2 justo antes de un aterrizaje que dolería = sin daño, sin coste, sin tropiezo (sustituye a la Z con Peltre).
+- Salto cargado con C + Peltre.
+- NPC: `character.glb` con un filtro de color por tipo (guardia, skaa, mensajero).
+- Tejados a saltitos sin metales: vecinos con ≤ 1 planta de diferencia y mismo tejado; chimenea medianera si el escalón supera 2,3 m.
+- Corregidas las colisiones de los tejados a dos aguas (estaban invertidas, el alero hacía de techo, sin pared en los hastiales, caballete afilado).
+- 16 suites, 279 casos, 0 fallos. Detalle: `docs/PASS_25_CONTROLES_NPC_TEJADOS.md`.
+
+## 2026-12-08 — Pass 24: biblia Peltre y Estaño (ejecutado en Godot 4.7.2)
+- S-PE-03 aterrizaje a tiempo:
+  - Z al tocar suelo (ventana de 0,30 s, bloqueo de 0,6 s contra machacar);
+  - con Peltre: heroico, sin daño ni coste; sin Peltre: +8 m/s de margen y sin tropiezo;
+  - círculo de tiempo sobre el anillo de aterrizaje, blanco dentro de la ventana.
+- S-PE-01 salto cargado: Z mantenida en el suelo con Peltre ardiendo, hasta ×1,45 (2,6 → 5,4 m), cuesta 1,2 de fatiga; arco de carga en pantalla.
+- S-PE-02:
+  - barra de fatiga en la línea del Peltre, con marcas de arrastre y de daño;
+  - durante el arrastre, un aterrizaje normal puede hacerte tropezar (umbral de 7 a 4,5 m/s);
+  - visión borrosa y sin color, y viñeta que late.
+- S-ES-03/04 aturdimiento del Estaño:
+  - farol de frente avivando: cegado 1,6 s;
+  - ruido fuerte cerca: oídos pitando 1–1,8 s (avivar es más vulnerable), con oído ×0,2, sin siluetas, imagen doble y `tin_ring.wav`;
+  - inmunidad de 3 s; tus propios sonidos no cuentan.
+- Pruebas nuevas `tests/bible_pewter_tin_playtest.tscn` 7/7. Regresión: 15 suites, 276 casos, 0 fallos, sin errores de script.
+- Capturas: `docs/capturas/pass24_peltre_estano_capturas.jpg`.
+- Pendiente: combate (S-PE-04, S-AC-07), cargar cuerpos y enemigos que aturden a propósito.
+- Detalle: `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.
+
+## 2026-12-08 — Pass 23 parte 4: ejecutado en Godot 4.7.2
+- Primera ejecución real de Pass 23. Resultado: 12 suites, 269 casos, 0 fallos y ningún error de script:
+  - Biblia 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22;
+  - Pass 17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 56/56 y 14/14 · Pass 21 22/22 y 6/6.
+- Corregido:
+  - error de script en `occluder_fader.gd` (`intersects_segment` no devuelve bool);
+  - el bot de la prueba cronometrada usaba el doble Espacio;
+  - el indicador de la capa quedaba encendido en el suelo;
+  - el aviso IMPACTO y el anillo de aterrizaje ignoraban el freno de capa;
+  - las motas de bruma no se veían (ahora nacen por delante de la cámara; puntos difusos; CPUParticles3D).
+- Cámara al hombro con Foco: de 2,4 a 3,3 m; hombro de 0,75 a 0,9 m.
+- HUD: la bolsa de monedas va al final de la fila de poderes; la tarjeta F1 cabe en pantalla.
+- Pruebas nuevas:
+  - B11: la capa cuenta en la predicción y se apaga al aterrizar;
+  - B12: las motas nacen por delante.
+- Sonda de capturas nueva: `tests/bible_screenshot_probe.tscn` → `docs/capturas/pass23_biblia_capturas.jpg`.
+- Sin ver: poses, capa e inclinación del GLB (no está en el repo) y el sonido.
+
+## 2026-12-08 — Pass 23 parte 3: resto de cámara y tacto (no ejecutado)
+- Cámara al hombro con Foco (S-CAM-01).
+- Viento según la velocidad y motas de bruma con parallax (S-CAM-04).
+- Bruma sin densidad pegada a la cámara; las mallas pequeñas que tapan se vuelven transparentes (S-CAM-05).
+- Zumbido sostenido de Acero/Hierro (`power_hum.wav`).
+- Poses (P07):
+  - piernas recogidas al empujar abajo;
+  - inclinación en caída libre y al frenar;
+  - aterrizaje agachado con polvo en caídas fuertes;
+  - capa de bruma procedural sobre el GLB, que se tensa al anclar.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (parte 3).
+## 2026-12-08 — Pass 23 parte 2: cámara, tacto, previsualización, rueda, capa y poses (no ejecutado)
+- Cámara S-CAM:
+  - distancia de 4,5 a 7,5 m según la velocidad;
+  - autoorientación hacia donde vas tras 1,5 s sin ratón;
+  - vista hacia abajo al subir y en caídas largas;
+  - colisión con esfera.
+- Anillo de aterrizaje (blanco, ámbar o rojo) y arco de trayectoria con Foco (S-CAM-06, S-AC-03).
+- Tacto S-AC-08:
+  - micro-pausa de impacto con un lease `hit_stop`;
+  - temblor de cámara;
+  - clang de anclaje con el tono según la masa (2 WAV nuevos).
+- Rueda del ratón entre los 3 mejores metales; marcas LEJOS/TAPADO (S-AC-02).
+- Bolsa de monedas visible (S-AC-05).
+- Freno de capa con Z en el aire (S-AC-06; no planea).
+- Brazos con pose de apuntado UAL1 hacia el metal mientras actúa un poder (P07, `SkeletonModifier3D`).
+- Prueba de la biblia ampliada a B1–B10. Sin ejecutar.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (parte 2).
+## 2026-12-08 — Pass 23: Biblia, Acero y Hierro (no ejecutado)
+- **S-AC-01 (V01).** Para subir ya no hay que mirar al cielo. El intent de Acero usa el
+  yaw de la cámara + WASD, con una elevación fija (25° moviéndote, 50° quieto). La
+  inclinación de la cámara solo aporta un 30 %, con un tope de ±15°.
+- **S-AC-04 Empujar abajo.** Espacio mantenido en el aire empuja el metal anclado de
+  debajo. Si no hay, empuja **una** moneda. Saltar y mantener = salto con moneda.
+  Eliminado el doble toque Espacio×2 (V05).
+- **S-AC-02/03.** El marcador indica quién se moverá («TÚ» / «METAL») antes de pulsar.
+  La línea activa es azul y fina (V13).
+- Interruptor `Player.bible_controls` (false = esquema Pass 22). Las pruebas de Pass 22
+  lo fijan a false.
+- Prueba nueva `tests/bible_steel_iron_playtest.tscn` (B1–B6), sin ejecutar.
+- Tutorial, ayuda F1, aviso de IMPACTO y overlay actualizados.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`.
+## 2026-12-08 — Integración UAL1 Standard
+- `external_character.gd`: mapeo exacto de los 43 clips UAL1 (sin `_Loop`), bucles por rol e inspección de clips, máquina Jump_Start → Jump → Jump_Land, histéresis de locomoción, root motion cancelado, un solo AnimationPlayer.
+- Causa del "idle de salto" (por análisis del código, no ejecutado): se buscaban nombres UAL2 (`Idle_Loop`, `Walk_Loop`...) que no existen en UAL1, mientras `Jump_Start` y `Jump_Land` sí coincidían. IDLE/RUN caían a clips procedurales cuyos huesos no existen en el rig UAL (pistas vacías), así que tras `Jump_Land` el cuerpo se quedaba congelado en su último fotograma.
+- Guardias y NPC usan el mismo GLB (`humanoid_rig.gd` delega en `MistbornExternalCharacter` en `npc_mode`).
+- Documentación UAL2 sustituida por `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`.
+## 2026-12-07 — Tutorial «Los tejados de Kelsier»
+- **Escena nueva** `scenes/tutorial.tscn`, a partir de las mejores referencias: Mario 1-1, Half-Life 2/Portal, Celeste, el Gauntlet de Titanfall 2, Mirror's Edge, la Gran Meseta de BOTW y NN/g. Detalle: `docs/TUTORIAL.md`.
+  - 8 lecciones, cada una un lugar al que solo se llega con el poder: moverse, Acero, ligero/pesado, Hierro, cadena de farolas, salto con moneda, caídas y Visión.
+  - Prueba final cronometrada con medallas (ORO ≤ 22 s, PLATA ≤ 32 s) y mejor tiempo guardado.
+  - Reaparición inmediata al caer a la bruma.
+  - Baliza ámbar sobre la meta.
+  - Pista que solo aparece si te atascas (tiempo o 2 caídas).
+  - Una frase de Kelsier por lección.
+  - Se puede ir por delante: pisar una meta posterior salta a esa lección.
+  - Placas REPETIR y A LUTHADEL.
+- **Entrada:**
+  - tarjeta con **T** en el primer arranque de Luthadel;
+  - **Esc → Tutorial** siempre;
+  - dentro, Esc → «Saltar lección» e «Ir a Luthadel»;
+  - la ayuda F1 lo menciona.
+- **Progreso** en `GameSettings`: `tutorial_done`, `tutorial_offered`, `tutorial_best_time`. «Restablecer» no los borra.
+- **Soporte:**
+  - `PlayerVitals.fall_damage_override` (el daño por caída solo está en la lección de caídas);
+  - `SteelController.get_special_coin_count()`.
+- **Prueba nueva** `tests/tutorial_playtest.tscn` (14): un bot completa el tutorial y la prueba final solo con entradas reales.
+
+## 2026-12-07 — Pass 22: movimiento, caídas, apuntado y rendimiento
+- **Calidad:**
+  - Presets como fracción de la ventana con tope (Bajo 60 %/540p, Medio 80 %/720p, Alto 100 %/900p).
+  - VSync desactivado por defecto (migración `settings_version` 22).
+  - Resolución dinámica que solo baja si la GPU es el límite y deshace la bajada si no gana un 4 %.
+  - Sin sombras del sol en la noche de bruma.
+  - Bruma, personas y farolas escaladas por preset; personas lejanas a 5 Hz.
+  - F3 muestra el trabajo de CPU y GPU y qué limita.
+- **Q/E mantenidos:** rearme cada 0,1 s cuando el impulso termina, excluyendo el anterior 0,6 s. Alcance de mantenimiento de 42 m con la fuerza bajando suave desde 35 m.
+- **Caídas:**
+  - moneda de frenado (Espacio en el aire, a más de 2,6 m del suelo);
+  - Reflejo de Peltre (opción; 2 de Peltre por m/s de exceso);
+  - daño limitado a 70 salvo exceso ≥ 14 m/s;
+  - aviso de impacto en el HUD;
+  - saltar o usar Acero/Hierro cancela el tropiezo.
+- **Cornisas:** se agarran con los poderes activos. Hierro termina en una subida de cornisa a ≤ 2,6 m del anclaje. Control aéreo de vuelo 17.
+- **Apuntado único:**
+  - Acero por intención, Hierro por retícula; se elimina F2.
+  - «Q · ESTE»: retícula quieta sobre un metal pesado.
+  - Clic izquierdo = Acero, clic derecho = Hierro; el clic que captura el ratón no dispara.
+  - Modo opcional «Acero al soltar» (estilo Dishonored, desactivado por defecto): mantener Q apunta por retícula con el marcador «SUELTA Q»; soltar empuja ese metal 0,45 s.
+- **CPU:**
+  - La selección de objetivos lanza rayos solo a los mejores candidatos.
+  - Una sola pasada compartida entre el resaltado y el HUD.
+  - Sin copias por llamada.
+- **Limpieza:**
+  - física de Pass 14;
+  - experimentos de Hierro (cuadrático, suavizado, llegada a farolas);
+  - modos de apuntado y selección direccional muerta;
+  - `allomantic_action_line.gd`, el snapshot del tether y la ruta antigua de escala 3D.
+- **F9:**
+  - sin VSync ni límite durante la prueba, con restauración al acabar;
+  - CPU (proceso, física × ticks, render) y GPU por fotograma;
+  - «Límite: CPU/GPU».
+- **Pruebas:**
+  - Nueva `tests/pass22_movement_playtest.tscn` (32).
+  - Player Core pasa a 46: se retiran 5 pruebas de código eliminado y se reescriben 4.
+  - Traversal Feel, Pass 19 y Pass 20 adaptadas.
 
 ## 2026-12-07 — Pass 21: guardias y sigilo
 - `MistbornGuard` (`scripts/ai/guard.gd`): medidor de detección por vista (cono, luz, farolas, agachado, bruma) y oído (bus, solo estimaciones; el ruido no pasa de 0,85).

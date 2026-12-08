@@ -11,8 +11,8 @@ class_name MistbornAllomancyRouter
 ##   Tab (hold)  open the wheel · move the mouse · release = confirm, Esc = cancel
 ##   V           Steel/Iron selected → Allomantic Sight (as before)
 ##               any other metal     → burn / stop burning it (toggle)
-##   Ctrl (hold) Steel/Iron/Tin selected → Allomantic Focus (as before)
-##               any other metal         → flare it while held
+##   Ctrl (hold) Steel/Iron selected → Allomantic Focus (as before)
+##               any other metal     → flare it while held
 ##   Q / E       Steel / Iron, always; using them makes Steel/Iron the focus
 ##               (option), so Ctrl is Focus again in flight.
 ##
@@ -75,10 +75,9 @@ func get_metal_name(metal: StringName) -> String:
 func is_steel_iron(metal: StringName) -> bool:
 	return metal == &"steel" or metal == &"iron"
 
-## True while Ctrl should mean Allomantic Focus. Pass 22: Tin has no flare,
-## so Ctrl with Tin selected is Focus too.
+## True while Ctrl should mean Allomantic Focus.
 func ctrl_means_focus() -> bool:
-	return is_steel_iron(selected_metal) or selected_metal == &"tin"
+	return is_steel_iron(selected_metal)
 
 ## True while V should mean Allomantic Sight.
 func v_means_sight() -> bool:

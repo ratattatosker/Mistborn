@@ -17,7 +17,8 @@ Abrir el archivo `.glb` en el explorador de Godot sólo lo importa/visualiza com
 - Escala de aproximadamente 1.7–1.9 m de altura.
 - Materiales/texturas embebidos o incluidos.
 - Huesos con nombres razonables para detectar manos, pelvis, pecho y cabeza.
-- Las animaciones no son obligatorias: Mistborn genera locomoción básica cuando el archivo no trae clips.
+- Animaciones: UAL1 Standard (43 clips integrados, nombres exactos en `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`). Si el archivo no trae clips, Mistborn genera locomoción procedural básica.
+- El mismo GLB se usa para jugador, guardias y NPC.
 
 ## Para comprobar que está realmente dentro del proyecto
 
@@ -27,8 +28,8 @@ En el panel FileSystem de Godot debe aparecer:
 Si sólo tienes el GLB en Descargas, WhatsApp, Telegram o fuera de la carpeta del proyecto, Mistborn no puede cargarlo.
 
 
-## Animaciones UAL2 separadas
+## Bibliotecas de animación separadas
 
-No coloques el GLB de UAL2 en `assets/characters/` si lo has importado como AnimationLibrary. Ponlo en `assets/animations/`, importa como `AnimationLibrary`, aplica el retarget humanoide y asigna el recurso a `Visual > External Animation Library`. El buscador de personajes ahora ignora recursos cuyo tipo importado no sea `PackedScene`, para no confundir una librería con la malla del jugador.
+UAL1 Standard va integrada en el GLB. Para una biblioteca aparte, ver `assets/animations/README.md`. El buscador de personajes ignora recursos cuyo tipo importado no sea `PackedScene`.
 
 Si la malla se mueve hacia delante pero el pecho/cara miran hacia atrás, ajusta `Visual > Model Forward Offset Degrees`. Empieza comprobando 0° y 180° desde la vista frontal; el offset correcto depende del GLB concreto.

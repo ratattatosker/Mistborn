@@ -33,6 +33,7 @@ const CART := preload("res://scripts/metals/heavy_cart.gd")
 const TEST_PERSON := preload("res://scripts/perception/test_person.gd")
 const GUARD := preload("res://scripts/ai/guard.gd")
 const MASKER := preload("res://scripts/perception/ambient_masker.gd")
+const TUTORIAL_OFFER := preload("res://scripts/tutorial/tutorial_offer.gd")
 
 const HALF := 560.0
 const MASS_CELL := 160.0
@@ -100,6 +101,13 @@ var _lamp_boost := 1.0
 var refuges: Array[Node] = []
 var test_people: Array[Node] = []
 var guards: Array[Node] = []
+## Director 2026-12-08: with every metal spent you can still cross a block by small
+## jumps. Neighbours in a row differ by at most one floor, and where the step between
+## their roofs is more than a plain jump + ledge grab, the lower roof gets a stair of
+## chimney stacks. Each step is recorded here (QA: tests/city_small_jumps_playtest).
+const ROOF_STEP_CLIMB := 2.3
+var roof_links: Array[Dictionary] = []
+var _last_building := {}
 
 const STYLES := {
 	"skaa": {
@@ -176,6 +184,11 @@ func _ready() -> void:
 		_player.global_rotation.y = 0.0
 	_build_toast()
 	var settings := get_node_or_null("/root/GameSettings")
+	# First start: offer the tutorial once (never in headless test runs).
+	if DisplayServer.get_name() != "headless" and TUTORIAL_OFFER.should_offer(settings):
+		var offer := TUTORIAL_OFFER.new()
+		offer.name = "TutorialOffer"
+		add_child(offer)
 	apply_quality(settings.get_preset() if settings != null else {})
 
 func get_course_start() -> Vector3:
@@ -293,6 +306,21 @@ func _col_box(center: Vector3, size: Vector3, basis: Basis = Basis.IDENTITY) -> 
 	shape.shape = box
 	shape.transform = Transform3D(basis, center)
 	body.add_child(shape)
+
+func _col_convex(points: PackedVector3Array) -> void:
+	var c := Vector3.ZERO
+	for p in points:
+		c += p
+	c /= float(points.size())
+	var local := PackedVector3Array()
+	for p in points:
+		local.append(p - c)
+	var shape := CollisionShape3D.new()
+	var convex := ConvexPolygonShape3D.new()
+	convex.points = local
+	shape.shape = convex
+	shape.position = c
+	_body_at(c).add_child(shape)
 
 func _col_cylinder(base: Vector3, radius: float, height: float) -> void:
 	var body := _body_at(base)
@@ -541,6 +569,10 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 
 	var top := c + Vector3.UP * height
 	var roof_top := height
+	# Walkable roof height where this building meets its row neighbours (the gable
+	# ends of a ridge that runs along the row are at the ridge; every other roof meets
+	# its neighbour at the eaves).
+	_last_building = {"height": height, "edge": height, "roof": roof}
 	match roof:
 		"gable", "gable_side":
 			var along_w := roof == "gable"
@@ -550,12 +582,35 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 			var rise := clampf(dd * 0.30, 2.0, 7.0)
 			mass.gable(top, ry, ww, dd, rise, roof_col, wall)
 			roof_top = height + rise
+			if along_w:
+				_last_building["edge"] = height + rise
 			var rb := Basis(Vector3.UP, ry)
 			var angle := atan2(rise, dd * 0.5)
-			var slope_len := sqrt(rise * rise + dd * dd * 0.25)
+			# Collision stops at the walls (the 0.4 m eaves are only drawn): an overhang
+			# over a lower neighbour was a ceiling that kept you from grabbing the edge.
+			var half_in := dd * 0.5 - 0.4
+			var slope_len := half_in / cos(angle)
 			for side: float in [-1.0, 1.0]:
-				var slab_center := top + rb.z * (side * dd * 0.25) + Vector3.UP * (rise * 0.5 - 0.12)
-				_col_box(slab_center, Vector3(ww, 0.24, slope_len), rb * Basis(Vector3.RIGHT, -side * angle))
+				# Each slab falls from the ridge (centre) to its wall (side * half_in): a
+				# rotation of +side * angle about X tilts local +Z down on the +Z side.
+				# (Before 2026-12-08 the sign was inverted: the collision was a V, so you
+				# sank through the visible roof down to the attic floor.)
+				var slab_center := top + rb.z * (side * half_in * 0.5) + Vector3.UP * (rise * (1.0 - half_in / dd) - 0.12)
+				_col_box(slab_center, Vector3(ww - 0.8, 0.24, slope_len), rb * Basis(Vector3.RIGHT, side * angle))
+			# A flat 0.5 m ridge cap: the two slabs alone meet in a knife edge whose end
+			# faces read as a 59° slope, so the ridge could be neither walked nor grabbed.
+			_col_box(top + Vector3.UP * (rise - 0.01), Vector3(ww - 0.8, 0.1, 0.5), rb)
+			# The gable-end triangles are walls too (a ledge grab needs a wall in front of
+			# the chest; above the eaves there was none, so a gable end could not be climbed).
+			for end: float in [-1.0, 1.0]:
+				var face := top + rb.x * (end * ((ww - 0.8) * 0.5 - 0.1))
+				var pts := PackedVector3Array()
+				for off: float in [-0.1, 0.1]:
+					var o := rb.x * off
+					pts.append(face + o + rb.z * half_in)
+					pts.append(face + o - rb.z * half_in)
+					pts.append(face + o + Vector3.UP * (rise - 0.12))
+				_col_convex(pts)
 			if _rng.randf() < 0.7:
 				var chimney := top + rb.x * (ww * _rng.randf_range(-0.3, 0.3)) + rb.z * (dd * 0.12)
 				detail.box(chimney + Vector3.UP * (rise * 0.6), Vector3(0.9, rise * 1.2 + 1.2, 0.9), _vary(style["base"]), KIND_PAINT, ry)
@@ -720,6 +775,10 @@ func _row(a: Vector2, b: Vector2, depth: float, style: Dictionary, yaw: float, f
 	var wr: Vector2 = style["width"]
 	var floors_range: Vector2i = style["floors"]
 	var t := 0.0
+	var prev_floors := -1
+	var prev_edge := 0.0
+	# A terrace shares one roof style, so neighbour roofs differ only by their floors.
+	var row_roof := String(_pick(style["roof_types"]))
 	while t < length - 3.0:
 		var w := minf(_rng.randf_range(wr.x, wr.y), length - t)
 		if length - t - w < wr.x * 0.6:
@@ -728,6 +787,9 @@ func _row(a: Vector2, b: Vector2, depth: float, style: Dictionary, yaw: float, f
 		var floors := _rng.randi_range(floors_range.x, floors_range.y)
 		if _rng.randf() < float(style["tall_chance"]):
 			floors += 2
+		if prev_floors > 0:
+			# Small jumps (director, 2026-12-08): at most one floor up or down.
+			floors = clampi(floors, prev_floors - 1, prev_floors + 1)
 		var f := facades
 		if corners:
 			# The row's start end is the building's local -X side when the row runs
@@ -741,10 +803,41 @@ func _row(a: Vector2, b: Vector2, depth: float, style: Dictionary, yaw: float, f
 		if _rng.randf() < 0.06 and w > 8.0:
 			# Gap: a small yard instead of a house.
 			_crates(Vector3(mid.x, 0.0, mid.y))
+			prev_floors = -1
 		else:
 			# Facade width runs along the row direction; depth across it.
-			_building(Vector3(mid.x, 0.0, mid.y), yaw, w - 0.15, depth, floors, style, f)
+			_building(Vector3(mid.x, 0.0, mid.y), yaw, w - 0.15, depth, floors, style, f, row_roof)
+			var edge: float = _last_building["edge"]
+			if prev_floors > 0:
+				var joint := a + dir * t
+				_roof_step(Vector3(joint.x, 0.0, joint.y), Vector3(dir.x, 0.0, dir.y), prev_edge, edge, style)
+			prev_floors = floors
+			prev_edge = edge
 		t += w
+
+## Where two row neighbours meet at `joint` (ground level; `along` points from the
+## previous building to the next) with walkable roof heights `h_prev` and `h_next`:
+## if the step is more than a plain jump + ledge grab, a stair of chimney stacks on
+## the lower roof splits it into small jumps.
+func _roof_step(joint: Vector3, along: Vector3, h_prev: float, h_next: float, style: Dictionary) -> void:
+	var diff := absf(h_next - h_prev)
+	var low := minf(h_prev, h_next)
+	var away := -along if h_next > h_prev else along  # into the lower building
+	var steps := maxi(int(ceil(diff / ROOF_STEP_CLIMB)) - 1, 0)
+	roof_links.append({"joint": joint, "low": low, "high": maxf(h_prev, h_next), "diff": diff, "steps": steps, "away": away, "roof": _last_building.get("roof", "")})
+	if steps == 0:
+		return
+	var detail := _detail_at(joint)
+	var b := Basis(Vector3.UP, atan2(along.x, along.z))
+	for k in range(steps):
+		# Highest stack against the taller wall, lower ones further onto the low roof.
+		var top := low + diff * float(steps - k) / float(steps + 1)
+		var c := joint + away * (0.75 + 1.4 * float(k))
+		var bottom := low - 1.0
+		var center := Vector3(c.x, (top + bottom) * 0.5, c.z)
+		var size := Vector3(1.3, top - bottom, 1.3)
+		detail.box(center, size, _vary(style["base"]), KIND_PAINT, b.get_euler().y)
+		_col_box(center, size, b)
 
 func _courtyard_well(p: Vector3) -> void:
 	var props := _props_at(p)
@@ -1119,7 +1212,7 @@ func _build_canton() -> void:
 	_col_box(c + Vector3.UP * 8.0, Vector3(46, 16, 28))
 	mass.gable(c + Vector3.UP * 16.0, 0.0, 47.0, 29.0, 7.0, Color(0.22, 0.22, 0.24), stone)
 	for side: float in [-1.0, 1.0]:
-		_col_box(c + Vector3(0, 16.0 + 3.5 - 0.12, side * 7.25), Vector3(47, 0.24, 16.2), Basis(Vector3.RIGHT, -side * atan2(7.0, 14.5)))
+		_col_box(c + Vector3(0, 16.0 + 3.5 - 0.12, side * 7.25), Vector3(47, 0.24, 16.2), Basis(Vector3.RIGHT, side * atan2(7.0, 14.5)))
 	for i in range(7):
 		var wc := Vector3(c.x - 18.0 + 6.0 * float(i), 8.0, c.z - 14.06)
 		detail.wall_rect(wc, Vector3.RIGHT, 1.1, 3.2, Vector3.FORWARD, Color(0.76, 0.72, 0.66))
@@ -1426,16 +1519,40 @@ func apply_quality(preset: Dictionary) -> void:
 	if preset.is_empty():
 		return
 	_preset = preset
-	var shadows := bool(preset.get("shadows", false))
+	# Pass 22: no shadow casters at night (the moon's shadows are not drawn, see
+	# luthadel_atmosphere.gd), and the mist budget is scaled per preset instead of
+	# replacing it, so Bajo/Medio/Alto still differ in the mist.
+	var shadows := bool(preset.get("shadows", false)) and not _night
+	var budget := get_effective_visibility_budget()
 	for mi in _mass_instances:
-		mi.visibility_range_end = minf(float(preset["far_range"]), _visibility_budget.x)
+		mi.visibility_range_end = minf(float(preset["far_range"]), budget.x)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in _detail_instances:
-		mi.visibility_range_end = minf(float(preset["detail_range"]), _visibility_budget.y)
+		mi.visibility_range_end = minf(float(preset["detail_range"]), budget.y)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in _prop_instances:
-		mi.visibility_range_end = minf(float(preset["prop_range"]), _visibility_budget.z)
+		mi.visibility_range_end = minf(float(preset["prop_range"]), budget.z)
+	var people_range := get_people_draw_distance()
+	for person in test_people:
+		if is_instance_valid(person) and person.has_method("set_draw_distance"):
+			person.call("set_draw_distance", people_range)
+	for guard in guards:
+		if is_instance_valid(guard) and guard.has_method("set_draw_distance"):
+			guard.call("set_draw_distance", people_range)
 	_update_light_pool()
+
+## The mist budget scaled by the preset ("night_draw_scale": Bajo sees less of the
+## city through the mist, Alto more). INF stays INF (no budget at dusk).
+func get_effective_visibility_budget() -> Vector3:
+	var scale := float(_preset.get("night_draw_scale", 1.0))
+	return Vector3(
+		_visibility_budget.x * scale if is_finite(_visibility_budget.x) else INF,
+		_visibility_budget.y * scale if is_finite(_visibility_budget.y) else INF,
+		_visibility_budget.z * scale if is_finite(_visibility_budget.z) else INF)
+
+## How far people and guards are drawn: the preset's range, or less in the mist.
+func get_people_draw_distance() -> float:
+	return minf(float(_preset.get("people_range", 110.0)), get_effective_visibility_budget().z)
 
 func get_benchmark_path() -> Array[Vector3]:
 	return [
@@ -1488,11 +1605,15 @@ func get_visibility_budget() -> Vector3:
 	return _visibility_budget
 
 func set_night_mode(value: bool) -> void:
+	var changed := value != _night
 	_night = value
 	_material.set_shader_parameter("ash_amount", 0.25 if value else 0.55)
-	_update_light_pool()
+	if changed and not _preset.is_empty():
+		apply_quality(_preset)
+	else:
+		_update_light_pool()
 
-## Tin: lamps look brighter to a Tineye.
+## Tin: lamps look brighter to a Tineye (and glare when flared).
 func set_lamp_boost(value: float) -> void:
 	if absf(value - _lamp_boost) < 0.01:
 		return
@@ -1621,6 +1742,7 @@ func _build_pass20_content() -> void:
 		person.patrol = pts
 		person.style = d[2]
 		person.position = pts[0] + Vector3.UP * 0.1
+		person.call("set_draw_distance", get_people_draw_distance())
 		root.add_child(person)
 		test_people.append(person)
 	# Pass 21: guards of the Final Empire. Patrols on main streets and two fixed
@@ -1644,6 +1766,7 @@ func _build_pass20_content() -> void:
 		guard.patrol = pts
 		guard.position = pts[0] + Vector3.UP * 0.1
 		guard.rotation.y = d[2]
+		guard.call("set_draw_distance", get_people_draw_distance())
 		root.add_child(guard)
 		guards.append(guard)
 

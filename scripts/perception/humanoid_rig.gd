@@ -19,6 +19,9 @@ var speed := 0.0
 var _phase := 0.0
 var _t := 0.0
 var _parts: Array[MeshInstance3D] = []
+## Pass 22: how far the body is drawn (set by the city from the quality preset and
+## the mist budget; nobody sees a body 110 m away through the mist).
+var draw_distance := 110.0
 var _hips: Node3D
 var _spine: Node3D
 var _neck: Node3D
@@ -27,7 +30,75 @@ var _fore := {}
 var _thigh := {}
 var _shin := {}
 
+## Shared character model: when res://assets/characters has the player's GLB, every
+## NPC uses it (animated with the same UAL1 clip map). The procedural body below is
+## only the fallback when no model is installed.
+const EXTERNAL_CHARACTER := preload("res://scripts/external_character.gd")
+var _model: MistbornExternalCharacter
+var _model_phase := 0.0
+## Director 2026-12-08: every NPC is the same character.glb; what kind of NPC it is
+## shows only as a colour filter multiplied over the model's own materials (set by
+## the owner before the rig enters the tree; white = the model as it is).
+var model_tint := Color.WHITE
+## One tinted copy per (material, tint), shared by every NPC of that kind.
+static var _tinted_cache := {}
+
+func uses_shared_model() -> bool:
+	return _model != null
+
 func _ready() -> void:
+	_try_build_shared_model()
+	if _model != null:
+		return
+	_build_procedural_body()
+
+func _try_build_shared_model() -> void:
+	var candidate := EXTERNAL_CHARACTER.new() as MistbornExternalCharacter
+	candidate.name = "SharedModel"
+	candidate.npc_mode = true
+	candidate.use_mistcloak_fallback = false
+	candidate.auto_hide_when_missing = false
+	add_child(candidate)
+	if candidate.get_character_instance() == null:
+		remove_child(candidate)
+		candidate.free()
+		return
+	_model = candidate
+	for mesh in _model.get_mesh_instances():
+		mesh.visibility_range_end = draw_distance
+		_parts.append(mesh)
+	apply_tint(_model.get_mesh_instances(), model_tint)
+
+## Multiplies `tint` over the albedo of every surface of `meshes` (a colour filter:
+## textures and shading stay; only standard materials are tinted). Returns how many
+## surfaces were tinted. Static so tests can check it without a GLB installed.
+static func apply_tint(meshes: Array[MeshInstance3D], tint: Color) -> int:
+	if tint.is_equal_approx(Color.WHITE):
+		return 0
+	var tinted := 0
+	for mesh in meshes:
+		if mesh == null or mesh.mesh == null:
+			continue
+		for i in range(mesh.mesh.get_surface_count()):
+			var base := mesh.get_active_material(i) as BaseMaterial3D
+			if base == null:
+				continue
+			var key := "%d|%s" % [base.get_instance_id(), tint.to_html()]
+			var copy: BaseMaterial3D = _tinted_cache.get(key)
+			if copy == null:
+				copy = base.duplicate() as BaseMaterial3D
+				copy.albedo_color = Color(
+					base.albedo_color.r * tint.r,
+					base.albedo_color.g * tint.g,
+					base.albedo_color.b * tint.b,
+					base.albedo_color.a
+				)
+				_tinted_cache[key] = copy
+			mesh.set_surface_override_material(i, copy)
+			tinted += 1
+	return tinted
+
+func _build_procedural_body() -> void:
 	var cloth := _mat(cloth_color)
 	var dark := _mat(cloth_dark)
 	var skin := _mat(skin_color)
@@ -56,12 +127,16 @@ func _ready() -> void:
 ## joins `_parts`, so Tin silhouettes include it.
 func add_prop(joint: StringName, mesh: Mesh, pos: Vector3, color: Color, emissive: float = 0.0) -> MeshInstance3D:
 	var parent: Node3D = self
-	match joint:
-		&"neck": parent = _neck
-		&"spine": parent = _spine
-		&"hips": parent = _hips
-		&"hand_r": parent = _fore[1.0]
-		&"hand_l": parent = _fore[-1.0]
+	if _model != null:
+		var socket := _model.get_bone_attachment(joint)
+		parent = socket if socket != null else _model
+	else:
+		match joint:
+			&"neck": parent = _neck
+			&"spine": parent = _spine
+			&"hips": parent = _hips
+			&"hand_r": parent = _fore[1.0]
+			&"hand_l": parent = _fore[-1.0]
 	var m := _mat(color)
 	if emissive > 0.0:
 		m.emission_enabled = true
@@ -77,7 +152,17 @@ func set_tin_overlay(material: Material) -> void:
 func get_mesh_parts() -> Array[MeshInstance3D]:
 	return _parts
 
+func set_draw_distance(value: float) -> void:
+	draw_distance = value
+	for p in _parts:
+		p.visibility_range_end = value
+
 func advance(delta: float) -> void:
+	if _model != null:
+		_model.drive_npc_gait(gait, speed, strike_phase, delta)
+		_model_phase = _model.get_npc_cycle_phase()
+		_phase = _model_phase
+		return
 	_t += delta
 	var cadence := 1.0
 	match gait:
@@ -172,7 +257,7 @@ func _part(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> void
 	mi.mesh = mesh
 	mi.material_override = material
 	mi.position = pos
-	mi.visibility_range_end = 110.0
+	mi.visibility_range_end = draw_distance
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	_parts.append(mi)

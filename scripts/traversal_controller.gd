@@ -2,8 +2,6 @@ class_name MistbornTraversalController
 extends Node
 
 signal steel_coin_interaction_started(coin: MistbornCoin)
-signal traversal_recovered(target: MistbornTargetable)
-signal traversal_chained(previous: MistbornTargetable, next_target: MistbornTargetable)
 signal coin_inventory_changed(count: int)
 
 const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
@@ -16,20 +14,13 @@ const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
 @export var steel_coin_spawn_height: float = 1.35
 @export var steel_coin_spawn_forward_offset: float = 0.62
 ## Pass 14: downward flick speed (m/s) of the Space×2 coin. 0 = Pass 13 plain drop.
-@export_range(0.0, 30.0, 0.5) var steel_coin_initial_drop_speed: float = 18.0
-
-@export_category("Air Traversal")
-@export var traversal_chain_distance: float = FORCE_MODEL.COMFORT_PUSH_DISTANCE
-@export var traversal_recovery_range: float = FORCE_MODEL.SHARED_RANGE
-@export var traversal_recovery_screen_radius: float = 0.82
-@export var traversal_recovery_cooldown: float = 0.28
+@export_range(0.0, 20.0, 0.5) var steel_coin_initial_drop_speed: float = 8.0
 
 var _player: MistbornPlayerController
 var _targeting: MistbornTargetingController
 var _steel: MistbornSteelController
 var _iron: MistbornIronController
 var _coin_count: int = 0
-var _recovery_cooldown_left: float = 0.0
 var _state: String = "GROUND"
 
 func _ready() -> void:
@@ -43,13 +34,12 @@ func _ready() -> void:
 func physics_step(delta: float) -> void:
 	if _player == null:
 		return
-	_recovery_cooldown_left = maxf(_recovery_cooldown_left - delta, 0.0)
 	_update_targeting_mode()
 	# Steel/Iron controllers own acquisition on the first held frame.
 	# Traversal never preselects or retargets behind their backs.
 	_update_state()
 
-func spawn_steel_coin_interaction_coin(throw_direction: Vector3 = Vector3.DOWN) -> MistbornCoin:
+func spawn_steel_coin_interaction_coin() -> MistbornCoin:
 	if _player == null:
 		return null
 	if not try_spend_coin_for_steel_interaction():
@@ -94,7 +84,7 @@ func spawn_steel_coin_interaction_coin(throw_direction: Vector3 = Vector3.DOWN) 
 	)
 	coin.global_position = spawn_position
 	coin.global_rotation = Vector3(0.0, spawn_yaw, 0.0)
-	coin.begin_steel_special_drop(steel_coin_initial_drop_speed, throw_direction)
+	coin.begin_steel_special_drop(steel_coin_initial_drop_speed)
 	steel_coin_interaction_started.emit(coin)
 	return coin
 
@@ -158,48 +148,6 @@ func prewarm_steel_coin_interaction() -> void:
 	if is_instance_valid(coin):
 		pool.reclaim(coin)
 
-func _try_recover_traversal_action() -> void:
-	if _player == null or _targeting == null or _player.is_on_floor():
-		return
-	if _recovery_cooldown_left > 0.0:
-		return
-	var steel_input: bool = Input.is_action_pressed("steel_push") and _player.is_allomancy_input_active()
-	var iron_input: bool = Input.is_action_pressed("iron_pull") and _player.is_allomancy_input_active()
-	if not steel_input and not iron_input:
-		return
-	var current := _targeting.get_action_target()
-	if current != null and is_instance_valid(current) and current.selectable and current.show_in_allomantic_sight:
-		return
-	var recovery := _targeting.get_traversal_recovery_target(FORCE_MODEL.SHARED_RANGE, traversal_recovery_screen_radius)
-	if recovery == null:
-		return
-	if _targeting.set_traversal_action_target(recovery):
-		_recovery_cooldown_left = traversal_recovery_cooldown
-		traversal_recovered.emit(recovery)
-
-func _try_chain_traversal_target() -> void:
-	if _player == null or _targeting == null or _player.is_on_floor():
-		return
-	# Discrete Steel/Iron owns one target per fresh button press. Never silently
-	# preselect a second target while the current impulse key remains held. The
-	# next target must be acquired by the next fresh press through the same
-	# traversal targeting authority.
-	var steel_active: bool = _steel != null and _steel.is_active()
-	var iron_active: bool = _iron != null and _iron.is_active()
-	if steel_active or iron_active:
-		return
-	var current := _targeting.get_action_target()
-	if current == null or not is_instance_valid(current):
-		return
-	var distance: float = _player.global_position.distance_to(current.get_target_point())
-	if distance > traversal_chain_distance:
-		return
-	var next_target := _targeting.get_next_traversal_target(current)
-	if next_target == null or next_target == current:
-		return
-	if _targeting.set_traversal_action_target(next_target):
-		traversal_chained.emit(current, next_target)
-
 func _update_targeting_mode() -> void:
 	if _targeting == null or _player == null:
 		return
@@ -226,6 +174,5 @@ func get_debug_state() -> Dictionary:
 	return {
 		"state": _state,
 		"coin_count": _coin_count,
-		"steel_coin_interaction_ready": is_steel_coin_interaction_ready(),
-		"chain_grace": _recovery_cooldown_left
+		"steel_coin_interaction_ready": is_steel_coin_interaction_ready()
 	}

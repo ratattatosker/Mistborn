@@ -13,6 +13,10 @@ class_name MistbornTestPerson
 ##   - it follows world time (Focus / wheel slow it down).
 
 const RIG := preload("res://scripts/perception/humanoid_rig.gd")
+## Pass 22: beyond this distance from the player (and not reacting to a sound)
+## a test person thinks and moves at 5 Hz in bigger steps, like the guards.
+const PERSON_FAR_DISTANCE := 90.0
+const PERSON_FAR_STEP := 0.2
 
 @export var patrol: Array[Vector3] = []
 @export_enum("walk", "run", "crouch") var style: String = "walk"
@@ -21,6 +25,14 @@ const RIG := preload("res://scripts/perception/humanoid_rig.gd")
 @export var hearing: float = 1.0
 ## Pass 21: uniform colour override (alpha 0 = default clothes).
 var cloth_tint := Color(0, 0, 0, 0)
+## Director 2026-12-08: all NPCs are character.glb; the kind is only a colour filter.
+## Empty = from the patrol style (run = mensajero, otherwise skaa).
+const NPC_TINTS := {
+	&"skaa": Color(0.80, 0.72, 0.62),
+	&"mensajero": Color(0.62, 0.68, 0.84),
+	&"guardia": Color(0.88, 0.42, 0.36),
+}
+var npc_kind: StringName = &""
 
 var rig: MistbornHumanoidRig
 var state: StringName = &"patrol"
@@ -34,6 +46,9 @@ var _last_heard := {}
 var _rng := RandomNumberGenerator.new()
 var _bus: Node
 var suspicion_count := 0
+var _person_lod_accum := 0.0
+var _draw_distance := 110.0
+var _player_ref: Node3D
 
 func _ready() -> void:
 	add_to_group("tin_detectable")
@@ -50,10 +65,14 @@ func _ready() -> void:
 	add_child(shape)
 	rig = RIG.new()
 	rig.name = "Rig"
+	if npc_kind == &"":
+		npc_kind = &"mensajero" if style == "run" else &"skaa"
+	rig.model_tint = NPC_TINTS.get(npc_kind, Color.WHITE)
 	if style == "run":
 		rig.cloth_color = Color(0.30, 0.30, 0.34)
 	if cloth_tint.a > 0.0:
 		rig.cloth_color = cloth_tint
+	rig.draw_distance = _draw_distance
 	add_child(rig)
 	_voice_left = _rng.randf_range(12.0, 30.0)
 	call_deferred("_register")
@@ -72,6 +91,18 @@ func set_world_time_scale(scale: float) -> void:
 func set_tin_overlay(material: Material) -> void:
 	if rig != null:
 		rig.set_tin_overlay(material)
+
+func set_draw_distance(value: float) -> void:
+	_draw_distance = value
+	if rig != null:
+		rig.set_draw_distance(value)
+
+func _person_is_far() -> bool:
+	if state == &"suspicious":
+		return false
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as Node3D
+	return _player_ref != null and _player_ref.global_position.distance_squared_to(global_position) > PERSON_FAR_DISTANCE * PERSON_FAR_DISTANCE
 
 func get_last_heard() -> Dictionary:
 	return _last_heard
@@ -104,6 +135,16 @@ func on_sound_perceived(perception: Dictionary) -> void:
 # ------------------------------------------------------------------ logic
 
 func _physics_process(real_delta: float) -> void:
+	var stretch := 1.0
+	if _person_is_far():
+		_person_lod_accum += real_delta
+		if _person_lod_accum < PERSON_FAR_STEP:
+			return
+		stretch = _person_lod_accum / maxf(real_delta, 0.0001)
+		real_delta = _person_lod_accum
+		_person_lod_accum = 0.0
+	else:
+		_person_lod_accum = 0.0
 	var delta := real_delta * _world_scale
 	if delta <= 0.0:
 		return
@@ -137,7 +178,7 @@ func _physics_process(real_delta: float) -> void:
 	else:
 		velocity.y = -0.1
 	var v := velocity
-	velocity *= _world_scale
+	velocity *= _world_scale * stretch
 	move_and_slide()
 	velocity = v
 	if move.length() > 0.01:
@@ -149,6 +190,7 @@ func _physics_process(real_delta: float) -> void:
 		rig.gait = &"look"
 	else:
 		rig.gait = &"idle"
+	rig.speed = speed if move.length() > 0.01 else 0.0
 	rig.advance(delta)
 	if move.length() > 0.01 and rig.foot_down(prev_phase):
 		var loud: float = {"walk": 7.0, "run": 16.0, "crouch": 2.0}[style]

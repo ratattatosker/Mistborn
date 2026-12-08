@@ -204,7 +204,7 @@ func set_steel_special_protected(value: bool) -> void:
 func is_steel_special_protected() -> bool:
 	return _steel_special_protected
 
-func begin_steel_special_drop(initial_down_speed: float = 0.0, direction: Vector3 = Vector3.DOWN) -> void:
+func begin_steel_special_drop(initial_down_speed: float = 0.0) -> void:
 	_steel_special_force_ticks = 0
 	_steel_special_ground_force_ticks = 0
 	if _player_ref == null or not is_instance_valid(_player_ref):
@@ -227,9 +227,7 @@ func begin_steel_special_drop(initial_down_speed: float = 0.0, direction: Vector
 	freeze = false
 	# Pass 14: the coin is flicked downward instead of merely dropped, so it reaches the floor
 	# sooner and the Coin Jump launches with less lag after the second Space.
-	# Pass 22: thrown along the Coin Jump's aim (straight down without WASD).
-	var throw_dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.DOWN
-	linear_velocity = throw_dir * maxf(initial_down_speed, 0.0)
+	linear_velocity = Vector3.DOWN * maxf(initial_down_speed, 0.0)
 	angular_velocity = Vector3.ZERO
 	auto_collect_on_contact = false
 	if _targetable != null and is_instance_valid(_targetable):

@@ -6,7 +6,6 @@ const METAL_RESERVES = preload("res://scripts/metals/metal_reserves.gd")
 const PEWTER = preload("res://scripts/metals/pewter_controller.gd")
 const VITALS = preload("res://scripts/metals/player_vitals.gd")
 const MANTLE = preload("res://scripts/metals/ledge_mantle.gd")
-const WALL_GRAB = preload("res://scripts/metals/wall_grab.gd")
 const ROUTER = preload("res://scripts/metals/allomancy_router.gd")
 const FLASK = preload("res://scripts/metals/flask_controller.gd")
 const TIN = preload("res://scripts/metals/tin_controller.gd")
@@ -22,55 +21,96 @@ signal movement_state_changed(state: String)
 @export var sprint_acceleration: float = 15.0
 @export var air_acceleration: float = 8.0
 @export var air_coasting_deceleration: float = 0.75
-@export var air_direction_change: float = 9.0
 @export var turn_speed: float = 14.0
 @export var facing_velocity_threshold: float = 0.35
 @export var face_camera_when_grounded: bool = true
 
 @export_category("Jump / Gravity")
-## Pass 22 (feel over realism, beta feedback): heavier world, higher jump.
-## 7.75 m/s against 15 m/s² = 2.0 m apex (Pass 19–21: 4.9 / 9.81 = 1.26 m).
-@export var jump_velocity: float = 7.75
-@export var gravity: float = 15.0
+@export var jump_velocity: float = 4.9
+@export var gravity: float = 9.81
 @export var gameplay_mass: float = 75.0
 @export var allomantic_air_turn_rate: float = 7.0
 @export var coyote_time: float = 0.16
 @export var jump_buffer_time: float = 0.16
 @export var steel_coin_double_tap_window: float = 0.42
+## Pass 22 — brake coin: in the air, ONE Space press drops a coin under you and
+## Steelpushes it while Space is held (the canonical Mistborn brake). Close to the
+## ground the press stays a buffered jump, so landing-jumps keep working.
+@export var air_coin_brake_enabled: bool = true
+@export_range(0.5, 8.0, 0.1) var air_coin_brake_min_clearance: float = 2.6
+var coin_brake_count: int = 0
+@export_category("Biblia S-AC (Acero/Hierro)")
+## Bible controls (docs/BIBLIA/04_ACERO_HIERRO.md). On: Steel intent ignores most of the
+## camera pitch (S-AC-01) and Space held in the air is "Empujar abajo" on an anchored
+## metal below you (S-AC-04). A coin is ONLY ever dropped with Space×2 (director,
+## 2026-12-08): jump + second tap = coin jump; in the air = coin brake; just before a
+## landing that would hurt = coin landing (parry).
+## Off: the Pass 22 scheme (single-press brake coin, pitch-steered intent), kept for old tests.
+@export var bible_controls: bool = true
+## S-AC-04: holding the jump press this long while airborne turns it into Empujar abajo.
+@export_range(0.05, 0.6, 0.01) var push_below_hold_delay: float = 0.20
+## S-AC-01: fixed travel elevation of Steel intent (with WASD / without: "launch me"),
+## plus a small clamped share of the camera pitch.
+@export_range(0.0, 60.0, 1.0) var steel_intent_elevation_degrees: float = 25.0
+@export_range(0.0, 60.0, 1.0) var steel_intent_idle_elevation_degrees: float = 50.0
+@export_range(0.0, 1.0, 0.05) var steel_intent_pitch_weight: float = 0.3
+@export_range(0.0, 30.0, 1.0) var steel_intent_max_pitch_degrees: float = 15.0
+var push_below_count: int = 0
+## P07: landing faster than this (m/s down) plays the crouched "Pewter" landing.
+@export_range(6.0, 30.0, 0.5) var heavy_landing_speed: float = 12.0
+@export_range(0.15, 1.2, 0.05) var heavy_landing_pose_seconds: float = 0.45
+## P07: free fall leans the body forward up to this angle; braking leans it back.
+@export_range(0.0, 40.0, 1.0) var free_fall_lean_degrees: float = 24.0
+@export_range(0.0, 30.0, 1.0) var brake_lean_degrees: float = 12.0
+var _push_below_armed: bool = false
+var _push_below_hold: float = 0.0
+## Bible S-PE-03-B «aterrizaje con moneda» (director, 2026-12-08): the second tap of
+## Space×2 lands within coin_landing_window seconds of a landing that would hurt =
+## a parry. The coin is pushed, the fall is cut to coin_parry_fall_speed and that
+## landing takes no damage and never stumbles, with or without Pewter.
+signal coin_landing_parry(impact_speed: float)
+@export_range(0.1, 0.8, 0.02) var coin_landing_window: float = 0.35
+@export_range(0.0, 15.0, 0.5) var coin_parry_fall_speed: float = 5.0
+## How long a parry protects the landing (you tap late and still fall a little).
+@export_range(0.3, 3.0, 0.1) var coin_parry_hold_seconds: float = 1.5
+var coin_parry_count: int = 0
+var coin_landing_count: int = 0
+var _coin_parry_left: float = 0.0
+var _jump_tap_age: float = INF
+## Bible S-PE-01 (R11): charged jump. With Pewter burning, holding C (crouch) on the
+## ground charges for charged_jump_seconds; Space then jumps up to
+## charged_jump_max_multiplier higher (on top of Pewter's own jump). The effort adds
+## Pewter strain (P08: power you pay for later in drag).
+@export_range(0.2, 2.0, 0.05) var charged_jump_seconds: float = 0.7
+@export_range(1.0, 2.5, 0.05) var charged_jump_max_multiplier: float = 1.45
+@export_range(0.0, 5.0, 0.1) var charged_jump_strain: float = 1.2
+var charged_jump_count: int = 0
+var last_charged_jump_multiplier: float = 1.0
+var _jump_charge: float = 0.0
 @export_category("Allomancy Air Feel")
-@export_range(0.10, 0.90, 0.01) var allomantic_fall_gravity_scale: float = 0.24
-@export_range(3.0, 18.0, 0.1) var allomantic_max_fall_speed: float = 7.5
 @export_range(0.10, 1.00, 0.05) var steel_chain_momentum_grace: float = 0.55
 @export_range(0.10, 0.80, 0.05) var iron_chain_momentum_grace: float = 0.50
 @export_category("Pass 14 Iron/Steel Feel")
 ## Force pointing along the current velocity fades out near the speed ceiling instead of being clipped.
 @export var soft_speed_cap_enabled: bool = true
-## true = Pass 13 behaviour: Steel/Iron/Focus fall caps clip downward speed even when metal supplied it.
-@export var legacy_hard_fall_clamp: bool = false
-## Horizontal deceleration (m/s^2) when the player steers against their own travel in the air.
-@export_range(0.0, 20.0, 0.5) var air_brake_deceleration: float = 9.0
-## Steering this far (or more) away from current travel counts as "lean back / air brake".
-@export_range(90.0, 175.0, 1.0) var air_brake_angle_degrees: float = 125.0
-## 1.0 = air steering is equally sharp at any speed. Lower = heavier, more inertial turns at high speed.
-@export_range(0.2, 1.0, 0.05) var air_steer_inertia_at_max_speed: float = 0.6
-@export_range(8.0, 30.0, 1.0) var air_steer_inertia_start_speed: float = 12.0
 ## Cancel the post-Iron momentum lock if a collision bleeds the horizontal speed (stops pushing into walls).
 @export var iron_release_cancels_lock_on_impact: bool = true
 @export_category("Pass 15 Physics")
 ## Pass 15 physics: one consistent "allomantic flight" gravity from the first metal action
 ## until you land (no fall clamps, no velocity rewrites), force-based air control instead of
-## rotating the velocity vector, and momentum-preserving ground friction. false = Pass 14.
-@export var physics_v2_enabled: bool = true
+## rotating the velocity vector, and momentum-preserving ground friction. Pass 22: the
+## Pass 14 branches behind the old physics_v2_enabled switch were removed.
 ## Gravity multiplier while in allomantic flight (any Steel/Iron/Coin Jump since leaving the ground).
-## Pass 22: 0.80 of the heavier gravity (12 m/s²; Pass 21 was 5.7) — less floating.
-@export_range(0.2, 1.0, 0.01) var flight_gravity_scale: float = 0.80
+@export_range(0.2, 1.0, 0.01) var flight_gravity_scale: float = 0.58
 ## How fast gravity eases between normal and flight values (scale units per second).
 @export_range(0.5, 20.0, 0.5) var gravity_blend_rate: float = 4.0
 ## Quadratic air drag (1/m). Gives a natural terminal speed instead of hard clamps.
 @export_range(0.0, 0.02, 0.0005) var air_drag_coefficient: float = 0.003
 ## Sideways acceleration WASD can apply in allomantic flight (m/s²). Turn rate = this / speed,
 ## so fast flight turns wide and slow flight turns tight, like a real body.
-@export_range(0.0, 40.0, 0.5) var flight_air_control_acceleration: float = 12.0
+## Pass 22: 12 -> 17 m/s². Moderately stronger sideways steering in flight; still no
+## vertical control without metal (that stays the metals' job).
+@export_range(0.0, 40.0, 0.5) var flight_air_control_acceleration: float = 17.0
 ## Deceleration when holding the opposite direction of travel in flight (m/s²).
 @export_range(0.0, 30.0, 0.5) var flight_air_brake: float = 7.0
 ## Ground friction (m/s²) while sliding faster than run speed after a landing.
@@ -89,8 +129,6 @@ signal movement_state_changed(state: String)
 @export_range(0.02, 0.6, 0.01) var focus_time_transition: float = 0.14
 @export_category("Allomantic Focus Assist")
 @export_range(1.0, 2.5, 0.05) var focus_air_steering_multiplier: float = 1.80
-@export_range(0.20, 1.0, 0.05) var focus_fall_gravity_scale: float = 0.45
-@export_range(3.0, 18.0, 0.1) var focus_max_fall_speed: float = 8.5
 @export_range(0.10, 1.20, 0.05) var focus_release_assist_duration: float = 0.55
 
 @export_category("Crouch")
@@ -132,7 +170,6 @@ var _metals: MistbornMetalReserves
 var _pewter: MistbornPewterController
 var _vitals: MistbornPlayerVitals
 var _mantle: MistbornLedgeMantle
-var _wall_grab: MistbornWallGrab
 var _pre_move_velocity_y: float = 0.0
 # Pass 20: wheel/contextual keys, flasks, Tin and listening.
 var _router: MistbornAllomancyRouter
@@ -187,8 +224,6 @@ func _build_body_systems() -> void:
 		_mantle.name = "Mantle"
 		add_child(_mantle)
 	_mantle.setup(_pewter)
-	_wall_grab = _ensure_child("WallGrab", WALL_GRAB) as MistbornWallGrab
-	_wall_grab.setup(_pewter)
 	_router = _ensure_child("Allomancy", ROUTER) as MistbornAllomancyRouter
 	_router.setup(_metals)
 	_flask = _ensure_child("Flask", FLASK) as MistbornFlaskController
@@ -282,9 +317,6 @@ func get_vitals() -> MistbornPlayerVitals:
 func get_mantle() -> MistbornLedgeMantle:
 	return _mantle
 
-func get_wall_grab() -> MistbornWallGrab:
-	return _wall_grab
-
 func _physics_process(delta: float) -> void:
 	if _focus != null:
 		_focus.physics_step(delta)
@@ -317,6 +349,9 @@ func _physics_process(delta: float) -> void:
 	_update_timers(sim_delta)
 	_update_ground_state(sim_delta)
 	_update_crouch()
+	_coin_parry_left = maxf(_coin_parry_left - sim_delta, 0.0)
+	_jump_tap_age += sim_delta
+	_update_jump_charge(sim_delta)
 	if _pewter != null:
 		_pewter.physics_step(sim_delta)
 	if _metals != null:
@@ -333,23 +368,14 @@ func _physics_process(delta: float) -> void:
 		floor_max_angle = deg_to_rad(_pewter.get_floor_max_angle_deg())
 
 	# Pass 19: a ledge climb owns the body until it finishes.
-	var wish := _get_world_move_direction(Input.get_vector("move_left", "move_right", "move_forward", "move_backward"))
 	if _mantle != null:
-		if _mantle.is_active() or _mantle.try_start(wish):
-			if _wall_grab != null:
-				_wall_grab.release(&"mantle")
+		var wish := _get_world_move_direction(Input.get_vector("move_left", "move_right", "move_forward", "move_backward"))
+		var mantling := _mantle.is_active()
+		if not mantling and _mantle.try_start(wish):
+			mantling = true
+			_on_mantle_started()
+		if mantling:
 			_mantle.physics_step(sim_delta)
-			_update_post_move_state()
-			return
-	# Pass 22: clinging to a wall owns the body until you jump, drop or use metal.
-	if _wall_grab != null:
-		_wall_grab.tick(sim_delta)
-		if (_wall_grab.is_active() or _wall_grab.try_start(wish)) and _wall_grab.physics_step(sim_delta, wish):
-			_flight_since_takeoff = false
-			_air_gravity_scale = 1.0
-			_pre_move_velocity_y = velocity.y
-			_pre_move_velocity = velocity
-			move_and_slide()
 			_update_post_move_state()
 			return
 
@@ -368,6 +394,9 @@ func _physics_process(delta: float) -> void:
 			_steel.physics_step(sim_delta)
 		if _iron != null:
 			_iron.physics_step(sim_delta)
+		# Pass 22: a Steel/Iron action also cancels a landing stumble.
+		if _vitals != null and _vitals.is_stumbling() and ((_steel != null and _steel.is_active()) or (_iron != null and _iron.is_active())):
+			_vitals.cancel_stumble()
 
 	_apply_vertical_gravity(sim_delta)
 	# move_and_slide() always integrates with the real physics tick. Scaling the velocity
@@ -446,26 +475,7 @@ func _update_ground_state(_delta: float) -> void:
 func _apply_vertical_gravity(delta: float) -> void:
 	if is_on_floor():
 		return
-	if physics_v2_enabled:
-		_apply_flight_gravity_v2(delta)
-		return
-	var steel_active := _steel != null and _steel.is_active()
-	var steel_chain_grace_active := _steel_chain_momentum_grace_left > 0.0
-	var iron_active := _iron != null and _iron.is_active()
-	var iron_chain_grace_active := _iron_fall_assist_grace_left > 0.0
-	if velocity.y < 0.0:
-		# Active Steel/Iron still provide the stronger traversal fall support.
-		if steel_active or steel_chain_grace_active or iron_active or iron_chain_grace_active:
-			_apply_assisted_fall_gravity(delta, allomantic_fall_gravity_scale, allomantic_max_fall_speed)
-			return
-		# Focus is a handling aid, not a hover: it softens descent while held and
-		# fades that support over a brief release window. It never adds upward speed.
-		var assist_strength := get_focus_assist_strength()
-		if assist_strength > 0.001:
-			var gravity_scale := lerpf(1.0, focus_fall_gravity_scale, assist_strength)
-			_apply_assisted_fall_gravity(delta, gravity_scale, focus_max_fall_speed)
-			return
-	velocity.y -= gravity * delta
+	_apply_flight_gravity_v2(delta)
 
 ## Pass 15: a single, predictable rule. Normal jumps fall with full gravity. From the first
 ## Steel/Iron/Coin Jump force after leaving the ground until you land, you are in
@@ -483,20 +493,6 @@ func _apply_flight_gravity_v2(delta: float) -> void:
 	if air_drag_coefficient > 0.0 and speed > 0.01:
 		var drag := air_drag_coefficient * speed * speed * delta
 		velocity -= velocity / speed * minf(drag, speed)
-
-## Pass 14: the fall cap limits what GRAVITY can add, never speed that metal gave the player.
-## Before this change a pull toward a lower anchor was clipped to 7.5 m/s downward every tick
-## (a vertical "brake" that bent the trajectory). Now gravity simply stops adding speed once the
-## cap is reached, and any faster descent earned from Steel/Iron is left untouched.
-func _apply_assisted_fall_gravity(delta: float, gravity_scale: float, cap: float) -> void:
-	var before := velocity.y
-	var after := before - gravity * gravity_scale * delta
-	if legacy_hard_fall_clamp:
-		velocity.y = maxf(after, -cap)
-		return
-	if after < -cap:
-		after = minf(before, -cap)
-	velocity.y = after
 
 ## Pass 14: tell the camera how hard metal is accelerating the player (speed gained per second
 ## while a power is acting). The camera turns it into a small FOV "kick"; zero when no power acts.
@@ -615,7 +611,13 @@ func is_steel_coin_followup_window_active() -> bool:
 	return _steel_coin_followup_window_left > 0.0
 
 func _update_jump() -> void:
+	if bible_controls:
+		_update_jump_bible()
+		return
 	if Input.is_action_just_pressed("jump"):
+		# Pass 22: a jump gets you out of a landing stumble at once.
+		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
+			_vitals.cancel_stumble()
 		# Space + Space is a special Steel interaction. The first press performs the
 		# ordinary jump; the second press during the follow-up window asks Steel to
 		# create a coin and immediately Steelpush it straight down. It is a one-shot
@@ -625,6 +627,13 @@ func _update_jump() -> void:
 			if _steel != null and _steel.try_special_coin_interaction():
 				_jump_buffer_left = 0.0
 			return
+		# Pass 22: brake coin with a single press while falling/flying, high enough
+		# that the press cannot be meant as a jump on landing.
+		if _can_air_coin_brake():
+			if _steel.try_special_coin_interaction():
+				_jump_buffer_left = 0.0
+				coin_brake_count += 1
+				return
 
 		_steel_coin_followup_window_left = steel_coin_double_tap_window
 		_jump_buffer_left = jump_buffer_time * (_pewter.get_reflex_multiplier() if _pewter != null else 1.0)
@@ -634,22 +643,139 @@ func _update_jump() -> void:
 	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
 		_perform_normal_jump()
 
+## Bible S-AC-04 jump: tap = jump (buffered, coyote). In the air, Space held is "Empujar
+## abajo" on an anchored metal below you: a fresh press high enough above the ground
+## starts it at once; a press that began as a jump starts it once held
+## push_below_hold_delay while airborne. A coin is only dropped by Space×2: a second
+## fresh press within steel_coin_double_tap_window while airborne (S-PE-03-B parry
+## when it comes just before a landing that would hurt). Releasing Space ends the push.
+func _update_jump_bible() -> void:
+	if Input.is_action_just_pressed("jump"):
+		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
+			_vitals.cancel_stumble()
+		_steel_coin_followup_window_left = 0.0
+		var second_tap := _jump_tap_age <= steel_coin_double_tap_window and not is_on_floor()
+		_jump_tap_age = 0.0
+		if second_tap:
+			_jump_tap_age = INF  # a third press starts a new pair
+			_push_below_armed = false
+			_jump_buffer_left = 0.0
+			_start_coin_push()
+			return
+		if _can_air_coin_brake():
+			if _start_push_below():
+				return
+		_push_below_armed = true
+		_push_below_hold = 0.0
+		_jump_buffer_left = jump_buffer_time * (_pewter.get_reflex_multiplier() if _pewter != null else 1.0)
+	if _push_below_armed:
+		if not Input.is_action_pressed("jump"):
+			_push_below_armed = false
+		elif not is_on_floor() and _coyote_left <= 0.0:
+			_push_below_hold += get_physics_process_delta_time()
+			if _push_below_hold >= push_below_hold_delay and _push_below_allowed():
+				_push_below_armed = false
+				_start_push_below()
+	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
+		_perform_normal_jump()
+
+## Space×2 in the air: drop one coin and Steelpush it while Space stays held (coin jump
+## right after a jump, coin brake while falling). If the landing it comes before would
+## hurt and is at most coin_landing_window away, it is a parry (S-PE-03-B).
+func _start_coin_push() -> bool:
+	if not _push_below_allowed() or not _steel.has_method("begin_coin_push"):
+		return false
+	var landing: Dictionary = _vitals.predict_landing() if _vitals != null else {}
+	var parry := (
+		not landing.is_empty()
+		and float(landing["speed"]) > float(landing["safe"])
+		and float(landing["time"]) <= coin_landing_window
+	)
+	if not bool(_steel.call("begin_coin_push")):
+		return false
+	coin_brake_count += 1
+	if parry:
+		coin_parry_count += 1
+		_coin_parry_left = coin_parry_hold_seconds
+		velocity.y = maxf(velocity.y, -coin_parry_fall_speed)
+		coin_landing_parry.emit(float(landing["speed"]))
+	return true
+
+func _push_below_allowed() -> bool:
+	if _steel == null or is_on_floor():
+		return false
+	if _steel.is_hovering():
+		return false
+	return _mantle == null or not _mantle.is_active()
+
+func _start_push_below() -> bool:
+	if not _push_below_allowed() or not _steel.has_method("begin_push_below"):
+		return false
+	if not bool(_steel.call("begin_push_below")):
+		return false
+	_jump_buffer_left = 0.0
+	_push_below_armed = false
+	push_below_count += 1
+	return true
+
+## Pass 22: a climb (ledge or Iron arrival) ends any running Steel/Iron action, and
+## the held keys do not re-acquire until released (so you are not launched off the
+## roof you just climbed onto).
+func _on_mantle_started() -> void:
+	if _steel != null and _steel.has_method("interrupt_for_mantle"):
+		_steel.call("interrupt_for_mantle")
+	if _iron != null and _iron.has_method("interrupt_for_mantle"):
+		_iron.call("interrupt_for_mantle")
+
+## Called by Iron when it has pulled you next to an anchor with a top to stand on.
+func try_arrival_mantle(anchor: Vector3) -> bool:
+	if _mantle == null or not _mantle.try_start_arrival(anchor):
+		return false
+	_on_mantle_started()
+	return true
+
+func _can_air_coin_brake() -> bool:
+	if not air_coin_brake_enabled or _steel == null or is_on_floor() or _coyote_left > 0.0:
+		return false
+	if _steel.is_hovering():
+		return false  # Space raises the hover height there
+	if _mantle != null and _mantle.is_active():
+		return false
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3.UP * 0.1
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (air_coin_brake_min_clearance + 0.1))
+	q.collision_mask = 1
+	q.exclude = [get_rid()]
+	return space.intersect_ray(q).is_empty()
+
+## Gravity multiplier in effect right now (1.0 on foot, flight_gravity_scale in
+## allomantic flight). Used to predict landings for the impact warning.
+func get_air_gravity_scale() -> float:
+	return 1.0 if is_on_floor() else _air_gravity_scale
+
 func _perform_normal_jump() -> void:
 	if _coyote_left <= 0.0:
 		return
 	if _body_blocks_sprint_and_jump():
 		return
+	var charge_multiplier := 1.0
+	if _jump_charge > 0.05:
+		charge_multiplier = lerpf(1.0, charged_jump_max_multiplier, _jump_charge)
+		charged_jump_count += 1
+		if _pewter != null:
+			_pewter.add_strain(charged_jump_strain * _jump_charge)
+		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+		if sfx != null:
+			sfx.call("play", "flare", -8.0, lerpf(1.0, 0.8, _jump_charge))
+	last_charged_jump_multiplier = charge_multiplier
+	_jump_charge = 0.0
 	if _is_crouching:
 		_set_crouching(false)
-	velocity.y = jump_velocity * (_pewter.get_jump_multiplier() if _pewter != null else 1.0)
+	velocity.y = jump_velocity * (_pewter.get_jump_multiplier() if _pewter != null else 1.0) * charge_multiplier
 	_jump_buffer_left = 0.0
 	_coyote_left = 0.0
 
 
-
-## Camera-relative world direction of a WASD vector (Coin Jump aim, wall grab).
-func get_world_move_intent(input_vec: Vector2) -> Vector3:
-	return _get_world_move_direction(input_vec)
 
 func _get_world_move_direction(input_vec: Vector2) -> Vector3:
 	# Input.get_vector returns Y=-1 for the "up" action (W). Godot's forward
@@ -712,90 +838,33 @@ func _update_horizontal_movement(delta: float) -> void:
 	var focus_assist_active := not on_floor and get_focus_assist_strength() > 0.001
 	var allomantic_traversal: bool = is_allomancy_input_active() or steel_chain_momentum_active or iron_chain_momentum_active or focus_assist_active
 	var iron_propulsion_active := _iron != null and _iron.is_active()
-	var focus_is_preparing_action := _focus != null and _focus.is_active()
-	# While Focus is held, E is only an aim/target-preview input. It must not
-	# route through Iron's active-pull movement branch or suppress ordinary WASD.
-	var iron_propulsion_input := Input.is_action_pressed("iron_pull") and not Input.is_action_pressed("steel_push") and _player_is_allomancy_input_active_for_movement() and not focus_is_preparing_action
-
 	var steel_q_active := _steel != null and _steel.is_active()
-	if physics_v2_enabled:
-		if on_floor:
-			var powered := iron_propulsion_active or steel_q_active
-			if powered:
-				# Metal is moving you along the floor: low friction so the force reads as a
-				# slide instead of fighting the run controller.
-				if has_ground_intent and horizontal.length() < speed:
-					horizontal = horizontal.move_toward(target, ground_acceleration * pewter_accel * delta)
-				else:
-					horizontal = horizontal.move_toward(Vector3.ZERO, powered_ground_friction * delta)
-			elif horizontal.length() > speed + 0.25:
-				# Landing with momentum: skid down to run speed instead of an instant stop.
-				var skid_goal := target if has_ground_intent else Vector3.ZERO
-				horizontal = horizontal.move_toward(skid_goal, momentum_ground_friction * delta)
-			elif has_ground_intent:
-				var accel := (sprint_acceleration if sprinting else ground_acceleration) * pewter_accel
-				horizontal = horizontal.move_toward(target, accel * delta)
-			else:
-				horizontal = horizontal.move_toward(Vector3.ZERO, ground_deceleration * delta)
-		else:
-			var in_flight := _flight_since_takeoff or allomantic_traversal
-			if in_flight and has_ground_intent:
-				horizontal = _steer_air_force_v2(horizontal, world_dir, delta)
-			elif in_flight:
-				# No input in flight = coast. Air drag (in gravity pass) bleeds speed naturally.
-				pass
-			elif has_ground_intent:
-				horizontal = horizontal.move_toward(target, air_acceleration * delta)
-			else:
-				horizontal = horizontal.move_toward(Vector3.ZERO, air_coasting_deceleration * delta)
-		velocity.x = horizontal.x
-		velocity.z = horizontal.z
-		_last_horizontal_speed = horizontal.length()
-		return
-
-	if iron_propulsion_active or iron_propulsion_input:
-		# Iron no longer overwrites the travel vector. Keep the same air-steering rules
-		# used by Allomantic traversal; WASD can shape the arc without replacing its speed.
-		if not on_floor and allomantic_traversal and has_ground_intent and horizontal.length_squared() > 0.04:
-			horizontal = _steer_air_horizontal(horizontal, world_dir, delta)
-			velocity.x = horizontal.x
-			velocity.z = horizontal.z
-		_last_horizontal_speed = horizontal.length()
-		return
-
-	if iron_release_cancels_lock_on_impact and not on_floor and _iron_momentum_release_left > 0.0:
-		if horizontal.length() < _iron_release_horizontal_velocity.length() * 0.6:
-			# A collision bled the carried speed: do not re-inject the old vector into the wall.
-			_iron_momentum_release_left = 0.0
-			_iron_release_horizontal_velocity = Vector3.ZERO
-	if not on_floor and _iron_momentum_release_left > 0.0:
-		# Iron release inertia: preserve the exact horizontal momentum produced at the
-		# moment the pull was released. Gravity still owns Y; this only prevents ordinary
-		# air-control/coasting from immediately changing the carried travel direction.
-		horizontal = _iron_release_horizontal_velocity
-		velocity.x = horizontal.x
-		velocity.z = horizontal.z
-		_last_horizontal_speed = horizontal.length()
-		return
-
 	if on_floor:
-		if has_ground_intent:
+		var powered := iron_propulsion_active or steel_q_active
+		if powered:
+			# Metal is moving you along the floor: low friction so the force reads as a
+			# slide instead of fighting the run controller.
+			if has_ground_intent and horizontal.length() < speed:
+				horizontal = horizontal.move_toward(target, ground_acceleration * pewter_accel * delta)
+			else:
+				horizontal = horizontal.move_toward(Vector3.ZERO, powered_ground_friction * delta)
+		elif horizontal.length() > speed + 0.25:
+			# Landing with momentum: skid down to run speed instead of an instant stop.
+			var skid_goal := target if has_ground_intent else Vector3.ZERO
+			horizontal = horizontal.move_toward(skid_goal, momentum_ground_friction * delta)
+		elif has_ground_intent:
 			var accel := (sprint_acceleration if sprinting else ground_acceleration) * pewter_accel
 			horizontal = horizontal.move_toward(target, accel * delta)
 		else:
 			horizontal = horizontal.move_toward(Vector3.ZERO, ground_deceleration * delta)
 	else:
-		if allomantic_traversal and has_ground_intent and horizontal.length_squared() > 0.04:
-			# Allomancy owns the large-scale impulse. WASD only expresses desired
-			# direction so the player can steer an existing trajectory without adding
-			# an invisible propulsion source.
-			horizontal = _steer_air_horizontal(horizontal, world_dir, delta)
-		elif steel_chain_momentum_active or focus_assist_active:
-			# No directional input during a traversal hand-off means coast, not braking.
-			# The assist preserves momentum but never adds speed or changes its vector.
+		var in_flight := _flight_since_takeoff or allomantic_traversal
+		if in_flight and has_ground_intent:
+			horizontal = _steer_air_force_v2(horizontal, world_dir, delta)
+		elif in_flight:
+			# No input in flight = coast. Air drag (in gravity pass) bleeds speed naturally.
 			pass
 		elif has_ground_intent:
-			# Ordinary air control is deliberately gentle outside Allomantic traversal.
 			horizontal = horizontal.move_toward(target, air_acceleration * delta)
 		else:
 			horizontal = horizontal.move_toward(Vector3.ZERO, air_coasting_deceleration * delta)
@@ -803,34 +872,6 @@ func _update_horizontal_movement(delta: float) -> void:
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 	_last_horizontal_speed = horizontal.length()
-
-## Pass 14 air steering. Same responsiveness as before for ordinary turns, with three changes:
-## 1) the turn is a true rotation, so asking for the opposite direction no longer does nothing;
-## 2) at high speed turns get heavier (inertia), so mass and speed are felt;
-## 3) steering sharply against travel ("lean back") brakes horizontal speed instead of turning you around.
-func _steer_air_horizontal(horizontal: Vector3, world_dir: Vector3, delta: float) -> Vector3:
-	var speed := horizontal.length()
-	var desired_dir := Vector3(world_dir.x, 0.0, world_dir.z)
-	if speed < 0.2 or desired_dir.length_squared() < 0.0001:
-		return horizontal
-	desired_dir = desired_dir.normalized()
-	var current_dir := horizontal / speed
-	var angle := current_dir.signed_angle_to(desired_dir, Vector3.UP)
-	var rate := _get_air_steering_rate()
-	var speed_t := clampf((velocity.length() - air_steer_inertia_start_speed) / maxf(FORCE_MODEL.MAX_TRAVERSAL_SPEED - air_steer_inertia_start_speed, 0.001), 0.0, 1.0)
-	var inertia := lerpf(1.0, air_steer_inertia_at_max_speed, speed_t * speed_t * (3.0 - 2.0 * speed_t))
-	var fraction := clampf(rate * inertia * delta, 0.0, 1.0)
-	# "Lean back" ramps in smoothly over the last 25 degrees before air_brake_angle_degrees, so
-	# there is no sudden change of feel at the threshold.
-	var lean_back := clampf((absf(angle) - deg_to_rad(air_brake_angle_degrees - 25.0)) / deg_to_rad(25.0), 0.0, 1.0)
-	if lean_back > 0.0:
-		# Pulling back against your own travel is a BRAKE, not a free U-turn: the vector barely
-		# rotates and speed bleeds off. Once you are nearly stopped (< ~0.2 m/s) ordinary air
-		# control takes over and can reverse you.
-		fraction *= lerpf(1.0, 0.15, lean_back)
-		speed = maxf(speed - air_brake_deceleration * lean_back * delta, 0.0)
-	var steered_dir := current_dir.rotated(Vector3.UP, angle * fraction)
-	return steered_dir * speed
 
 ## Pass 15 air control: WASD is a small sideways force, not a rotation of the velocity.
 ## - The sideways part of your input bends the path; a pure turn keeps your speed.
@@ -842,8 +883,7 @@ func _steer_air_force_v2(horizontal: Vector3, world_dir: Vector3, delta: float) 
 	if desired.length_squared() < 0.0001:
 		return horizontal
 	desired = desired.normalized()
-	var focus_multiplier := lerpf(1.0, maxf(focus_air_steering_multiplier, 1.0), get_focus_assist_strength())
-	var accel := flight_air_control_acceleration * focus_multiplier
+	var accel := flight_air_control_acceleration * get_air_control_multiplier()
 	var speed := horizontal.length()
 	if speed < 0.2:
 		return (horizontal + desired * accel * delta).limit_length(walk_speed)
@@ -860,10 +900,10 @@ func _steer_air_force_v2(horizontal: Vector3, world_dir: Vector3, delta: float) 
 		result = result.limit_length(walk_speed)
 	return result
 
-func _get_air_steering_rate() -> float:
-	var assist_strength := get_focus_assist_strength()
-	var multiplier := lerpf(1.0, maxf(focus_air_steering_multiplier, 1.0), assist_strength)
-	return air_direction_change * multiplier
+## Focus strengthens air control: 1.0 normally, up to focus_air_steering_multiplier while
+## Focus (or its release hand-off) is active.
+func get_air_control_multiplier() -> float:
+	return lerpf(1.0, maxf(focus_air_steering_multiplier, 1.0), get_focus_assist_strength())
 
 func _update_rotation(delta: float) -> void:
 	# WASD is camera-relative. Ground locomotion does not feed lateral input back
@@ -898,6 +938,27 @@ func _update_rotation(delta: float) -> void:
 	var visual_world_rotation := _visual.global_rotation
 	visual_world_rotation.y = lerp_angle(visual_world_rotation.y, desired_world_yaw, minf(turn_speed * delta, 1.0))
 	_visual.global_rotation = visual_world_rotation
+
+func _update_jump_charge(delta: float) -> void:
+	var charging := (
+		bible_controls
+		and is_on_floor()
+		and _is_crouching
+		and _pewter != null
+		and _pewter.is_burning()
+	)
+	if charging:
+		_jump_charge = minf(_jump_charge + delta / maxf(charged_jump_seconds, 0.01), 1.0)
+	else:
+		_jump_charge = 0.0
+
+## 0..1: how charged the Pewter jump is (S-PE-01).
+func get_jump_charge() -> float:
+	return _jump_charge
+
+## True while a coin parry protects the next landing (S-PE-03-B).
+func is_coin_parry_armed() -> bool:
+	return _coin_parry_left > 0.0
 
 func _update_crouch() -> void:
 	var want_crouch := Input.is_action_pressed("crouch")
@@ -935,7 +996,16 @@ func _update_post_move_state() -> void:
 	_last_horizontal_speed = Vector3(velocity.x, 0.0, velocity.z).length()
 	var just_landed := is_on_floor() and not _was_on_floor
 	if just_landed and _vitals != null:
-		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0))
+		var timed := bible_controls and _coin_parry_left > 0.0
+		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0), timed)
+		if timed:
+			coin_landing_count += 1
+			_coin_parry_left = 0.0
+			if -_pre_move_velocity_y > 6.0 and _visual != null and _visual.has_method("play_heavy_landing"):
+				_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
+	# Bible P07: a hard landing is a crouched (Pewter) landing, sold by the body.
+	if bible_controls and just_landed and -_pre_move_velocity_y > heavy_landing_speed and _visual != null and _visual.has_method("play_heavy_landing"):
+		_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
 	if just_landed and -_pre_move_velocity_y > 4.0:
 		var land_bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 		if land_bus != null:
@@ -954,7 +1024,37 @@ func _update_post_move_state() -> void:
 	movement_state_changed.emit(state)
 	if _visual != null and _visual.has_method("set_movement_state"):
 		_visual.call("set_movement_state", state, _last_horizontal_speed, velocity.y, is_on_floor())
+	if _visual != null and _visual.has_method("set_power_pose"):
+		_feed_power_pose()
 	_was_on_floor = is_on_floor()
+
+## Bible P07: tell the body which power acts and where its metal is (arms layer).
+func _feed_power_pose() -> void:
+	var kind := StringName("")
+	var target: MistbornTargetable = null
+	if _steel != null and _steel.is_active():
+		kind = &"steel"
+		var lines := _steel.get_live_line_targets()
+		if not lines.is_empty():
+			target = lines[0] as MistbornTargetable
+	elif _iron != null and _iron.is_active():
+		kind = &"iron"
+		target = _iron.get_active_target()
+	var vertical := -1.0  # coin pushes (no target line) point straight down
+	if target != null and is_instance_valid(target):
+		var to_metal := target.get_allomantic_visual_point() - get_allomantic_origin()
+		if to_metal.length_squared() > 0.0001:
+			vertical = to_metal.normalized().y
+	_visual.call("set_power_pose", kind, vertical)
+	if _visual.has_method("set_body_lean"):
+		var lean := 0.0
+		if bible_controls and not is_on_floor():
+			var braking := _steel != null and _steel.is_pushing_below() and velocity.y < 0.0
+			if braking:
+				lean = -deg_to_rad(brake_lean_degrees)
+			elif kind == &"" and velocity.y < -8.0:
+				lean = deg_to_rad(free_fall_lean_degrees) * clampf((-velocity.y - 8.0) / 16.0, 0.0, 1.0)
+		_visual.call("set_body_lean", lean, get_physics_process_delta_time())
 
 func _connect_visual_animation() -> void:
 	return
@@ -973,14 +1073,17 @@ func set_camera_occlusion_fade(alpha: float) -> void:
 func is_crouching() -> bool:
 	return _is_crouching
 
-## Pass 22: a Steel/Iron force (Q, E or a Coin Jump coin) is acting right now.
-func is_metal_force_active() -> bool:
-	return (_steel != null and _steel.is_active()) or (_iron != null and _iron.is_active())
+## Pass 22: Q "pressed" as far as pushing goes. In the optional aim-on-release scheme a
+## held Q is only aiming, and the short push after the release counts as pressed.
+func is_steel_push_input_down() -> bool:
+	if _steel != null and _steel.has_method("is_push_input_down"):
+		return bool(_steel.call("is_push_input_down"))
+	return Input.is_action_pressed("steel_push")
 
 func is_allomancy_input_active() -> bool:
 	# Steel/Iron tienen acciones independientes; esta función solo indica que
 	# existe una entrada Allomántica activa en este instante.
-	var steel_down := Input.is_action_pressed("steel_push")
+	var steel_down := is_steel_push_input_down()
 	var iron_down := Input.is_action_pressed("iron_pull")
 	if allow_simultaneous_push_pull:
 		return steel_down or iron_down
@@ -991,9 +1094,7 @@ func is_allomancy_input_active() -> bool:
 func get_effective_gravity_acceleration() -> float:
 	if is_on_floor():
 		return gravity
-	if physics_v2_enabled:
-		return gravity * _air_gravity_scale
-	return gravity
+	return gravity * _air_gravity_scale
 
 ## Pass 16: hover/balance acceleration computed by Steel (already includes the push falloff).
 func apply_hover_acceleration(acceleration: Vector3, delta: float) -> void:
@@ -1005,10 +1106,6 @@ func apply_hover_acceleration(acceleration: Vector3, delta: float) -> void:
 
 func has_move_input() -> bool:
 	return _last_move_input.length_squared() > 0.01
-
-func _player_is_allomancy_input_active_for_movement() -> bool:
-	# Pure input gate used before child controllers update their active flags.
-	return is_allomancy_input_active()
 
 func get_allomantic_origin() -> Vector3:
 	if _visual != null and _visual.has_method("get_target_socket"):
@@ -1061,10 +1158,7 @@ func get_debug_state() -> Dictionary:
 		"focus_assist_strength": get_focus_assist_strength(),
 		"focus_release_assist_left": _focus_release_assist_left,
 		"coin_count": traversal_state.get("coin_count", 0),
-		"allomantic_fall_gravity_scale": allomantic_fall_gravity_scale,
-		"allomantic_max_fall_speed": allomantic_max_fall_speed,
+		"flight_gravity_scale": flight_gravity_scale,
 		"soft_speed_cap_enabled": soft_speed_cap_enabled,
-		"legacy_hard_fall_clamp": legacy_hard_fall_clamp,
-		"speed_3d": velocity.length(),
-		"chain_grace": traversal_state.get("chain_grace", 0.0)
+		"speed_3d": velocity.length()
 	}

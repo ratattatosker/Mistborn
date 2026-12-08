@@ -34,8 +34,7 @@ var _special_coin_ground_force_tick_count: int = 0
 ## Q must be held this long (and you must not be rocketing upward) before a hover forms.
 ## Short taps and fast launches behave exactly as before.
 @export_range(0.05, 1.0, 0.01) var hover_formation_hold_time: float = 0.25
-## Pass 22: 6 -> 12 m/s, scaled with the stronger push (a tripod still forms).
-@export_range(1.0, 20.0, 0.5) var hover_engage_max_rise_speed: float = 12.0
+@export_range(1.0, 15.0, 0.5) var hover_engage_max_rise_speed: float = 6.0
 @export_range(1.0, 6.0, 0.1) var hover_min_height: float = 2.0
 @export_range(6.0, 33.0, 0.5) var hover_max_height: float = 28.0
 ## Hold Space / crouch while floating to raise / lower the balance height (m/s).
@@ -50,11 +49,6 @@ var _special_coin_ground_force_tick_count: int = 0
 @export_range(10.0, 70.0, 1.0) var hover_max_tilt_degrees: float = 40.0
 ## Coin Jump at hover level 1: balance height above the coin (Space held = keep floating).
 @export_range(4.0, 30.0, 0.5) var coin_hover_zenith: float = 14.0
-@export_category("Pass 22 Coin Jump aim")
-## WASD tilts the Coin Jump this far from vertical (camera-relative, re-read every tick
-## while Space is held, so you can correct the trajectory). The coin is thrown the
-## opposite way (down and back) and the push sends you up and toward WASD. 0 = Pass 21.
-@export_range(0.0, 60.0, 1.0) var coin_jump_max_tilt_degrees: float = 30.0
 
 @export_category("Pass 16 Multi-Line")
 ## Hold Q on a metal below you and Steel adds up to two more metals underneath to form a
@@ -88,10 +82,102 @@ var _secondary: bool = false
 var _hover_tick_count: int = 0
 var _button_was_down: bool = false
 var _last_step_reason: String = "INICIAL"
+@export_category("Pass 22 Held Rearm")
+## Holding Q keeps looking for a metal when the current push ends (range, nothing
+## found on the press...). Chaining is "hold Q and turn the camera", not "release
+## and press again blind". Each push still keeps its one fixed target.
+@export var held_rearm_enabled: bool = true
+@export_range(0.03, 0.5, 0.01) var held_rearm_interval: float = 0.1
+## The metal that just ended is skipped for this long, so a held key does not
+## latch straight back onto the metal it just lost.
+@export_range(0.0, 2.0, 0.05) var held_rearm_exclude_time: float = 0.6
+var _rearm_left: float = 0.0
+var _rearm_exclude: MistbornTargetable
+var _rearm_exclude_left: float = 0.0
+var _rearm_count: int = 0
+var _rearm_suppressed: bool = false
+@export_category("Pass 22 Aim On Release (optional)")
+## Optional scheme (Options > Juego > "Acero al soltar"): holding Q only AIMS (the reticle
+## picks the metal, the HUD previews it, no force), releasing Q pushes that metal for
+## aim_release_push_seconds. Off by default; the normal scheme pushes while Q is held.
+## -1 follows GameSettings, 0 forces off, 1 forces on (tests).
+@export_range(-1, 1, 1) var aim_on_release_override: int = -1
+@export_range(0.1, 1.5, 0.05) var aim_release_push_seconds: float = 0.45
+var _settings: Node
+var _aim_on_release: bool = false
+var _aim_was_down: bool = false
+var _aim_burst_target: MistbornTargetable
+var _aim_burst_left: float = 0.0
+var _aim_release_count: int = 0
+
+@export_category("Biblia S-AC-04 Empujar abajo")
+## Cone (from straight down) in which an anchored metal counts as "below you".
+@export_range(10.0, 60.0, 1.0) var push_below_cone_degrees: float = 35.0
+## With WASD the coin push leans up to this angle toward where you move.
+@export_range(0.0, 45.0, 1.0) var push_below_max_tilt_degrees: float = 25.0
+var _below_target: MistbornTargetable
+var _push_below_metal_count: int = 0
+var _push_below_coin_count: int = 0
 
 func _ready() -> void:
 	_player = get_parent() as MistbornPlayerController
 	_targeting = _player.get_node_or_null("Targeting") as MistbornTargetingController if _player != null else null
+	_settings = get_node_or_null("/root/GameSettings")
+
+## True when the optional "hold to aim, release to push" scheme is on.
+func is_aim_on_release() -> bool:
+	if aim_on_release_override >= 0:
+		return aim_on_release_override == 1
+	return _settings != null and bool(_settings.call("get_value", "steel_aim_on_release"))
+
+## Q held in the aim-on-release scheme: the reticle is choosing, nothing is pushed yet.
+func is_aiming_for_release() -> bool:
+	return _aim_on_release and _aim_was_down
+
+## Q as the push sees it: the key itself, or (aim-on-release) the short push after release.
+func is_push_input_down() -> bool:
+	if _aim_on_release:
+		return is_release_push_running()
+	return Input.is_action_pressed("steel_push")
+
+func is_release_push_running() -> bool:
+	return _aim_burst_target != null and _aim_burst_left > 0.0
+
+func get_release_push_count() -> int:
+	return _aim_release_count
+
+## Turns the raw Q state into "push now" for the aim-on-release scheme.
+## Held: aim only (false). Release edge: fix the reticle's metal and push it for
+## aim_release_push_seconds. A new press during that push ends it and aims again.
+func _step_aim_on_release(raw_down: bool, delta: float) -> bool:
+	if raw_down:
+		if not _aim_was_down:
+			_aim_burst_target = null
+			_aim_burst_left = 0.0
+		_aim_was_down = true
+		return false
+	if _aim_was_down:
+		_aim_was_down = false
+		var picked := _targeting.acquire_action_target(&"steel") if _targeting != null else null
+		if _is_valid_target(picked):
+			_aim_burst_target = picked
+			_aim_burst_left = aim_release_push_seconds
+			_aim_release_count += 1
+		else:
+			_last_block_reason = "SIN_OBJETIVO_AL_SOLTAR"
+	if _aim_burst_target == null:
+		return false
+	_aim_burst_left -= delta
+	if _aim_burst_left <= 0.0 or not is_instance_valid(_aim_burst_target):
+		_aim_burst_target = null
+		_aim_burst_left = 0.0
+		return false
+	return true
+
+func _clear_aim_on_release() -> void:
+	_aim_was_down = false
+	_aim_burst_target = null
+	_aim_burst_left = 0.0
 
 func physics_step(delta: float) -> void:
 	_last_step_reason = "STEP"
@@ -104,6 +190,7 @@ func physics_step(delta: float) -> void:
 	# Space×2 starts a sustained Steel interaction on a spawned coin. Its force
 	# lifecycle follows the held second Space, and it never needs Q.
 	_process_special_coin_interactions(delta)
+	_process_push_below(delta)
 	if _targeting == null:
 		_last_step_reason = "NO_TARGETING"
 		_stop()
@@ -113,6 +200,14 @@ func physics_step(delta: float) -> void:
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null
 	if button_down and router != null and bool(router.call("is_action_blocked", &"steel_push")):
 		button_down = false
+	# Pass 22 optional scheme: Q held = aim, Q released = push the aimed metal.
+	var aim_mode := is_aim_on_release()
+	if aim_mode != _aim_on_release:
+		_aim_on_release = aim_mode
+		_clear_aim_on_release()
+		_targeting.steel_reticle_override = aim_mode
+	if aim_mode:
+		button_down = _step_aim_on_release(button_down, delta)
 	var iron_takeover := Input.is_action_pressed("iron_pull") and not _simultaneous_allowed()
 	if not button_down or iron_takeover:
 		# Iron takes over immediately (only when Q+E together is disabled); do not let a
@@ -124,6 +219,8 @@ func physics_step(delta: float) -> void:
 		_last_step_reason = "IRON_TAKEOVER" if iron_takeover else "Q_RELEASED_OR_NOT_HELD"
 		_stop(released_live_q)
 		_button_was_down = button_down
+		if not button_down:
+			_rearm_suppressed = false
 		return
 	if not _player.is_allomancy_input_active():
 		_last_step_reason = "NO_ALLOMANCY_INPUT"
@@ -133,26 +230,55 @@ func physics_step(delta: float) -> void:
 	# Q is a sustained Steel action. The first held frame fixes the target; holding Q
 	# continues the same Push against that exact target. Releasing Q ends the action,
 	# rearms targeting, and only a new press/hold can acquire another target.
+	if _rearm_exclude_left > 0.0:
+		_rearm_exclude_left -= delta
+		if _rearm_exclude_left <= 0.0:
+			_rearm_exclude = null
 	if not _active:
-		if _button_was_down:
-			_last_step_reason = "WAITING_FOR_Q_RELEASE_EDGE"
-			return
-		# A new Q press starts a fresh action. Any grace from the previous push is
-		# replaced by this live action; if acquisition fails, it must not keep fall assist.
-		if _player.has_method("cancel_steel_chain_momentum_grace"):
-			_player.call("cancel_steel_chain_momentum_grace")
-		# Latch this press immediately. A held key never gets another acquisition
-		# attempt; release is what rearms the selector.
-		_button_was_down = true
-		# A new Q action is a new fixed-target Steelpush. It replaces any tap-started
-		# Coin Steelpush in the same way a released/repressed Q starts a new action.
-		_finish_special_coin_interactions()
+		var rearm := _button_was_down
+		if rearm:
+			# Pass 22 (amends the Pass 13 contract): a held Q keeps searching. The
+			# target of each push is still fixed; only a push that has ENDED is replaced.
+			if not held_rearm_enabled or _rearm_suppressed or _aim_on_release:
+				_last_step_reason = "WAITING_FOR_Q_RELEASE_EDGE"
+				return
+			# Bible S-AC-04: Space (Empujar abajo) started while Q is held wins until
+			# Space is released; the held Q rearms after that.
+			if _player.bible_controls and (is_pushing_below() or not _special_coin_interactions.is_empty()):
+				_last_step_reason = "PUSH_BELOW_RUNNING"
+				return
+			_rearm_left -= delta
+			if _rearm_left > 0.0:
+				_last_step_reason = "REARM_WAITING"
+				return
+			_rearm_left = held_rearm_interval
+		else:
+			# A new Q press starts a fresh action. Any grace from the previous push is
+			# replaced by this live action; if acquisition fails, it must not keep fall assist.
+			if _player.has_method("cancel_steel_chain_momentum_grace"):
+				_player.call("cancel_steel_chain_momentum_grace")
+			# Latch this press. While it stays held, re-acquisition is paced by
+			# held_rearm_interval instead of being attempted every tick.
+			_button_was_down = true
+			_rearm_left = held_rearm_interval
+			_rearm_exclude = null
+			_rearm_exclude_left = 0.0
+			# A new Q action is a new fixed-target Steelpush. It replaces any tap-started
+			# Coin Steelpush in the same way a released/repressed Q starts a new action.
+			_finish_special_coin_interactions()
 		_secondary = _is_iron_holding_metal()
-		var initial_target: MistbornTargetable = _get_secondary_target() if _secondary else _get_target()
+		var initial_target: MistbornTargetable
+		if _aim_on_release:
+			initial_target = _aim_burst_target
+		else:
+			initial_target = _get_secondary_target() if _secondary else _get_target()
 		if not _is_valid_target(initial_target):
-			_last_step_reason = "NO_VALID_INITIAL_TARGET"
+			_last_step_reason = "REARM_SEARCHING" if rearm else "NO_VALID_INITIAL_TARGET"
 			_stop()
 			return
+		if rearm:
+			_rearm_count += 1
+			_finish_special_coin_interactions()
 		if not _secondary and not _targeting.is_steel_action_active():
 			_targeting.begin_action_target(initial_target, &"steel")
 		_set_active(true)
@@ -172,11 +298,11 @@ func physics_step(delta: float) -> void:
 		# trampoline feel and preserves the player's vertical momentum.
 
 	var target: MistbornTargetable = _last_target
-	if not _is_valid_target(target):
+	if not _is_valid_target(target, true):
 		var invalid_reason := "OBJETIVO_INVALIDO"
-		if target != null and is_instance_valid(target) and _get_target_action_distance(target) > FORCE_MODEL.SHARED_RANGE:
+		if target != null and is_instance_valid(target) and _get_target_action_distance(target) > FORCE_MODEL.HOLD_RANGE:
 			invalid_reason = "FUERA_DE_ALCANCE"
-		_stop()
+		_end_held_action(target)
 		_last_block_reason = invalid_reason
 		_last_step_reason = "ACTIVE_TARGET_INVALID"
 		return
@@ -196,8 +322,8 @@ func physics_step(delta: float) -> void:
 	else:
 		acted = _apply_lines(target, delta)
 	if not acted:
-		var failure_reason := "FUERA_DE_ALCANCE" if _get_target_action_distance(target) > FORCE_MODEL.SHARED_RANGE else "SIN_RESPUESTA_FISICA"
-		_stop()
+		var failure_reason := "FUERA_DE_ALCANCE" if _get_target_action_distance(target) >= FORCE_MODEL.HOLD_RANGE - 0.05 else "SIN_RESPUESTA_FISICA"
+		_end_held_action(target)
 		_last_block_reason = failure_reason
 		_last_step_reason = "FORCE_REJECTED"
 		return
@@ -262,6 +388,8 @@ func get_live_line_targets() -> Array:
 	for t in _extra_lines:
 		if t != null and is_instance_valid(t):
 			result.append(t)
+	if _below_target != null and is_instance_valid(_below_target) and not result.has(_below_target):
+		result.append(_below_target)
 	return result
 
 func _publish_lines() -> void:
@@ -346,7 +474,7 @@ func _drop_unusable_extra_lines(primary: MistbornTargetable) -> void:
 	var origin: Vector3 = _player.get_allomantic_origin()
 	for i in range(_extra_lines.size() - 1, -1, -1):
 		var t := _extra_lines[i]
-		var drop := not _is_valid_target(t) or t == primary
+		var drop := not _is_valid_target(t, true) or t == primary
 		if not drop and _extra_mode == "HAZ":
 			var point := t.get_allomantic_action_point(&"steel", _player.global_position, false)
 			var angle := rad_to_deg(AIM_MODEL.reaction_angle(AIM_MODEL.reaction_direction(&"steel", origin, point), primary_reaction))
@@ -422,7 +550,8 @@ func _hover_configuration_ok(points: Array) -> String:
 func _step_hover(primary: MistbornTargetable, delta: float) -> bool:
 	var points := _line_points()
 	var kind := _hover_configuration_ok(points)
-	if kind == "":
+	# A short release push never settles into a hover (that needs Q held).
+	if kind == "" or _aim_on_release:
 		_end_hover()
 		return false
 	var origin: Vector3 = _player.get_allomantic_origin()
@@ -561,17 +690,96 @@ func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vec
 	var upward_preferred := (horizontal_reaction * horizontal_weight + Vector3.UP * upward_weight).normalized()
 	return natural.lerp(upward_preferred, cone_strength).normalized()
 
-## Pass 22: the way a Coin Jump pushes you — straight up, tilted toward WASD.
-func get_coin_jump_reaction_direction() -> Vector3:
-	if _player == null or coin_jump_max_tilt_degrees <= 0.0:
+# ---------------------------------------------------------------------------------------
+# Bible S-AC-04: Empujar abajo (Space held in the air)
+# ---------------------------------------------------------------------------------------
+
+## Start "Empujar abajo": the best anchored metal below you (you rise off it). No coin:
+## coins are only dropped by Space×2 (begin_coin_push). Replaces a running Q push or an
+## older coin push. The same force resolver as Q does all the physics.
+func begin_push_below() -> bool:
+	if _player == null or _targeting == null:
+		return false
+	if _active:
+		_stop()
+	_finish_special_coin_interactions()
+	var anchor := _find_push_below_anchor()
+	if anchor != null and _targeting.begin_action_target(anchor, &"steel"):
+		_below_target = anchor
+		_push_below_metal_count += 1
+		_publish_lines()
+		steel_target_used.emit(anchor)
+		return true
+	return false
+
+## Space×2 in bible mode: one coin dropped under you and Steelpushed while Space is held.
+func begin_coin_push() -> bool:
+	if _player == null or _targeting == null:
+		return false
+	if try_special_coin_interaction():
+		_push_below_coin_count += 1
+		return true
+	return false
+
+func _find_push_below_anchor() -> MistbornTargetable:
+	var exclude: Array = []
+	var iron := _get_iron()
+	if iron != null and iron.get_active_target() != null:
+		exclude.append(iron.get_active_target())
+	var candidates := _targeting.find_underfoot_steel_targets(exclude, 4, push_below_cone_degrees, FORCE_MODEL.SHARED_RANGE)
+	for candidate in candidates:
+		# Only metals that hold (you move, not them). A loose metal below would just be
+		# shot into the ground, so a coin is the better anchor then.
+		if _is_valid_target(candidate) and candidate.would_player_receive_response(&"steel", _player):
+			return candidate
+	return null
+
+func _process_push_below(delta: float) -> void:
+	if _below_target == null:
+		return
+	if delta <= 0.0:
+		return
+	var target := _below_target
+	if (
+		not Input.is_action_pressed("jump")
+		or _player.is_on_floor()
+		or (Input.is_action_pressed("iron_pull") and not _simultaneous_allowed())
+		or not _is_valid_target(target, true)
+	):
+		_end_push_below()
+		return
+	_publish_lines()
+	if not _apply_sustained_steelpush(target, delta, Vector3.ZERO, _dual_key_scale()):
+		_end_push_below()
+
+func _end_push_below() -> void:
+	if _below_target == null:
+		return
+	var target := _below_target
+	_below_target = null
+	_end_coin_action_target(target)
+	_publish_lines()
+
+func is_pushing_below() -> bool:
+	return _below_target != null and is_instance_valid(_below_target)
+
+func get_push_below_target() -> MistbornTargetable:
+	return _below_target if is_pushing_below() else null
+
+## Empujar abajo starts so far: [on an anchored metal, on a dropped coin].
+func get_push_below_counts() -> Array[int]:
+	var counts: Array[int] = [_push_below_metal_count, _push_below_coin_count]
+	return counts
+
+## Coin pushes go straight down (you straight up); in bible mode WASD leans it.
+func _coin_push_reaction() -> Vector3:
+	if _player == null or not _player.bible_controls:
 		return Vector3.UP
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var intent: Vector3 = _player.get_world_move_intent(input)
-	intent.y = 0.0
-	if intent.length_squared() < 0.0001:
+	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	if input_vec.length_squared() <= 0.01:
 		return Vector3.UP
-	var tilt := deg_to_rad(coin_jump_max_tilt_degrees) * minf(input.length(), 1.0)
-	return (Vector3.UP * cos(tilt) + intent.normalized() * sin(tilt)).normalized()
+	var world_dir: Vector3 = _player.call("_get_world_move_direction", input_vec) as Vector3
+	return AIM_MODEL.push_below_reaction(world_dir, push_below_max_tilt_degrees)
 
 func try_special_coin_interaction() -> bool:
 	if _player == null:
@@ -583,7 +791,7 @@ func try_special_coin_interaction() -> bool:
 	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
 	if traversal == null:
 		return false
-	var coin := traversal.spawn_steel_coin_interaction_coin(-get_coin_jump_reaction_direction())
+	var coin := traversal.spawn_steel_coin_interaction_coin()
 	if coin == null:
 		return false
 	var target := coin.get_targetable()
@@ -647,7 +855,7 @@ func _process_special_coin_interactions(delta: float) -> void:
 
 		# Use exactly the same target-validity test as a held Q Steelpush. The shared
 		# resolver performs the final action-point/origin range check as well.
-		if not _is_valid_target(target):
+		if not _is_valid_target(target, true):
 			_end_coin_action_target(target)
 			coin.finish_steel_special_interaction()
 			_special_coin_interactions.remove_at(index)
@@ -670,7 +878,7 @@ func _process_special_coin_interactions(delta: float) -> void:
 		if coin_hover == "ON":
 			coin_hover_live = true
 		else:
-			acted = _apply_sustained_steelpush(target, delta, get_coin_jump_reaction_direction(), _dual_key_scale())
+			acted = _apply_sustained_steelpush(target, delta, _coin_push_reaction(), _dual_key_scale())
 			player_received = bool(target.get_meta("allomantic_player_receives_response", false))
 		if acted:
 			_special_coin_force_tick_count += 1
@@ -687,6 +895,7 @@ func _process_special_coin_interactions(delta: float) -> void:
 		_end_hover()
 
 func _finish_special_coin_interactions() -> void:
+	_end_push_below()
 	if not _special_coin_interactions.is_empty() and not _active:
 		_end_hover()
 	for state in _special_coin_interactions:
@@ -708,9 +917,43 @@ func _get_target() -> MistbornTargetable:
 	var prepared := _targeting.consume_focus_prepared_target(&"steel")
 	if prepared != null:
 		return prepared
-	return _targeting.acquire_action_target(&"steel")
+	var picked := _targeting.acquire_action_target(&"steel")
+	if picked != null and picked == _rearm_exclude:
+		# Held rearm: the metal that just ended is skipped for a moment.
+		picked = _targeting.acquire_secondary_action_target(&"steel", [_rearm_exclude])
+	return picked
 
-func _is_valid_target(target: MistbornTargetable) -> bool:
+## A running push ended while Q is still held: remember the metal so the held
+## rearm skips it for held_rearm_exclude_time, and search again right away.
+func _end_held_action(target: MistbornTargetable) -> void:
+	_stop()
+	if target != null and is_instance_valid(target):
+		_rearm_exclude = target
+		_rearm_exclude_left = held_rearm_exclude_time
+	_rearm_left = 0.0
+
+## Space×2 coin pushes started so far (Coin Jump and the brake coin).
+func get_special_coin_count() -> int:
+	return _special_coin_interaction_count
+
+func get_rearm_count() -> int:
+	return _rearm_count
+
+## Pass 22: a ledge climb / Iron arrival ends the push; a still-held Q waits for
+## release instead of re-acquiring.
+func interrupt_for_mantle() -> void:
+	if _active:
+		_stop(false)
+	_finish_special_coin_interactions()
+	_aim_burst_target = null
+	_aim_burst_left = 0.0
+	if Input.is_action_pressed("steel_push"):
+		_button_was_down = true
+		_rearm_suppressed = true
+
+## `holding`: the action is already running, so the Pass 22 hold range applies
+## (force fades between SHARED_RANGE and HOLD_RANGE). Starting needs SHARED_RANGE.
+func _is_valid_target(target: MistbornTargetable, holding: bool = false) -> bool:
 	if target == null or not is_instance_valid(target):
 		return false
 	if not target.selectable or not target.is_metallic or not target.steel_pushable:
@@ -719,7 +962,7 @@ func _is_valid_target(target: MistbornTargetable) -> bool:
 	# player's allomantic origin to the target's actual Steel action point, not from
 	# the CharacterBody root to a visual-only point. Otherwise Q can remain active
 	# after the force resolver has already rejected the interaction.
-	return _get_target_action_distance(target) <= FORCE_MODEL.SHARED_RANGE
+	return _get_target_action_distance(target) < (FORCE_MODEL.HOLD_RANGE if holding else FORCE_MODEL.SHARED_RANGE)
 
 func _get_target_action_distance(target: MistbornTargetable) -> float:
 	if target == null or not is_instance_valid(target) or _player == null:
@@ -766,7 +1009,7 @@ func _stop(start_chain_grace: bool = false) -> void:
 	if _special_coin_interactions.is_empty():
 		_end_hover()
 	if _targeting != null:
-		_targeting.set_power_lines(&"steel", [])
+		_publish_lines()  # only an Empujar-abajo line can still be live here
 	if had_q_action and _targeting != null and not _secondary:
 		_targeting.end_action_target(&"steel")
 	_secondary = false
@@ -777,7 +1020,7 @@ func _set_active(value: bool) -> void:
 func is_active() -> bool:
 	# A spawned coin is a real ongoing Steelpush action too, so other movement
 	# systems and traversal-state reporting must see it as active Steel.
-	return _active or not _special_coin_interactions.is_empty()
+	return _active or not _special_coin_interactions.is_empty() or is_pushing_below()
 
 func is_q_action_active() -> bool:
 	# Player air-control continuity must distinguish a normal Q chain from Coin Jump.

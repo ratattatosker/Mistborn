@@ -47,15 +47,12 @@ const METAL := &"pewter"
 @export var pewter_per_health: float = 0.35
 @export var heal_delay_after_damage: float = 1.0
 @export_category("Falls (safe impact speed, m/s)")
-## Pass 22: raised for the heavier gravity and less punishing falls
-## (normal ≈ 12 m drop, burning ≈ 55 m, flaring: practically any fall).
-@export var safe_impact_speed_normal: float = 19.0
-@export var safe_impact_speed_burning: float = 40.0
-@export var safe_impact_speed_flaring: float = 60.0
+@export var safe_impact_speed_normal: float = 13.0
+@export var safe_impact_speed_burning: float = 27.0
+@export var safe_impact_speed_flaring: float = 45.0
 @export_category("Ledges (reach above the feet, m)")
-## Pass 22: follows the higher jump (2.0 m on foot, 4.2 m burning).
-@export var ledge_reach_normal: float = 2.4
-@export var ledge_reach_burning: float = 4.0
+@export var ledge_reach_normal: float = 1.6
+@export var ledge_reach_burning: float = 2.6
 @export_category("Balance & reflexes")
 ## Coyote time and jump buffer are widened by this while burning.
 @export_range(1.0, 2.0, 0.05) var reflex_window_multiplier: float = 1.40
@@ -107,11 +104,16 @@ func is_flaring() -> bool:
 func is_exhausted() -> bool:
 	return _reserves != null and _reserves.get_amount(METAL) <= 0.0
 
+## Drag is active (it may be momentarily suppressed by flaring Tin).
 func is_dragging() -> bool:
 	return _drag_left > 0.0
 
+## Canon: flaring tin clears pain and exhaustion for a moment.
+func is_drag_suppressed() -> bool:
+	return _reserves != null and _reserves.is_flaring(&"tin")
+
 func _drag_applies() -> bool:
-	return is_dragging()
+	return is_dragging() and not is_drag_suppressed()
 
 func get_drag_left() -> float:
 	return _drag_left

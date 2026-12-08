@@ -10,15 +10,19 @@ extends RefCounted
 ## retains immediate, comfortable control.
 
 const ALLOMANTIC_RADIUS: float = 35.0
+## Range to START a Steel/Iron action (target acquisition, Sight, previews).
 const SHARED_RANGE: float = ALLOMANTIC_RADIUS
+## Pass 22: range to KEEP an action already running. Between SHARED_RANGE and
+## HOLD_RANGE the force fades smoothly to zero instead of dropping from ~11 m/s² to
+## nothing in one tick at 35 m (the "the power ends before the movement" feeling).
+const HOLD_RANGE: float = 42.0
 const COMFORT_PUSH_DISTANCE: float = 16.0
 const STRONG_PUSH_DISTANCE: float = 24.0
 const EXCEPTIONAL_PUSH_DISTANCE: float = 30.0
 const PLAYER_MASS: float = 75.0
 const BASE_FORCE_NEWTONS: float = 1450.0
 const MAX_TRAVERSAL_SPEED: float = 34.0
-## Pass 22: 1.40 -> 2.60. More force to match the heavier gravity (beta feedback).
-const HERO_STRENGTH: float = 2.60
+const HERO_STRENGTH: float = 1.40
 ## Pass 14: soft speed ceiling. Force that pushes along the current velocity fades out
 ## between SOFT_CAP_START_SPEED and MAX_TRAVERSAL_SPEED instead of the whole velocity
 ## vector being clipped at 34 m/s (which felt like running into a wall of air).
@@ -31,8 +35,7 @@ const DISCRETE_PULSE_DURATION: float = 0.78
 ## than the player -> player receives the interaction. Support mass is added to
 ## the target mass before this comparison.
 const STATIC_EFFECTIVE_MASS: float = 1000000.0
-## Pass 22: 80 -> 200 m/s². Light metal (coins) flies off fast when pushed.
-const MAX_TARGET_RESPONSE_ACCELERATION: float = 200.0
+const MAX_TARGET_RESPONSE_ACCELERATION: float = 80.0
 const MAX_BLOCKING_CHAIN_DEPTH: int = 16
 const BLOCKING_CHAIN_PROBE_DISTANCE: float = 2.0
 
@@ -65,6 +68,9 @@ static func effective_mass_from_profile(profile: StringName, declared_mass: floa
 	return 100.0
 
 static func range_factor(distance: float) -> float:
+	if distance > SHARED_RANGE:
+		# Hysteresis band of a running action: fade from the 35 m value to zero.
+		return 0.42 * (1.0 - smoothstep(SHARED_RANGE, HOLD_RANGE, distance))
 	var t := clampf(distance / SHARED_RANGE, 0.0, 1.0)
 	# Traversal calibration: keep a strong, readable response in the comfortable
 	# single-push envelope (~12–18 m), while making the 35 m target envelope a

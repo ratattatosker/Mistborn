@@ -435,7 +435,9 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 	var target_point: Vector3 = get_allomantic_action_point(action_name, actor_position, actor.is_on_floor())
 	var toward: Vector3 = target_point - actor_origin
 	var distance: float = toward.length()
-	if distance <= 0.0001 or distance > FORCE_MODEL.SHARED_RANGE:
+	# Pass 22: a running action is kept up to HOLD_RANGE (force fades past 35 m);
+	# starting one is limited to SHARED_RANGE by the controllers and targeting.
+	if distance <= 0.0001 or distance >= FORCE_MODEL.HOLD_RANGE:
 		return false
 
 	var player_reaction_direction := reaction_direction_override if reaction_direction_override.length_squared() > 0.0001 else get_allomantic_player_reaction_direction(action_name, actor)
@@ -501,7 +503,9 @@ func apply_allomantic_impulse_interaction(action_name: StringName, actor: Charac
 	var target_point: Vector3 = get_allomantic_action_point(action_name, actor_position, actor.is_on_floor())
 	var toward: Vector3 = target_point - actor_origin
 	var distance: float = toward.length()
-	if distance <= 0.0001 or distance > FORCE_MODEL.SHARED_RANGE:
+	# Pass 22: a running action is kept up to HOLD_RANGE (force fades past 35 m);
+	# starting one is limited to SHARED_RANGE by the controllers and targeting.
+	if distance <= 0.0001 or distance >= FORCE_MODEL.HOLD_RANGE:
 		return false
 
 	var player_reaction_direction := reaction_direction_override if reaction_direction_override.length_squared() > 0.0001 else get_allomantic_player_reaction_direction(action_name, actor)
