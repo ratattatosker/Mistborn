@@ -169,13 +169,16 @@ func _test_force_fade() -> void:
 	var continuous := absf(at_35 - just_past) < 0.01
 	_expect(continuous and mid > 0.05 and mid < at_35 and at_42 <= 0.0001, "F1_force_fades_from_35_to_42_m_without_a_step", {"35": at_35, "35.01": just_past, "38.5": mid, "42": at_42})
 
+## Director 2026-12-08: a push is a kick and a short support, not a jetpack that carries
+## you 40 m, so the held push starts 33 m up to reach the 35-42 m fade. A held Q chains
+## later pushes lower down, so the farthest active point is measured, not the last.
 func _test_steel_hold_past_35() -> void:
 	await _clear_anchors()
-	await _reset(BASE + Vector3(0, 4.0, 0), 0.0, -60.0)
+	await _reset(BASE + Vector3(0, 33.0, 0), 0.0, -60.0)
 	var anchor := _anchor("P22_SteelBase", BASE + Vector3(0, 0.2, 0))
 	_lock(anchor)
 	Input.action_press("steel_push")
-	var last_active_distance := 0.0
+	var max_active_distance := 0.0
 	var started := false
 	var end_ms := Time.get_ticks_msec() + 4500
 	while Time.get_ticks_msec() < end_ms:
@@ -183,12 +186,12 @@ func _test_steel_hold_past_35() -> void:
 		var d := _player.get_allomantic_origin().distance_to(anchor.global_position)
 		if _steel.is_active():
 			started = true
-			last_active_distance = d
+			max_active_distance = maxf(max_active_distance, d)
 		elif started and d > FORCE_MODEL.HOLD_RANGE + 1.0:
 			break
 	Input.action_release("steel_push")
 	_unlock()
-	_expect(started and last_active_distance > 36.0 and last_active_distance < FORCE_MODEL.HOLD_RANGE + 0.5, "F2_running_push_continues_past_35_m_and_ends_by_42", {"last_active_distance": last_active_distance})
+	_expect(started and max_active_distance > 36.0 and max_active_distance < FORCE_MODEL.HOLD_RANGE + 0.5, "F2_running_push_continues_past_35_m_and_ends_by_42", {"max_active_distance": max_active_distance})
 	await _wait_landed(6.0)
 
 func _test_steel_held_rearm() -> void:

@@ -147,7 +147,7 @@ func _build() -> void:
 	_check_row(box, "fall_damage", "Daño por caída (el Peltre te protege)")
 	_check_row(box, "pewter_reflex", "Reflejo de Peltre (un golpe fuerte gasta peltre antes que vida)")
 	_check_row(box, "steel_aim_on_release", "Acero al soltar (mantén Q para apuntar, suelta para empujar)")
-	_check_row(box, "flight_fast_fall", "Vuelo sin flotar (sin metal actuando, gravedad completa)")
+	# "flight_fast_fall" left the menu on 2026-12-08: flight gravity is full anyway (player).
 	_check_row(box, "pewter_flare_on_sprint", "Correr aviva el Peltre (además de Ctrl)")
 	_check_row(box, "enhanced_listen", "Escucha mejorada (pitido de localización)")
 	_slider_row(box, "enhanced_listen_range", "Alcance del pitido", 10.0, 30.0, 1.0)

@@ -88,7 +88,8 @@ func toggle_burning(metal: StringName) -> bool:
 
 func set_flare(metal: StringName, value: bool) -> void:
 	if _metals.has(metal):
-		_metals[metal]["flaring"] = value and bool(_metals[metal]["burning"])
+		# Director 2026-12-08: Tin is not flared; burning it already gives the flare's senses.
+		_metals[metal]["flaring"] = value and bool(_metals[metal]["burning"]) and metal != &"tin"
 
 func add_metal(metal: StringName, amount: float) -> void:
 	if not _metals.has(metal):

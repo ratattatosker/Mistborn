@@ -126,14 +126,15 @@ func _play_chain() -> void:
 	Input.action_press("move_forward")
 	await _until(func() -> bool: return _player.global_position.z < -69.5, 4.0)
 	Input.action_press("steel_push")
-	await _until(func() -> bool: return _player.global_position.z < -127.0 or _player.global_position.y < -6.0, 7.0)
+	# Look at the roof while flying (steers the fall), let go of Q once above it.
+	await _steer_until(Vector2(0.0, -150.0), func() -> bool: return _player.global_position.z < -127.0 or _player.global_position.y < -6.0, 7.0)
 	Input.action_release("steel_push")
-	await _until(func() -> bool: return _player.is_on_floor() or _player.global_position.y < -10.0, 6.0)
+	await _steer_until(Vector2(0.0, -150.0), func() -> bool: return _player.is_on_floor() or _player.global_position.y < -10.0, 6.0)
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 
 func _play_coin_jump() -> void:
-	await _walk_to(Vector3(0, 0, -147.5), 8.0)
+	await _walk_to(Vector3(0, 0, -172.5), 8.0)
 	_look(0.0, 10.0)
 	await _wait(0.2)
 	# Director 2026-12-08: a coin only comes from Space×2. Jump, tap again in the air and
@@ -142,17 +143,17 @@ func _play_coin_jump() -> void:
 	# Rise, then steer the fall onto the tower.
 	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
 	Input.action_press("move_forward")
-	await _until(func() -> bool: return _player.global_position.z < -154.0, 4.0)
+	await _until(func() -> bool: return _player.global_position.z < -179.0, 4.0)
 	Input.action_release("move_forward")
 	await _until(func() -> bool: return _player.is_on_floor(), 8.0)
 
 func _play_brake() -> void:
-	await _walk_to(Vector3(0, 0, -159.0), 4.0)
+	await _walk_to(Vector3(0, 0, -184.0), 4.0)
 	_look(0.0, -20.0)
 	Input.action_press("move_forward")
 	await _until(func() -> bool: return not _player.is_on_floor() and _player.global_position.y < 21.0, 4.0)
 	Input.action_release("move_forward")
-	await _brake_until_landed(9.0)
+	await _brake_until_landed(9.0, 0.0)
 
 ## Space×2 with the second press held for `hold` seconds.
 func _coin_jump(hold: float) -> void:
@@ -164,23 +165,23 @@ func _coin_jump(hold: float) -> void:
 	await _wait(hold)
 	Input.action_release("jump")
 
-## What the lesson asks: Space×2 while falling and keep the second press held; let go
-## once slow, again if needed.
-func _brake_until_landed(timeout: float) -> void:
+## What the lesson asks: one Space×2 tap just before touching the ground, while falling
+## fast enough to hurt (the white landing circle): the coin cuts the fall and the landing
+## is safe. Higher up the same tap is a bounce, which the lesson only mentions.
+func _brake_until_landed(timeout: float, ground_y: float) -> void:
 	var end_ms := Time.get_ticks_msec() + int(timeout * 1000.0)
-	var holding := false
+	var tapped := false
 	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
-		if not holding and _player.velocity.y < -7.0:
+		if not tapped and _player.velocity.y < -13.0 and _player.global_position.y - ground_y < 5.0:
+			tapped = true
 			Input.action_press("jump")
 			await get_tree().physics_frame
 			Input.action_release("jump")
 			await get_tree().physics_frame
 			await get_tree().physics_frame
 			Input.action_press("jump")
-			holding = true
-		elif holding and _player.velocity.y > -2.0:
+			await get_tree().physics_frame
 			Input.action_release("jump")
-			holding = false
 		await get_tree().physics_frame
 	Input.action_release("jump")
 
@@ -188,8 +189,8 @@ func _play_sight() -> void:
 	Input.action_press("target_sight")
 	await _wait(0.1)
 	Input.action_release("target_sight")
-	await _walk_to(Vector3(13.0, 0, -184.0), 10.0)
-	await _aim_at(Vector3(15.5, 18.8, -200.4))
+	await _walk_to(Vector3(13.0, 0, -209.0), 10.0)
+	await _aim_at(Vector3(15.5, 18.8, -225.4))
 	Input.action_press("iron_pull")
 	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 17.5, 5.0)
 	Input.action_release("iron_pull")
@@ -200,45 +201,45 @@ func _play_sight() -> void:
 func _play_run() -> void:
 	await _until(func() -> bool: return _director.phase == MistbornTutorialDirector.Phase.RUN_READY, 4.0)
 	_expect(_director.phase == MistbornTutorialDirector.Phase.RUN_READY, "R0_after_the_lessons_comes_the_timed_run", {"phase": _director.phase})
-	await _walk_to(Vector3(15.5, 0, -203.0), 6.0)
+	await _walk_to(Vector3(15.5, 0, -228.0), 6.0)
 	# Chain across the lamps.
 	_look(0.0, 8.0)
 	Input.action_press("sprint")
 	Input.action_press("move_forward")
-	await _until(func() -> bool: return _player.global_position.z < -207.5, 4.0)
+	await _until(func() -> bool: return _player.global_position.z < -232.5, 4.0)
 	Input.action_press("steel_push")
-	await _until(func() -> bool: return _player.global_position.z < -264.0 or _player.global_position.y < -6.0, 7.0)
+	await _steer_until(Vector2(15.5, -304.5), func() -> bool: return _player.global_position.z < -289.0 or _player.global_position.y < -6.0, 7.0)
 	Input.action_release("steel_push")
-	await _until(func() -> bool: return _player.is_on_floor() or _player.global_position.y < -10.0, 6.0)
+	await _steer_until(Vector2(15.5, -304.5), func() -> bool: return _player.is_on_floor() or _player.global_position.y < -10.0, 6.0)
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	var after_chain := _player.global_position
 	# Iron to the high roof.
-	await _walk_to(Vector3(15.5, 0, -295.5), 6.0)
-	await _aim_at(Vector3(15.5, 16.8, -305.4))
+	await _walk_to(Vector3(15.5, 0, -320.5), 6.0)
+	await _aim_at(Vector3(15.5, 16.8, -330.4))
 	Input.action_press("iron_pull")
 	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 15.0, 4.0)
 	Input.action_release("iron_pull")
 	var after_iron := _player.global_position
 	# Coin jump up the tower.
-	await _walk_to(Vector3(15.5, 0, -318.5), 6.0)
+	await _walk_to(Vector3(15.5, 0, -343.5), 6.0)
 	_look(0.0, 10.0)
 	await _wait(0.2)
 	# Space×2: jump, then the held second press is the coin jump.
 	await _coin_jump(0.8)
 	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
 	Input.action_press("move_forward")
-	await _until(func() -> bool: return _player.global_position.z < -325.0, 4.0)
+	await _until(func() -> bool: return _player.global_position.z < -350.0, 4.0)
 	Input.action_release("move_forward")
 	await _until(func() -> bool: return _player.is_on_floor(), 8.0)
 	var after_coin := _player.global_position
 	# Drop into the finish, braking.
-	await _walk_to(Vector3(15.5, 0, -329.0), 4.0)
+	await _walk_to(Vector3(15.5, 0, -354.0), 4.0)
 	_look(0.0, -20.0)
 	Input.action_press("move_forward")
 	await _until(func() -> bool: return not _player.is_on_floor() and _player.global_position.y < 29.0, 4.0)
 	Input.action_release("move_forward")
-	await _brake_until_landed(10.0)
+	await _brake_until_landed(10.0, 0.0)
 	await _wait(0.3)
 	var finished := _director.phase == MistbornTutorialDirector.Phase.RESULTS
 	var settings := get_node_or_null("/root/GameSettings")
@@ -248,7 +249,7 @@ func _play_run() -> void:
 func _test_mist_respawn() -> void:
 	# Walk off the finish yard into the mist: back to the run's start at once, whole.
 	var falls := _director.falls_total
-	_player.global_position = Vector3(15.5, -12.0, -362.0)
+	_player.global_position = Vector3(15.5, -12.0, -387.0)
 	_player.velocity = Vector3.DOWN * 5.0
 	await _wait(0.8)
 	var back := _player.global_position.distance_to(_course.gauntlet_start) < 1.5
@@ -311,6 +312,16 @@ func _walk_to(target: Vector3, timeout: float) -> void:
 	Input.action_release("move_forward")
 	var settle := Time.get_ticks_msec() + 400
 	while Time.get_ticks_msec() < settle and Vector2(_player.velocity.x, _player.velocity.z).length() > 0.3:
+		await get_tree().physics_frame
+
+## Like _until, but keeps the camera turned towards `toward` (x, z) as a player looking at
+## where they want to land does (W then bends the flight that way).
+func _steer_until(toward: Vector2, condition: Callable, timeout: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(timeout * 1000.0)
+	while Time.get_ticks_msec() < end_ms and not bool(condition.call()):
+		var flat := Vector2(toward.x - _player.global_position.x, toward.y - _player.global_position.z)
+		if flat.length() > 1.0:
+			_rig.set_playtest_look(rad_to_deg(atan2(-flat.x, -flat.y)), _pitch)
 		await get_tree().physics_frame
 
 func _until(condition: Callable, timeout: float) -> void:

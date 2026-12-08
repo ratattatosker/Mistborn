@@ -20,6 +20,8 @@ class_name MistbornTinController
 ## Pass 25 (beta feedback: "quemar estaño despeje la bruma y muestre el outline"):
 ## burning now gives what only flaring gave before; flaring stays as the bible's
 ## riskier, longer-range extension (S-ES-04).
+## Director 2026-12-08 (later): Tin cannot be flared for now (MistbornMetalReserves.set_flare
+## refuses it); burning uses the flaring numbers above, minus its cost, glare stun and pain relief.
 ## Other systems read `get_level()`, `get_glare()` and the getters below.
 ##
 ## Pass 24 — bible S-ES-03/04: the risk lives in the world, not in a timer (R17, R24).
@@ -38,19 +40,21 @@ signal stunned(kind: StringName, seconds: float)
 const METAL := &"tin"
 const SILHOUETTE_SHADER := preload("res://scripts/perception/tin_silhouette.gdshader")
 
-@export var silhouette_range_burning: float = 75.0
+@export var silhouette_range_burning: float = 110.0
 @export var silhouette_range_flaring: float = 110.0
 @export var silhouette_refresh_seconds: float = 0.15
 ## Research 2026-12-08 + director (canonical mist): burning thins the mist (visibility ~45 m ->
 ## ~130 m), flaring clears it (~640 m) at a high cost and stun risk. A cheap sense that is always
 ## better gets left on and the mist stops existing (bible R17, the detective-mode problem).
 ## Pass 25 had burning at 0.07 (beta request); set it back to 0.07 to restore that.
-@export var mist_density_burning: float = 0.35
+## Director 2026-12-08 (later): no flaring Tin for now; burning gives what flaring gave
+## (mist 0.07, silhouettes 110 m, hearing ×2.4) without its cost, light stun or pain relief.
+@export var mist_density_burning: float = 0.07
 @export var mist_density_flaring: float = 0.07
 @export var exposure_burning: float = 1.6
 @export var exposure_flaring: float = 1.6
 @export var glare_distance: float = 16.0
-@export var hearing_burning: float = 1.6
+@export var hearing_burning: float = 2.4
 @export var hearing_flaring: float = 2.4
 @export_category("Overload (S-ES-03)")
 @export_range(0.3, 1.0, 0.05) var light_stun_glare: float = 0.75

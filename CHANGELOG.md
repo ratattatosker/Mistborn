@@ -1,3 +1,15 @@
+## 2026-12-08 — Alomancia dinámica: golpes, arcos y rebotes, a petición del director (ejecutado en Godot 4.7.2)
+- Detalle, referencias, medidas antes/después y cómo volver atrás: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md`. Manda sobre la biblia en Acero, Hierro, moneda, vuelo y Estaño (petición 4 del director).
+- Acero (Q): golpe al empezar (15 m/s × alcance, anula lo que llevabas en contra, tope 30 m/s), empuje del 70 % 0,25 s que se apaga a 0,8 s; luego se agota. Q mantenida en el aire engancha el siguiente metal al empezar a caer (`held_rearm_max_rise_speed`). En el aire, sobre un metal debajo (35°), el golpe va recto arriba: el trípode sube y se equilibra arriba.
+- Hierro (E): golpe de 12 m/s × alcance y llegada a 26 m/s frenando lo justo; la deriva lateral se apaga. A 31,6 m: 3,6 → 1,42 s, sin vaivén.
+- Salto con moneda: golpe de 21 m/s × alcance; mantener = apoyo del 70 % de g que se apaga en 1 s; soltar subiendo = gravedad ×2 hasta la cima. Tope ~19 m (antes crecía sin límite con el tiempo). Espacio×2 en el aire = rebote de 15 m/s × alcance; en la ventana de aterrizaje, freno a 5 m/s.
+- Vuelo con gravedad completa (`flight_gravity_scale` 1,0). «Empujar abajo» implícito apagado (`implicit_push_below`). Opción «Vuelo sin flotar» retirada del menú.
+- Estaño: Ctrl ya no aviva; quemar = bruma ×0,07, siluetas 110 m, oído ×2,4.
+- Vista previa del arco con el mismo modelo (`trajectory_model.gd`).
+- Tutorial: tejado de la cadena 50 × 24 m, todo lo de detrás desplazado 25 m, textos nuevos de cadena, moneda y caídas. Bot: 14/14, prueba cronometrada 17,9 s (oro).
+- Esquema clásico de teclas (solo pruebas): la moneda usa el mismo golpe y apoyo.
+- Pruebas: `gravity_numbers_playtest` 11/11 reescrita (GN4, GN6, GN7, GN10); B3 activa `implicit_push_below`; sonda de sensaciones con Q por tiempo de pulsación y ritmo de rebotes. Ajustadas al modelo nuevo: F2 (`pass22`, distancia máxima activa desde 33 m), la moneda de `player_core` (apoyo frente a caída libre, sin exigir que la velocidad suba) y la bruma de `pass20_city`.
+
 ## 2026-12-08 — Menos flotación y moneda como disparo, a petición del director (ejecutado en Godot 4.7.2)
 - Detalle, medidas antes/después y cómo volver atrás: `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md`.
 - Moneda (Espacio×2): disparo instantáneo. Un rayo de 35 m la deja en el suelo ese mismo fotograma; la fuerza actúa al momento (frenar empieza en 0,1 s). Sin suelo a 35 m no sale. Desaparece 0,6 s después de soltar.

@@ -6,7 +6,9 @@ extends "res://tests/pass22_movement_playtest.gd"
 ## Reuses the Pass 22 fixtures/helpers and checks only the bible contract:
 ##  B1 Steel intent barely follows the camera pitch (S-AC-01, V01).
 ##  B2 "Empujar abajo" coin push leans at most 25° with WASD (S-AC-04).
-##  B3 Space pressed high in the air pushes an anchored metal below you (not a coin).
+##  B3 Space pressed high in the air pushes an anchored metal below you (not a coin). Off by
+##     default since 2026-12-08 (implicit_push_below; docs/MOVIMIENTO_DINAMICO_2026-12-08.md):
+##     the check turns it on to keep the feature working.
 ##  B4 With no metal below, a single press (held) drops NO coin; Space×2 drops exactly one
 ##     (director, 2026-12-08: a coin only ever comes from Space×2).
 ##  B5 A tap on the ground is only a jump; jump + hold with no metal below throws no coin.
@@ -92,6 +94,8 @@ func _test_push_below_anchor() -> void:
 	_clear_anchors()
 	var anchor := _anchor("BibleBelowAnchor", BIBLE_BASE + Vector3(0, 0.3, 0))
 	await _reset(BIBLE_BASE + Vector3(0, 12.0, 0), 0.0, -10.0)
+	var implicit_before := _player.implicit_push_below
+	_player.implicit_push_below = true
 	_player.velocity = Vector3(0, -6.0, 0)
 	var counts_before: Array[int] = _steel.get_push_below_counts()
 	Input.action_press("jump")
@@ -106,6 +110,7 @@ func _test_push_below_anchor() -> void:
 	var counts: Array[int] = _steel.get_push_below_counts()
 	_expect(used_anchor and counts[0] == counts_before[0] + 1 and counts[1] == counts_before[1] and vy > -2.0 and ended,
 		"B3_space_high_in_the_air_pushes_the_anchored_metal_below", {"vy_after_0_5s": vy, "metal": counts[0] - counts_before[0], "coins": counts[1] - counts_before[1], "ended_on_release": ended})
+	_player.implicit_push_below = implicit_before
 	await _wait_landed(6.0)
 	_clear_anchors()
 

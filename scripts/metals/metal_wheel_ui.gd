@@ -108,7 +108,7 @@ func _on_draw() -> void:
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	_draw.draw_string(font, center + Vector2(-tw * 0.5, -10.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.95, 0.93, 0.88, k))
 	var desc: String = DESCRIPTION.get(focus, "")
-	var keys := "V Visión · Ctrl Foco" if _router.is_steel_iron(focus) else "V quemar · Ctrl avivar"
+	var keys := "V Visión · Ctrl Foco" if _router.is_steel_iron(focus) else ("V quemar" if focus == &"tin" else "V quemar · Ctrl avivar")
 	for line_i in range(2):
 		var text := desc if line_i == 0 else keys
 		var lw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x

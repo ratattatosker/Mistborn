@@ -1,11 +1,12 @@
 extends Node
 
 ## Research 2026-12-08 on gravity and power numbers, in the real engine with real inputs:
-## the ground jump falls faster than it rises (only down to the takeoff height), the
-## Space-held Coin Jump climbs at a capped speed (height about linear in hold time),
-## flight falls with full gravity when no metal acts, and burning Tin only thins the mist.
-## Director, same day (feel over realism): the Space×2 coin is a shot that lands at once,
-## a coin jump launches at once with a fixed horizontal speed, landings do not skid.
+## the ground jump falls faster than it rises (only down to the takeoff height) and flight
+## falls with full gravity. Director, same day (feel over realism): the Space×2 coin is a shot
+## that lands at once, a coin jump launches at once with a fixed horizontal speed, landings do
+## not skid. Later the same day ("dynamic allomancy"): the coin jump is a kick plus a support
+## that fades (holding adds less and less height, the rise never speeds up again: no jetpack),
+## Space×2 while falling bounces you up, and burning Tin already clears the mist (no flare).
 ##   godot --headless --path . res://tests/gravity_numbers_playtest.tscn
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
@@ -47,13 +48,13 @@ func _run() -> void:
 	await _test_jump_falls_faster_than_it_rises()
 	await _test_plain_drop_keeps_normal_gravity()
 	await _test_jump_off_a_roof_reverts_below_takeoff()
-	await _test_coin_jump_height_is_linear_in_hold()
+	await _test_coin_jump_is_a_kick_not_a_jetpack()
 	await _test_flight_fall_uses_full_gravity(settings)
-	await _test_tin_thins_mist_and_flaring_clears_it()
+	await _test_tin_burning_clears_mist_and_ctrl_adds_nothing()
 	await _test_coin_is_a_shot_with_instant_launch()
 	await _test_coin_jump_horizontal_speed_is_preset()
 	await _test_landing_does_not_skid()
-	await _test_coin_brake_acts_at_once()
+	await _test_coin_brake_bounces_at_once()
 	await _test_shot_coins_vanish_and_need_ground_in_range()
 	print("GRAVITY_NUMBERS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -129,17 +130,21 @@ func _test_jump_off_a_roof_reverts_below_takeoff() -> void:
 	roof.queue_free()
 	_expect(is_equal_approx(above, _player.jump_fall_gravity_scale) and is_equal_approx(below, 1.0), "GN3_jump_fall_extra_only_above_takeoff_height", {"above": above, "below": below})
 
-func _test_coin_jump_height_is_linear_in_hold() -> void:
+func _test_coin_jump_is_a_kick_not_a_jetpack() -> void:
+	# A tap is already a big jump; holding adds height with diminishing returns; after the kick
+	# the rise speed only goes down (a jetpack would keep it up or speed it up).
 	var heights: Array[float] = []
 	var peak := 0.0
-	for hold in [0.5, 1.0, 1.5]:
+	var speedup := 0.0
+	for hold in [0.02, 0.5, 1.0, 2.0]:
 		var result := await _coin_jump(hold)
 		heights.append(result[0])
 		peak = maxf(peak, result[1])
+		speedup = maxf(speedup, result[2])
 	var d1 := heights[1] - heights[0]
 	var d2 := heights[2] - heights[1]
-	var cap := _steel.space_push_max_rise_speed
-	_expect(d1 > 4.0 and d2 > 4.0 and absf(d1 - d2) < 1.5 and peak <= cap + 0.6, "GN4_coin_jump_height_grows_linearly_with_hold", {"h": heights, "d1": d1, "d2": d2, "peak_vy": peak, "cap": cap})
+	var d3 := heights[3] - heights[2]
+	_expect(heights[0] > 6.0 and d1 > d2 and d2 > d3 and d3 >= 0.0 and heights[3] < 24.0 and peak >= 0.85 * _steel.coin_kick_speed and speedup < 0.1, "GN4_coin_jump_is_a_kick_with_a_fading_hold", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup})
 
 func _test_flight_fall_uses_full_gravity(settings: Node) -> void:
 	var fast := await _flight_fall_scale()
@@ -150,7 +155,7 @@ func _test_flight_fall_uses_full_gravity(settings: Node) -> void:
 		settings.set_value("flight_fast_fall", true, false)
 	_expect(fast > 0.99 and (settings == null or absf(slow - _player.flight_gravity_scale) < 0.02), "GN5_flight_fall_without_metal_uses_full_gravity", {"fast": fast, "option_off": slow})
 
-func _test_tin_thins_mist_and_flaring_clears_it() -> void:
+func _test_tin_burning_clears_mist_and_ctrl_adds_nothing() -> void:
 	await _reset(BASE + Vector3(-40, 0.1, 0))
 	var tin := _player.get_tin()
 	var router := _player.get_router()
@@ -169,8 +174,8 @@ func _test_tin_thins_mist_and_flaring_clears_it() -> void:
 	await _wait(0.2)
 	var off := tin.get_mist_density_scale()
 	router.select_metal(&"steel")
-	# Visibility ~ 1/density: off ~45 m, burning ~130 m, flaring ~640 m.
-	_expect(is_equal_approx(off, 1.0) and burn >= 0.25 and burn <= 0.4 and flare < 0.1, "GN6_burning_tin_thins_the_mist_flaring_clears_it", {"off": off, "burning": burn, "flaring": flare})
+	# Visibility ~ 1/density: off ~45 m, burning ~640 m. Ctrl no longer flares Tin.
+	_expect(is_equal_approx(off, 1.0) and burn < 0.1 and is_equal_approx(flare, burn) and not _metals.is_flaring(&"tin"), "GN6_burning_tin_clears_the_mist_and_ctrl_adds_nothing", {"off": off, "burning": burn, "ctrl_held": flare})
 
 func _test_coin_is_a_shot_with_instant_launch() -> void:
 	await _reset(BASE + Vector3(80, 0.1, 0))
@@ -187,7 +192,7 @@ func _test_coin_is_a_shot_with_instant_launch() -> void:
 	var vy := _player.velocity.y
 	Input.action_release("jump")
 	await _wait_landed(6.0)
-	_expect(grounded and vy >= _player.coin_jump_launch_speed - 0.5, "GN7_coin_is_a_shot_and_the_coin_jump_launches_at_once", {"coin_grounded": grounded, "vy_after_2_frames": vy})
+	_expect(grounded and vy >= 0.85 * _steel.coin_kick_speed, "GN7_coin_is_a_shot_and_the_coin_jump_launches_at_once", {"coin_grounded": grounded, "vy_after_2_frames": vy})
 
 func _test_coin_jump_horizontal_speed_is_preset() -> void:
 	var walk := await _moving_coin_jump(false)
@@ -209,7 +214,7 @@ func _test_landing_does_not_skid() -> void:
 	var slide := Vector2(_player.global_position.x - landed_at.x, _player.global_position.z - landed_at.z).length() if landed_at != Vector3.INF else INF
 	_expect(slide < 1.5, "GN9_landing_at_25mps_stops_within_a_step_or_two", {"slide_m": slide})
 
-func _test_coin_brake_acts_at_once() -> void:
+func _test_coin_brake_bounces_at_once() -> void:
 	await _reset(BASE + Vector3(100, 25.0, 100))
 	_player.velocity = Vector3(0, -20.0, 0)
 	Input.action_press("jump")
@@ -220,14 +225,16 @@ func _test_coin_brake_acts_at_once() -> void:
 	var fall_at_press := -_player.velocity.y
 	var frames := 0
 	var slowing := -1
+	var rise := -INF
 	while frames < 60 and not _player.is_on_floor():
 		await get_tree().physics_frame
 		frames += 1
+		rise = maxf(rise, _player.velocity.y)
 		if slowing < 0 and -_player.velocity.y < fall_at_press - 1.0:
 			slowing = frames
 	_release_all()
 	await _wait_landed(6.0)
-	_expect(slowing > 0 and slowing <= 8, "GN10_coin_brake_slows_the_fall_at_once", {"frames_until_slowing": slowing})
+	_expect(slowing > 0 and slowing <= 4 and rise > 4.0, "GN10_coin_brake_bounces_you_up_at_once", {"frames_until_slowing": slowing, "max_vy": rise})
 
 func _test_shot_coins_vanish_and_need_ground_in_range() -> void:
 	await _reset(BASE + Vector3(-120, 0.1, 80))
@@ -299,7 +306,8 @@ func _moving_coin_jump(sprint: bool) -> float:
 
 # ------------------------------------------------------------------ old helpers
 
-## Jump, Space×2 with Space held for `hold` seconds. Returns [height above start, peak rise speed].
+## Jump, Space×2 with Space held for `hold` seconds. Returns [height above start, peak rise
+## speed, biggest one-frame gain in rise speed after the peak frame].
 func _coin_jump(hold: float) -> Array[float]:
 	await _reset(BASE + Vector3(-80, 0.1, -60))
 	var y0 := _player.global_position.y
@@ -309,20 +317,25 @@ func _coin_jump(hold: float) -> Array[float]:
 	await _wait(0.1)
 	Input.action_press("jump")
 	var apex := y0
-	var vmax := 0.0
+	var series: Array[float] = []
 	var t := 0.0
 	while t < 10.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		if t > hold:
 			Input.action_release("jump")
-		vmax = maxf(vmax, _player.velocity.y)
+		series.append(_player.velocity.y)
 		apex = maxf(apex, _player.global_position.y)
 		if t > 0.3 and _player.is_on_floor():
 			break
 	_release_all()
 	await _wait_landed(6.0)
-	var out: Array[float] = [apex - y0, vmax]
+	var vmax := series.max() as float
+	var speedup := 0.0
+	for i in range(series.find(vmax) + 1, series.size()):
+		if series[i] > 0.0:
+			speedup = maxf(speedup, series[i] - series[i - 1])
+	var out: Array[float] = [apex - y0, vmax, speedup]
 	return out
 
 ## Gravity scale while falling after a coin jump with Space released (no metal acting).

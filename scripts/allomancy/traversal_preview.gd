@@ -150,7 +150,8 @@ func _recompute() -> void:
 		arc_push_seconds,
 		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH,
 		1.0 if show_arc and _player.call("_is_flight_fast_fall_enabled") else -1.0,
-		_player.steel_chain_momentum_grace if StringName(request.get("action", &"")) == &"steel" else _player.iron_chain_momentum_grace
+		_player.steel_chain_momentum_grace if StringName(request.get("action", &"")) == &"steel" else _player.iron_chain_momentum_grace,
+		_dynamic_model(StringName(request.get("action", &"")))
 	)
 	var space := _player.get_world_3d().direct_space_state
 	var kept := PackedVector3Array()
@@ -171,6 +172,21 @@ func _recompute() -> void:
 		kept.append(points[i])
 	if show_arc:
 		_arc_points = kept
+
+## The same kick / held push / zip the player will get (director 2026-12-08).
+func _dynamic_model(action: StringName) -> Dictionary:
+	if action == &"steel":
+		var steel := _player.get_node_or_null("Steel") as MistbornSteelController
+		if steel == null:
+			return {}
+		return {"kick": steel.steel_kick_speed, "kick_max_dv": _player.kick_max_delta_v, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds, "sustain_end": steel.steel_sustain_end_seconds}
+	if action == &"iron":
+		var iron := _player.get_node_or_null("Iron") as MistbornIronController
+		var model := {"zip_speed": _player.iron_zip_speed, "zip_accel": _player.iron_zip_acceleration, "zip_side": _player.iron_zip_side_damping, "zip_stop": _player.iron_zip_stop_distance, "kick_max_dv": _player.kick_max_delta_v}
+		if iron != null:
+			model["kick"] = iron.iron_kick_speed
+		return model
+	return {}
 
 func _impact_color(speed: float, step: Vector3) -> Color:
 	var vitals := _player.get_vitals()

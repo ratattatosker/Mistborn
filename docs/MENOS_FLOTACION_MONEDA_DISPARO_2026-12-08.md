@@ -1,5 +1,10 @@
 # Menos flotación y moneda como disparo (2026-12-08)
 
+> **Actualización (mismo día, director):** `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` sustituye la gravedad del vuelo
+> (ahora completa siempre; la opción «Vuelo sin flotar» ya no sale), el lanzamiento de 12 m/s del salto con moneda
+> (ahora un golpe de 21 m/s con apoyo que se apaga) y el freno con moneda (ahora rebote, o aterrizaje justo antes del
+> suelo). Salto normal, aterrizaje, moneda-disparo y velocidad horizontal fija siguen como aquí.
+
 Petición del director: sacrificar realismo físico por una experiencia de juego más agradable. Hay que bajar la
 sensación de flotar en todo el juego y convertir las monedas en disparos que actúan sobre el jugador, en vez de
 objetos reales.

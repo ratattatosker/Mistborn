@@ -229,8 +229,9 @@ func _test_tin_light_overload() -> void:
 	await get_tree().physics_frame
 	var flaring_stunned := _tin.is_stunned() and _tin.get_stun_kind() == &"light"
 	var no_silhouettes := _tin.get_silhouette_range() == 0.0
-	_expect(flaring and not burning_stunned and flaring_stunned and no_silhouettes,
-		"T6_flaring_tin_into_a_lamp_whites_you_out_burning_does_not",
+	# Director 2026-12-08: Tin is not flared, so staring at a lamp never whites you out.
+	_expect(not flaring and not burning_stunned and not flaring_stunned and not no_silhouettes,
+		"T6_tin_cannot_flare_and_a_lamp_never_whites_you_out",
 		{"flaring": flaring, "burning_stunned": burning_stunned, "flaring_stunned": flaring_stunned, "silhouette_range": _tin.get_silhouette_range()})
 	await _clear_tin()
 
@@ -268,6 +269,6 @@ func _test_tin_noise_overload() -> void:
 	var far_flaring := _tin.is_stunned()
 	await _clear_tin()
 	guard.queue_free()
-	_expect(not far_burning and not crate_burning and near_burning and deaf <= 0.25 and immune and not own and far_flaring,
-		"T7_loud_sounds_close_by_deafen_flaring_reaches_farther",
+	_expect(not far_burning and not crate_burning and near_burning and deaf <= 0.25 and immune and not own and not far_flaring,
+		"T7_loud_sounds_close_by_deafen_ctrl_does_not_flare_tin",
 		{"far_burning": far_burning, "crate_burning": crate_burning, "near_burning": near_burning, "hearing_while_deaf": deaf, "immune_after": immune, "own_landing": own, "far_flaring": far_flaring})

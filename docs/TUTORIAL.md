@@ -29,9 +29,9 @@ Escena: `scenes/tutorial.tscn`. Código: `scripts/tutorial/`. Prueba: `tests/tut
 | 2 | ACERO | Q / clic izq. | Subir al balcón de 12 m empujando la placa del suelo. |
 | 3 | LIGERO Y PESADO | Q a un objeto suelto | Mover el lingote: lo ligero sale volando, lo pesado te mueve a ti. |
 | 4 | HIERRO | E / clic dcho. | Subir al tejado alto tirando del poste de hierro del borde. |
-| 5 | CADENA | Q mantenido, en carrera | Cruzar el vacío empujando farolas que salen de la bruma. |
+| 5 | CADENA | Q mantenido, en carrera | Cruzar el vacío empujando farolas que salen de la bruma: subes, caes y la farola siguiente te vuelve a lanzar. |
 | 6 | SALTO CON MONEDA | Espacio + Espacio mantenido | Subir 14 m a una torre sin metal. |
-| 7 | CAÍDAS | Espacio×2 al caer, o justo al tocar el suelo | Bajar 24 m al patio sin hacerte daño. El daño por caída está activo solo aquí. Si llegas con el Reflejo de Peltre en vez de con la moneda, te pide repetir. |
+| 7 | CAÍDAS | Espacio×2 justo antes de tocar el suelo (círculo blanco); más arriba es un rebote | Bajar 24 m al patio sin hacerte daño. El daño por caída está activo solo aquí. Si llegas con el Reflejo de Peltre en vez de con la moneda, te pide repetir. |
 | 8 | VISIÓN | V | Subir a la muralla; su ancla está fuera de la vista, arriba a la derecha. |
 | — | PRUEBA FINAL | todo | Farolas, Hierro, salto con moneda y caída al patio, contra el reloj. |
 
@@ -45,11 +45,19 @@ La prueba final repite las mismas distancias y desniveles que las lecciones 4 a 
 | PLATA | ≤ 32 s |
 | BRONCE | más de 32 s |
 
-Calibradas con el bot de la prueba automática. Va limpio pero sin atajos y se para antes de cada poder: **21,1 s**. El oro pide eso; la plata, una carrera limpia con alguna duda. Pass 25: con la física nueva, el mismo bot hace 26,8 s (plata); recalibrar las medallas está pendiente de decidir. Como en el Gauntlet, el mejor tiempo es «de desarrollador». Están en `tutorial_director.gd` (`GOLD_TIME`, `SILVER_TIME`).
+Calibradas con el bot de la prueba automática. Va limpio pero sin atajos y se para antes de cada poder: **21,1 s**. El oro pide eso; la plata, una carrera limpia con alguna duda. Pass 25: con la física nueva, el mismo bot hace 26,8 s (plata). 2026-12-08 (alomancia dinámica, `docs/MOVIMIENTO_DINAMICO_2026-12-08.md`): **17,9 s** (oro). Las medallas no se han tocado. Como en el Gauntlet, el mejor tiempo es «de desarrollador». Están en `tutorial_director.gd` (`GOLD_TIME`, `SILVER_TIME`).
 
 ## Medidas que condicionan la geometría
 
 Medidas con el bot. Si cambia la física, hay que volver a medir.
+
+> **2026-12-08, alomancia dinámica** (`docs/MOVIMIENTO_DINAMICO_2026-12-08.md`). Cada empujón empieza con un golpe de velocidad y el resto se apaga en menos de un segundo; la moneda en el aire es un rebote; el Hierro llega sin rebotar.
+>
+> - **Cadena:** con Q mantenida ya no se planea hacia abajo. Cada farola te lanza hacia arriba y la siguiente solo se engancha cuando empiezas a caer. Con Q mantenida hasta el final se aterriza unos 40 m después de la última farola, a ~25 m/s. Por eso el tejado de aterrizaje de la lección 5 pasó de 25 m de fondo y 20 de ancho (z −125 a −150) a 50 × 24 m (z −125 a −175), y **todo lo que viene detrás se desplazó 25 m** en −z: torre, patio, muralla, prueba final y placas. El bot mira al tejado en vuelo: las farolas alternan de lado y el golpe abre la trayectoria unos 10 m. Si te pasas y caes al patio, un aviso te devuelve arriba (`out_zone`).
+> - **Acero hacia arriba** desde una placa a tus pies: toque ~9 m; 0,2 s ~14 m; 0,4 s ~21 m; 0,8 s ~26 m. Mantener más forma un equilibrio (hover) en lo alto.
+> - **Salto con moneda:** toque ~7,5 m; 0,5 s ~14 m; 1 s ~17,6 m; tope ~19 m. Soltar mientras subes corta la subida.
+> - **Caídas:** Espacio×2 dentro de la ventana de aterrizaje (0,35 s antes de un golpe que duele; ~7,5 m a 22 m/s) frena la caída a 5 m/s. Más arriba es un rebote: desde −23 m/s te deja en ~+7 m/s (el golpe se limita a 30 m/s) y vuelves a caer desde algo más alto. Por eso la lección pide hacerlo con el círculo en blanco.
+> - **Mantener Espacio tras un salto** ya no empuja el metal de debajo (`implicit_push_below` apagado). La pista de la lección 2 ya no lo menciona.
 
 > Pass 25 (feedback beta) subió la gravedad a 15 m/s², el vuelo a ×0,60 y la fuerza ×1,86 (`docs/PASS_25_FEEDBACK_BETA.md`). Se volvieron a medir el Acero hacia arriba, el salto con moneda de la prueba cronometrada y su tiempo. Las demás medidas son anteriores.
 
@@ -65,16 +73,16 @@ Medidas con el bot. Si cambia la física, hay que volver a medir.
 - **Cámara:**
   - Mira como mucho a 62° hacia arriba.
   - Para la muralla de 18 m de VISIÓN hay que apartarse del muro (el bot tira desde unos 16 m). La pista lo dice.
-- **Salto con moneda:**
+- **Salto con moneda** (medidas anteriores a 2026-12-08; las actuales, arriba):
   - Es no lineal: 0,6 s ≈ 13 m; 0,8 s basta para 14 m; 1,2 s supera los 60 m.
   - Pass 25, desde los 16 m de la prueba cronometrada: 0,35 s sube 13,7 m (no llega a la torre de 30 m); 0,4 s, 16,6 m; 0,5 s, 24,5 m; 0,8 s, 48 m.
   - En vuelo se sigue subiendo al soltar. Por eso la torre es ancha (16×12) y pegada al patio, y pasarte de largo te devuelve arriba con un consejo.
-- **Frenar:**
+- **Frenar** (anterior a 2026-12-08; ahora es rebote o aterrizaje, ver arriba):
   - Mantener Espacio al caer frena.
   - Mantenerlo después de frenar vuelve a lanzarte (salto con moneda). La lección pide soltarlo al ir despacio.
 - **Cadena de la prueba final:**
   - Va alineada con el poste de VISIÓN: empujarlo te manda a lo largo del recorrido, no de lado.
-  - Se aterriza a ~30 m/s, por eso el tejado de aterrizaje tiene 35 m de fondo.
+  - Antes se aterrizaba a ~30 m/s; ahora a ~25 m/s. El tejado de aterrizaje tiene 35 m de fondo (z −287 a −322 desde 2026-12-08).
 
 ## Ajustar
 

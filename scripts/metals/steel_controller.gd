@@ -50,14 +50,34 @@ var _special_coin_ground_force_tick_count: int = 0
 @export_range(10.0, 70.0, 1.0) var hover_max_tilt_degrees: float = 40.0
 ## Coin Jump at hover level 1: balance height above the coin (Space held = keep floating).
 @export_range(4.0, 30.0, 0.5) var coin_hover_zenith: float = 14.0
-## Research 2026-12-08: Space-held pushes (Coin Jump, Empujar abajo) climb at most this fast;
-## past it the push only holds the speed. Height then grows about linearly with hold time
-## instead of with its square, so it can be dosed by hand (human timing error is ~10-14 % of
-## the interval). Q on an anchor is not capped: it stays the cannon.
-@export_range(6.0, 34.0, 0.5) var space_push_max_rise_speed: float = 15.0
 var _coin_push_vertical_only: bool = false
-## Rise speed band (m/s) below the cap in which the push eases toward holding.
-const SPACE_PUSH_RISE_EASE: float = 3.0
+
+@export_category("Dynamic pushes (director 2026-12-08)")
+## "Not a continuous jetpack, dynamic; rising and falling like a Mistborn." Every push that
+## moves you starts with a KICK (MistbornPlayerController.apply_allomantic_kick) scaled by the
+## distance to the metal like the force (×1.0 close, ×0.42 at 35 m), then the hold keeps
+## pushing with a strength that runs out, so each push is a launch and you chain the next.
+## Q on a metal that holds (m/s at close range).
+@export_range(0.0, 40.0, 0.5) var steel_kick_speed: float = 15.0
+## Space×2 out of a ground jump: the coin jump's launch (vertical, m/s at close range).
+@export_range(0.0, 40.0, 0.5) var coin_kick_speed: float = 21.0
+## Space×2 later in the air: the bounce (vertical, m/s at close range; horizontal speed kept).
+## Lower than the coin jump so a bounce near the ground does not end in a landing that hurts.
+@export_range(0.0, 40.0, 0.5) var coin_bounce_kick_speed: float = 15.0
+## Held Q after the kick: this share of the full force, for steel_sustain_full_seconds, then
+## fading to nothing at steel_sustain_end_seconds. There the push ends and a held Q looks for
+## the next metal (the chain). Only for pushes that move YOU; a loose metal is pushed as before.
+@export_range(0.0, 1.0, 0.05) var steel_player_sustain: float = 0.7
+@export_range(0.0, 2.0, 0.05) var steel_sustain_full_seconds: float = 0.25
+@export_range(0.1, 3.0, 0.05) var steel_sustain_end_seconds: float = 0.8
+## Held Space (coin jump / bounce) after the kick: lift worth this share of your weight,
+## fading to nothing over space_push_support_seconds. Your speed always falls after the kick
+## (no jetpack); holding only makes it fall slower, so a longer hold goes higher, with
+## diminishing returns. Letting go early adds space_release_rise_gravity_scale (player).
+@export_range(0.0, 1.0, 0.05) var space_push_support: float = 0.7
+@export_range(0.1, 3.0, 0.05) var space_push_support_seconds: float = 1.0
+var _below_hold: float = 0.0
+var _push_spent_count: int = 0
 
 @export_category("Pass 16 Multi-Line")
 ## Hold Q on a metal below you and Steel adds up to two more metals underneath to form a
@@ -100,6 +120,11 @@ var _last_step_reason: String = "INICIAL"
 ## The metal that just ended is skipped for this long, so a held key does not
 ## latch straight back onto the metal it just lost.
 @export_range(0.0, 2.0, 0.05) var held_rearm_exclude_time: float = 0.6
+## Director 2026-12-08 ("caer y subir"): in the air, a held Q takes the next metal only once
+## you rise slower than this (m/s; below 0 = already falling). A chain then reads as arcs
+## (push, rise, top, fall, push) instead of pushes stacked into a climb that never stops.
+## A new Q press is not held back: pushing early is the player's choice.
+@export_range(-10.0, 30.0, 0.5) var held_rearm_max_rise_speed: float = -1.0
 var _rearm_left: float = 0.0
 var _rearm_exclude: MistbornTargetable
 var _rearm_exclude_left: float = 0.0
@@ -256,6 +281,9 @@ func physics_step(delta: float) -> void:
 			if _player.bible_controls and (is_pushing_below() or not _special_coin_interactions.is_empty()):
 				_last_step_reason = "PUSH_BELOW_RUNNING"
 				return
+			if not _player.is_on_floor() and _player.velocity.y > held_rearm_max_rise_speed:
+				_last_step_reason = "REARM_UNTIL_FALLING"
+				return
 			_rearm_left -= delta
 			if _rearm_left > 0.0:
 				_last_step_reason = "REARM_WAITING"
@@ -300,11 +328,9 @@ func physics_step(delta: float) -> void:
 		_last_block_reason = ""
 		_last_step_reason = "ACTION_STARTED"
 		steel_target_used.emit(initial_target)
-
-		# Do not pre-brake or zero the player's fall before applying Steel.
-		# The sustained allomantic force starts on this same physics tick and bends
-		# the existing falling trajectory naturally. This avoids the old stop-then-launch
-		# trampoline feel and preserves the player's vertical momentum.
+		# Director 2026-12-08: the push starts with a kick (what you had toward the metal is
+		# cancelled, you leave at the kick speed), then the held force below.
+		_kick_player(initial_target, steel_kick_speed)
 
 	var target: MistbornTargetable = _last_target
 	if not _is_valid_target(target, true):
@@ -327,6 +353,16 @@ func physics_step(delta: float) -> void:
 	_publish_lines()
 	var acted := false
 	if _step_hover(target, delta):
+		acted = true
+	elif _receives(target) and _player_sustain() <= 0.0:
+		# The push that moves you has run out. Wait for a balance (hover) that can still
+		# form on these metals; otherwise end it, and a held Q looks for the next metal.
+		if _hover_configuration_ok(_line_points()) == "":
+			_push_spent_count += 1
+			_end_held_action(target)
+			_last_block_reason = "EMPUJE_AGOTADO"
+			_last_step_reason = "PUSH_SPENT"
+			return
 		acted = true
 	else:
 		acted = _apply_lines(target, delta)
@@ -521,12 +557,40 @@ func _search_bundle_lines(primary: MistbornTargetable, exclude: Array) -> void:
 		if not _extra_lines.has(t):
 			_extra_lines.append(t)
 
+## Director 2026-12-08: the kick that starts a push which moves you (nothing for a loose metal,
+## which is pushed instead). Along the same direction the held force uses, scaled by distance.
+func _kick_player(target: MistbornTargetable, speed: float) -> void:
+	if speed <= 0.0 or target == null or not is_instance_valid(target):
+		return
+	if not target.would_player_receive_response(&"steel", _player):
+		return
+	var reaction := _get_mechanical_steel_reaction_direction(target)
+	# Off a metal below you in the air the kick is straight up (like Empujar abajo), so it
+	# never throws you sideways off a tripod; the held force after it still follows the lines.
+	if not _player.is_on_floor() and _is_below_player(target, push_below_cone_degrees):
+		reaction = Vector3.UP
+	var distance := _get_target_action_distance(target)
+	_player.apply_allomantic_kick(reaction, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
+
+## Share of the full force a held Q still has on YOU (see steel_player_sustain).
+func _player_sustain() -> float:
+	var ramp := 1.0
+	if _hold_time > steel_sustain_full_seconds:
+		ramp = clampf(1.0 - (_hold_time - steel_sustain_full_seconds) / maxf(steel_sustain_end_seconds - steel_sustain_full_seconds, 0.001), 0.0, 1.0)
+	return steel_player_sustain * ramp
+
+## Q pushes that ran out (each one ended so the held Q could chain the next).
+func get_push_spent_count() -> int:
+	return _push_spent_count
+
 ## Normal (non-hover) force: every line pushes along its own direction with a share of the
 ## budget, so a tripod lifts you about as hard as one metal straight below.
 func _apply_lines(primary: MistbornTargetable, delta: float) -> bool:
 	var lines := get_live_line_targets()
 	var weight := HOVER_MODEL.shared_line_weight(lines.size(), multi_line_total_budget) if lines.size() > 1 else 1.0
 	var scale := weight * _dual_key_scale()
+	if _receives(primary):
+		scale *= _player_sustain()
 	var acted := _apply_sustained_steelpush(primary, delta, Vector3.ZERO, scale)
 	for t in _extra_lines:
 		if t != null and is_instance_valid(t):
@@ -715,20 +779,29 @@ func begin_push_below() -> bool:
 	var anchor := _find_push_below_anchor()
 	if anchor != null and _targeting.begin_action_target(anchor, &"steel"):
 		_below_target = anchor
+		_below_hold = 0.0
 		_push_below_metal_count += 1
 		_publish_lines()
 		steel_target_used.emit(anchor)
+		_kick_player(anchor, coin_bounce_kick_speed)
 		return true
 	return false
 
 ## Space×2 in bible mode: one coin shot under you and Steelpushed while Space is held.
-## vertical_only (a coin jump out of a ground jump): straight down, WASD does not lean it.
-func begin_coin_push(vertical_only: bool = false) -> bool:
+## vertical_only (a coin jump out of a ground jump): straight down, WASD does not lean it,
+## and its kick is the coin jump's launch; later in the air the kick is the smaller bounce.
+## A parry (just before a landing that would hurt) gets no kick: the player cuts the fall.
+func begin_coin_push(vertical_only: bool = false, parry: bool = false) -> bool:
 	if _player == null or _targeting == null:
 		return false
 	_coin_push_vertical_only = vertical_only
 	if try_special_coin_interaction():
 		_push_below_coin_count += 1
+		if not parry and is_coin_push_anchored():
+			var target := (_special_coin_interactions.back().get("coin") as MistbornCoin).get_targetable()
+			var distance := _player.get_allomantic_origin().distance_to(target.get_allomantic_action_point(&"steel", _player.global_position, false))
+			var speed := coin_kick_speed if vertical_only else coin_bounce_kick_speed
+			_player.apply_allomantic_kick(Vector3.UP, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
 		return true
 	return false
 
@@ -757,10 +830,14 @@ func _process_push_below(delta: float) -> void:
 		or (Input.is_action_pressed("iron_pull") and not _simultaneous_allowed())
 		or not _is_valid_target(target, true)
 	):
+		if not Input.is_action_pressed("jump"):
+			_player.begin_space_push_release()
 		_end_push_below()
 		return
 	_publish_lines()
-	if not _apply_sustained_steelpush(target, delta, Vector3.ZERO, _space_push_strength(target, Vector3.ZERO)):
+	_below_hold += delta
+	var scale := _space_support_scale(target, Vector3.ZERO, _below_hold)
+	if scale > 0.0 and not _apply_sustained_steelpush(target, delta, Vector3.ZERO, scale):
 		_end_push_below()
 
 func _end_push_below() -> void:
@@ -782,19 +859,18 @@ func get_push_below_counts() -> Array[int]:
 	var counts: Array[int] = [_push_below_metal_count, _push_below_coin_count]
 	return counts
 
-## Strength scale for a Space-held push: full force below space_push_max_rise_speed, easing to
-## the force that only balances gravity at the cap. Braking (falling) is never reduced.
-func _space_push_strength(target: MistbornTargetable, reaction: Vector3) -> float:
-	var full := _dual_key_scale()
-	var ease := clampf((space_push_max_rise_speed - _player.velocity.y) / SPACE_PUSH_RISE_EASE, 0.0, 1.0)
-	if ease >= 1.0:
-		return full
+## Strength scale for a held Space push `hold` seconds in: the force whose lift is
+## space_push_support × your weight, fading to 0 over space_push_support_seconds (the kick
+## already gave the speed; holding only slows how fast you lose it). Never above full force.
+func _space_support_scale(target: MistbornTargetable, reaction: Vector3, hold: float) -> float:
+	var share := space_push_support * clampf(1.0 - hold / maxf(space_push_support_seconds, 0.001), 0.0, 1.0)
+	if share <= 0.0:
+		return 0.0
 	var origin: Vector3 = _player.get_allomantic_origin()
 	var point := target.get_allomantic_action_point(&"steel", _player.global_position, false)
 	var up := reaction.normalized().y if reaction.length_squared() > 0.0001 else (origin - point).normalized().y
 	var accel := FORCE_MODEL.player_acceleration(origin.distance_to(point), FORCE_MODEL.HERO_STRENGTH)
-	var hold := minf(_player.get_effective_gravity_acceleration() / maxf(accel * maxf(up, 0.1), 0.001), full)
-	return lerpf(hold, full, ease)
+	return minf(_player.get_effective_gravity_acceleration() * share / maxf(accel * maxf(up, 0.1), 0.001), _dual_key_scale())
 
 ## The newest Space×2 coin is supported, so pushing it moves you (true at once for a shot
 ## that hit the ground; false when it hit nothing or a person).
@@ -853,6 +929,7 @@ func try_special_coin_interaction() -> bool:
 		"coin": coin,
 		"target": target,
 		"response_counted": false,
+		"hold": 0.0,
 	})
 	return true
 
@@ -879,6 +956,8 @@ func _process_special_coin_interactions(delta: float) -> void:
 			not Input.is_action_pressed("jump")
 			or (Input.is_action_pressed("iron_pull") and not _simultaneous_allowed())
 		):
+			if not Input.is_action_pressed("jump"):
+				_player.begin_space_push_release()
 			_end_coin_action_target(state.get("target") as MistbornTargetable)
 			coin.finish_steel_special_interaction()
 			_special_coin_interactions.remove_at(index)
@@ -916,7 +995,9 @@ func _process_special_coin_interactions(delta: float) -> void:
 		if coin_hover == "ON":
 			coin_hover_live = true
 		else:
-			acted = _apply_sustained_steelpush(target, delta, _coin_push_reaction(), _space_push_strength(target, _coin_push_reaction()))
+			state["hold"] = float(state.get("hold", 0.0)) + delta
+			var scale := _space_support_scale(target, _coin_push_reaction(), float(state["hold"])) if grounded else _dual_key_scale()
+			acted = scale > 0.0 and _apply_sustained_steelpush(target, delta, _coin_push_reaction(), scale)
 			player_received = bool(target.get_meta("allomantic_player_receives_response", false))
 		if acted:
 			_special_coin_force_tick_count += 1

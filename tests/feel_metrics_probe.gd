@@ -4,9 +4,10 @@ extends Node
 ## with real inputs, to compare them with reference games. It prints numbers and has no
 ## pass/fail (see docs/AUDITORIA_NUMEROS_2026-12-08.md).
 ##   godot --headless --path . res://tests/feel_metrics_probe.tscn
-## Add "-- --legacy" to measure the numbers before the 2026-12-08 research and the director's
-## changes (2 m symmetric jump, floating flight, uncapped Space push, skid on landing, no instant
-## coin-jump launch). The coin is a shot either way, and the coin jump's preset horizontal speed stays.
+## Add "-- --legacy" to measure roughly the numbers before the 2026-12-08 changes (2 m symmetric
+## jump, floating flight ×0.60, no kicks, Steel that never runs out, Iron as a plain force, skid
+## on landing). The coin is a shot either way; the Space push keeps the new support (the old
+## 15 m/s rise cap is gone), and the coin jump's preset horizontal speed stays.
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
@@ -50,8 +51,14 @@ func _run() -> void:
 		_player.jump_velocity = 7.75
 		_player.jump_fall_gravity_scale = 1.0
 		_player.landing_carry_speed = 999.0
-		_player.coin_jump_launch_speed = 0.0
-		_steel.space_push_max_rise_speed = 34.0
+		_player.flight_gravity_scale = 0.60
+		_player.iron_zip_speed = 0.0
+		_steel.steel_kick_speed = 0.0
+		_steel.coin_kick_speed = 0.0
+		_steel.coin_bounce_kick_speed = 0.0
+		_steel.steel_player_sustain = 1.0
+		_steel.steel_sustain_end_seconds = 99.0
+		_iron.iron_kick_speed = 0.0
 	if settings != null:
 		settings.set_value("flight_fast_fall", not legacy, false)
 	_box(BASE + Vector3.DOWN * 0.5, Vector3(400, 1, 400))
@@ -67,8 +74,10 @@ func _run() -> void:
 	await _coin_jump_running(0.3)
 	await _landing_slide()
 	await _coin_brake()
+	await _bounce_rhythm()
 	await _steel_push_air()
-	await _steel_push_up_from_ground()
+	for hold in [0.05, 0.2, 0.4, 0.8, 2.5]:
+		await _steel_push_up_from_ground(hold)
 	await _iron_pull()
 	await _iron_pull_real("iron_pull_lamp_6m_high_25m", false)
 	await _iron_pull_real("iron_pull_wall_8m_high_25m", true)
@@ -158,9 +167,7 @@ func _coin_jump(hold: float) -> void:
 			t_land = t
 			break
 	_release_all()
-	var gs := get_node_or_null("/root/GameSettings")
-	var fast := gs != null and bool(gs.get_value("flight_fast_fall"))
-	_out("coin_jump_hold_%.2fs%s" % [hold, "" if fast else "_slow_fall"], {"height_m": snappedf(apex - y0, 0.01), "t_apex_s": snappedf(t_apex + 0.1, 0.01), "air_s": snappedf(t_land + 0.1, 0.01), "peak_vy_mps": snappedf(vmax, 0.01)})
+	_out("coin_jump_hold_%.2fs" % hold, {"height_m": snappedf(apex - y0, 0.01), "t_apex_s": snappedf(t_apex + 0.1, 0.01), "air_s": snappedf(t_land + 0.1, 0.01), "peak_vy_mps": snappedf(vmax, 0.01)})
 	await _wait_landed(6.0)
 
 ## Sprint, jump, Space×2 held `hold` s: horizontal speed of the coin jump and its height.
@@ -210,7 +217,8 @@ func _landing_slide() -> void:
 	var slide := Vector2(_player.global_position.x - landed_at.x, _player.global_position.z - landed_at.z).length() if landed_at != Vector3.INF else -1.0
 	_out("landing_slide_from_25mps", {"slide_m": snappedf(slide, 0.01)})
 
-## Falling at 20 m/s, 25 m up: Space×2. Time until the fall starts to slow, and lowest point.
+## Falling at 20 m/s, 25 m up: Space×2 (a bounce now). Time until the fall starts to slow,
+## the speed right after, and the height when it turned around.
 func _coin_brake() -> void:
 	await _reset(BASE + Vector3(-150, 25.0, 150), false)
 	_player.velocity = Vector3(0, -20.0, 0)
@@ -222,16 +230,18 @@ func _coin_brake() -> void:
 	var t := 0.0
 	var t_slow := -1.0
 	var max_fall := 0.0
+	var vy_after := 0.0
 	while t < 2.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
 		max_fall = maxf(max_fall, -_player.velocity.y)
 		if t_slow < 0.0 and -_player.velocity.y < max_fall - 2.0:
 			t_slow = t
+			vy_after = _player.velocity.y
 		if _player.velocity.y >= 0.0:
 			break
 	_release_all()
-	_out("coin_brake_falling_20mps", {"t_slowing_s": snappedf(t_slow, 0.01), "t_stopped_s": snappedf(t, 0.01), "height_left_m": snappedf(_player.global_position.y - BASE.y, 0.01)})
+	_out("coin_brake_falling_20mps", {"t_slowing_s": snappedf(t_slow, 0.01), "vy_after_mps": snappedf(vy_after, 0.1), "t_stopped_s": snappedf(t, 0.01), "height_left_m": snappedf(_player.global_position.y - BASE.y, 0.01)})
 	await _wait_landed(6.0)
 
 ## Push off a fixed anchor 2 m behind, in the air (no ground friction): acceleration and
@@ -268,10 +278,14 @@ func _steel_push_air() -> void:
 	_out("steel_push_air_anchor_2m_behind", {"latency_frames": latency, "speed_at_s": marks, "top_mps": snappedf(vmax, 0.01), "ends_at_m": snappedf(dist_at_stop, 0.1)})
 	await _wait_landed(8.0)
 
-func _steel_push_up_from_ground() -> void:
+## Q held `hold` s on an anchor at your feet (only that anchor exists): height of the launch.
+func _steel_push_up_from_ground(hold: float) -> void:
 	await _clear_anchors()
 	await _reset(BASE + Vector3(40, 0.1, 40), false)
-	var anchor := await _anchor("Feel_PushBelow", BASE + Vector3(40, 0.2, 40))
+	# Flush with the street, right under your allomantic origin (a grate at your feet), so the
+	# push is straight up.
+	var origin: Vector3 = _player.get_allomantic_origin()
+	var anchor := await _anchor("Feel_PushBelow", Vector3(origin.x, BASE.y, origin.z))
 	_lock(anchor)
 	var y0 := _player.global_position.y
 	Input.action_press("steel_push")
@@ -279,16 +293,20 @@ func _steel_push_up_from_ground() -> void:
 	var apex := y0
 	var t10 := -1.0
 	var vmax := 0.0
-	while t < 2.5:
+	while t < 4.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
+		if t >= hold:
+			Input.action_release("steel_push")
 		apex = maxf(apex, _player.global_position.y)
 		vmax = maxf(vmax, _player.velocity.y)
 		if t10 < 0.0 and _player.global_position.y - y0 >= 10.0:
 			t10 = t
+		if t > hold and _player.velocity.y < 0.0:
+			break
 	Input.action_release("steel_push")
 	_unlock()
-	_out("steel_push_up_anchor_at_feet_hold_2.5s", {"height_m": snappedf(apex - y0, 0.01), "t_to_10m_s": snappedf(t10, 0.01), "peak_vy_mps": snappedf(vmax, 0.01)})
+	_out("steel_push_up_anchor_at_feet_hold_%.2fs" % hold, {"height_m": snappedf(apex - y0, 0.01), "t_to_10m_s": snappedf(t10, 0.01), "peak_vy_mps": snappedf(vmax, 0.01)})
 	await _wait_landed(8.0)
 
 func _iron_pull() -> void:
@@ -367,6 +385,51 @@ func _iron_pull_real(label: String, wall: bool) -> void:
 	Input.action_release("iron_pull")
 	_unlock()
 	_out(label, {"t_close_s": snappedf(t_close, 0.01), "speed_at_close_mps": snappedf(vlast, 0.1), "top_mps": snappedf(vmax, 0.1), "min_dist_m": snappedf(min_d, 0.1), "mantled": _player.get_mantle().arrival_count > arrivals, "on_floor": _player.is_on_floor(), "y": snappedf(_player.global_position.y - origin.y, 0.1)})
+	await _wait_landed(6.0)
+
+## Walk forward, coin jump, then Space×2 (tap) every time the fall goes below 4.5 m: how long
+## you stay up, how far you get and the apex of each bounce ("caer y subir" rhythm).
+func _bounce_rhythm() -> void:
+	await _reset(BASE + Vector3(-150, 0.1, -100), false)
+	var y0 := _player.global_position.y
+	var x0 := _player.global_position
+	Input.action_press("move_forward")
+	await _wait(0.5)
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var t := 0.0
+	var bounces := 0
+	var apexes: Array[float] = []
+	var last_vy := _player.velocity.y
+	var landed := false
+	while t < 10.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var h := _player.global_position.y - y0
+		if last_vy > 0.0 and _player.velocity.y <= 0.0:
+			apexes.append(snappedf(h, 0.1))
+		last_vy = _player.velocity.y
+		if t > 0.3 and _player.velocity.y < -1.0 and h < 4.5:
+			Input.action_press("jump")
+			await get_tree().physics_frame
+			Input.action_release("jump")
+			await get_tree().physics_frame
+			Input.action_press("jump")
+			await get_tree().physics_frame
+			Input.action_release("jump")
+			t += 3.0 * get_physics_process_delta_time()
+			bounces += 1
+		if t > 0.5 and _player.is_on_floor():
+			landed = true
+			break
+	_release_all()
+	var travel := Vector2(_player.global_position.x - x0.x, _player.global_position.z - x0.z).length()
+	_out("bounce_rhythm_10s", {"bounces": bounces, "air_s": snappedf(t, 0.1), "landed": landed, "travel_m": snappedf(travel, 0.1), "apexes_m": apexes.slice(0, 6)})
 	await _wait_landed(6.0)
 
 # ------------------------------------------------------------------ helpers

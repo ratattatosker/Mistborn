@@ -57,6 +57,13 @@ var _rearm_suppressed: bool = false
 ## in a climb onto it (the ledge-mantle move) instead of hanging from the metal.
 @export var arrival_mantle_enabled: bool = true
 @export_range(0.5, 6.0, 0.1) var arrival_mantle_distance: float = 2.6
+@export_category("Dynamic pull (director 2026-12-08)")
+## A pull that moves you starts with a kick toward the metal (m/s at close range, scaled by
+## distance like the force); then the player's zip (iron_zip_* on the player) carries you
+## there and brakes at the metal. Release to keep the speed.
+@export_range(0.0, 40.0, 0.5) var iron_kick_speed: float = 12.0
+var _player_receives: bool = false
+var _receive_check_left: float = 0.0
 
 func _ready() -> void:
 	_player = get_parent() as MistbornPlayerController
@@ -136,6 +143,11 @@ func physics_step(delta: float) -> void:
 			_stop()
 			return
 		iron_target_used.emit(initial_target)
+		_player_receives = initial_target.would_player_receive_response(&"iron", _player)
+		_receive_check_left = 0.25
+		if _player_receives and iron_kick_speed > 0.0:
+			var kick_dir := calculate_radial_pull_direction(_player.get_allomantic_origin(), _locked_target_point)
+			_player.apply_allomantic_kick(kick_dir, iron_kick_speed * FORCE_MODEL.range_factor(_locked_initial_distance) * _dual_key_scale())
 
 	var target: MistbornTargetable = _last_target
 	if not _is_valid_target(target, true):
@@ -164,8 +176,13 @@ func physics_step(delta: float) -> void:
 	var components := calculate_velocity_components(_player.velocity, pull_direction)
 	_last_radial_speed_mps = float(components["radial_speed_mps"])
 	_last_tangential_speed_mps = float(components["tangential_speed_mps"])
+	_receive_check_left -= delta
+	if _receive_check_left <= 0.0:
+		_receive_check_left = 0.25
+		_player_receives = target.would_player_receive_response(&"iron", _player)
 	var arrival_multiplier: float = 1.0
-	if near_field_fade_enabled:
+	# The player's zip brakes at the metal by itself; the fade is for metal pulled to you.
+	if near_field_fade_enabled and not _player_receives:
 		arrival_multiplier = smoothstep(near_field_fade_end, maxf(near_field_fade_start, near_field_fade_end + 0.05), current_distance)
 	_last_arrival_factor = arrival_multiplier
 	if arrival_multiplier <= 0.001:

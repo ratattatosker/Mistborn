@@ -135,7 +135,7 @@ func _on_draw() -> void:
 	var y := size.y - 34.0
 	# Selected metal and what the contextual keys do with it.
 	var sel := router.selected_metal
-	var keys := "V Visión · Ctrl Foco" if router.is_steel_iron(sel) else "V quemar · Ctrl avivar"
+	var keys := "V Visión · Ctrl Foco" if router.is_steel_iron(sel) else ("V quemar" if sel == &"tin" else "V quemar · Ctrl avivar")
 	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
 	y -= 18.0
 	# Flasks.

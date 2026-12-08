@@ -1,5 +1,7 @@
 # Gravedad y números de los poderes: investigación y cambios (2026-12-08)
 
+> **Actualización 2 (mismo día, director):** `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` borra el tope de 15 m/s de Espacio, quita avivar el Estaño (quemar = bruma ×0,07) y deja la gravedad del vuelo completa siempre.
+>
 > **Actualización (mismo día, director):** `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md` cambia el salto
 > (1,80 m, caída ×2), la gravedad del vuelo (completa también al subir sin metal) y la moneda (disparo instantáneo).
 > Las cifras de salto y salto con moneda de abajo son las de antes de ese cambio.

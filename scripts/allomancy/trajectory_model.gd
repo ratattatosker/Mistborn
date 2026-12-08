@@ -13,6 +13,10 @@ const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 ## &"iron" (pulled toward it). strength = FORCE_MODEL.HERO_STRENGTH for the player.
 ## after_push_gravity_scale (>= 0) replaces gravity_scale from push_time + after_push_grace
 ## on: with no metal acting the player falls and climbs with full gravity (2026-12-08).
+## `model` (director 2026-12-08, dynamic pushes; empty = the plain force above):
+##   kick, kick_max_dv          the action's kick at t = 0 (m/s at close range, × range_factor)
+##   sustain, sustain_full, sustain_end   Steel: share of the force while held, fading out
+##   zip_speed, zip_accel, zip_side, zip_stop   Iron: the player's zip toward the metal
 static func simulate(
 	origin: Vector3,
 	velocity: Vector3,
@@ -26,7 +30,8 @@ static func simulate(
 	push_time: float = 0.0,
 	strength: float = FORCE_MODEL.HERO_STRENGTH,
 	after_push_gravity_scale: float = -1.0,
-	after_push_grace: float = 0.0
+	after_push_grace: float = 0.0,
+	model: Dictionary = {}
 ) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	points.append(origin)
@@ -35,6 +40,13 @@ static func simulate(
 	var p := origin
 	var v := velocity
 	var t := 0.0
+	if action_name != &"" and float(model.get("kick", 0.0)) > 0.0:
+		var to_metal0 := metal_point - p
+		var d0 := to_metal0.length()
+		if d0 > 0.3 and d0 < FORCE_MODEL.SHARED_RANGE:
+			var kdir := to_metal0 / d0 * (-1.0 if action_name == &"steel" else 1.0)
+			var add := clampf(float(model["kick"]) * FORCE_MODEL.range_factor(d0) - v.dot(kdir), 0.0, float(model.get("kick_max_dv", 30.0)))
+			v += kdir * add
 	while t < max_time:
 		if action_name != &"" and t < push_time:
 			var to_metal := metal_point - p
@@ -43,9 +55,20 @@ static func simulate(
 				var dir := to_metal / distance
 				if action_name == &"steel":
 					dir = -dir
-				var accel := FORCE_MODEL.player_acceleration(distance, strength)
-				accel *= FORCE_MODEL.soft_cap_factor(v.length())
-				v += dir * accel * dt
+				if action_name == &"iron" and model.has("zip_speed"):
+					var accel_z := float(model["zip_accel"])
+					var radial := v.dot(dir)
+					var side := v - dir * radial
+					var wanted := minf(float(model["zip_speed"]), sqrt(2.0 * accel_z * maxf(distance - float(model["zip_stop"]), 0.0)))
+					v = dir * move_toward(radial, wanted, accel_z * dt) + side.move_toward(Vector3.ZERO, float(model["zip_side"]) * dt)
+				else:
+					var accel := FORCE_MODEL.player_acceleration(distance, strength)
+					accel *= FORCE_MODEL.soft_cap_factor(v.length())
+					if action_name == &"steel" and model.has("sustain"):
+						var full := float(model["sustain_full"])
+						var ramp := 1.0 if t <= full else clampf(1.0 - (t - full) / maxf(float(model["sustain_end"]) - full, 0.001), 0.0, 1.0)
+						accel *= float(model["sustain"]) * ramp
+					v += dir * accel * dt
 		var g_scale := gravity_scale
 		if after_push_gravity_scale >= 0.0 and t >= push_time + after_push_grace:
 			g_scale = after_push_gravity_scale

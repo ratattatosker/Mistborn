@@ -246,7 +246,7 @@ func _test_tin() -> void:
 	# Headless has no GPU to look at: check the shader keeps visible parts (outline).
 	var code: String = tin.get_silhouette_material().shader.code
 	var outline := code.contains("uniform float outline_alpha") and not code.contains("discard")
-	# Research 2026-12-08 (canonical mist): burning thins the mist (×0.35), flaring clears it.
+	# Director 2026-12-08: no flaring Tin; burning clears the mist (×0.07).
 	var burn_mist := tin.get_mist_density_scale()
 	_expect(not off_overlay and burning and on_overlay and burn_mist <= 0.4 and outline, "P25_18_burning_tin_thins_mist_and_outlines_people_in_view", {"off": off_overlay, "on": on_overlay, "mist": burn_mist, "outline_shader": outline})
 	var burn_range := tin.get_silhouette_range()
@@ -256,7 +256,7 @@ func _test_tin() -> void:
 	var flare_range := tin.get_silhouette_range()
 	var flare_mist := tin.get_mist_density_scale()
 	Input.action_release("allomantic_focus")
-	_expect(burn_range >= 75.0 and flaring and flare_range > burn_range and flare_mist < burn_mist, "P25_19_flaring_extends_the_range_and_clears_the_mist", {"burn": burn_range, "flare": flare_range, "flaring": flaring, "flare_mist": flare_mist})
+	_expect(burn_range >= 110.0 and burn_mist <= 0.08 and not flaring and flare_range == burn_range and flare_mist == burn_mist, "P25_19_burning_has_the_old_flare_range_ctrl_does_not_flare", {"burn": burn_range, "with_ctrl": flare_range, "flaring": flaring, "mist": burn_mist})
 	_metals.set_burning(&"tin", false)
 	await _wait(0.3)
 	_expect(not tin.is_revealing(person), "P25_20_no_outline_without_tin", {})

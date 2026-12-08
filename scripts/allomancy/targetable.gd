@@ -394,7 +394,7 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 
 	if player_receives:
 		if actor.has_method("apply_iron_propulsion") and action_name == &"iron" and reaction_direction_override.length_squared() > 0.0001:
-			actor.call("apply_iron_propulsion", player_reaction_direction, force, delta)
+			actor.call("apply_iron_propulsion", player_reaction_direction, force, delta, distance)
 		elif actor.has_method("apply_allomantic_force"):
 			actor.call("apply_allomantic_force", player_reaction_direction, force, delta)
 	else:

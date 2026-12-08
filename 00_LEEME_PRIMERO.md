@@ -1,3 +1,16 @@
+# PRIMERO — Alomancia dinámica: golpes, arcos y rebotes (2026-12-08)
+
+- **Acero (Q):** cada empujón empieza con un golpe de velocidad y se agota en 0,8 s. Con Q mantenida en el aire, el siguiente metal se engancha cuando empiezas a caer: subes, caes y te relanzas.
+- **Hierro (E):** te lleva al ancla en ~1,2–1,4 s, sin el vaivén de antes.
+- **Salto con moneda:** un golpe hacia arriba. Mantener sube más (tope ~19 m) pero ya no es un jetpack; soltar pronto te deja más bajo.
+- **Espacio×2 en el aire = rebote.** Justo antes de un golpe que duele, frena la caída (aterrizaje con moneda).
+- **Estaño:** Ctrl ya no lo aviva. Quemarlo da lo que daba avivarlo: bruma despejada, siluetas a 110 m, oído ×2,4.
+- **Vuelo:** gravedad completa siempre. Mantener Espacio tras un salto ya no empuja el metal de debajo.
+- **Tutorial:** cadena con un tejado de aterrizaje más grande; lo de detrás, 25 m más lejos.
+- Detalle, medidas y cómo volver atrás: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md`.
+
+---
+
 # PRIMERO — Menos flotación y moneda como disparo (2026-12-08)
 
 - **Moneda (Espacio×2) = disparo:** llega al suelo al instante y te empuja (o te frena) en el momento. Desaparece al soltar. Sin suelo a 35 m, no sale.

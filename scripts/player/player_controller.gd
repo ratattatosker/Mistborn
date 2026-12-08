@@ -105,9 +105,10 @@ var _jump_charge: float = 0.0
 ## Pass 14 branches behind the old physics_v2_enabled switch were removed.
 ## Gravity multiplier while in allomantic flight (any Steel/Iron/Coin Jump since leaving the ground).
 ## Pass 25 (beta feedback): 0.60 of the heavier gravity = 9.0 m/s², less floating (was 0.58 × 9.81 = 5.7).
-## The tutorial's lamp chains are tuned to the metre: from 0.62 the timed run's chain
-## falls short of its landing roof (from 0.70 the ENCADENAR lesson's too). Shorten those gaps first.
-@export_range(0.2, 1.0, 0.01) var flight_gravity_scale: float = 0.60
+## Director 2026-12-08 (dynamic, not floaty): 1.0. Metal no longer lowers gravity; the kick
+## at the start of each push/pull gives the speed instead (high gravity + strong impulses).
+## Below 1.0 the old floating flight comes back (0.60 was Pass 25).
+@export_range(0.2, 1.0, 0.01) var flight_gravity_scale: float = 1.0
 ## How fast gravity eases between normal and flight values (scale units per second).
 @export_range(0.5, 20.0, 0.5) var gravity_blend_rate: float = 4.0
 ## Research 2026-12-08: a ground jump falls faster than it rises (Psychonauts 2 uses ×1.5 on the
@@ -130,12 +131,34 @@ var _jump_charge: float = 0.0
 ## (or your run speed while you hold a direction), so you stop within a step or two
 ## instead of skidding on your flight momentum.
 @export_range(0.0, 20.0, 0.5) var landing_carry_speed: float = 5.5
-## Director 2026-12-08: a coin jump (or Empujar abajo) started from a ground jump
-## launches at once at this rise speed instead of building it up through the force...
-@export_range(0.0, 30.0, 0.5) var coin_jump_launch_speed: float = 12.0
-## ...and carries this fixed horizontal speed in the WASD direction (none without WASD),
-## the same walking or running, instead of your real momentum.
+## Director 2026-12-08: a coin jump started from a ground jump carries this fixed horizontal
+## speed in the WASD direction (none without WASD), the same walking or running, instead of
+## your real momentum. Its rise is the coin's kick (steel_controller.coin_kick_speed).
 @export_range(0.0, 20.0, 0.5) var coin_jump_horizontal_speed: float = 7.0
+@export_category("Dynamic Allomancy (director 2026-12-08)")
+## Every Steel/Iron action that moves you starts with a KICK: the part of your velocity
+## toward the metal (Steel) or away from it (Iron) is cancelled and you leave along the line
+## at least at the kick speed (set by each power). Holding keeps pushing/pulling after it.
+## One kick adds at most this much speed (m/s).
+@export_range(5.0, 60.0, 1.0) var kick_max_delta_v: float = 30.0
+## Space pushes (coin jump, coin bounce): letting go while still rising multiplies gravity
+## until the apex. A tap is a short hop; holding goes higher (a variable-height jump).
+@export_range(1.0, 3.0, 0.05) var space_release_rise_gravity_scale: float = 2.0
+## Iron pulls you like a zip line, not like a spring: your speed along the line goes to
+## iron_zip_speed at iron_zip_acceleration, sideways drift (and gravity's sag) is damped at
+## iron_zip_side_damping, and you brake so you stop iron_zip_stop_distance from the metal
+## instead of flying past it. Release at any time to keep the speed (a slingshot).
+@export_range(5.0, 40.0, 0.5) var iron_zip_speed: float = 26.0
+@export_range(5.0, 120.0, 1.0) var iron_zip_acceleration: float = 45.0
+@export_range(0.0, 80.0, 1.0) var iron_zip_side_damping: float = 25.0
+@export_range(0.2, 3.0, 0.05) var iron_zip_stop_distance: float = 0.9
+## The bible's implicit "Empujar abajo" (a single Space press high in the air, or a jump held
+## past push_below_hold_delay, pushes the anchored metal below). Off: Space is a jump, Space×2
+## a coin, and the same Space hold never turns into a launch by surprise (2026-12-08 research).
+@export var implicit_push_below: bool = false
+var kick_count: int = 0
+var last_kick_speed: float = 0.0
+var _space_rise_cut: bool = false
 ## Ground friction (m/s²) while Steel/Iron is actively moving you along the floor.
 @export_range(0.0, 30.0, 0.5) var powered_ground_friction: float = 4.0
 @export_category("Pass 16 Multi-Line")
@@ -421,7 +444,7 @@ func _physics_process(delta: float) -> void:
 					# The wall jump is the first Space of a pair: a second press within the
 					# double-tap window is the coin jump; held, it arms Empujar abajo.
 					_jump_tap_age = 0.0
-					_push_below_armed = true
+					_push_below_armed = implicit_push_below
 					_push_below_hold = 0.0
 					_jump_buffer_left = 0.0
 					_steel_coin_followup_window_left = steel_coin_double_tap_window
@@ -517,6 +540,7 @@ func _update_ground_state(_delta: float) -> void:
 		_focus_release_assist_left = 0.0
 		_flight_since_takeoff = false
 		_air_gravity_scale = 1.0
+		_space_rise_cut = false
 		if velocity.y <= 0.0:
 			_jump_arc_active = false
 		_coyote_left = coyote_time * (_pewter.get_reflex_multiplier() if _pewter != null else 1.0)
@@ -559,7 +583,14 @@ func _apply_flight_gravity(delta: float) -> void:
 		if not steel_active and not iron_active and not grace and _is_flight_fast_fall_enabled():
 			target_scale = 1.0
 		_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
-	velocity.y -= gravity * _air_gravity_scale * delta
+	var scale := _air_gravity_scale
+	if _space_rise_cut:
+		# A Space push let go while rising: heavier until the apex (variable jump height).
+		if velocity.y <= 0.0 or steel_active or iron_active:
+			_space_rise_cut = false
+		else:
+			scale *= space_release_rise_gravity_scale
+	velocity.y -= gravity * scale * delta
 	var speed := velocity.length()
 	if air_drag_coefficient > 0.0 and speed > 0.01:
 		var drag := air_drag_coefficient * speed * speed * delta
@@ -620,11 +651,58 @@ func cancel_iron_momentum_release() -> void:
 	_iron_fall_assist_grace_left = 0.0
 	_iron_release_horizontal_velocity = Vector3.ZERO
 
-func apply_iron_propulsion(direction: Vector3, force_newtons: float, delta: float) -> bool:
-	# The shared target resolver calls this when Iron supplies its live radial axis.
-	# Apply that force additively: never project velocity onto the pull axis or erase
-	# tangential/vertical momentum. The resulting arc must emerge from force + gravity.
-	return apply_allomantic_force(direction, force_newtons, delta)
+## The shared target resolver calls this when Iron moves you (with the live line and its
+## length). Director 2026-12-08 (feel over realism): a zip, not a radial force. The old
+## force + gravity orbited past anchors (the "yo-yo"); this converges on the metal.
+## Without a distance it falls back to the plain force.
+func apply_iron_propulsion(direction: Vector3, force_newtons: float, delta: float, distance: float = -1.0) -> bool:
+	if distance < 0.0 or iron_zip_speed <= 0.0:
+		return apply_allomantic_force(direction, force_newtons, delta)
+	if delta <= 0.0 or force_newtons <= 0.0 or direction.length_squared() <= 0.000001:
+		return false
+	var dir := direction.normalized()
+	# Same share of power as the force would have had (Q+E together, etc.).
+	var share := force_newtons / maxf(FORCE_MODEL.force_magnitude(distance, FORCE_MODEL.HERO_STRENGTH), 0.001)
+	var accel := iron_zip_acceleration * share
+	var radial := velocity.dot(dir)
+	var side := velocity - dir * radial
+	# Brake in time to stop at the metal: never faster than sqrt(2·a·d) at distance d.
+	var wanted := minf(iron_zip_speed * share, sqrt(2.0 * accel * maxf(distance - iron_zip_stop_distance, 0.0)))
+	radial = move_toward(radial, wanted, accel * delta)
+	side = side.move_toward(Vector3.ZERO, iron_zip_side_damping * share * delta)
+	velocity = dir * radial + side
+	_allomantic_action_active = true
+	_flight_since_takeoff = true
+	return true
+
+## Director 2026-12-08: the instant start of a Steel/Iron action. The velocity along
+## `direction` becomes at least `speed` (what you had against it is cancelled first), at most
+## kick_max_delta_v added. Speed you already have along it is kept: kicks never stack.
+## Returns the speed added.
+func apply_allomantic_kick(direction: Vector3, speed: float) -> float:
+	if speed <= 0.0 or direction.length_squared() <= 0.000001:
+		return 0.0
+	var dir := direction.normalized()
+	var added := clampf(speed - velocity.dot(dir), 0.0, kick_max_delta_v)
+	if added <= 0.0:
+		return 0.0
+	velocity += dir * added
+	if velocity.length() > FORCE_MODEL.MAX_TRAVERSAL_SPEED:
+		velocity = velocity.normalized() * FORCE_MODEL.MAX_TRAVERSAL_SPEED
+	_allomantic_action_active = true
+	_flight_since_takeoff = true
+	_jump_arc_active = false
+	_space_rise_cut = false
+	kick_count += 1
+	last_kick_speed = speed
+	return added
+
+## Steel calls this when you let go of a Space push (coin jump / bounce) while rising.
+func begin_space_push_release() -> void:
+	_space_rise_cut = velocity.y > 0.0 and not is_on_floor()
+
+func is_space_rise_cut_active() -> bool:
+	return _space_rise_cut
 
 func apply_allomantic_force(direction: Vector3, force_newtons: float, delta: float) -> bool:
 	if delta <= 0.0 or force_newtons <= 0.0:
@@ -682,15 +760,20 @@ func _update_jump() -> void:
 		# ordinary jump; the second press during the follow-up window asks Steel to
 		# create a coin and immediately Steelpush it straight down. It is a one-shot
 		# interaction, not a separate movement mode and never requires Q.
+		# Director 2026-12-08: the same coin push as the bible scheme (a kick, then a
+		# support that fades), not a sustained jetpack.
 		if _steel_coin_followup_window_left > 0.0:
 			_steel_coin_followup_window_left = 0.0
-			if _steel != null and _steel.try_special_coin_interaction():
+			var from_ground_jump := not _flight_since_takeoff and velocity.y > -2.0
+			if _steel != null and _steel.begin_coin_push(from_ground_jump):
 				_jump_buffer_left = 0.0
+				if from_ground_jump and _steel.is_coin_push_anchored():
+					_launch_from_space_push(false)
 			return
 		# Pass 22: brake coin with a single press while falling/flying, high enough
 		# that the press cannot be meant as a jump on landing.
 		if _can_air_coin_brake():
-			if _steel.try_special_coin_interaction():
+			if _steel.begin_coin_push():
 				_jump_buffer_left = 0.0
 				coin_brake_count += 1
 				return
@@ -703,12 +786,12 @@ func _update_jump() -> void:
 	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
 		_perform_normal_jump()
 
-## Bible S-AC-04 jump: tap = jump (buffered, coyote). In the air, Space held is "Empujar
-## abajo" on an anchored metal below you: a fresh press high enough above the ground
-## starts it at once; a press that began as a jump starts it once held
-## push_below_hold_delay while airborne. A coin is only dropped by Space×2: a second
-## fresh press within steel_coin_double_tap_window while airborne (S-PE-03-B parry
-## when it comes just before a landing that would hurt). Releasing Space ends the push.
+## Space: tap = jump (buffered, coyote). Space×2 (a second fresh press within
+## steel_coin_double_tap_window while airborne) shoots a coin to the ground below and pushes
+## it while held: a coin jump out of a ground jump, a bounce later in the air, a parry
+## (S-PE-03-B) just before a landing that would hurt. Releasing Space ends the push.
+## With implicit_push_below (off since 2026-12-08) Space held in the air is also the bible's
+## "Empujar abajo" on an anchored metal below (S-AC-04).
 func _update_jump_bible() -> void:
 	if Input.is_action_just_pressed("jump"):
 		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
@@ -722,10 +805,10 @@ func _update_jump_bible() -> void:
 			_jump_buffer_left = 0.0
 			_start_coin_push()
 			return
-		if _can_air_coin_brake():
+		if implicit_push_below and _can_air_coin_brake():
 			if _start_push_below():
 				return
-		_push_below_armed = true
+		_push_below_armed = implicit_push_below
 		_push_below_hold = 0.0
 		_jump_buffer_left = jump_buffer_time * (_pewter.get_reflex_multiplier() if _pewter != null else 1.0)
 	if _push_below_armed:
@@ -739,9 +822,9 @@ func _update_jump_bible() -> void:
 	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
 		_perform_normal_jump()
 
-## Space×2 in the air: drop one coin and Steelpush it while Space stays held (coin jump
-## right after a jump, coin brake while falling). If the landing it comes before would
-## hurt and is at most coin_landing_window away, it is a parry (S-PE-03-B).
+## Space×2 in the air: shoot one coin to the ground and Steelpush it while Space stays held
+## (coin jump right after a jump, a bounce while falling). If the landing it comes before
+## would hurt and is at most coin_landing_window away, it is a parry (S-PE-03-B).
 func _start_coin_push() -> bool:
 	if not _push_below_allowed() or not _steel.has_method("begin_coin_push"):
 		return false
@@ -752,9 +835,10 @@ func _start_coin_push() -> bool:
 		and float(landing["time"]) <= coin_landing_window
 	)
 	# A coin jump straight out of a ground jump (no metal since takeoff, still rising or at
-	# the apex) is "pre-programmed": vertical push, instant launch, fixed horizontal speed.
+	# the apex) is "pre-programmed": vertical push, big launch kick, fixed horizontal speed.
+	# Later in the air it is a bounce (smaller kick, momentum kept); a parry has no kick.
 	var from_ground_jump := bible_controls and not _flight_since_takeoff and velocity.y > -2.0 and not parry
-	if not _steel.begin_coin_push(from_ground_jump):
+	if not _steel.begin_coin_push(from_ground_jump, parry):
 		return false
 	coin_brake_count += 1
 	if from_ground_jump and _steel.is_coin_push_anchored():
@@ -766,10 +850,9 @@ func _start_coin_push() -> bool:
 		coin_landing_parry.emit(float(landing["speed"]))
 	return true
 
-## Director 2026-12-08 (feel over realism): instant rise speed, and for a coin jump a fixed
-## horizontal speed along WASD (zero without WASD), whatever the real momentum was.
+## Director 2026-12-08 (feel over realism): for a coin jump a fixed horizontal speed along
+## WASD (zero without WASD), whatever the real momentum was. The rise is Steel's kick.
 func _launch_from_space_push(set_horizontal: bool) -> void:
-	velocity.y = maxf(velocity.y, coin_jump_launch_speed)
 	_flight_since_takeoff = true
 	_jump_arc_active = false
 	if not set_horizontal:

@@ -1306,9 +1306,10 @@ func _test_steel_coin_interaction() -> Dictionary:
 	if steel == null or traversal == null or targeting == null:
 		return _result("ALLOMANCY_STEEL_COIN_INTERACTION", false, "Steel/Traversal/Targeting dependencies missing.", {})
 
-	# First Space is the ordinary jump; the second starts an actual sustained Steelpush
-	# on the spawned coin. The coin must receive multiple force ticks in descent and
-	# multiple force ticks after real ground contact; no impulse/velocity shortcut is valid.
+	# First Space is the ordinary jump; the second shoots a coin and Steelpushes it.
+	# Director 2026-12-08: the push is a kick, then a support that fades (not a jetpack).
+	# The coin must still receive real force ticks after ground contact, and while the
+	# support lasts you lose speed more slowly than in a free fall.
 	var responses_before := int(steel.get_debug_state().get("special_coin_interaction_count", 0))
 	Input.action_press("jump")
 	await get_tree().physics_frame
@@ -1363,7 +1364,8 @@ func _test_steel_coin_interaction() -> Dictionary:
 		await get_tree().physics_frame
 		velocity_after_sustain = _player.velocity.y
 	var first_ground_ticks := int(coin.get_debug_state().get("steel_special_ground_force_ticks", 0)) if coin != null and is_instance_valid(coin) else 0
-	var first_sustained_response := first_response_received and first_ground_ticks > first_ground_ticks_initial and velocity_after_sustain > velocity_at_first_response + 0.25
+	var free_fall_loss := _player.get_effective_gravity_acceleration() * 6.0 / float(Engine.physics_ticks_per_second)
+	var first_sustained_response := first_response_received and first_ground_ticks > first_ground_ticks_initial and velocity_after_sustain > velocity_at_first_response - free_fall_loss + 0.25
 	Input.action_release("jump")
 	await get_tree().physics_frame
 	for _frame in range(4):
@@ -1405,8 +1407,8 @@ func _test_steel_coin_interaction() -> Dictionary:
 			velocity_at_second_response = _player.velocity.y
 			break
 	var velocity_after_second_sustain := _player.velocity.y
-	# Continue past the old 0.78-second cutoff. The force should keep resolving while
-	# this fixed target remains inside the shared range, without a Coin-Jump timer.
+	# The support fades over the Steel controller's space_push_support_seconds; it must
+	# still be acting on this fixed target for 30+ ticks while it stays inside the range.
 	for _frame in range(36):
 		await get_tree().physics_frame
 		velocity_after_second_sustain = _player.velocity.y
@@ -1419,14 +1421,17 @@ func _test_steel_coin_interaction() -> Dictionary:
 		if second_coin_target != null and is_instance_valid(second_coin_target):
 			second_coin_distance_after_window = _player.get_allomantic_origin().distance_to(second_coin_target.get_allomantic_visual_point())
 	var second_coin_still_in_range := second_coin_distance_after_window <= MistbornAllomanticForceModel.SHARED_RANGE
-	# Check the upward response on the exact tick it is applied. The player may
-	# naturally land again during the remaining hold window; a later zero vertical
-	# velocity is not evidence that the earlier force response failed.
+	# Check the response on the exact tick it is applied. The player may naturally land
+	# again during the remaining hold window; a later zero vertical velocity is not
+	# evidence that the earlier force response failed. Kicks do not stack, so a second
+	# coin while you still rise fast adds no kick: its support must make you lose speed
+	# more slowly than a free fall on that tick.
+	var frame_fall := _player.get_effective_gravity_acceleration() / float(Engine.physics_ticks_per_second)
 	var second_sustained_response := (
 		second_response_received
 		and second_ground_ticks > second_ground_ticks_initial + 30
 		and second_coin_still_in_range
-		and velocity_at_second_response > velocity_before_second_response + 0.25
+		and velocity_at_second_response > velocity_before_second_response - frame_fall * 0.75
 	)
 
 	var passed := special_exists and first_descent_ticks > 0 and not_a_separate_state and first_sustained_response and second_coin_created and second_descent_ticks > 0 and second_sustained_response

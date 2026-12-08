@@ -12,8 +12,10 @@ class_name MistbornTutorialCourse
 ## This script only builds the place and describes the lessons (`stations`). The
 ## MistbornTutorialDirector reads them and runs the lesson flow, and the
 ## MistbornTutorialHUD draws it. Coordinates are designed from measured movement
-## (see docs/TUTORIAL.md): a 0.5 s Steel push off a plate climbs ~11 m, a held
-## coin jump climbs as high as you like, Space×2 while falling drops a coin that brakes.
+## (see docs/TUTORIAL.md). Since the 2026-12-08 "dynamic allomancy" change: a Steel push off
+## a plate climbs ~9 m on a tap and ~21 m held 0.4 s, a coin jump ~7.5 m on a tap and at most
+## ~19 m held, Space×2 while falling bounces you off a coin, and a held Q over a row of lamps
+## rises and falls from lamp to lamp (it only takes the next metal once you are falling).
 
 const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
 const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")
@@ -109,7 +111,7 @@ func build() -> void:
 	add_child(_metal_root)
 
 	# The mist sea far below: only a floor for the eye (falling is caught at MIST_Y).
-	_builder.flat_rect(Vector3(0, -40.0, -180.0), 260.0, 260.0, Color(0.16, 0.16, 0.18))
+	_builder.flat_rect(Vector3(0, -40.0, -205.0), 260.0, 260.0, Color(0.16, 0.16, 0.18))
 
 	# 0 · Wake up: a small roof and a step to climb.
 	_roof_block(Vector3(0, 0.0, 0.0), Vector3(16, 0, 16))
@@ -129,30 +131,31 @@ func build() -> void:
 	_lamp(Vector3(-3.0, -30.0, -84.0), 40.0)
 	_lamp(Vector3(3.0, -30.0, -98.0), 38.0)
 	_lamp(Vector3(-3.0, -30.0, -112.0), 36.0)
-	_roof_block(Vector3(0, 10.0, -137.5), Vector3(20, 0, 25))
+	# Long and wide: it catches a held Q (the last lamp throws you far) and an early release.
+	_roof_block(Vector3(0, 10.0, -150.0), Vector3(24, 0, 50))
 	# 5 · Coin jump: a tower with no metal on it.
-	_tower(Vector3(0, 24.0, -156.0), Vector3(16, 0, 12))
+	_tower(Vector3(0, 24.0, -181.0), Vector3(16, 0, 12))
 	# 6 · Falls: a courtyard far below the tower.
-	_courtyard(Vector3(0, 0.0, -180.0), Vector3(40, 0, 40))
+	_courtyard(Vector3(0, 0.0, -205.0), Vector3(40, 0, 40))
 	# 7 · Sight: the wall-walk at the end of the courtyard; its anchor is out of view.
-	_roof_block(Vector3(0, 18.0, -204.0), Vector3(40, 0, 8))
-	_edge_post(Vector3(RUN_X, 18.0, -200.0), Vector3(0, 0, 1))
+	_roof_block(Vector3(0, 18.0, -229.0), Vector3(40, 0, 8))
+	_edge_post(Vector3(RUN_X, 18.0, -225.0), Vector3(0, 0, 1))
 	# 8 · The run: lamps over the mist, a roof, a high roof, a tower and the finish.
 	# Same spacing and drops as lessons 3–6, so nothing in it is new: only the clock is.
 	# The landing roof is deeper than lesson 4's: the run arrives faster.
 	# The line runs straight out from the sight post, so a push off it sends you
 	# along the course instead of sideways.
 	var rx := RUN_X
-	_lamp(Vector3(rx - 3.0, -30.0, -221.0), 33.0)
-	_lamp(Vector3(rx + 3.0, -30.0, -235.0), 31.0)
-	_lamp(Vector3(rx - 3.0, -30.0, -249.0), 29.0)
-	_roof_block(Vector3(rx, 3.0, -279.5), Vector3(20, 0, 35))
-	_roof_block(Vector3(rx, 16.0, -313.0), Vector3(16, 0, 16))
-	_edge_post(Vector3(rx, 16.0, -305.0), Vector3(0, 0, 1))
-	_tower(Vector3(rx, 30.0, -326.0), Vector3(16, 0, 10))
-	_courtyard(Vector3(rx, 0.0, -346.0), Vector3(36, 0, 30))
-	repeat_pad = Vector3(rx - 6.0, 0.0, -351.0)
-	city_pad = Vector3(rx + 6.0, 0.0, -351.0)
+	_lamp(Vector3(rx - 3.0, -30.0, -246.0), 33.0)
+	_lamp(Vector3(rx + 3.0, -30.0, -260.0), 31.0)
+	_lamp(Vector3(rx - 3.0, -30.0, -274.0), 29.0)
+	_roof_block(Vector3(rx, 3.0, -304.5), Vector3(20, 0, 35))
+	_roof_block(Vector3(rx, 16.0, -338.0), Vector3(16, 0, 16))
+	_edge_post(Vector3(rx, 16.0, -330.0), Vector3(0, 0, 1))
+	_tower(Vector3(rx, 30.0, -351.0), Vector3(16, 0, 10))
+	_courtyard(Vector3(rx, 0.0, -371.0), Vector3(36, 0, 30))
+	repeat_pad = Vector3(rx - 6.0, 0.0, -376.0)
+	city_pad = Vector3(rx + 6.0, 0.0, -376.0)
 	_pad(repeat_pad, Color(0.95, 0.66, 0.30), "REPETIR")
 	_pad(city_pad, Color(0.48, 0.66, 0.92), "A LUTHADEL")
 
@@ -370,7 +373,7 @@ func _define_stations() -> void:
 			"checkpoint": Vector3(0, 1.55, -10.0), "yaw": 0.0,
 			"goal": AABB(Vector3(-8, 11.5, -45), Vector3(16, 6, 18)),
 			"prompt": "{Q} o {CLIC IZQ.} ACERO: empuja el metal que te lleva adonde vas. No hace falta mirar al cielo.",
-			"hint": "Ponte sobre la placa y mantén {Q} un instante (o salta y mantén {ESPACIO}: empujas lo que tienes debajo). En el aire, {W} te lleva al balcón.",
+			"hint": "Ponte sobre la placa y pulsa {Q}: el empujón te sube; mantenerla un instante te sube más. En el aire, {W} te lleva al balcón.",
 			"hint_delay": 16.0,
 			"mentor": "El metal no es un muro. Es un escalón.",
 			"done": "Empujar un metal pesado te mueve a ti. Cuanto más mantienes, más lejos.",
@@ -398,41 +401,44 @@ func _define_stations() -> void:
 		{
 			"id": "chain", "title": "ENCADENAR",
 			"checkpoint": Vector3(0, 25.25, -64.0), "yaw": 0.0,
-			"goal": AABB(Vector3(-10, 9.5, -150), Vector3(20, 6, 25)),
-			"prompt": "Cruza la bruma. Mantén {Q} y {W} hacia donde vas: empujas lo que dejas atrás y se engancha la siguiente farola.",
-			"hint": "Coge carrerilla hacia el borde y mantén {Q} con {W}. ¿Caes? Mantén {ESPACIO}: empujas el metal que haya debajo; sin metal, {ESPACIO}×2 dispara una moneda al suelo. {E} tira de la farola de delante si te quedas corto.",
+			"goal": AABB(Vector3(-12, 9.5, -175), Vector3(24, 6, 50)),
+			"prompt": "Cruza la bruma. Mantén {Q} y {W}: cada empujón te lanza hacia arriba y, en cuanto empiezas a caer, se engancha la farola siguiente.",
+			"hint": "Coge carrerilla hacia el borde y mantén {Q} con {W}. Subes, caes, la siguiente farola te vuelve a lanzar. Mira al tejado para guiarte y suelta {Q} sobre él para bajar. {E} tira de la farola de delante si te quedas corto.",
 			"hint_delay": 16.0,
 			"mentor": "No te pares a pensar en el aire. Elige adónde vas y empuja.",
-			"done": "Mantener {Q} encadena metales: al acabar uno, se engancha el siguiente.",
+			"done": "Mantener {Q} encadena metales: empujón, subida, caída y el siguiente.",
+			# A long throw past the roof lands in the yard behind the tower: say why and retry.
+			"out_zone": AABB(Vector3(-20, -0.5, -225), Vector3(40, 6, 38)),
+			"out_message": "Te has pasado del tejado. Suelta {Q} antes: sin empujones, bajas.",
 		},
 		{
 			"id": "coin_jump", "title": "SALTO CON MONEDA",
-			"checkpoint": Vector3(0, 10.25, -130.0), "yaw": 0.0,
-			"goal": AABB(Vector3(-8, 23.5, -162), Vector3(16, 6, 12)),
-			"prompt": "Aquí no hay metal. {ESPACIO}×2: saltas y, al volver a pulsar, disparas una moneda al suelo bajo tus pies. Mantén la segunda pulsación para empujarte de ella.",
-			"hint": "Junto a la torre: {ESPACIO}, otra vez {ESPACIO} enseguida y no lo sueltes. Una moneda por cada doble pulsación. Sigues subiendo al soltar; al caer, guíate con {W} hasta la torre.",
+			"checkpoint": Vector3(0, 10.25, -155.0), "yaw": 0.0,
+			"goal": AABB(Vector3(-8, 23.5, -187), Vector3(16, 6, 12)),
+			"prompt": "Aquí no hay metal. {ESPACIO}×2: saltas y, al volver a pulsar, disparas una moneda al suelo bajo tus pies que te lanza hacia arriba. Mantén la segunda pulsación para subir más.",
+			"hint": "Junto a la torre: {ESPACIO}, otra vez {ESPACIO} enseguida y no lo sueltes. Una moneda por cada doble pulsación. Soltar pronto te deja más bajo; al caer, guíate con {W} hasta la torre.",
 			"hint_delay": 14.0,
 			"mentor": "¿No hay metal cerca? Lleva el tuyo. Por eso siempre llevamos monedas.",
 			"done": "Una moneda bajo los pies es un escalón que llevas en el bolsillo.",
 			# Overshooting the tower lands you in the next yard: say why and retry.
-			"out_zone": AABB(Vector3(-20, -0.5, -200), Vector3(40, 6, 38)),
+			"out_zone": AABB(Vector3(-20, -0.5, -225), Vector3(40, 6, 38)),
 			"out_message": "Te has pasado de la torre. Suelta {ESPACIO} antes y, al caer, suelta {W} cuando estés encima.",
 		},
 		{
 			"id": "brake", "title": "CAER SIN ROMPERTE",
-			"checkpoint": Vector3(0, 24.25, -157.0), "yaw": 0.0,
-			"goal": AABB(Vector3(-20, -0.5, -200), Vector3(40, 4, 40)),
-			"prompt": "Déjate caer al patio. En el aire, {ESPACIO}×2 dispara una moneda al suelo y te frena al instante mientras mantienes. O espera: cuando el círculo del suelo se ponga blanco, {ESPACIO}×2 y aterrizas sin daño.",
-			"hint": "{ESPACIO}×2 al caer y suelta en cuanto frenes (si mantienes, la moneda te vuelve a lanzar). O {ESPACIO}×2 justo al tocar el suelo, con el círculo en blanco. IMPACTO avisa de que el golpe va a doler.",
+			"checkpoint": Vector3(0, 24.25, -182.0), "yaw": 0.0,
+			"goal": AABB(Vector3(-20, -0.5, -225), Vector3(40, 4, 40)),
+			"prompt": "Déjate caer al patio. Justo antes de tocar el suelo, cuando el círculo se ponga blanco, {ESPACIO}×2: la moneda te frena y aterrizas sin daño. Más arriba, {ESPACIO}×2 te hace rebotar y vuelves a subir.",
+			"hint": "Espera a que el círculo del suelo se ponga blanco y entonces {ESPACIO}×2, una sola vez. Si lo haces alto, rebotas y vuelves a caer desde arriba. IMPACTO avisa de que el golpe va a doler.",
 			"hint_delay": 12.0,
 			"mentor": "El suelo es el enemigo más paciente de un nacido de la bruma.",
-			"done": "{ESPACIO}×2 en el aire: una moneda que frena. Justo al tocar el suelo, un aterrizaje sin daño.",
+			"done": "Justo antes del suelo, {ESPACIO}×2 frena la caída. Más arriba, te hace rebotar.",
 			"fall_damage": true,
 		},
 		{
 			"id": "sight", "title": "VISIÓN",
-			"checkpoint": Vector3(0, 0.25, -170.0), "yaw": 0.0,
-			"goal": AABB(Vector3(-20, 17.5, -208), Vector3(40, 6, 8)),
+			"checkpoint": Vector3(0, 0.25, -195.0), "yaw": 0.0,
+			"goal": AABB(Vector3(-20, 17.5, -233), Vector3(40, 6, 8)),
 			"prompt": "Sube a la muralla. ¿No ves el metal? {V} VISIÓN: cada metal cercano, una línea azul.",
 			"hint": "Con {V} activa, sigue las líneas azules: hay un poste de hierro arriba, a la derecha. Apártate del muro hasta verlo y tira de él con {E}.",
 			"hint_delay": 14.0,
@@ -440,15 +446,15 @@ func _define_stations() -> void:
 			"done": "La Visión enseña el metal aunque no lo veas. {V} la apaga.",
 		},
 	]
-	gauntlet_start = Vector3(RUN_X, 18.25, -203.0)
+	gauntlet_start = Vector3(RUN_X, 18.25, -228.0)
 	gauntlet_start_yaw = 0.0
-	gauntlet_zone = AABB(Vector3(-20, 17.5, -208), Vector3(40, 8, 8))
-	finish_zone = AABB(Vector3(RUN_X - 18.0, -0.5, -361), Vector3(36, 4, 30))
+	gauntlet_zone = AABB(Vector3(-20, 17.5, -233), Vector3(40, 8, 8))
+	finish_zone = AABB(Vector3(RUN_X - 18.0, -0.5, -386), Vector3(36, 4, 30))
 	# Beacons: one per lesson goal, then the run's finish.
 	var beacon_points := [
 		Vector3(0, 1.3, -12.0), Vector3(0, 1.3, -23.0), ingot_home + Vector3.DOWN * 0.2,
-		Vector3(0, 25.0, -53.4), Vector3(0, 10.0, -128.0), Vector3(0, 24.0, -156.0),
-		Vector3(0, 0.0, -178.0), Vector3(15.5, 18.0, -200.4), Vector3(RUN_X, 0.0, -343.0),
+		Vector3(0, 25.0, -53.4), Vector3(0, 10.0, -128.0), Vector3(0, 24.0, -181.0),
+		Vector3(0, 0.0, -203.0), Vector3(15.5, 18.0, -225.4), Vector3(RUN_X, 0.0, -368.0),
 	]
 	for p in beacon_points:
 		_beacons.append(_beacon(p))
