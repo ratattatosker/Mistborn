@@ -1,0 +1,116 @@
+# Investigación de metales — decisiones del director (encargo)
+
+Fecha: 2026-12-08. Build base: rama `ccr-ad371ab5-exuw6g` (Pass 25 + alomancia dinámica).
+Fuente: tres rondas de preguntas al director en esta sesión. Este documento es el encargo de la
+investigación; lo que diga aquí el director manda sobre la biblia (`docs/BIBLIA/`) y sobre los
+documentos anteriores.
+
+## Qué es esta investigación
+- Comparar lo que hace el juego hoy con lo que hacen los juegos de éxito, metal a metal, en este
+  orden: **Acero, Hierro, Estaño, Peltre**. Después, un documento de **controles** de todo el juego.
+- **Solo investigación, nada de programación.** Se pueden ejecutar todas las pruebas de Godot 4.7.2 y
+  sondas de medición desechables fuera del repositorio.
+- El resultado **analiza la biblia, borra lo que no sirva, amplía y mejora lo que sirva**.
+- Al terminar, la investigación pasa a ser la referencia del proyecto. No es inquebrantable: se pueden
+  seguir proponiendo ideas nuevas.
+- Formato libre, pero otra IA debe entender sin ambigüedad qué se quiere hacer. Usar los códigos de la
+  biblia (P01–P12, S-AC-xx, S-HI-xx, S-ES-xx, S-PE-xx, R01–R30) para decir qué se cambia.
+- Cada metal lo cubre todo: mecánica, cámara, HUD, sonido y animación.
+
+## Prioridades del juego
+1. **Sigilo**, 2. **combate**, 3. **moverse**.
+- La biblia no se contradice: siempre habrá algo que hacer en el aire (P02), pero el juego tiene
+  mecánicas de sigilo y el sigilo manda.
+- Diversión por encima del realismo. Se puede sacrificar física si hace el juego más divertido.
+
+## Fuentes válidas
+Charlas GDC, entrevistas y postmortems oficiales, reseñas y guías. Los foros cuentan **si hay
+consenso**. Si un juego no listado aporta algo útil, se investiga también. Lo único que importa es que
+todas las mecánicas funcionen juntas, sin solaparse.
+
+Referentes acordados para Acero (y base para los demás):
+- Moverse: Marvel's Spider-Man 1 y 2, Just Cause 3/4, Titanfall 2, Attack on Titan 2, Gravity Rush 2.
+- Empujar objetos y enemigos: Star Wars Jedi: Survivor, Control, Half-Life 2.
+- Poderes en ciudad: inFAMOUS Second Son.
+- Sigilo: Dishonored 1 y 2, Batman Arkham (modo depredador), Mark of the Ninja, Hitman,
+  Assassin's Creed, Splinter Cell: Chaos Theory, Metal Gear Solid V.
+- Combate: Assassin's Creed IV: Black Flag (ver Peltre). Curación: Dark Souls (Estus).
+- Estaño: The Last of Us Part II (modo escucha).
+
+## Reglas generales
+- **No existe avivar en ningún metal.** Se quita toda mecánica de avivado (Peltre incluido). El Foco
+  (Ctrl con Acero/Hierro, tiempo bala) no es avivar y no entra en esta regla.
+- **No existe el arrastre de Peltre** (no se implementa).
+- Las reservas de todos los metales llegarán más adelante; no son parte de esta investigación.
+- Habrá un sistema de progresión, pero más adelante. La investigación puede anotar qué partes serían
+  desbloqueables, sin diseñar el sistema.
+- Teclado y ratón primero, ergonómico y cómodo. Cada propuesta debe poder pasarse a mando.
+- Coste en el equipo objetivo (i3-7100U + Intel HD 620, 60 FPS a ~720p): dar el coste estimado de cada
+  propuesta.
+
+## Acero
+- Sirve para **sigilo, combate y moverse**, sin mecánicas que se solapen. Debe estar **bastante
+  asistido**: no es un juego de moverse, es de sigilo.
+- **Monedas:** se lanzan como proyectil con **Shift + clic izquierdo** (controles contextuales).
+  - El daño depende de **dónde impacta** la moneda. **Puede matar.** Un **cadáver encontrado da la
+    alarma**: el sigilo decide cuándo matar.
+  - Una moneda lanzada **rompe las lámparas** (crear oscuridad).
+  - Se empieza con **100 monedas** (finitas). Hecho en el código el 2026-12-08:
+    `scripts/allomancy/traversal_controller.gd` (`infinite_test_coins = false`,
+    `starting_coin_count = 100`).
+  - Recuperar monedas **no es una mecánica de sigilo**: se recuperan al pisarlas, al tirar de ellas
+    con Hierro o al tocarlas de cualquier forma.
+- **Masa:** el resultado depende del tamaño del guardia, del personaje y de lo empujado.
+  - **Empujar a un guardia más pesado que tú no hace nada** (decisión de diseño). Más adelante el
+    personaje dirá algo como «no puedo con él»; por ahora, nada.
+  - El peso del protagonista lo decide la investigación.
+- **Apuntado:** investigar primero los modos de apuntado para este proyecto; el director elige después.
+- **Ciudad:** se añaden **tapas de alcantarilla fijas** (nunca se levantan) como anclas de metal en el
+  suelo. La investigación incluye la densidad y la colocación del metal.
+- **Enemigos:** investigar el canon de los tipos de enemigo y hacer una tabla de qué pasa al empujar o
+  tirar de cada pieza (porra, casco, armadura, escudo) de cada tipo.
+
+## Hierro
+- Se mantiene pulsado: el primer fotograma fija el objetivo, el tirón dura mientras se mantiene y
+  soltar corta la fuerza conservando la velocidad.
+- **Atraer enemigos:** Shift + clic derecho. Lo que pasa depende de **qué parte** se tira (no se
+  arrastra al guardia entero como hoy).
+- **Posarse** en farolas y aleros para vigilar desde arriba es un verbo central del sigilo (gárgolas de
+  Batman).
+- **Q + E a la vez:** el director no sabe qué aporta; investigar si sirve o sobra.
+
+## Estaño
+- **Base:** quemar Estaño deja la bruma casi desaparecida (valores actuales: bruma ×0,07, siluetas a
+  110 m, oído ×2,4). Los valores anteriores (×0,35, 75 m, ×1,6) pasan a ser un **ajuste de
+  accesibilidad**.
+- **Siluetas:** como The Last of Us Part II.
+- **Escuchar es una mecánica del Estaño**, no un sistema aparte.
+- **Riesgo** (aturdimiento por luz o ruido al quemar): lo decide la investigación.
+
+## Peltre
+- Sin avivar y sin arrastre. **Sin consecuencias**, a priori.
+- Sirve para **cargar y esconder cuerpos** y para **derribos silenciosos**.
+- **Combate cuerpo a cuerpo como Assassin's Creed IV: Black Flag.**
+- **Frasco de Peltre = Estus de Dark Souls.**
+
+## Controles
+- Todo el esquema contextual debe funcionar, no solo Shift. Investigar todos los juegos con este tipo
+  de controles.
+- Que Shift + clic choque con correr es aceptable si el modo contextual está bien hecho.
+
+## Métricas
+- Fija: **menos de 1 objetivo no deseado por minuto.**
+- Cada documento de metal propone 2 o 3 métricas candidatas sacadas de lo que miden los referentes. El
+  director elige.
+
+## Delegado a la investigación
+- Peso del protagonista.
+- Riesgo del Estaño.
+- Mejor opción de controles contextuales (incluido Shift + clic).
+- Si Q + E a la vez sirve.
+
+## Entregables
+`docs/INVESTIGACION/01_ACERO.md`, `02_HIERRO.md`, `03_ESTANO.md`, `04_PELTRE.md`, `05_CONTROLES.md`,
+más los cambios a `docs/BIBLIA/`. Cada documento: qué hace hoy el juego (medido), qué hacen los
+referentes (con fuente), brecha, propuesta con números iniciales y prioridad, coste en la HD 620 y
+métricas candidatas.
