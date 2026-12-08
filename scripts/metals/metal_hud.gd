@@ -53,6 +53,13 @@ func _connect() -> void:
 		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 		if sfx != null:
 			sfx.call("play", "pewter_on"))
+	vitals.timed_landing.connect(func(with_pewter: bool, impact_speed: float) -> void:
+		if impact_speed < 7.0:
+			return
+		show_message("ATERRIZAJE DE PELTRE" if with_pewter else "ATERRIZAJE · amortiguado", 1.0)
+		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+		if sfx != null:
+			sfx.call("play", "pewter_on" if with_pewter else "impact", -6.0, 1.1))
 	vitals.critical_changed.connect(func(on: bool) -> void:
 		if on:
 			show_message("AL LÍMITE · el Peltre te mantiene en pie", 2.5))
@@ -62,6 +69,9 @@ func _connect() -> void:
 	_player.get_flask().notice.connect(func(t: String) -> void: show_message(t, 1.5))
 	_player.get_flask().drink_applied.connect(_on_drink)
 	_player.get_pewter().state_changed.connect(_on_pewter_state)
+	if _player.get_tin() != null:
+		_player.get_tin().stunned.connect(func(kind: StringName, seconds: float) -> void:
+			show_message("ESTAÑO · " + ("CEGADO POR LA LUZ" if kind == &"light" else "OÍDOS PITANDO"), seconds))
 	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
 	if service != null:
 		service.rested.connect(func(n: String) -> void: show_message("DESCANSAS · %s" % n, 2.5))
@@ -147,6 +157,9 @@ func _on_draw() -> void:
 		_draw.draw_string(font, Vector2(x, y - 6.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(col, alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45 * alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0 * frac, 6.0), Color(col, alpha))
+		if metal == &"pewter" and _player.bible_controls and metals.is_burning(&"pewter"):
+			var label_w := font.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			_draw_fatigue(font, Vector2(x + label_w + 10.0, y - 6.0), x + 230.0, pewter)
 		y -= 26.0
 	# Health (only when hurt).
 	if vitals.get_health_fraction() < 0.999 or vitals.is_critical():
@@ -154,6 +167,7 @@ func _on_draw() -> void:
 		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45))
 		_draw.draw_rect(Rect2(x, y, 230.0 * vitals.get_health_fraction(), 6.0), HEALTH_COL)
 	_draw_impact_warning(font, size, vitals)
+	_draw_jump_charge(font, size)
 	if _message_left > 0.0:
 		var a := clampf(_message_left / 0.6, 0.0, 1.0)
 		var w := font.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
@@ -161,6 +175,44 @@ func _on_draw() -> void:
 		_draw.draw_string_outline(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.8 * a))
 		_draw.draw_string(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(INK, a))
 
+
+## Bible S-PE-02: accumulated effort while Pewter burns, so the drag is seen coming.
+## Drawn on the Pewter label line, right of the label: "fatiga [12 s]" and a small bar
+## with ticks where the drag starts (drag_threshold) and where running dry hurts.
+func _draw_fatigue(font: Font, origin: Vector2, right: float, pewter: MistbornPewterController) -> void:
+	var strain := pewter.get_strain()
+	var full := maxf(pewter.drag_strain_for_max_severity, 1.0)
+	var col := MUTED
+	if strain >= pewter.crash_strain_threshold:
+		col = HEALTH_COL
+	elif strain >= pewter.drag_threshold:
+		col = FLARE_COL
+	var text := "fatiga"
+	if strain >= pewter.drag_threshold:
+		text += " %d s" % int(round(minf(strain * pewter.drag_seconds_per_strain, pewter.drag_max_seconds)))
+	_draw.draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(col, 0.9))
+	var bx := origin.x + font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 5.0
+	var w := maxf(right - bx, 20.0)
+	var by := origin.y - 4.0
+	var frac := clampf(strain / full, 0.0, 1.0)
+	_draw.draw_rect(Rect2(bx, by, w, 3.0), Color(0, 0, 0, 0.5))
+	_draw.draw_rect(Rect2(bx, by, w * frac, 3.0), col)
+	for tick in [pewter.drag_threshold, pewter.crash_strain_threshold]:
+		var tx := bx + w * clampf(float(tick) / full, 0.0, 1.0)
+		_draw.draw_line(Vector2(tx, by - 2.0), Vector2(tx, by + 5.0), Color(INK, 0.6), 1.0)
+
+## Bible S-PE-01: the charged Pewter jump fills an arc under the reticle.
+func _draw_jump_charge(font: Font, size: Vector2) -> void:
+	var charge := _player.get_jump_charge()
+	if charge <= 0.02:
+		return
+	var c := Vector2(size.x * 0.5, size.y * 0.5 + 58.0)
+	var col := FLARE_COL if charge >= 0.999 else PEWTER_COL
+	_draw.draw_arc(c, 16.0, 0.0, TAU, 32, Color(0, 0, 0, 0.45), 4.0)
+	_draw.draw_arc(c, 16.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 32, col, 3.0)
+	var label := "SALTO · Espacio"
+	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	_draw.draw_string(font, Vector2(c.x - lw * 0.5, c.y + 32.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(col, 0.9))
 
 ## Pass 22: the landing you are heading for, while there is still time to act.
 ## Amber = it will hurt, red = it will hurt a lot, pulsing red = it can kill.
@@ -180,6 +232,9 @@ func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVital
 	if level >= 3:
 		title = "IMPACTO MORTAL"
 	var hint := "Mantén Espacio: empuja abajo (metal o moneda)"
+	if _player.bible_controls:
+		# Bible S-PE-03: the landing itself is a skill.
+		hint += " · Z al tocar: " + ("aterriza sin daño" if _player.get_pewter() != null and _player.get_pewter().is_burning() else "amortigua")
 	if float(warning.get("reflex_cost", 0.0)) > 0.5:
 		hint += " · el Peltre absorberá parte"
 	var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x

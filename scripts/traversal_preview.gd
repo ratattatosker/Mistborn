@@ -36,6 +36,9 @@ var _landing_valid := false
 var _landing_point := Vector3.ZERO
 var _landing_normal := Vector3.UP
 var _landing_color := COL_SAFE
+## Bible S-PE-03: seconds to the predicted impact (timing circle for the Z landing).
+var _landing_time := INF
+const COL_TIMING := Color(1.0, 1.0, 1.0, 0.95)
 
 func _ready() -> void:
 	top_level = true
@@ -66,6 +69,12 @@ func _find_player() -> MistbornPlayerController:
 
 func is_landing_marker_visible() -> bool:
 	return _landing_valid
+
+func is_timing_circle_visible() -> bool:
+	return _landing_valid and _player != null and _player.bible_controls and _landing_color != COL_SAFE
+
+func get_landing_time() -> float:
+	return _landing_time if _landing_valid else INF
 
 func get_landing_point() -> Vector3:
 	return _landing_point
@@ -118,6 +127,7 @@ func _arc_request() -> Dictionary:
 func _recompute() -> void:
 	_arc_points = PackedVector3Array()
 	_landing_valid = false
+	_landing_time = INF
 	var request := _arc_request()
 	var show_arc := not request.is_empty()
 	var airborne := not _player.is_on_floor() and _air_time >= landing_min_air_time
@@ -155,6 +165,7 @@ func _recompute() -> void:
 			_landing_valid = _landing_normal.y > 0.35  # floors and roofs, not walls
 			kept.append(_landing_point)
 			_landing_color = _impact_color(TRAJECTORY.speed_at(points, i, step_seconds), points[i] - points[i - 1])
+			_landing_time = float(i) * step_seconds
 			break
 		kept.append(points[i])
 	if show_arc:
@@ -205,4 +216,17 @@ func _redraw() -> void:
 				_mesh.surface_add_vertex(center + (tangent * cos(a0) + bitangent * sin(a0)) * float(ring))
 				_mesh.surface_set_color(_landing_color)
 				_mesh.surface_add_vertex(center + (tangent * cos(a1) + bitangent * sin(a1)) * float(ring))
+		# S-PE-03 timing circle: only for a landing that would hurt. It closes onto the
+		# ring as the impact nears and turns white inside the Z window.
+		if is_timing_circle_visible():
+			var in_window := _landing_time <= _player.timed_landing_window
+			var r := ring_radius * (1.0 + 3.0 * clampf(_landing_time / 1.2, 0.0, 1.0))
+			var col := COL_TIMING if in_window else Color(_landing_color, 0.55)
+			for s in range(segments):
+				var a0 := TAU * float(s) / float(segments)
+				var a1 := TAU * float(s + 1) / float(segments)
+				_mesh.surface_set_color(col)
+				_mesh.surface_add_vertex(center + (tangent * cos(a0) + bitangent * sin(a0)) * r)
+				_mesh.surface_set_color(col)
+				_mesh.surface_add_vertex(center + (tangent * cos(a1) + bitangent * sin(a1)) * r)
 	_mesh.surface_end()

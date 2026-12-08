@@ -42,6 +42,7 @@ var _who_moves_cache: Dictionary = {}
 var _reticle_status: Dictionary = {}
 var _reticle_status_left := 0.0
 var _time := 0.0
+var _drag_amount := 0.0
 var _last_hover_level := -1
 var _toast_text := ""
 var _toast_left := 0.0
@@ -156,7 +157,7 @@ func _build_help() -> void:
 		"Opción «Acero al soltar»: mantén Q para apuntar («SUELTA Q»), suelta para empujar",
 		"Q mantenido sobre metal bajo tus pies  trípode y flotación",
 		"   flotando: Espacio sube · Z baja · WASD te desplaza",
-		"Z mantenido en el aire (sin Acero/Hierro)  CAPA: caes más despacio (no planea)",
+		"Z  en el aire: CAPA (caes más despacio) · justo al tocar suelo: ATERRIZAJE · con Peltre, en el suelo: SALTO CARGADO",
 		"Rueda del ratón  cambia entre los 3 mejores metales para ir adonde vas",
 		"Marcadores: TÚ = te mueves tú · METAL = sale volando él · LEJOS / TAPADO = no se puede",
 		"En el aire: círculo donde caerás (blanco bien, ámbar duele) · con Foco: el arco del empujón",
@@ -198,15 +199,35 @@ func _process(delta: float) -> void:
 		_ripple_t = 0.0
 	_was_focus = focus_on
 	_ripple_t = minf(_ripple_t + delta / 0.55, 1.0)
+	# Pass 24 (S-PE-02 / S-ES-03): Pewter drag and Tin overload on the same grade.
+	var drag_target := 0.0
+	var white := 0.0
+	var double := 0.0
+	if _player != null and _player.bible_controls:
+		var pewter := _player.get_pewter()
+		if pewter != null and pewter.is_dragging() and not pewter.is_drag_suppressed() and not pewter.is_burning():
+			drag_target = lerpf(0.35, 1.0, pewter.get_drag_severity())
+		var tin := _player.get_tin()
+		if tin != null and tin.is_stunned():
+			var amount := tin.get_stun_amount()
+			if tin.get_stun_kind() == &"light":
+				white = amount * 0.92
+			else:
+				double = amount
+	_drag_amount = move_toward(_drag_amount, drag_target, delta / 0.8)
 	if _fx_material != null:
 		# Sight grade is lighter while Focus already owns the screen.
 		_fx_material.set_shader_parameter("sight_amount", _sight_amount * (1.0 - _focus_amount * 0.5))
 		_fx_material.set_shader_parameter("focus_amount", _focus_amount)
 		_fx_material.set_shader_parameter("ripple_t", _ripple_t)
+		_fx_material.set_shader_parameter("drag_amount", _drag_amount)
+		_fx_material.set_shader_parameter("stun_white", white)
+		_fx_material.set_shader_parameter("stun_double", double)
+		_fx_material.set_shader_parameter("fx_time", _time)
 	if _fx_rect != null:
 		# Pass 18: the grade reads the screen texture (a full-screen copy + pass).
-		# Skip it entirely when neither Sight nor Focus is showing: free FPS on iGPUs.
-		_fx_rect.visible = _sight_amount > 0.001 or _focus_amount > 0.001
+		# Skip it entirely when nothing is showing: free FPS on iGPUs.
+		_fx_rect.visible = _sight_amount > 0.001 or _focus_amount > 0.001 or _drag_amount > 0.001 or white > 0.001 or double > 0.001
 
 	_poll_mode_changes()
 	_toast_left = maxf(_toast_left - delta, 0.0)

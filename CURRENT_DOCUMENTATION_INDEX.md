@@ -10,6 +10,7 @@
 - `docs/BIBLIA/00_INDICE.md` — pilares P01–P12, referencias R01–R30, especificaciones de Acero/Hierro, cámara, Peltre/Estaño, Zinc/Latón, HUD y checklist Q-xx. Incluye el análisis del vídeo de juego del 2026-12-07.
 
 ## Contratos vigentes
+- `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md` — aterrizaje con Z a tiempo (S-PE-03), salto cargado (S-PE-01), fatiga y arrastre (S-PE-02), aturdimiento del Estaño por luz y ruido (S-ES-03/04). Ejecutado en Godot 4.7.2: 7/7; regresión de 15 suites sin fallos.
 - `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` — **manda sobre Pass 22 en controles de Acero**. Cubre: intent sin inclinación de cámara (S-AC-01), Empujar abajo con Espacio mantenido y sin doble toque (S-AC-04), indicador TÚ/METAL, línea fina, cámara, tacto e interruptor `bible_controls`. Ejecutado en Godot 4.7.2 (parte 4 del documento): 12 suites sin fallos.
 - `docs/TUTORIAL.md` — tutorial: referencias y cómo se aplican, lecciones, medallas, medidas que condicionan la geometría, cómo ajustarlo y probarlo.
 - `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md` — calidad por preset, VSync, resolución dinámica, rearme de Q/E y alcance 35→42 m, caídas (moneda de frenado, Reflejo de Peltre, límite, aviso), cornisas con poderes, apuntado único con «Q · ESTE» y ratón, CPU, limpieza, F9; ajustes y prueba manual.

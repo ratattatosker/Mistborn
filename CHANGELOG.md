@@ -1,3 +1,22 @@
+## 2026-12-08 — Pass 24: biblia Peltre y Estaño (ejecutado en Godot 4.7.2)
+- S-PE-03 aterrizaje a tiempo:
+  - Z al tocar suelo (ventana de 0,30 s, bloqueo de 0,6 s contra machacar);
+  - con Peltre: heroico, sin daño ni coste; sin Peltre: +8 m/s de margen y sin tropiezo;
+  - círculo de tiempo sobre el anillo de aterrizaje, blanco dentro de la ventana.
+- S-PE-01 salto cargado: Z mantenida en el suelo con Peltre ardiendo, hasta ×1,45 (2,6 → 5,4 m), cuesta 1,2 de fatiga; arco de carga en pantalla.
+- S-PE-02:
+  - barra de fatiga en la línea del Peltre, con marcas de arrastre y de daño;
+  - durante el arrastre, un aterrizaje normal puede hacerte tropezar (umbral de 7 a 4,5 m/s);
+  - visión borrosa y sin color, y viñeta que late.
+- S-ES-03/04 aturdimiento del Estaño:
+  - farol de frente avivando: cegado 1,6 s;
+  - ruido fuerte cerca: oídos pitando 1–1,8 s (avivar es más vulnerable), con oído ×0,2, sin siluetas, imagen doble y `tin_ring.wav`;
+  - inmunidad de 3 s; tus propios sonidos no cuentan.
+- Pruebas nuevas `tests/bible_pewter_tin_playtest.tscn` 7/7. Regresión: 15 suites, 276 casos, 0 fallos, sin errores de script.
+- Capturas: `docs/capturas/pass24_peltre_estano_capturas.jpg`.
+- Pendiente: combate (S-PE-04, S-AC-07), cargar cuerpos y enemigos que aturden a propósito.
+- Detalle: `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.
+
 ## 2026-12-08 — Pass 23 parte 4: ejecutado en Godot 4.7.2
 - Primera ejecución real de Pass 23. Resultado: 12 suites, 269 casos, 0 fallos y ningún error de script:
   - Biblia 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22;

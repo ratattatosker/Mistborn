@@ -24,6 +24,9 @@ signal died
 signal critical_changed(active: bool)
 ## Pass 22: the body flared pewter by reflex to absorb a landing.
 signal pewter_reflex(pewter_spent: float, speed_absorbed: float)
+## Bible S-PE-03: a timed landing (Z at the moment of impact). with_pewter = heroic
+## landing with Pewter burning (no damage, no cost); otherwise a cushioned landing.
+signal timed_landing(with_pewter: bool, impact_speed: float)
 
 @export var max_health: float = 100.0
 @export var damage_per_speed: float = 9.0
@@ -121,17 +124,44 @@ func get_safe_point() -> Vector3:
 func get_safe_impact_speed() -> float:
 	return _pewter.get_safe_impact_speed() if _pewter != null else 13.0
 
+## Bible S-PE-03: a timed landing without Pewter adds this to the safe impact speed
+## (a cushioned landing, like a roll). With Pewter burning a timed landing takes no
+## damage at all and costs nothing: the skill is the reward, not the reserve.
+@export var timed_landing_bonus_speed: float = 8.0
+var last_timed_landing: bool = false
+## Bible S-PE-02: during Pewter drag the legs give: landings this fast stumble
+## (mild drag → severe drag), so even an ordinary jump can trip you.
+@export var drag_stumble_speed_mild: float = 7.0
+@export var drag_stumble_speed_severe: float = 4.5
+var drag_stumble_count: int = 0
+
+func get_stumble_threshold() -> float:
+	if _pewter != null and _pewter.is_dragging() and not _pewter.is_drag_suppressed() and not _pewter.is_burning():
+		return lerpf(drag_stumble_speed_mild, drag_stumble_speed_severe, _pewter.get_drag_severity())
+	return stumble_impact_speed
+
 ## Called by the player on the first grounded frame, with the downward speed it
 ## had just before touching the ground.
-func on_landed(impact_speed: float) -> void:
+func on_landed(impact_speed: float, timed: bool = false) -> void:
 	last_impact_speed = impact_speed
 	last_damage = 0.0
 	last_reflex_cost = 0.0
 	last_impact_capped = false
+	last_timed_landing = timed
 	_warning = {"level": 0, "speed": 0.0, "time": 0.0, "damage": 0.0, "height": 0.0}
 	var safe := get_safe_impact_speed()
-	var excess := impact_speed - safe
 	var balanced := _pewter != null and _pewter.prevents_stumble()
+	if timed:
+		var heroic := _pewter != null and _pewter.is_burning()
+		timed_landing.emit(heroic, impact_speed)
+		if heroic:
+			return  # S-PE-03: heroic landing — no damage, no Pewter spent, no stumble
+		safe += timed_landing_bonus_speed
+		balanced = true  # a cushioned landing never stumbles
+	if not balanced and get_stumble_threshold() < stumble_impact_speed and impact_speed >= get_stumble_threshold():
+		_stumble_left = stumble_seconds * 1.4
+		drag_stumble_count += 1
+	var excess := impact_speed - safe
 	if not is_fall_damage_enabled():
 		if impact_speed >= maxf(stumble_impact_speed, safe) and not balanced:
 			_stumble_left = stumble_seconds

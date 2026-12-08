@@ -68,6 +68,24 @@ var cloak_brake_active: bool = false
 @export_range(0.0, 30.0, 1.0) var brake_lean_degrees: float = 12.0
 var _push_below_armed: bool = false
 var _push_below_hold: float = 0.0
+## Bible S-PE-03 (R23): landing is a skill. A fresh press of Z (crouch) in the air
+## counts if you touch the ground within this window. A press starts a lockout, so
+## mashing Z does not work: the press has to be timed.
+@export_range(0.1, 0.6, 0.02) var timed_landing_window: float = 0.30
+@export_range(0.2, 1.5, 0.05) var timed_landing_lockout: float = 0.60
+var timed_landing_count: int = 0
+var _landing_press_age: float = INF
+var _landing_lockout: float = 0.0
+## Bible S-PE-01 (R11): charged jump. With Pewter burning, holding Z (crouch) on the
+## ground charges for charged_jump_seconds; Space then jumps up to
+## charged_jump_max_multiplier higher (on top of Pewter's own jump). The effort adds
+## Pewter strain (P08: power you pay for later in drag).
+@export_range(0.2, 2.0, 0.05) var charged_jump_seconds: float = 0.7
+@export_range(1.0, 2.5, 0.05) var charged_jump_max_multiplier: float = 1.45
+@export_range(0.0, 5.0, 0.1) var charged_jump_strain: float = 1.2
+var charged_jump_count: int = 0
+var last_charged_jump_multiplier: float = 1.0
+var _jump_charge: float = 0.0
 @export_category("Allomancy Air Feel")
 @export_range(0.10, 1.00, 0.05) var steel_chain_momentum_grace: float = 0.55
 @export_range(0.10, 0.80, 0.05) var iron_chain_momentum_grace: float = 0.50
@@ -330,6 +348,8 @@ func _physics_process(delta: float) -> void:
 	_update_timers(sim_delta)
 	_update_ground_state(sim_delta)
 	_update_crouch()
+	_update_landing_timing(sim_delta)
+	_update_jump_charge(sim_delta)
 	if _pewter != null:
 		_pewter.physics_step(sim_delta)
 	if _metals != null:
@@ -723,9 +743,20 @@ func _perform_normal_jump() -> void:
 		return
 	if _body_blocks_sprint_and_jump():
 		return
+	var charge_multiplier := 1.0
+	if _jump_charge > 0.05:
+		charge_multiplier = lerpf(1.0, charged_jump_max_multiplier, _jump_charge)
+		charged_jump_count += 1
+		if _pewter != null:
+			_pewter.add_strain(charged_jump_strain * _jump_charge)
+		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+		if sfx != null:
+			sfx.call("play", "flare", -8.0, lerpf(1.0, 0.8, _jump_charge))
+	last_charged_jump_multiplier = charge_multiplier
+	_jump_charge = 0.0
 	if _is_crouching:
 		_set_crouching(false)
-	velocity.y = jump_velocity * (_pewter.get_jump_multiplier() if _pewter != null else 1.0)
+	velocity.y = jump_velocity * (_pewter.get_jump_multiplier() if _pewter != null else 1.0) * charge_multiplier
 	_jump_buffer_left = 0.0
 	_coyote_left = 0.0
 
@@ -893,6 +924,39 @@ func _update_rotation(delta: float) -> void:
 	visual_world_rotation.y = lerp_angle(visual_world_rotation.y, desired_world_yaw, minf(turn_speed * delta, 1.0))
 	_visual.global_rotation = visual_world_rotation
 
+func _update_landing_timing(delta: float) -> void:
+	_landing_press_age += delta
+	_landing_lockout = maxf(_landing_lockout - delta, 0.0)
+	if not bible_controls:
+		return
+	if Input.is_action_just_pressed("crouch") and not is_on_floor() and _landing_lockout <= 0.0:
+		_landing_press_age = 0.0
+		_landing_lockout = timed_landing_lockout
+
+func _update_jump_charge(delta: float) -> void:
+	var charging := (
+		bible_controls
+		and is_on_floor()
+		and _is_crouching
+		and _pewter != null
+		and _pewter.is_burning()
+	)
+	if charging:
+		_jump_charge = minf(_jump_charge + delta / maxf(charged_jump_seconds, 0.01), 1.0)
+	else:
+		_jump_charge = 0.0
+
+## 0..1: how charged the Pewter jump is (S-PE-01).
+func get_jump_charge() -> float:
+	return _jump_charge
+
+## Seconds since the last counted landing press in the air (INF if none is pending).
+func get_landing_press_age() -> float:
+	return _landing_press_age
+
+func is_landing_press_pending() -> bool:
+	return _landing_press_age <= timed_landing_window
+
 func _update_crouch() -> void:
 	var want_crouch := Input.is_action_pressed("crouch")
 	if crouch_toggle:
@@ -929,7 +993,14 @@ func _update_post_move_state() -> void:
 	_last_horizontal_speed = Vector3(velocity.x, 0.0, velocity.z).length()
 	var just_landed := is_on_floor() and not _was_on_floor
 	if just_landed and _vitals != null:
-		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0))
+		var timed := bible_controls and _landing_press_age <= timed_landing_window
+		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0), timed)
+		if timed:
+			timed_landing_count += 1
+			_landing_press_age = INF
+			_landing_lockout = 0.0
+			if -_pre_move_velocity_y > 6.0 and _visual != null and _visual.has_method("play_heavy_landing"):
+				_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
 	# Bible P07: a hard landing is a crouched (Pewter) landing, sold by the body.
 	if bible_controls and just_landed and -_pre_move_velocity_y > heavy_landing_speed and _visual != null and _visual.has_method("play_heavy_landing"):
 		_visual.call("play_heavy_landing", heavy_landing_pose_seconds)

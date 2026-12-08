@@ -117,6 +117,7 @@ func evaluate(position: Vector3, loudness: float, kind: StringName, source: Node
 	return {
 		"source_id": source.get_instance_id() if source != null else -1,
 		"kind": kind,
+		"loudness": loudness,
 		"estimated_position": position + offset,
 		"distance": distance,
 		"strength": strength,
