@@ -152,7 +152,10 @@ Volver a todo lo anterior de golpe: revertir el commit de este cambio.
 - `feel_metrics_probe`: ahora mide Q por tiempo de pulsación y el ritmo de rebotes. La placa del Acero hacia arriba
   queda bajo el origen alomántico, a ras de suelo: antes quedaba casi a la altura del cuerpo e inclinaba el empuje 45°.
 - Tutorial: 14/14 con el trazado nuevo.
-- Regresión: pendiente.
+- Ajustadas al modelo nuevo: F2 de `pass22_movement_playtest` (distancia máxima con el empuje activo, desde 33 m), la
+  moneda de `player_core_playtest` (el apoyo frena la pérdida de velocidad frente a una caída libre; ya no se exige que
+  la velocidad suba) y la bruma de `pass20_city_playtest` (quemar despeja, Ctrl no añade nada).
+- Regresión (`tools/run_regression.sh`): 19 suites, 0 fallos. `check_all`: 151 scripts, 0 fallos. Python: 17/17.
 
 ## Qué no está comprobado
 
