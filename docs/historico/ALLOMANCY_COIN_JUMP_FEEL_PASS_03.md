@@ -50,7 +50,7 @@ The deterministic suite now checks:
 
 ## Superseded by Shared Power Reduction 01
 
-The current shared power authority is documented in `docs/ALLOMANCY_SHARED_POWER_REDUCTION_01.md`.
+The current shared power authority is documented in `docs/historico/ALLOMANCY_SHARED_POWER_REDUCTION_01.md`.
 Coin Jump now reads `MistbornAllomanticForceModel.hero_burst_speed()` at activation time, so its launch automatically stays synchronized with Steel/Iron.
 
 ## Regression IDs

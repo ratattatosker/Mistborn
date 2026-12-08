@@ -14,7 +14,7 @@ Iron conserva la atracción radial continua y el target lock por pulsación fuer
 
 **Validación automatizada:** Player Core **47/47** · Traversal Feel **22/22** · distrito estático **15/15** · Luthadel estático **16/16** · Luthadel runtime smoke PASS · Godot editor scan PASS. El tacto del movimiento, la continuidad de cadenas y el rendimiento en la GPU del usuario requieren playtest local.
 
-Documentos activos: `docs/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`, `docs/PLAYTEST_VERIFICATION_PASS_13.md`, `docs/CURRENT_ALLOMANCY_SPEC.md` y `MISTBORN_PASS_13_VALIDATION_REPORT.md`. Pass 12 se conserva como historial, no como contrato actual.
+Documentos activos: `docs/historico/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`, `docs/historico/PLAYTEST_VERIFICATION_PASS_13.md`, `docs/CURRENT_ALLOMANCY_SPEC.md` y `MISTBORN_PASS_13_VALIDATION_REPORT.md`. Pass 12 se conserva como historial, no como contrato actual.
 
 ## Performance y movimiento — Pass 06 (histórico; sustituido por la configuración Pass 10)
 
@@ -23,7 +23,7 @@ Documentos activos: `docs/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`, `docs/PL
 - Perfil Performance activo: fachadas en lotes espaciales de 140 m, tres paletas de materiales por lote, descarte de visuales estáticos a 285 m, sombras desactivadas y escala 3D 0,40×. El minimapa de la ciudad de producción se omite en este distrito; `main.tscn` conserva el minimapa por defecto.
 - Sight reutiliza su caché de candidatos y evita repetir pruebas de oclusión/previsualización en cada frame.
 - Probe llvmpipe tras calentamiento: 4.005 nodos, 119 draw calls, 821 objetos renderizados, 24,95 MB de memoria de vídeo y 28 FPS promedio; Sight activo también promedió 28 FPS. Esos FPS no predicen el rendimiento de la GPU del usuario.
-- Ver `docs/PERFORMANCE_OPTIMIZATION_PASS_06.md` y `docs/PLAYTEST_VERIFICATION_PASS_06.md`.
+- Ver `docs/historico/PERFORMANCE_OPTIMIZATION_PASS_06.md` y `docs/historico/PLAYTEST_VERIFICATION_PASS_06.md`.
 
 
 ## Traversal Feel Pass 07 — WASD, UAL2 bridge and quality (histórico)
@@ -56,4 +56,4 @@ Documentos activos: `docs/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`, `docs/PL
 - Renderer toggle helper tests: `godot --headless --path . --script res://tests/renderer_switch_playtest.gd`.
 
 
-Current Focus contract: `docs/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`. Manual verification: `docs/PLAYTEST_VERIFICATION_PASS_13.md`.
+Current Focus contract: `docs/historico/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`. Manual verification: `docs/historico/PLAYTEST_VERIFICATION_PASS_13.md`.

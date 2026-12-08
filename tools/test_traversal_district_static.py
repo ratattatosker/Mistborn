@@ -100,5 +100,21 @@ class TraversalDistrictStaticTests(unittest.TestCase):
         self.assertIn('_catwalk_count', SCRIPT)
 
 
+class SharedCodeStaticTests(unittest.TestCase):
+    # Moved from the retired test_luthadel_expansion_static.py: they cover live code.
+    def test_fps_meter_is_connected_and_toggleable(self):
+        main = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
+        fps = (ROOT / "scripts/fps_meter.gd").read_text(encoding="utf-8")
+        self.assertIn("_build_fps_meter()", main)
+        self.assertIn("KEY_F3", fps)
+        self.assertIn("RENDER_TOTAL_DRAW_CALLS_IN_FRAME", fps)
+        self.assertIn("TIME_PHYSICS_PROCESS", fps)
+
+    def test_building_generator_supports_per_building_lighting_density(self):
+        generator = (ROOT / "scripts/luthadel_building_generator.gd").read_text(encoding="utf-8")
+        self.assertIn("lit_window_chance", generator)
+        self.assertIn("masonry_tint", generator)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

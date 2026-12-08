@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Bible S-AC-03 / S-CAM-06: pure trajectory prediction (no nodes, no input).
 ## Same integration as the player's flight physics (player_controller
-## _apply_flight_gravity_v2): gravity × scale, then quadratic drag on the speed.
+## _apply_flight_gravity): gravity × scale, then quadratic drag on the speed.
 ## An optional Steel/Iron action pushes for `push_time` seconds from a FIXED metal point,
 ## with the force model's falloff, exactly like the shared resolver's reaction direction.
 

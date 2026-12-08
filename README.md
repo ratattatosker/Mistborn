@@ -12,12 +12,12 @@ Build actual: ver `BUILD_ID.txt` y `VERSION.txt`.
 - `CURRENT_DOCUMENTATION_INDEX.md` — qué documento manda en cada tema. Empieza por ahí.
 - `docs/BIBLIA/00_INDICE.md` — contrato maestro de diseño; manda sobre todo lo demás.
 - `PROJECT_STATE.md` — estado real de cada sistema y última validación ejecutada.
-- `CHANGELOG.md` — historial por pase. Informes antiguos: `docs/historico/`.
+- `CHANGELOG.md` — historial por pase. Documentos e informes antiguos: `docs/historico/`.
 
 ## Pruebas
 - Regresión completa (todas las suites, sin ventana): `tools/run_regression.sh /ruta/a/godot`.
   Imprime PASS/FAIL por suite y termina con código 0 solo si todas pasan.
-- Pruebas estáticas en Python: `cd tools && python3 -m unittest test_luthadel_expansion_static test_traversal_district_static`.
+- Pruebas estáticas en Python: `cd tools && python3 -m unittest test_traversal_district_static`.
 
 ## Estructura
 - `scripts/` — código GDScript (subcarpetas: `metals/`, `ai/`, `city/`, `atmosphere/`, `perception/`, `tutorial/`).

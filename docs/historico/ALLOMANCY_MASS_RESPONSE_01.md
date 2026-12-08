@@ -34,4 +34,4 @@ Este pass cambia únicamente el reparto de reacción y la masa declarada de obje
 
 ## Soporte y bloqueo
 
-Complementada por `docs/ALLOMANCY_MASS_SUPPORT_RESPONSE_01.md`: un target puede estar bloqueado por un cuerpo más pesado en la dirección de la interacción. En ese caso, el sistema usa la masa efectiva del soporte para calcular la reacción del jugador y evita empujar artificialmente al target dinámico a través de su soporte.
+Complementada por `docs/historico/ALLOMANCY_MASS_SUPPORT_RESPONSE_01.md`: un target puede estar bloqueado por un cuerpo más pesado en la dirección de la interacción. En ese caso, el sistema usa la masa efectiva del soporte para calcular la reacción del jugador y evita empujar artificialmente al target dinámico a través de su soporte.

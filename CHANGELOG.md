@@ -247,7 +247,7 @@
 - Camera FOV kick (up to +3°) driven by actual metal acceleration; scaled by speed so stationary powers do not widen the lens.
 - Iron release momentum lock cancels if a collision bleeds horizontal speed.
 - Experimental (off): Iron arrival softening by time-to-arrival.
-- Added 4 regression tests (expected Player Core 51). NOT yet executed: Godot was unavailable when written. See `docs/IRON_STEEL_FEEL_POLISH_PASS_14.md`.
+- Added 4 regression tests (expected Player Core 51). NOT yet executed: Godot was unavailable when written. See `docs/historico/IRON_STEEL_FEEL_POLISH_PASS_14.md`.
 
 ## 2026-12-06 — Traversal Feel Pass 13: Focus Maneuver Assist
 - Replaced Pass 12 hard pause with selective 0.20× world time; player, camera, input and UI remain at 1×, and the player continues moving/falling.
@@ -588,7 +588,7 @@ No consume prompt de producción.
 - F3 muestra estado de cámara/look-ahead y usa el término «Fijación» para no confundir el target lock con la futura habilidad Allomantic Focus.
 - Validación: Traversal Feel Pass 04 15/15; estáticas del distrito 14/14; Godot editor scan exit 0 sin errores de parseo; `compileall` correcto; waypoints 22/22.
 - Player Core conserva 21 PASS / 13 FAIL, mismo baseline documentado del Pass 03. Renderer dummy sigue dejando avisos de recursos/RID al cerrar headless.
-- Se añade `docs/PLAYTEST_VERIFICATION_PASS_04.md`. La cámara, Sight, Steel y Coin Jump aún requieren verificación humana en Godot gráfico. Focus no se implementa en este pass.
+- Se añade `docs/historico/PLAYTEST_VERIFICATION_PASS_04.md`. La cámara, Sight, Steel y Coin Jump aún requieren verificación humana en Godot gráfico. Focus no se implementa en este pass.
 
 
 ## 2026-12-05 — Traversal Feel Pass 05: Allomantic Focus + Player Core Repair

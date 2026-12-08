@@ -42,7 +42,6 @@ func _run() -> void:
 		settings.set_value("enhanced_listen", true, false)
 		settings.set_value("enhanced_listen_scan", 1.0, false)
 	_main = MAIN_SCENE.instantiate() as Node3D
-	_main.set("playground_mode", true)
 	add_child(_main)
 	var frames := 0
 	while _player == null and frames < 600:

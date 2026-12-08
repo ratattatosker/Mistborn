@@ -44,4 +44,4 @@ La suite completa termina con **35 PASS / 0 FAIL**. Se añadió la prueba `ALLOM
 - No valida NPC/enemigos ralentizados: no hay actores móviles de combate en el distrito actual.
 - No certifica que el renderer dummy cierre sin fugas RID/ObjectDB.
 
-Los resultados visuales y de feel requieren la lista manual de `docs/PLAYTEST_VERIFICATION_PASS_05.md`.
+Los resultados visuales y de feel requieren la lista manual de `docs/historico/PLAYTEST_VERIFICATION_PASS_05.md`.

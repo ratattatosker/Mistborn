@@ -105,4 +105,4 @@ Resultado Pass 05: **35/35 Player Core**.
 - ¿Focus se debe consumir/limitar más adelante? No se ha añadido recurso, energía ni cooldown.
 - Integrar NPC y objetos dinámicos de combate antes de afirmar cobertura total del mundo.
 
-Consultar `docs/PLAYTEST_VERIFICATION_PASS_05.md`.
+Consultar `docs/historico/PLAYTEST_VERIFICATION_PASS_05.md`.

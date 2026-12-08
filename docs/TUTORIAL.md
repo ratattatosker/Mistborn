@@ -31,7 +31,7 @@ Escena: `scenes/tutorial.tscn`. Código: `scripts/tutorial/`. Prueba: `tests/tut
 | 4 | HIERRO | E / clic dcho. | Subir al tejado alto tirando del poste de hierro del borde. |
 | 5 | CADENA | Q mantenido, en carrera | Cruzar el vacío empujando farolas que salen de la bruma. |
 | 6 | SALTO CON MONEDA | Espacio + Espacio mantenido | Subir 14 m a una torre sin metal. |
-| 7 | CAÍDAS | Espacio mantenido al caer | Bajar 24 m al patio sin hacerte daño. El daño por caída está activo solo aquí. Si llegas con el Reflejo de Peltre en vez de con la moneda, te pide repetir. |
+| 7 | CAÍDAS | Espacio×2 al caer, o justo al tocar el suelo | Bajar 24 m al patio sin hacerte daño. El daño por caída está activo solo aquí. Si llegas con el Reflejo de Peltre en vez de con la moneda, te pide repetir. |
 | 8 | VISIÓN | V | Subir a la muralla; su ancla está fuera de la vista, arriba a la derecha. |
 | — | PRUEBA FINAL | todo | Farolas, Hierro, salto con moneda y caída al patio, contra el reloj. |
 

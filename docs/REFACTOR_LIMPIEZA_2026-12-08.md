@@ -129,30 +129,38 @@ Métodos afectados: `suspend_for_focus`, `begin_coin_push`, `begin_push_below`, 
 | `docs/luthadel_art_direction/` | Política de librerías congeladas |
 | Notas cortas que redirigen a otros documentos (`STEEL_COIN_SUSTAINED_PUSHPULL_001`, `IRON_FIXED_PROPULSOR_QUADRATIC_001`) | Registro histórico; una está enlazada desde otros documentos |
 
-## Pendiente de autorización (no se ha hecho)
+## Segunda tanda (autorizada por el usuario)
 
-Cada punto cambia una función de uso incierto, la arquitectura, textos visibles o la ubicación de muchos archivos.
+Hecho:
+1. **Ciudad antigua (PR177) borrada.**
+   - Archivos: `luthadel_city.gd`, `luthadel_city_expansion.gd`, `tools/test_luthadel_expansion_runtime.gd` y `tools/test_luthadel_expansion_static.py`.
+   - `main.tscn` suelto (pruebas, `agent_runtime.tscn` y `playground.tscn`) construye siempre el campo de pruebas llano. Ya lo usaban 9 suites.
+   - El indicador `playground_mode` sobraba y se quitó de `main.gd`, de `playground.tscn` y de las 9 suites.
+   - Los dos tests de Python que cubrían código vivo (`fps_meter`, generador de edificios) se pasaron a `tools/test_traversal_district_static.py`.
+   - La librería de arquitectura, el generador y el batcher siguen: los usan el distrito de pruebas, la ciudad y el tutorial.
+2. **Interruptores de Pass 15 quitados.**
+   - `use_pass15_hud` y `use_pass15_atmosphere` en `main.gd`.
+   - Con ellos se fueron `focus_hud.gd`, `reticle.gd`, `_build_focus_hud`, `_build_reticle` y `_build_environment_lighting`.
+   - Ninguna escena ni prueba los ponía a `false`.
+3. **Texto del tutorial, lección 7.**
+   - Los dos mensajes de `tutorial_director.gd` decían «mantén {ESPACIO}». Ahora dicen «{ESPACIO}×2», como el resto de la lección desde Pass 25.
+   - `docs/TUTORIAL.md` está actualizado.
+4. **Nombres de Pass 14.** `_apply_flight_gravity_v2` pasa a `_apply_flight_gravity`, y `_steer_air_force_v2` a `_steer_air_force`. También en `player_core_playtest`.
+5. **Documentos antiguos.**
+   - Los 90 documentos de `docs/` que no estaban en el índice, y `QA_STATIC_RESULT.json`, pasan a `docs/historico/`.
+   - Las rutas `docs/…` que apuntaban a ellos se reescribieron.
+6. **Error previo corregido.**
+   - `playtest_agent_bridge.gd` llamaba a `PacketPeerUDP.listen()`, que no existe en Godot 4 (es `bind()`). El arnés de agentes fallaba al arrancar.
+   - Ahora arranca, responde por UDP, y su reset deja al jugador en el suelo del campo de pruebas.
 
-1. **Cadena de la ciudad antigua** (`luthadel_city.gd`, `luthadel_city_expansion.gd`, `luthadel_building_generator.gd`, `luthadel_architecture_library.gd`, `luthadel_static_batcher.gd`, `tools/bake_luthadel_buildings.gd`, `tools/test_luthadel_expansion_*`).
-   - Solo se construye al abrir `scenes/main.tscn` suelta y en `scenes/agent_runtime.tscn`, el arnés de agentes.
-   - `luthadel_street_layout.gd` (minimapa) y `luthadel_skyline.gd` (`traversal_test_district`) siguen en uso.
-2. **Interruptores de vuelta atrás de Pass 15**:
-   - `use_pass15_hud` y `use_pass15_atmosphere` en `main.gd`;
-   - con ellos irían `focus_hud.gd`, `reticle.gd` y `_build_environment_lighting`;
-   - ninguna escena ni prueba los pone a `false`.
-3. **Camino `bible_controls = false`.** Lo usan 5 suites (pass17, pass19, pass20, pass22, player_core); quitarlo obliga a cambiar esas pruebas.
-4. **Clase base común para Acero y Hierro.** Hay 4 funciones idénticas en los dos: `_end_held_action`, `get_rearm_count`, `_simultaneous_allowed` y `_set_active`.
-5. **Partir funciones largas**: `camera_rig._process` (173 líneas), `steel_controller.physics_step` (149), `iron_controller.physics_step` (130), `guard._physics_body` (122), `player_controller._physics_process` (122).
-6. **Constantes para los nombres de grupo** (`"mistborn_player"`, etc.), hoy escritos como texto en muchos archivos.
-7. **Mover los scripts sueltos de `scripts/` a subcarpetas.** Son muchos archivos, y cada uno tiene `.uid` y referencias desde escenas.
-8. **Mover a `docs/historico/` los ~70 documentos antiguos que siguen en `docs/`.** Hoy los cubre la regla del índice y, los más engañosos, un aviso.
-9. **Texto del tutorial, lección 7.**
-   - `tutorial_director.gd` dice «mantén {ESPACIO} al caer»;
-   - Pass 25 describe el frenado con moneda como Espacio×2;
-   - es texto visible, así que no se ha tocado;
-   - `docs/TUTORIAL.md` dice lo mismo que el código.
-10. **Nombres `_v2` de Pass 14** (`_apply_flight_gravity_v2`, `_steer_air_force_v2`). `player_core_playtest` los llama por cadena.
-11. **Nombre del proyecto** en `project.godot`: «Mistborn — Luthadel Traversal Test District». Es el título de la ventana.
+Revisado y no hecho, con motivo:
+- **Camino `bible_controls = false`.**
+  - Lo usan 22 sitios del código y 5 suites (unos 165 casos), que prueban esquemas antiguos sobre código compartido.
+  - Quitarlo obliga a reescribir o borrar esos casos: se pierde cobertura a cambio de muy poco.
+- **Clase base común para Acero y Hierro.** Son 4 funciones de 1 a 5 líneas. Una herencia nueva acopla más de lo que ahorra.
+- **Partir las funciones largas** (`camera_rig._process` y otras). Las pruebas no cubren el tacto de la cámara lo bastante para garantizar que no cambia.
+- **Constantes para los nombres de grupo.** Supondría tocar más de 40 archivos por unos nombres que no cambian.
+- **Título de la ventana** (`config/name` en `project.godot`). Godot usa ese nombre para la carpeta `user://`: cambiarlo haría perder los ajustes guardados y el progreso del tutorial.
 
 ## Problemas que quedan
 

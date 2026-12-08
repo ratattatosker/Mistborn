@@ -509,13 +509,13 @@ func _update_ground_state(_delta: float) -> void:
 func _apply_vertical_gravity(delta: float) -> void:
 	if is_on_floor():
 		return
-	_apply_flight_gravity_v2(delta)
+	_apply_flight_gravity(delta)
 
 ## Pass 15: a single, predictable rule. Normal jumps fall with full gravity. From the first
 ## Steel/Iron/Coin Jump force after leaving the ground until you land, you are in
 ## "allomantic flight" and gravity eases to flight_gravity_scale. Nothing clips or rewrites
 ## velocity; quadratic air drag provides a natural terminal speed in every direction.
-func _apply_flight_gravity_v2(delta: float) -> void:
+func _apply_flight_gravity(delta: float) -> void:
 	var steel_active := _steel != null and _steel.is_active()
 	var iron_active := _iron != null and _iron.is_active()
 	if steel_active or iron_active or get_focus_assist_strength() > 0.001:
@@ -879,7 +879,7 @@ func _update_horizontal_movement(delta: float) -> void:
 	else:
 		var in_flight := _flight_since_takeoff or allomantic_traversal
 		if in_flight and has_ground_intent:
-			horizontal = _steer_air_force_v2(horizontal, world_dir, delta)
+			horizontal = _steer_air_force(horizontal, world_dir, delta)
 		elif in_flight:
 			# No input in flight = coast. Air drag (in gravity pass) bleeds speed naturally.
 			pass
@@ -897,7 +897,7 @@ func _update_horizontal_movement(delta: float) -> void:
 ## - Holding against your travel brakes (flight_air_brake).
 ## - Holding forward only adds speed while you are slower than walking pace, so WASD can
 ##   never become an invisible engine at traversal speed.
-func _steer_air_force_v2(horizontal: Vector3, world_dir: Vector3, delta: float) -> Vector3:
+func _steer_air_force(horizontal: Vector3, world_dir: Vector3, delta: float) -> Vector3:
 	var desired := Vector3(world_dir.x, 0.0, world_dir.z)
 	if desired.length_squared() < 0.0001:
 		return horizontal

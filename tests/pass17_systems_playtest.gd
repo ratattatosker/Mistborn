@@ -24,7 +24,6 @@ func _ready() -> void:
 func _run() -> void:
 	INPUT_ACTIONS.ensure_defaults()
 	_main = MAIN_SCENE.instantiate() as Node3D
-	_main.set("playground_mode", true)
 	add_child(_main)
 	var frames := 0
 	while _player == null and frames < 600:

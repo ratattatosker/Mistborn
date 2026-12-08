@@ -1,4 +1,4 @@
-> **HISTÓRICO / SUPERSEDED:** Los números de este documento pertenecen al pass anterior. La autoridad vigente está en `docs/ALLOMANCY_SHARED_POWER_REDUCTION_01.md`.
+> **HISTÓRICO / SUPERSEDED:** Los números de este documento pertenecen al pass anterior. La autoridad vigente está en `docs/historico/ALLOMANCY_SHARED_POWER_REDUCTION_01.md`.
 
 # MISTBORN — COIN JUMP SHARED POWER AUTHORITY 01
 

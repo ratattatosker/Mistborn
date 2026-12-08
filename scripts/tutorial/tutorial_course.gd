@@ -13,7 +13,7 @@ class_name MistbornTutorialCourse
 ## MistbornTutorialDirector reads them and runs the lesson flow, and the
 ## MistbornTutorialHUD draws it. Coordinates are designed from measured movement
 ## (see docs/TUTORIAL.md): a 0.5 s Steel push off a plate climbs ~11 m, a held
-## coin jump climbs as high as you like, holding Space while falling brakes fully.
+## coin jump climbs as high as you like, Space×2 while falling drops a coin that brakes.
 
 const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
 const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")

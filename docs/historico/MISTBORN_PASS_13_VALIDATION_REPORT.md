@@ -50,4 +50,4 @@ python3 tools/test_luthadel_expansion_static.py
 godot --headless --path . --script res://tools/test_luthadel_expansion_runtime.gd
 ```
 
-Manual checklist: `docs/PLAYTEST_VERIFICATION_PASS_13.md`. Current Focus contract: `docs/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`.
+Manual checklist: `docs/historico/PLAYTEST_VERIFICATION_PASS_13.md`. Current Focus contract: `docs/historico/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`.

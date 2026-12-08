@@ -6,11 +6,9 @@ const Minimap = preload("res://scripts/minimap.gd")
 const SightHighlightShader: Shader = preload("res://scripts/allomantic_sight.gdshader")
 const SightLinesShader: Shader = preload("res://scripts/allomantic_sight_lines.gdshader")
 const CoinPool = preload("res://scripts/coin_pool.gd")
-const Reticle = preload("res://scripts/reticle.gd")
 const FpsMeter = preload("res://scripts/fps_meter.gd")
 const TraversalTrialRecorder = preload("res://scripts/traversal_trial_recorder.gd")
 const WorldTimeController = preload("res://scripts/world_time_controller.gd")
-const FocusHUD = preload("res://scripts/focus_hud.gd")
 const RendererSwitcher = preload("res://scripts/renderer_switcher.gd")
 const AllomancyHUD = preload("res://scripts/allomancy_hud.gd")
 const AtmosphereScript = preload("res://scripts/luthadel_atmosphere.gd")
@@ -33,25 +31,15 @@ var _coin_pool: MistbornCoinPool
 var _coordinate_layer: CanvasLayer
 var _coordinate_label: Label
 var _coordinate_sample_accumulator: float = 0.0
-var _reticle: MistbornReticle
-var _city: LuthadelCity
 var _world_time_controller: MistbornWorldTimeController
-var _focus_hud: CanvasLayer
 var _quality_manager: MistbornQualityManager
 
 @export var enable_debug_overlay: bool = false
 @export var enable_traversal_trial_tools: bool = false
-@export var playground_mode: bool = false
 @export var external_world_provided: bool = false
 @export var enable_minimap: bool = true
-## Pass 15: new minimal HUD (reticle with target preview, metal status, F1 controls).
-## false = Pass 14 Focus panel + bracket reticle.
-@export var use_pass15_hud: bool = true
 ## Pass 15: show the XYZ readout. Hidden by default; F3 still shows full debug.
 @export var show_coordinates: bool = false
-## Pass 15: painterly ash-dusk atmosphere (sky, fog/mist, glow, grade, falling ash).
-## false = Pass 14 flat background + two lights.
-@export var use_pass15_atmosphere: bool = true
 
 var _renderer_switch_pending := false
 
@@ -74,10 +62,7 @@ func _ready() -> void:
 	var refuge_service := RefugeServiceScript.new()
 	refuge_service.name = "RefugeService"
 	add_child(refuge_service)
-	if use_pass15_hud:
-		_build_allomancy_hud()
-	else:
-		_build_focus_hud()
+	_build_allomancy_hud()
 	_build_quality_manager()
 	_apply_performance_defaults()
 	_build_environment()
@@ -85,8 +70,6 @@ func _ready() -> void:
 	if enable_minimap:
 		_build_minimap()
 	_build_coordinate_readout()
-	if not use_pass15_hud:
-		_build_reticle()
 	_build_fps_meter()
 	_build_options_menu()
 	var metal_hud := MetalHUDScript.new()
@@ -201,11 +184,6 @@ func _build_world_time_controller() -> void:
 	add_child(_world_time_controller)
 
 
-func _build_focus_hud() -> void:
-	_focus_hud = FocusHUD.new()
-	_focus_hud.name = "AllomanticFocusHUD"
-	add_child(_focus_hud)
-
 func _build_allomancy_hud() -> void:
 	var hud := AllomancyHUD.new()
 	hud.name = "AllomancyHUD"
@@ -293,19 +271,6 @@ func _prewarm_steel_coin_interaction() -> void:
 		await traversal.prewarm_steel_coin_interaction()
 
 
-func _build_reticle() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "ReticleLayer"
-	layer.layer = 25
-	add_child(layer)
-
-	_reticle = Reticle.new()
-	_reticle.name = "Reticle"
-	_reticle.set_anchors_preset(Control.PRESET_CENTER)
-	_reticle.position = Vector2(-14.0, -14.0)
-	_reticle.size = Vector2(28.0, 28.0)
-	layer.add_child(_reticle)
-
 func _build_fps_meter() -> void:
 	var meter := FpsMeter.new()
 	meter.name = "FpsMeter"
@@ -377,29 +342,16 @@ func _build_minimap() -> void:
 	_minimap_layer.add_child(_minimap)
 
 func _build_environment() -> void:
-	if use_pass15_atmosphere:
-		var atmosphere := AtmosphereScript.new()
-		atmosphere.name = "LuthadelAtmosphere"
-		add_child(atmosphere)
-	else:
-		_build_environment_lighting()
+	var atmosphere := AtmosphereScript.new()
+	atmosphere.name = "LuthadelAtmosphere"
+	add_child(atmosphere)
 	# The traversal district is a complete external world. Do not generate the
 	# smaller production-city slice inside it as well (duplicate streets/buildings
 	# were a major source of draw calls and startup work).
 	if external_world_provided:
 		return
-	if playground_mode:
-		_build_experiment_playground()
-	else:
-		_build_luthadel_city()
-
-func _build_luthadel_city() -> void:
-	# Ciudad de Luthadel (PR177), integrada y ampliada en 001. Sustituye al antiguo barrio.
-	_city = LuthadelCity.new()
-	_city.name = "LuthadelCity"
-	add_child(_city)
-	_city.build()
-
+	# Standalone main.tscn (tests, agent_runtime.tscn, playground.tscn): flat test ground.
+	_build_experiment_playground()
 
 func _build_experiment_playground() -> void:
 	# Laboratorio de traversal. Es deliberadamente abierto para que el jugador
@@ -516,47 +468,6 @@ func _add_playground_lamp(node_name: String, ground_pos: Vector3, height: float)
 	target.standable_on = true
 	return target
 
-
-func _build_environment_lighting() -> void:
-	var world_environment := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.090, 0.052, 0.048, 1.0)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.56, 0.48, 0.45, 1.0)
-	environment.ambient_light_energy = 0.58
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.ssao_enabled = false
-	environment.ssil_enabled = false
-	environment.sdfgi_enabled = false
-	environment.glow_enabled = false
-	environment.volumetric_fog_enabled = false
-	world_environment.environment = environment
-	add_child(world_environment)
-
-	var red_sun := DirectionalLight3D.new()
-	red_sun.name = "RedSun"
-	red_sun.rotation_degrees = Vector3(-8.0, -28.0, 0.0)
-	red_sun.light_color = Color(0.82, 0.26, 0.16, 1.0)
-	red_sun.light_energy = 0.22
-	# El sol rojo es una contribución ambiental muy tenue en la escena nocturna.
-	# Sus sombras dinámicas no aportan lectura suficiente para justificar su coste
-	# en GPUs integradas.
-	red_sun.shadow_enabled = false
-	red_sun.directional_shadow_max_distance = 0.0
-	add_child(red_sun)
-
-	var moonlight := DirectionalLight3D.new()
-	moonlight.name = "Moonlight"
-	moonlight.rotation_degrees = Vector3(-52.0, 24.0, -6.0)
-	moonlight.light_color = Color(0.62, 0.69, 0.82, 1.0)
-	moonlight.light_energy = 0.78
-	# The traversal build targets older integrated GPUs. Dynamic directional
-	# shadows multiply geometry submissions and were a major cost in the full city.
-	# Keep the moonlight contribution, but disable its real-time shadow pass.
-	moonlight.shadow_enabled = false
-	moonlight.directional_shadow_max_distance = 0.0
-	add_child(moonlight)
 
 func _add_box_visual(parent: Node3D, local_position: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()

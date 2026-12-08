@@ -43,6 +43,5 @@ Tres documentos forman el contrato maestro. Si dos documentos chocan, manda el p
 - `docs/REFACTOR_LIMPIEZA_2026-12-08.md` — limpieza interna sin cambios de comportamiento: registro de borrados, movimientos y lo que queda pendiente de autorización.
 
 ## Histórico (no vigente)
-- **Regla:** un documento de `docs/` que no aparece arriba es histórico, aunque su título o su texto digan «CURRENT», «actual», «vigente» o «fuente de verdad». Los más engañosos llevan en su primera línea un aviso «Vigencia (2026-12-08): HISTÓRICO».
-- `docs/historico/` — informes de validación de Pass 05–13, rendimiento de Pass 08, reparación de Player Core de Pass 05, baseline de la librería de casas V0.3, README de Pass 13 y las secciones del LEEME de Pass 04 a Pass 21.
-- `docs/` de Pass 05–14 y los contratos sueltos de Steel/Iron/Coin/cámara anteriores a Pass 15 — conservados como registro.
+- **Regla:** todo documento vigente aparece arriba. El resto está en `docs/historico/`, aunque su título o su texto digan «CURRENT», «actual», «vigente» o «fuente de verdad». Los más engañosos llevan además en su primera línea un aviso «Vigencia (2026-12-08): HISTÓRICO».
+- `docs/historico/` — documentos de Pass 05–14, contratos sueltos de Steel/Iron/Coin/cámara anteriores a Pass 15, informes de validación de Pass 05–13, rendimiento de Pass 08, baseline de la librería de casas V0.3, README de Pass 13 y las secciones del LEEME de Pass 04 a Pass 21. Conservados como registro.

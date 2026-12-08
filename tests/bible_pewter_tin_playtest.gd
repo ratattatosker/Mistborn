@@ -25,7 +25,6 @@ func _run() -> void:
 		_settings.set_value("fall_damage", true, false)
 		_settings.set_value("pewter_reflex", false, false)
 	_main = MAIN_SCENE.instantiate() as Node3D
-	_main.set("playground_mode", true)
 	add_child(_main)
 	var frames := 0
 	while _player == null and frames < 600:

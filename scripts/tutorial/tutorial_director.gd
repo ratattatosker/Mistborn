@@ -293,11 +293,11 @@ func _tick_lesson(delta: float) -> void:
 			if grounded and (st["goal"] as AABB).has_point(pos):
 				if _vitals == null or _vitals.health >= _vitals.max_health - 5.0:
 					if _player.coin_brake_count == _brake_count_at_start:
-						_done_override = "Te ha salvado el Reflejo de Peltre, que gasta Peltre. Mantener {ESPACIO} al caer no cuesta nada."
+						_done_override = "Te ha salvado el Reflejo de Peltre, que gasta Peltre. {ESPACIO}×2 al caer frena sin gastarlo."
 					_complete_station()
 				else:
 					falls_in_station += 1
-					_hud.show_message("Te has hecho daño. Arriba otra vez: en el aire, mantén {ESPACIO} hasta ir despacio.", 2.2)
+					_hud.show_message("Te has hecho daño. Arriba otra vez: en el aire, {ESPACIO}×2 y suelta en cuanto frenes.", 2.2)
 					_fail_left = 1.6
 				return
 		_:

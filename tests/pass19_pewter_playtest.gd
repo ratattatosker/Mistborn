@@ -32,7 +32,6 @@ func _run() -> void:
 		# Pass 22: these suites check the base fall rules; the Pewter Reflex has its own tests.
 		settings.set_value("pewter_reflex", false, false)
 	_main = MAIN_SCENE.instantiate() as Node3D
-	_main.set("playground_mode", true)
 	add_child(_main)
 	var frames := 0
 	while _player == null and frames < 600:

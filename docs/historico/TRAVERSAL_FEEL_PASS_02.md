@@ -1,4 +1,4 @@
-> **ARCHIVED — SUPERSEDED BY TRAVERSAL FEEL PASS 03.** The A/B comparison and F4 mode toggle described below are historical. The active project uses one canonical continuous radial Iron pull. The tether controller snapshot is preserved in `docs/experiments/` and is not active gameplay. Current rules and controls are in `docs/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md`.
+> **ARCHIVED — SUPERSEDED BY TRAVERSAL FEEL PASS 03.** The A/B comparison and F4 mode toggle described below are historical. The active project uses one canonical continuous radial Iron pull. The tether controller snapshot is preserved in `docs/experiments/` and is not active gameplay. Current rules and controls are in `docs/historico/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md`.
 
 # Traversal Feel Pass 02 — Iron A/B, cámara y medición
 

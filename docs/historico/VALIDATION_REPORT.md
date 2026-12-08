@@ -51,7 +51,7 @@ Este informe conserva los resultados de Pass 10. La validación activa está en 
 
 ## Guía histórica Pass 10
 
-Ejecutar `docs/PLAYTEST_VERIFICATION_PASS_10.md` y revisar `docs/PERFORMANCE_FORWARD_PLUS_PASS_10.md`. Para el Focus activo usar `docs/PLAYTEST_VERIFICATION_PASS_12.md` y `docs/ALLOMANTIC_FOCUS_HARD_PAUSE_PASS_12.md`.
+Ejecutar `docs/historico/PLAYTEST_VERIFICATION_PASS_10.md` y revisar `docs/historico/PERFORMANCE_FORWARD_PLUS_PASS_10.md`. Para el Focus activo usar `docs/historico/PLAYTEST_VERIFICATION_PASS_12.md` y `docs/historico/ALLOMANTIC_FOCUS_HARD_PAUSE_PASS_12.md`.
 
 
 # Pass 11 — F8 renderer hotkey

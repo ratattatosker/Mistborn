@@ -28,4 +28,4 @@ Camera/framing only. The purpose is to communicate speed and help the player rea
 
 ## Manual validation still required
 
-Check stationary activation, speed build-up, high-speed coasting after release, mouse authority during turns, landing/recovery, wall occlusion, nausea/comfort and target visibility. Automated Pass 04 checks confirm the code contract but cannot establish comfort or play feel. See `docs/PLAYTEST_VERIFICATION_PASS_04.md`.
+Check stationary activation, speed build-up, high-speed coasting after release, mouse authority during turns, landing/recovery, wall occlusion, nausea/comfort and target visibility. Automated Pass 04 checks confirm the code contract but cannot establish comfort or play feel. See `docs/historico/PLAYTEST_VERIFICATION_PASS_04.md`.

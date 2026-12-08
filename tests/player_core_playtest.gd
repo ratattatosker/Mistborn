@@ -38,10 +38,9 @@ func _run_suite() -> void:
 	INPUT_ACTIONS.ensure_defaults()
 	_main = MAIN_SCENE.instantiate() as Node3D
 	_main.name = "PlaytestMain"
-	# The production scene now builds LuthadelCity, while this legacy suite used
-	# named targets from the retired neighborhood. Run the deterministic playground
-	# and add explicit test fixtures instead of depending on production map names.
-	_main.set("playground_mode", true)
+	# Standalone main.tscn builds the deterministic playground. This legacy suite used
+	# named targets from the retired neighborhood, so it adds explicit test fixtures
+	# instead of depending on production map names.
 	add_child(_main)
 
 	await _wait_for_player()
@@ -351,15 +350,15 @@ func _test_fall_cap_never_clips_metal_speed() -> Dictionary:
 	)
 
 ## Pass 22: the Pass 14 rotation steering is gone; this is the flight air control in use
-## since Pass 15 (_steer_air_force_v2): a sideways force bends the path and keeps your
+## since Pass 15 (_steer_air_force): a sideways force bends the path and keeps your
 ## speed, and holding against your travel brakes instead of turning you around.
 func _test_air_steering_inertia_and_lean_back() -> Dictionary:
 	await _reset_player(Vector3(0.0, 20.0, 108.0), 0.0, 0.0)
 	_player.velocity = Vector3(10.0, 0.0, 0.0)
-	var side: Vector3 = _player.call("_steer_air_force_v2", Vector3(10.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), 0.05)
+	var side: Vector3 = _player.call("_steer_air_force", Vector3(10.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), 0.05)
 	var side_keeps_speed: bool = absf(side.length() - 10.0) < 0.01 and side.z < -0.1
 	_player.velocity = Vector3(20.0, 0.0, 0.0)
-	var back: Vector3 = _player.call("_steer_air_force_v2", Vector3(20.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), 0.10)
+	var back: Vector3 = _player.call("_steer_air_force", Vector3(20.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), 0.10)
 	var back_brakes_without_u_turn: bool = back.length() < 19.6 and back.length() > 18.5 and back.x > 0.0
 	var passed: bool = side_keeps_speed and back_brakes_without_u_turn
 	return _result(

@@ -31,7 +31,11 @@ func _ready() -> void:
 	_player = get_node_or_null("MistbornMain/Player") as MistbornPlayerController
 	if _player != null:
 		_camera = _player.get_node_or_null("CameraRig") as MistbornCameraRig
-	_udp.listen(listen_port, "127.0.0.1")
+	# Godot 4: PacketPeerUDP.bind (listen() was the Godot 3 name and failed here).
+	var err := _udp.bind(listen_port, "127.0.0.1")
+	if err != OK:
+		push_error("Mistborn Agent Bridge: cannot bind UDP %d (error %d)" % [listen_port, err])
+		return
 	print("Mistborn Agent Bridge listening on UDP %d" % listen_port)
 
 func _process(_delta: float) -> void:

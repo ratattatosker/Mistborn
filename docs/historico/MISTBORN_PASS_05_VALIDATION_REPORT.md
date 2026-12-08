@@ -51,4 +51,4 @@ The repair is described in `docs/historico/PLAYER_CORE_REPAIR_PASS_05.md`. A PAS
 
 ## Manual verification still required
 
-Follow `docs/PLAYTEST_VERIFICATION_PASS_05.md`. Priority is to determine whether Focus genuinely improves high-speed decision-making, whether 0.20× and 0.08 s transitions feel right, and whether it offers enough value when the main Iron/Steel anchor is static.
+Follow `docs/historico/PLAYTEST_VERIFICATION_PASS_05.md`. Priority is to determine whether Focus genuinely improves high-speed decision-making, whether 0.20× and 0.08 s transitions feel right, and whether it offers enough value when the main Iron/Steel anchor is static.

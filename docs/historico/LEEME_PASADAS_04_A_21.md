@@ -81,7 +81,7 @@ No describen la build actual: los controles y valores vigentes están en `00_LEE
 - Durante Focus el jugador conserva movimiento y caída, con gravedad descendente 0.45×, steering aéreo 1.80× y límite de caída 8.5 m/s. Al soltar Ctrl hay una ventana de continuidad de 0.55 s mientras desciende. No hay impulso ascendente artificial ni hover.
 - Mantén Q/E durante Focus para preparar un anclaje. Si había una acción activa, se suspende y libera su objetivo viejo sin borrar la inercia. Al soltar Ctrl, Q/E mantenido comienza sobre el nuevo objetivo válido. El objetivo preparado resiste pequeños desplazamientos del retículo mientras siga a rango y con línea de visión. Steel e Iron no pueden borrar los objetivos activos del otro. Mantener `W + E + Ctrl` no debe bloquear el movimiento.
 - Sight es `V` (toggle). La moneda y demás actores registrados siguen en cámara lenta, no se congelan. Los NPC/proyectiles futuros deberán integrarse explícitamente al controlador de tiempo del mundo.
-- Guía técnica: `docs/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`. Playtest: `docs/PLAYTEST_VERIFICATION_PASS_13.md`.
+- Guía técnica: `docs/historico/ALLOMANTIC_FOCUS_MANEUVER_ASSIST_PASS_13.md`. Playtest: `docs/historico/PLAYTEST_VERIFICATION_PASS_13.md`.
 
 # Mistborn — Luthadel Traversal Test District 004 · Pass 13
 
@@ -123,7 +123,7 @@ No hay alternancia de Iron A/B durante el juego. Iron utiliza un único modelo a
 - Se usa el resolver compartido de masa y soporte para decidir si se mueve el personaje o el objetivo.
 - Pass 22: la bonificación cuadrática de cono superior y la asistencia contextual de llegada a farolas se eliminaron (estaban desactivadas). La llegada es ahora una subida de cornisa a ≤ 2,6 m del anclaje.
 
-El contrato técnico completo está en `docs/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md` y `docs/CURRENT_ALLOMANCY_SPEC.md`.
+El contrato técnico completo está en `docs/historico/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md` y `docs/CURRENT_ALLOMANCY_SPEC.md`.
 
 ## Ensayos de traversal
 
@@ -153,7 +153,7 @@ Los tiempos teóricos del recorrido completo son estimaciones geométricas segú
 - `scenes/main.tscn`: escena base de Luthadel.
 - `scripts/iron_controller.gd`: atracción radial Iron activa.
 - `scripts/traversal_trial_recorder.gd`: registro de ensayos F6.
-- `docs/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md`: decisión y contrato de Iron.
+- `docs/historico/TRAVERSAL_FEEL_PASS_03_IRON_CANONICAL_RADIAL_PULL.md`: decisión y contrato de Iron.
 - `docs/experiments/`: prototipos retirados y snapshots históricos.
 - `tools/test_traversal_district_static.py` y `tools/test_luthadel_expansion_static.py`: pruebas estáticas.
 - `VALIDATION_REPORT.md`: resultados y límites de validación.
@@ -183,7 +183,7 @@ Esto **no** certifica que el movimiento sea divertido ni que Iron ya tenga el ta
 
 ## Qué verificar manualmente
 
-Sigue `docs/PLAYTEST_VERIFICATION_PASS_05.md`. Prioridades: comodidad de cámara en aceleración/planeo, legibilidad de la distancia en Sight, dirección natural de Steel, conservación de velocidad tangencial con Iron y contacto físico de Coin Jump. **Allomantic Focus ya está implementado como primer prototipo funcional.** Su cobertura de mundo actual es limitada a monedas dinámicas registradas; aún no hay NPC/proyectiles de combate. La utilidad real sobre anclajes estáticos y el tacto requieren playtest humano.
+Sigue `docs/historico/PLAYTEST_VERIFICATION_PASS_05.md`. Prioridades: comodidad de cámara en aceleración/planeo, legibilidad de la distancia en Sight, dirección natural de Steel, conservación de velocidad tangencial con Iron y contacto físico de Coin Jump. **Allomantic Focus ya está implementado como primer prototipo funcional.** Su cobertura de mundo actual es limitada a monedas dinámicas registradas; aún no hay NPC/proyectiles de combate. La utilidad real sobre anclajes estáticos y el tacto requieren playtest humano.
 
 
 ## Limitación específica de Focus
@@ -221,7 +221,7 @@ Para importar el modelo y clips incluidos en UAL1 Standard, sigue `docs/UAL1_STA
 - Once placas metálicas físicas rodean la zona de inicio y existe rigging elevado: Steel puede reaccionar hacia arriba contra placas debajo del personaje; Iron puede tirar hacia arriba desde anclajes elevados.
 - Renderer Forward+: FSR 0.82/sharpness 0/MSAA off. Si cae a Compatibility, se usa resolución 3D nativa para evitar blur.
 - Pruebas: Player Core 43/43; Traversal Feel 22/22; distrito estático 15/15; Luthadel estático 16/16.
-- Ver primero `docs/PLAYTEST_VERIFICATION_PASS_10.md`.
+- Ver primero `docs/historico/PLAYTEST_VERIFICATION_PASS_10.md`.
 
 ## Estado operativo actual — Pass 10
 
