@@ -37,6 +37,9 @@ empuje. Distancia y FOV crecen con la velocidad. Nunca negro, nunca dentro de mu
 **Regla.** Desde cualquier punto alto se distinguen: suelo, altura relativa, metales
 útiles y destino. La bruma tiene capas (densa abajo, rala arriba) y deja ver siluetas
 de hitos (Kredik Shaw, murallas, torres de nobles).
+**Decisión del director (2026-12-08): bruma canónica.** Que la bruma tape la ciudad desde el aire es
+correcto: lo anterior de las capas queda subordinado a eso. La lectura del mundo la dan el Estaño, las
+líneas azules y la luz de los faroles, no una bruma rala en altura.
 **Ref.** dirección de arte de Luthadel del proyecto; R03 (ciudad vertical construida para el movimiento).
 
 ## P07 — El cuerpo cuenta la física

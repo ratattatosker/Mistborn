@@ -1,3 +1,20 @@
+## 2026-12-08 — Auditoría y lo que se pudo hacer ya (ejecutado en Godot 4.7.2)
+- Auditoría completa: `docs/AUDITORIA_2026-12-08.md`, con las correcciones del director. Números medidos de Acero, Hierro, Peltre y Estaño: `docs/AUDITORIA_NUMEROS_2026-12-08.md`, con la sonda `tests/feel_metrics_probe.tscn`.
+- Personaje: `character.glb` (rama `Character`, `character.zip`) instalado en `assets/characters/`. La regresión pasa con él.
+- Acero y Hierro sobre la armadura de los guardias (S-AC-07):
+  - el guardia pesa 70 kg y tú 75 kg, así que empujarle lo lanza y lo derriba, y tirar de él lo arrastra hasta ti;
+  - si está contra una pared, sales despedido tú;
+  - se apunta con la retícula; la intención de vuelo nunca lo elige.
+- Guardias: ya no pisan un borde (el del muelle a veces caía al canal; era la prueba «inestable» `pass21_city_guards`). La patrulla del muelle va por z = 180, sin obstáculos.
+- HUD:
+  - aviso IMPACTO solo en los últimos 1,5 s (2,5 s si es mortal), y su frase larga solo las tres primeras veces;
+  - textos inferiores más grandes y con más contraste;
+  - ficha F1 en tres bloques, con las teclas de desarrollo aparte.
+- Opción «Caída rápida en vuelo» (desactivada de serie): al caer sin metal, gravedad completa. Salto con moneda de 0,7 s: 5,85 s en el aire en vez de 6,48.
+- Título de la ventana «Mistborn», puesto al arrancar (`config/name` no cambia, para no perder `user://`).
+- Integración continua: `.github/workflows/regression.yml` ejecuta `tools/run_regression.sh` en cada push.
+- Pruebas nuevas `tests/guard_metal_playtest.tscn` 5/5.
+
 ## 2026-12-08 — Pass 25: opinión del beta tester sobre la build Pass 20 (ejecutado en Godot 4.7.2)
 - Ya estaba hecho antes: el Reflejo de Peltre gasta Peltre de la reserva en vez de dejarte morir (Pass 22); WASD inclina el salto con moneda (Pass 23).
 - Física más pesada y más fuerte:

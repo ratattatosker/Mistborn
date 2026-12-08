@@ -72,7 +72,7 @@ sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrá
 | S-AC-04 | Hecho: Empujar abajo con Espacio mantenido sobre un metal anclado debajo (inclinación WASD ≤ 25°). **Decisión del director (2026-12-08): una moneda solo sale con Espacio×2.** Salto + segunda pulsación = salto con moneda; cayendo = frena mientras mantienes; justo antes de un aterrizaje que dolería = aterrizaje con moneda (S-PE-03). |
 | S-AC-05 | Parcial: bolsa visible; monedas aún infinitas (decisión pendiente). |
 | S-AC-06 | Freno de capa **retirado** (director, 2026-12-08: la capa de bruma es solo visual). Agacharse va en C. Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
-| S-AC-07 | Pendiente (con guardias). |
+| S-AC-07 | Hecho en parte (2026-12-08): empujar la armadura derriba al guardia y tirar de ella lo arrastra; contra una pared te mueves tú. Pendiente: desarmar (tirar solo de la porra) y abrir la guardia de un escudo. Prueba: `tests/guard_metal_playtest`. |
 | S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa, zumbido mientras actúa y capa procedural que se tensa al anclar. |
 | S-HI-01 | Cubierto por la llegada de Pass 22 y la física; sin código nuevo. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.

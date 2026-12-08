@@ -27,7 +27,9 @@
 | Guardias: vista, oído, alarma, persecución, golpe, búsqueda, indicadores | implementado, probado; sin navmesh, sin derribos, equilibrio sin probar a mano | `docs/PASS_21_GUARDIAS_SIGILO.md` |
 | Noche de bruma | implementado, probado; coste en HD 620 sin medir | `docs/PASS_20_…md` §9 |
 | Tutorial: 8 lecciones + prueba cronometrada, entrada por T / Esc, progreso guardado | implementado; completado por bot con entradas reales; sin probar con una persona | `docs/TUTORIAL.md` |
-| Ataques del jugador (S-PE-04), cargar cuerpos, cazadores de alománticos, Acero/Hierro sobre el metal de los guardias, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
+| Acero/Hierro sobre la armadura de los guardias (S-AC-07): empujar derriba, tirar arrastra, contra una pared te mueves tú | implementado, probado (5/5); sin probar con una persona; desarme pendiente | `docs/AUDITORIA_2026-12-08.md` |
+| Auditoría y números medidos; HUD más legible, aviso IMPACTO al final de la caída, ficha F1 en tres bloques, opción «Caída rápida en vuelo», integración continua, `character.glb` instalado | implementado, probado | `docs/AUDITORIA_2026-12-08.md`, `docs/AUDITORIA_NUMEROS_2026-12-08.md` |
+| Ataques del jugador (S-PE-04), cargar cuerpos, cazadores de alománticos, desarme, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
 ## Validación vigente (Godot 4.7.2, ejecutada)
 Pass 25 feedback 20/20 · Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
@@ -38,12 +40,14 @@ Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en
 1. Atardecer: ¿tonemapper lineal para que el Estaño sea #008CFF exacto también ahí?
 2. DEC-020: ¿quitar la ceniza también del Atardecer?
 3. Orden de los siguientes metales (ya hay guardias con IA para Zinc/Latón).
-4. ¿Acero/Hierro sobre el metal de los guardias (casco, porra) como siguiente paso?
+4. Hecho el 2026-12-08 (empujar y tirar de la armadura). Falta decidir el desarme: ¿tirar solo de la porra?
 5. Pass 22: tras jugar, ¿el Reflejo de Peltre sigue activado por defecto? ¿Basta 0,1 s de retícula quieta para «Q · ESTE», o hace falta más para que no salte en vuelo?
 6. Pass 22: con los números de F9 (línea «Límite»), ¿se optimiza la CPU o la GPU en la siguiente pasada?
 7. Feedback beta: el tester pide quitar avivar el Estaño. Se mantuvo por la biblia (S-ES-04). ¿Se quita?
 8. Feedback beta: el vuelo se queda en ×0,60 (9,0 m/s²) por los huecos de las cadenas del tutorial. ¿Se acortan para que flote menos?
 9. Feedback beta: con 4 de daño por m/s, el límite de 70 ya no se alcanza. ¿Se deja así?
 10. Feedback beta: el bot de la prueba cronometrada pasa de 21,3 s (oro) a 26,8 s (plata). El oro (22 s) estaba calibrado con el bot. ¿Se recalibra?
+11. Auditoría: el Estaño quita el 93 % de la bruma y dura 250 s por reserva, así que la bruma canónica desaparece casi siempre. ¿Quemar = ×0,35 y avivar = ×0,07? (`docs/AUDITORIA_NUMEROS_2026-12-08.md` §3)
+12. Auditoría: ¿la «Caída rápida en vuelo» pasa a ser la de serie tras probarla?
 
 Historial completo de pases: `CHANGELOG.md`. Estados de pases anteriores: documentos `docs/PASS_*` y `docs/historico/` (históricos). Qué documento manda en cada tema: `CURRENT_DOCUMENTATION_INDEX.md`.

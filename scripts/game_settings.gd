@@ -114,6 +114,8 @@ const DEFAULTS := {
 	# Pass 22
 	"pewter_reflex": true,
 	"steel_aim_on_release": false,
+	# Audit 2026-12-08: off = Pass 25 flight (0.60 gravity until you land).
+	"flight_fast_fall": false,
 	"tutorial_done": false,
 	"tutorial_offered": false,
 	"tutorial_best_time": 0.0,
@@ -122,8 +124,13 @@ const DEFAULTS := {
 
 var values: Dictionary = DEFAULTS.duplicate()
 
+const WINDOW_TITLE := "Mistborn"
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The player-facing title. config/name stays as it is: it names the user:// folder
+	# that holds the saved settings and tutorial progress.
+	get_window().title = WINDOW_TITLE
 	load_settings()
 	apply_window()
 
@@ -221,5 +228,5 @@ func _sanitize() -> void:
 	values["enhanced_listen_range"] = clampf(float(values["enhanced_listen_range"]), 10.0, 30.0)
 	values["enhanced_listen_scan"] = clampf(float(values["enhanced_listen_scan"]), 1.0, 5.0)
 	values["tutorial_best_time"] = maxf(float(values["tutorial_best_time"]), 0.0)
-	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release", "tutorial_done", "tutorial_offered"]:
+	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release", "flight_fast_fall", "tutorial_done", "tutorial_offered"]:
 		values[key] = bool(values[key])

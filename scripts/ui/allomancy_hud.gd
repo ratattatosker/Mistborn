@@ -10,7 +10,7 @@ extends Node
 const SCREEN_FX: Shader = preload("res://scripts/allomancy/allomantic_screen_fx.gdshader")
 
 const COL_INK := Color(0.93, 0.90, 0.84, 0.92)        # warm parchment white
-const COL_DIM := Color(0.93, 0.90, 0.84, 0.38)
+const COL_DIM := Color(0.93, 0.90, 0.84, 0.58)
 const COL_BLUE := Color(0.50, 0.78, 1.0, 0.95)        # allomantic blue
 const COL_EMBER := Color(1.0, 0.56, 0.30, 0.95)       # ash-sun accent
 
@@ -124,8 +124,8 @@ func _build_help() -> void:
 	_help_panel.offset_left = -340.0
 	_help_panel.offset_right = 340.0
 	_help_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_help_panel.offset_top = -280.0
-	_help_panel.offset_bottom = 280.0
+	_help_panel.offset_top = -310.0
+	_help_panel.offset_bottom = 200.0
 	# Grows from the centre: a longer card stays on screen instead of running off the bottom.
 	_help_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -144,32 +144,26 @@ func _build_help() -> void:
 	label.text = "\n".join([
 		"LUTHADEL · CONTROLES",
 		"",
-		"WASD  mover          Shift  correr          Espacio  saltar          C  agacharse",
-		"Espacio×2  MONEDA: salta y vuelve a pulsar = salto con moneda · cayendo = frena · justo al tocar suelo = aterrizaje sin daño",
-		"Espacio en el aire (mantener)  EMPUJAR ABAJO el metal de debajo (sin moneda)",
-		"En el aire contra una pared  te agarras · Espacio salta (y otra vez: salto con moneda) · C te suelta",
+		"BÁSICO",
+		"WASD  mover · Shift  correr · Espacio  saltar · C  agacharse",
+		"Q / clic izq.  ACERO: empuja el metal que te lleva hacia donde vas",
+		"E / clic der.  HIERRO: tira del metal que marca la retícula",
+		"Espacio mantenido en el aire  empuja el metal de debajo (subir, frenar)",
+		"Espacio×2  salto con moneda · cayendo: frena · justo al tocar suelo: sin daño",
+		"R  Peltre · G  beber frasco / descansar en refugio · Tab  rueda de metales",
+		"V  Visión (líneas azules) o quemar · Ctrl  Foco (tiempo bala) o avivar",
 		"",
-		"Q / clic izq.  Acero — empuja el metal que te lleva hacia donde vas (cámara + WASD; para subir: Espacio)",
-		"     retícula quieta sobre un metal pesado: «Q · ESTE», empujas ese (frenar, invertir)",
-		"     apunta justo a algo ligero para lanzarlo · si está detrás: flecha en el borde",
-		"E / clic der.  Hierro — tira del metal que marca la retícula",
-		"Q/E mantenidos  al acabar un impulso se engancha el siguiente metal",
-		"Q + E a la vez  empuja uno y tira de otro (más control, no más fuerza)",
-		"Opción «Acero al soltar»: mantén Q para apuntar («SUELTA Q»), suelta para empujar",
-		"Q mantenido sobre metal bajo tus pies  trípode y flotación",
-		"   flotando: Espacio sube · C baja · WASD te desplaza",
-		"C mantenida en el suelo con Peltre ardiendo, luego Espacio: SALTO CARGADO",
-		"Rueda del ratón  cambia entre los 3 mejores metales para ir adonde vas",
-		"Marcadores: TÚ = te mueves tú · METAL = sale volando él · LEJOS / TAPADO = no se puede",
-		"En el aire: círculo donde caerás (blanco bien, ámbar duele) · con Foco: el arco del empujón",
-		"Tab (mantener)  rueda de metales · suelta para elegir · Esc cancela",
-		"V  con Acero/Hierro: Visión (líneas azules) · con otro metal: quemarlo/apagarlo",
-		"Ctrl  con Acero/Hierro: Foco (tiempo bala, cámara al hombro; Q/E preparan el anclaje) · con otro: avivarlo",
-		"R  Peltre directo · G  beber frasco / descansar en un refugio",
-		"F (mantener)  escuchar · F10  atardecer / noche de bruma",
+		"AVANZADO",
+		"Q mantenido sobre metal bajo tus pies  flotar · Espacio sube · C baja",
+		"Retícula quieta sobre un metal pesado  «Q · ESTE»: empujas ese (frenar, invertir)",
+		"Q + E a la vez  empuja uno y tira de otro · rueda del ratón  cambia de metal · botón central  lo fija",
+		"Contra una pared en el aire  te agarras · Espacio salta · C te suelta",
+		"Peltre ardiendo: C mantenida y Espacio  salto cargado · F mantenida  escuchar",
+		"TÚ te mueves tú · METAL se mueve él · LEJOS / TAPADO no se puede · círculo: dónde caes",
 		"",
-		"F1 controles · F4 flotación · botón central del ratón: fijar el metal",
-		"Esc opciones y tutorial · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
+		"SISTEMA",
+		"Esc  opciones y tutorial · F1  esta ficha · F10  atardecer / noche de bruma",
+		"Desarrollo: F3 rendimiento · F4 flotación · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
 	_style_label(label, 14, COL_INK)
 	_help_panel.add_child(label)
@@ -491,10 +485,10 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 		var dot_color := COL_BLUE if on else Color(COL_INK, 0.22)
 		canvas.draw_circle(Vector2(x + 4.0, origin.y - 4.0), 4.0 if on else 3.0, dot_color)
 		var text_color := COL_INK if on else COL_DIM
-		canvas.draw_string(_font, Vector2(x + 14.0, origin.y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, text_color)
-		var word_width := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		canvas.draw_string(_font, Vector2(x + 18.0 + word_width, origin.y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(COL_INK, 0.30))
-		x += 14.0 + word_width + 4.0 + _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 22.0
+		canvas.draw_string(_font, Vector2(x + 14.0, origin.y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, text_color)
+		var word_width := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		canvas.draw_string(_font, Vector2(x + 18.0 + word_width, origin.y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(COL_INK, 0.50))
+		x += 14.0 + word_width + 4.0 + _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 22.0
 	if _steel != null and _steel.is_hovering():
 		var kind := _steel.get_hover_kind()
 		var label := "EQUILIBRIO · " + ("TRÍPODE" if kind == "TRIPODE" else ("MONEDA" if kind == "MONEDA" else "UN ANCLAJE"))
@@ -508,7 +502,7 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 			var coins := "MONEDAS  " + ("∞" if infinite else str(traversal.get_coin_count()))
 			var low := not infinite and traversal.get_coin_count() <= 3
 			canvas.draw_circle(Vector2(x + 4.0, origin.y - 4.0), 3.0, Color(COL_INK, 0.22))
-			canvas.draw_string(_font, Vector2(x + 14.0, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_EMBER if low else COL_DIM)
+			canvas.draw_string(_font, Vector2(x + 14.0, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, COL_EMBER if low else COL_DIM)
 	if _player != null:
 		var speed := _player.velocity.length()
 		if speed > 8.0:

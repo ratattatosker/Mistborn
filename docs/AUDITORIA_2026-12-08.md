@@ -1,7 +1,33 @@
 # Auditoría completa del juego — 2026-12-08
 
 Mirada desde fuera: se juzga el juego sabiendo solo que está basado en Mistborn (Era 1).
-Incluye cambios pequeños y cambios abismales. No se ha cambiado código: esto es un informe.
+Incluye cambios pequeños y cambios abismales.
+
+## Correcciones tras la respuesta del director (mismo día)
+
+- **Bruma:** se quiere bruma canónica. Que desde el aire no se vea la ciudad *por la bruma* es correcto, así que D1 y la
+  propuesta «bruma por altura» quedan retiradas. El pilar P06 de la biblia se actualiza en ese sentido.
+  Consecuencia nueva: el Estaño la quita casi entera; ver `docs/AUDITORIA_NUMEROS_2026-12-08.md` §3.
+- **Personaje:** la figura provisional es intencionada y es un GLB (`character.glb`, rama `Character`, dentro de
+  `character.zip`). Ya está instalado en `assets/characters/`, y la regresión pasa con él (17/17).
+- **Plataforma:** solo PC. Las propuestas de mando quedan como opcionales.
+- **Pruebas con personas:** el director ha jugado pases anteriores y le gustó la mayoría. Falta saber qué no:
+  los números medidos están en `docs/AUDITORIA_NUMEROS_2026-12-08.md`.
+- **Rueda (A5):** era un error de esta auditoría. La rueda ya marca como «pendiente» los metales sin poder.
+
+## Hecho después de la auditoría
+
+| Hallazgo | Cambio |
+|---|---|
+| B1, A2 (S-AC-07) | Acero y Hierro sobre la armadura de los guardias. El guardia (70 kg) es más ligero que tú (75 kg): empujarle lo lanza y lo derriba; tirar de él lo arrastra hasta ti. Si está contra una pared, sales despedido tú. Se apunta con la retícula, como cualquier metal ligero; la intención de vuelo nunca lo elige sola. Prueba: `tests/guard_metal_playtest` (5/5). |
+| F5 | La prueba «inestable» era un fallo real: el guardia del muelle a veces acababa en el canal. Ahora los guardias no pisan un borde, y la patrulla del muelle va por una línea libre (z = 180). 6 de 6 ejecuciones verdes. |
+| D3 | El aviso IMPACTO solo sale en los últimos 1,5 s (2,5 s si es mortal). La frase larga, solo las tres primeras veces. |
+| D4 | HUD inferior más grande y con más contraste. |
+| C1, C3 | Ficha F1 en tres bloques (básico, avanzado, sistema) y teclas de desarrollo aparte. |
+| D7 | El título de la ventana es «Mistborn» (se pone al arrancar; `config/name` no cambia, para no perder los ajustes guardados). |
+| F1 | Integración continua: `.github/workflows/regression.yml`. |
+| A4 (vuelo) | Opción «Caída rápida en vuelo», desactivada de serie, para comparar. |
+| — | Sonda de números: `tests/feel_metrics_probe`. |
 
 ## Cómo se ha hecho
 
@@ -56,7 +82,7 @@ Prioridad: **P0** impide que sea un juego, **P1** daña mucho la experiencia, **
 | A2 | P0 | El jugador no tiene ataques. Solo puede derribar a un guardia con una moneda rápida. | `PROJECT_STATE.md`: «Ataques del jugador … no existe»; `guard.gd: receive_coin_hit`. |
 | A3 | P1 | La ciudad es grande y está vacía: 8 guardias, 6 refugios y frascos repartidos en unos 800 m. | `luthadel_district.gd` (puestos de guardia y `refuge_data`). |
 | A4 | P1 | Acero y Hierro son infinitos (`infinite: true`). No hay tensión de quedarse sin metal, y en el libro se queman y se acaban. | `metal_reserves.gd:21-22`. |
-| A5 | P1 | La rueda muestra 8 metales, pero 4 no hacen nada (Zinc, Latón, Cobre, Bronce). Es interfaz muerta. | `metal_reserves.gd:25-28` (`implemented: false`). |
+| A5 | — | ~~La rueda muestra 4 metales sin poder como interfaz muerta.~~ Error de esta auditoría: la rueda ya los marca como «pendiente». | `metal_wheel_ui.gd`. |
 | A6 | P2 | No hay guardado de partida: solo opciones y progreso del tutorial. Ahora mismo no hace falta, porque no hay progresión. | `game_settings.gd`, `traversal_trial_recorder.gd`. |
 
 ### B. Fidelidad a Mistborn
@@ -92,17 +118,17 @@ Prioridad: **P0** impide que sea un juego, **P1** daña mucho la experiencia, **
 | C2 | P1 | Visión (V) y Foco (Ctrl) son modos aparte. En el libro, al quemar Hierro o Acero las líneas azules aparecen solas. | Ficha de ayuda. |
 | C3 | P1 | La ficha del jugador mezcla teclas de desarrollo: F4 flotación, F8 renderer, F9 benchmark, F7 calidad. | Captura `07_help_card`. |
 | C4 | P2 | Los controles han cambiado de un pase a otro (moneda, aterrizaje, Q/E, C). Sin pruebas con personas, cada cambio es una apuesta. | `CHANGELOG.md`, Pass 22–25. |
-| C5 | P2 | No hay esquema de mando pensado desde el principio. Un juego de vuelo así se juega mejor con gatillos analógicos (empujar o tirar con más o menos fuerza). | `input_setup.gd`. |
+| C5 | — | Solo PC (decisión del director). El mando es opcional. | — |
 
 ### D. Lectura visual y arte
 
 | # | Prio | Hallazgo | Evidencia |
 |---|---|---|---|
-| D1 | P0 | **Desde el aire no se ve la ciudad.** La bruma lo vuelve todo gris. Volar sobre Luthadel es la fantasía principal, y no se ve dónde se va. | Capturas `03_air_boulevard`, `11_boulevard_keep`, `12_skaa_roofs`, `16_overview` (casi vacía). |
+| D1 | — | ~~**Desde el aire no se ve la ciudad.**~~ Retirado: el director quiere bruma canónica. La bruma lo vuelve todo gris. Volar sobre Luthadel es la fantasía principal, y no se ve dónde se va. | Capturas `03_air_boulevard`, `11_boulevard_keep`, `12_skaa_roofs`, `16_overview` (casi vacía). |
 | D2 | P1 | **La primera imagen es casi negra.** En la aparición se ven un suelo azul oscuro y una silueta borrosa. | Captura `01_spawn`. |
 | D3 | P1 | **Aviso permanente en el centro de la pantalla durante el vuelo:** «IMPACTO −28» y una frase larga («Espacio×2: moneda que frena · justo al tocar…»). Tapa justo donde se mira. | Todas las capturas en el aire. |
 | D4 | P1 | **El HUD inferior es diminuto,** con texto gris de pocos píxeles sobre fondo oscuro. Los metales, la vida y los frascos apenas se leen. | Todas las capturas. |
-| D5 | P1 | **El personaje es provisional:** figura de capa con cabeza esférica, porque no hay GLB. Es el elemento que más se ve. | Log «CHARACTER_FALLBACK»; `assets/characters/` vacío. |
+| D5 | — | ~~**El personaje es provisional.**~~ Es intencionado por ahora, y el GLB ya está instalado (estaba en la rama `Character`). | `assets/characters/character.glb`. |
 | D6 | P2 | **Los edificios son cajas con ventanas.** Funcionan con Estaño y bruma; de cerca se ven pobres. | Capturas `14_canal`, `15_wall_gate`. |
 | D7 | P2 | **El título de la ventana dice «Luthadel Traversal Test District».** | `project.godot` `config/name`. |
 
@@ -145,11 +171,11 @@ Prioridad: **P0** impide que sea un juego, **P1** daña mucho la experiencia, **
 
 ### Nivel 1 — rápidas (días, sin cambiar el diseño)
 
-1. **Bruma por altura:** que se aclare por encima de los tejados, para ver la silueta de la ciudad, las agujas y los faroles. La niebla densa se queda a nivel de calle. Arregla D1.
+1. ~~**Bruma por altura.**~~ Retirada: el director quiere bruma canónica.
 2. **Aparición con vista:** primera cámara mirando a la ciudad iluminada, con Kredik Shaw o la fortaleza al fondo. Arregla D2.
 3. **Aviso de impacto solo cuando el golpe es inminente** (por ejemplo, a menos de 1,5 s del suelo). La frase larga, solo las primeras tres veces. Arregla D3.
 4. **HUD inferior:** el doble de tamaño de letra y más contraste. Arregla D4.
-5. **Rueda de metales:** ocultar los 4 metales sin poder, o mostrarlos bloqueados con «próximamente». Arregla A5.
+5. ~~**Rueda de metales.**~~ Ya existía («pendiente»).
 6. **Ficha F1:** separar «Controles» de «Desarrollo», y que la del jugador tenga 10 líneas o menos. Arregla C3.
 7. **Título de ventana en tiempo de ejecución** (`get_window().title = "Mistborn"`). Así no se cambia `config/name` y no se pierde la carpeta `user://`. Arregla D7.
 8. **Integración continua** con GitHub Actions: descargar Godot 4.7.2, `--import` y `tools/run_regression.sh`. Arregla F1.
@@ -192,9 +218,9 @@ Prioridad: **P0** impide que sea un juego, **P1** daña mucho la experiencia, **
    | Inquisidor | Jefe. |
 
    Cada enemigo obliga a usar un poder distinto. Sin esta tabla, el combate será genérico.
-3. **Controles desde cero, pensados primero para mando:**
-   - Seis verbos: empujar (gatillo derecho, analógico), tirar (gatillo izquierdo, analógico), saltar,
-     peltre, moneda y rueda.
+3. **Controles desde cero, para teclado y ratón** (solo PC):
+   - Seis verbos: empujar (clic izquierdo), tirar (clic derecho), saltar, peltre, moneda y rueda.
+   - La fuerza se dosifica con el tiempo de pulsación y la rueda del ratón.
    - Las líneas azules aparecen siempre al quemar.
    - El tiempo lento solo como poder (atium), no como modo de apuntar.
    - Todo lo demás, contextual.

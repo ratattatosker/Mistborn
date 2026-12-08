@@ -1749,7 +1749,8 @@ func _build_pass20_content() -> void:
 		["Plaza_West", [Vector3(-50, 0, -6)], -PI * 0.5],
 		["Boulevard", [Vector3(9, 0, -95), Vector3(9, 0, -210)], 0.0],
 		["Skaa_Avenue", [Vector3(-110, 0, -50), Vector3(-110, 0, 70)], 0.0],
-		["Quay", [Vector3(-100, 0, 181), Vector3(50, 0, 181)], 0.0],
+		# z = 180: the z = 181 line crossed two quay props near its start (audit 2026-12-08).
+		["Quay", [Vector3(-100, 0, 180), Vector3(50, 0, 180)], 0.0],
 		["Foundry", [Vector3(160, 0, -110), Vector3(320, 0, -110)], 0.0],
 		["Gate_Patrol", [Vector3(-200, 0, 545), Vector3(-60, 0, 545)], 0.0],
 		["Gate_Sentry", [Vector3(120, 0, 545)], PI],

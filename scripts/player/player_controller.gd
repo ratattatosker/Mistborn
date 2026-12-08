@@ -521,12 +521,19 @@ func _apply_flight_gravity(delta: float) -> void:
 	if steel_active or iron_active or get_focus_assist_strength() > 0.001:
 		_flight_since_takeoff = true
 	var target_scale := flight_gravity_scale if _flight_since_takeoff else 1.0
+	# Audit 2026-12-08, option "flight_fast_fall": falling with no metal acting uses full gravity.
+	if _flight_since_takeoff and velocity.y < 0.0 and not steel_active and not iron_active and _is_flight_fast_fall_enabled():
+		target_scale = 1.0
 	_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
 	velocity.y -= gravity * _air_gravity_scale * delta
 	var speed := velocity.length()
 	if air_drag_coefficient > 0.0 and speed > 0.01:
 		var drag := air_drag_coefficient * speed * speed * delta
 		velocity -= velocity / speed * minf(drag, speed)
+
+func _is_flight_fast_fall_enabled() -> bool:
+	var settings := get_node_or_null("/root/GameSettings")
+	return settings != null and bool(settings.get_value("flight_fast_fall"))
 
 ## Pass 14: tell the camera how hard metal is accelerating the player (speed gained per second
 ## while a power is acting). The camera turns it into a small FOV "kick"; zero when no power acts.

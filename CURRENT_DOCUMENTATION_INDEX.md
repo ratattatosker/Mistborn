@@ -42,6 +42,7 @@ Tres documentos forman el contrato maestro. Si dos documentos chocan, manda el p
 - `tools/run_regression.sh` — lista única de suites de regresión; cualquier suite nueva se añade ahí.
 - `docs/REFACTOR_LIMPIEZA_2026-12-08.md` — limpieza interna sin cambios de comportamiento: registro de borrados, movimientos y lo que queda pendiente de autorización.
 - `docs/AUDITORIA_2026-12-08.md` — auditoría completa del juego (diseño, fidelidad a Mistborn, controles, arte, audio, técnica, proceso) con propuestas por niveles. Capturas: `docs/capturas/auditoria_2026-12-08.jpg`.
+- `docs/AUDITORIA_NUMEROS_2026-12-08.md` — números medidos de Acero, Hierro, Peltre y Estaño, comparados con referencias verificables.
 
 ## Histórico (no vigente)
 - **Regla:** todo documento vigente aparece arriba. El resto está en `docs/historico/`, aunque su título o su texto digan «CURRENT», «actual», «vigente» o «fuente de verdad». Los más engañosos llevan además en su primera línea un aviso «Vigencia (2026-12-08): HISTÓRICO».

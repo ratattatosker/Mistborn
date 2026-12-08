@@ -7,7 +7,12 @@ class_name MistbornMetalHUD
 ## Messages (refuges, empty flasks, "al límite") fade in and out.
 
 const INK := Color(0.93, 0.90, 0.84)
-const MUTED := Color(0.70, 0.67, 0.62)
+const MUTED := Color(0.80, 0.77, 0.72)
+## Audit 2026-12-08: the IMPACTO warning shows in the last seconds before the impact, and
+## its long hint only the first few times.
+const IMPACT_WARNING_LEAD := 1.5
+const IMPACT_WARNING_LEAD_DEADLY := 2.5
+const IMPACT_WARNING_HINT_SHOWS := 3
 const PEWTER_COL := Color(0.72, 0.74, 0.78)
 const TIN_COL := Color(0.80, 0.86, 0.95)
 const FLARE_COL := Color(1.0, 0.78, 0.45)
@@ -24,6 +29,7 @@ var _heartbeat_left := 0.0
 var _connected := false
 ## Pass 22: last impact-warning level drawn (a soft ping when it first turns red).
 var _warning_level := 0
+var _warning_shows := 0
 
 func _ready() -> void:
 	layer = 27
@@ -125,18 +131,18 @@ func _on_draw() -> void:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 140.0)
 		for k in range(5):
 			_draw.draw_arc(size * 0.5, size.length() * (0.5 - 0.025 * float(k)), 0.0, TAU, 48, Color(0.5, 0.02, 0.02, (0.08 + 0.06 * pulse) * float(k + 1) / 5.0), size.y * 0.05)
-	var x := size.x - 260.0
+	var x := size.x - 300.0
 	var y := size.y - 34.0
 	# Selected metal and what the contextual keys do with it.
 	var sel := router.selected_metal
 	var keys := "V Visión · Ctrl Foco" if router.is_steel_iron(sel) else "V quemar · Ctrl avivar"
-	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MUTED)
+	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
 	y -= 18.0
 	# Flasks.
 	var flask_text := "Frascos %d/%d · G" % [flask.charges, flask.max_charges]
-	_draw.draw_string(font, Vector2(x, y), flask_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, FLASK_COL if flask.charges > 0 else MUTED)
+	_draw.draw_string(font, Vector2(x, y), flask_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, FLASK_COL if flask.charges > 0 else MUTED)
 	for i in range(flask.max_charges):
-		var c := Vector2(x + 132.0 + i * 14.0, y - 5.0)
+		var c := Vector2(x + 150.0 + i * 14.0, y - 5.0)
 		_draw.draw_circle(c, 4.5, FLASK_COL if i < flask.charges else Color(0.3, 0.3, 0.32))
 	y -= 22.0
 	# Gauges: Pewter always (it is the body), Tin while burning or selected.
@@ -156,16 +162,16 @@ func _on_draw() -> void:
 		elif metals.is_burning(metal):
 			state += " ARDIENDO"
 		var alpha := 1.0 if metals.is_burning(metal) or (metal == &"pewter" and pewter.is_dragging()) else 0.45
-		_draw.draw_string(font, Vector2(x, y - 6.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(col, alpha))
+		_draw.draw_string(font, Vector2(x, y - 6.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(col, alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45 * alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0 * frac, 6.0), Color(col, alpha))
 		if metal == &"pewter" and _player.bible_controls and metals.is_burning(&"pewter"):
-			var label_w := font.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var label_w := font.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 			_draw_fatigue(font, Vector2(x + label_w + 10.0, y - 6.0), x + 230.0, pewter)
 		y -= 26.0
 	# Health (only when hurt).
 	if vitals.get_health_fraction() < 0.999 or vitals.is_critical():
-		_draw.draw_string(font, Vector2(x, y - 6.0), "VIDA" + ("  · AL LÍMITE" if vitals.is_critical() else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
+		_draw.draw_string(font, Vector2(x, y - 6.0), "VIDA" + ("  · AL LÍMITE" if vitals.is_critical() else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
 		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45))
 		_draw.draw_rect(Rect2(x, y, 230.0 * vitals.get_health_fraction(), 6.0), HEALTH_COL)
 	_draw_impact_warning(font, size, vitals)
@@ -221,6 +227,11 @@ func _draw_jump_charge(font: Font, size: Vector2) -> void:
 func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVitals) -> void:
 	var warning := vitals.get_impact_warning()
 	var level := int(warning.get("level", 0))
+	# Audit 2026-12-08: only when the impact is close; a long flight is not one long warning.
+	if float(warning.get("time", 0.0)) > (IMPACT_WARNING_LEAD_DEADLY if level >= 3 else IMPACT_WARNING_LEAD):
+		level = 0
+	if level > 0 and _warning_level <= 0:
+		_warning_shows += 1
 	if level >= 2 and _warning_level < 2:
 		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 		if sfx != null:
@@ -239,6 +250,8 @@ func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVital
 		hint = "Espacio×2: moneda que frena · justo al tocar (círculo blanco): aterriza sin daño"
 	if float(warning.get("reflex_cost", 0.0)) > 0.5:
 		hint += " · el Peltre absorberá parte"
+	if _warning_shows > IMPACT_WARNING_HINT_SHOWS and level < 3:
+		hint = ""
 	var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	var hint_w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	var pos := Vector2((size.x - title_w) * 0.5, size.y * 0.70)

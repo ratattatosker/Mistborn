@@ -407,6 +407,9 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 				if rigid.has_method("get_world_force_multiplier"):
 					target_force *= maxf(float(rigid.call("get_world_force_multiplier")), 0.0)
 				rigid.apply_central_force(target_force_direction * target_force)
+		elif move_target and target_receives and body != null and is_instance_valid(body) and body.has_method("receive_allomantic_force"):
+			# Audit 2026-12-08 (S-AC-07): bodies that are not rigid (a guard) take the force themselves.
+			body.call("receive_allomantic_force", target_force_direction, FORCE_MODEL.target_force_for_mass(force, target_mass), delta)
 
 	set_meta("allomantic_blocked_by_support", support_mass > 0.0)
 	set_meta("allomantic_support_mass", support_mass)
