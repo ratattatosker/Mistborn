@@ -76,11 +76,6 @@ const METAL := &"pewter"
 @export var crash_strain_threshold: float = 25.0
 @export var crash_damage: float = 35.0
 
-# Kept for Pass 19 callers/tests: speed multiplier of a mild drag.
-var drag_speed_multiplier: float:
-	get:
-		return _drag_speed()
-
 var _player: CharacterBody3D
 var _reserves: MistbornMetalReserves
 var _strain := 0.0

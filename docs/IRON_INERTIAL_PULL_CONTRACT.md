@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08): HISTÓRICO.** Aunque abajo diga «actual», «current» o «fuente de verdad», este documento ya no describe la build. Lo vigente está en `CURRENT_DOCUMENTATION_INDEX.md`.
+
 # SUPERSEDED — Iron Fixed-Vector Propulsor Contract
 
 This contract was superseded by `IRON_ASHES_INSPIRED_TRAVERSAL_001.md`. The current Iron implementation uses continuous force toward a fixed selected anchor, active gravity, and preserved momentum; it no longer locks the player to a straight vector.

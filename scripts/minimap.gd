@@ -86,17 +86,6 @@ func _draw_neighborhood_linework(center: Vector2, radius: float) -> void:
 		var footprint := Vector2(float(spec["depth"]), float(spec["width"]))
 		_draw_world_block(center, radius, world_center, footprint, Color(0.30, 0.29, 0.28, 0.62), scale)
 
-func _draw_world_line(center: Vector2, radius: float, a_world: Vector3, b_world: Vector3, width: float, color: Color, _map_scale: float) -> void:
-	var a := _world_to_map(a_world, center, radius)
-	var b := _world_to_map(b_world, center, radius)
-	if a.distance_to(center) > radius + width and b.distance_to(center) > radius + width:
-		return
-	var a_inside := a.distance_to(center) <= radius
-	var b_inside := b.distance_to(center) <= radius
-	if not a_inside and not b_inside:
-		return
-	_draw_clipped_segment(a, b, center, radius, color, width)
-
 func _draw_world_block(center: Vector2, radius: float, world_center: Vector3, size_world: Vector2, color: Color, _map_scale: float) -> void:
 	var half := Vector3(size_world.x * 0.5, 0.0, size_world.y * 0.5)
 	var points := [

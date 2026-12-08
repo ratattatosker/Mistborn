@@ -141,7 +141,7 @@ No interpretar una diferencia pequeña de puntuación como significativa con una
 - Runtime smoke test del distrito: 22/22 waypoints con superficie física.
 - Test runtime específico de este pase: 5/5 comprobaciones.
 - Pruebas estáticas Python: 30/30.
-- La suite histórica `player_core_playtest` contiene fallos preexistentes en la build base; se documentan en `VALIDATION_REPORT.md`. Las pruebas automáticas no reemplazan el control humano.
+- La suite histórica `player_core_playtest` contiene fallos preexistentes en la build base; se documentan en `docs/historico/VALIDATION_REPORT.md`. Las pruebas automáticas no reemplazan el control humano.
 
 ## Fuera de alcance
 

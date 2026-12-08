@@ -2,14 +2,6 @@ class_name MistbornInputSetup
 extends RefCounted
 
 static func ensure_defaults() -> void:
-	# El dash y la rueda de modos ya no forman parte del juego.
-	if InputMap.has_action("dash"):
-		InputMap.erase_action("dash")
-	if InputMap.has_action("mode_wheel"):
-		InputMap.erase_action("mode_wheel")
-	# Pass 22: a single aim system; F2 no longer switches modes.
-	if InputMap.has_action("toggle_aim_mode"):
-		InputMap.erase_action("toggle_aim_mode")
 	_add_key_action("move_forward", KEY_W)
 	_add_key_action("move_backward", KEY_S)
 	_add_key_action("move_left", KEY_A)

@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08):** describe la build Pass 22. Donde choque con Pass 25 (`docs/PASS_25_CONTROLES_NPC_TEJADOS.md` y `docs/PASS_25_FEEDBACK_BETA.md`), manda Pass 25. Pass 25 cambió la gravedad, el salto, la fuerza y el daño por caída. Índice: `CURRENT_DOCUMENTATION_INDEX.md`.
+
 # Pass 22 — Movimiento, caídas, apuntado y rendimiento
 
 Build: `MISTBORN_004_PASS_022_MOVEMENT_PERFORMANCE` · Godot 4.7.2 · rama `claude/pass22-movimiento-rendimiento`.

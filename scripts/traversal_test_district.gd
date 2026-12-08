@@ -26,7 +26,6 @@ var _player: CharacterBody3D
 var _route_points: Array[Vector3] = []
 var _waypoints: Array[Vector3] = []
 var _generated_building_count: int = 0
-var _detailed_building_count: int = 0
 var _catwalk_count: int = 0
 var _info_layer: CanvasLayer
 
@@ -256,7 +255,6 @@ func _build_route_side_districts() -> void:
 				if use_full_generator:
 					var building := BUILDINGS.build_building(district_root, spec, _materials)
 					BATCHER.flatten_building(building)
-					_detailed_building_count += 1
 				else:
 					_add_batched_building(batch_root, batches, building_position - batch_root.position, yaw, width, depth, floors, floor_height, family, roof_type, spec["id"], seed_rng.randf() < 0.72)
 				_generated_building_count += 1
@@ -290,7 +288,6 @@ func _build_route_side_districts() -> void:
 		if (visual_quality < 2 and index % 2 == 0) or (visual_quality >= 2 and index == 0):
 			var building := BUILDINGS.build_building(district_root, spec, _materials)
 			BATCHER.flatten_building(building)
-			_detailed_building_count += 1
 		else:
 			var visual_root := Node3D.new()
 			visual_root.name = "Batched_River_Foundry_%02d" % index

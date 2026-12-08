@@ -46,4 +46,4 @@ Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en
 9. Feedback beta: con 4 de daño por m/s, el límite de 70 ya no se alcanza. ¿Se deja así?
 10. Feedback beta: el bot de la prueba cronometrada pasa de 21,3 s (oro) a 26,8 s (plata). El oro (22 s) estaba calibrado con el bot. ¿Se recalibra?
 
-Historial completo de pases: `CHANGELOG.md`. Estados de pases anteriores: documentos `docs/PASS_*` y `MISTBORN_PASS_*_VALIDATION_REPORT.md` (históricos).
+Historial completo de pases: `CHANGELOG.md`. Estados de pases anteriores: documentos `docs/PASS_*` y `docs/historico/` (históricos). Qué documento manda en cada tema: `CURRENT_DOCUMENTATION_INDEX.md`.

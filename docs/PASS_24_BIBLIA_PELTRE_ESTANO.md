@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08):** describe la build Pass 24. Donde choque con Pass 25 (`docs/PASS_25_CONTROLES_NPC_TEJADOS.md` y `docs/PASS_25_FEEDBACK_BETA.md`), manda Pass 25. Pass 25 cambió agacharse de Z a C y sustituyó el aterrizaje con Z por el aterrizaje con moneda. Índice: `CURRENT_DOCUMENTATION_INDEX.md`.
+
 # Pass 24 — Biblia: Peltre y Estaño (S-PE / S-ES)
 
 Fecha: 2026-12-08. Ejecutado en Godot 4.7.2 (headless y con capturas bajo xvfb).

@@ -12,7 +12,6 @@ const SCREEN_FX: Shader = preload("res://scripts/allomantic_screen_fx.gdshader")
 const COL_INK := Color(0.93, 0.90, 0.84, 0.92)        # warm parchment white
 const COL_DIM := Color(0.93, 0.90, 0.84, 0.38)
 const COL_BLUE := Color(0.50, 0.78, 1.0, 0.95)        # allomantic blue
-const COL_BLUE_SOFT := Color(0.50, 0.78, 1.0, 0.45)
 const COL_EMBER := Color(1.0, 0.56, 0.30, 0.95)       # ash-sun accent
 
 var _player: MistbornPlayerController

@@ -58,7 +58,7 @@ Improve readability and consistency around fast traversal without changing the c
 - Traversal district static checks: 14/14 passed.
 - Godot 4.7.2 editor scan: exit 0, no script parse errors.
 - Python tooling/tests compile check: passed.
-- Player Core suite: 21 PASS / 13 FAIL. The same 13 failures were present in the recorded Pass 03 result; see `VALIDATION_REPORT.md`. This suite is not clean and must not be represented as fully passing.
+- Player Core suite: 21 PASS / 13 FAIL. The same 13 failures were present in the recorded Pass 03 result; see `docs/historico/VALIDATION_REPORT.md`. This suite is not clean and must not be represented as fully passing.
 - Headless dummy renderer still reports resource/RID cleanup warnings on shutdown. These occur after the runtime test markers and need a separate renderer/harness investigation.
 
 Automated checks verify contracts and calculations, not perceived control quality. Manual steps are in `docs/PLAYTEST_VERIFICATION_PASS_04.md`.

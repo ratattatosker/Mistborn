@@ -97,7 +97,6 @@ enum PowerAimPolicy {
 @export_range(0.0, 0.01, 0.0001) var sight_line_width_per_meter: float = 0.0016
 @export_range(1.0, 4.0, 0.05) var selected_line_width_multiplier: float = 1.4
 @export_range(0.0, 1.0, 0.01) var sight_origin_chest_offset: float = 0.38
-@export_range(0.06, 0.20, 0.01) var selected_line_width: float = 0.12
 @export_range(1.0, 12.0, 0.1) var selected_line_glow: float = 1.5
 @export_category("Allomantic Sight Through Walls (Pass 16)")
 ## Books: the lines pass through walls. To keep it readable only heavy, near metal shows
@@ -909,13 +908,6 @@ func _get_sight_profile_weight(target: MistbornTargetable) -> float:
 		"DECORATIVE": return 0.40
 	return 0.50
 
-func _get_sight_occlusion_factor(target: MistbornTargetable) -> float:
-	if target == null or not is_instance_valid(target):
-		return 0.0
-	if not target.requires_line_of_sight:
-		return 0.0
-	return 0.45 if not _has_line_of_sight(target, target.get_allomantic_visual_point()) else 0.0
-
 func _sight_line_width_at(point: Vector3) -> float:
 	var cam_distance := 6.0
 	if _camera != null:
@@ -1102,13 +1094,6 @@ func acquire_action_target(action_name: StringName) -> MistbornTargetable:
 	if _player == null or _camera == null or _action_active:
 		return _action_target if _action_active else null
 	return get_predicted_action_target(action_name)
-
-func _is_action_candidate_valid(target: MistbornTargetable, action_name: StringName) -> bool:
-	var normalized := _action_screen_distance(target, action_name)
-	if normalized > auto_screen_radius:
-		return false
-	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
-	return not target.requires_line_of_sight or _has_line_of_sight(target, point)
 
 ## Pass 22 (CPU): every action-candidate rule except line of sight, cheapest first.
 ## Returns the action point's screen distance, or INF when the metal is not usable.

@@ -30,7 +30,6 @@ var _base_angular_damp: float = 1.25
 @export var auto_collect_on_contact: bool = true
 @export var pickup_radius: float = 0.82
 @export var pickup_center_height: float = 0.90
-@export var world_coin_selection_priority: float = 0.02
 
 func _ready() -> void:
 	add_to_group("mistborn_coin_body")
@@ -239,29 +238,6 @@ func begin_steel_special_drop(initial_down_speed: float = 0.0, direction: Vector
 		_projectile_material.emission = Color(0.78, 0.60, 0.18, 1.0)
 		_projectile_material.emission_energy_multiplier = 3.0
 
-func launch_physical_projectile(direction: Vector3, speed: float = 25.0) -> void:
-	if _visual_mesh != null and is_instance_valid(_visual_mesh):
-		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
-		_visual_mesh.scale = Vector3.ONE
-	if _player_ref == null or not is_instance_valid(_player_ref):
-		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
-	if _player_ref != null and is_instance_valid(_player_ref):
-		add_collision_exception_with(_player_ref)
-	_projectile_active = true
-	_ground_contact = false
-	_steel_special_protected = false
-	_pickup_lock_left = 0.14
-	freeze = false
-	_projectile_lifetime = 4.0
-	set_base_gravity_scale(1.0)
-	freeze = false
-	linear_velocity = direction.normalized() * speed
-	angular_velocity = Vector3.ZERO
-	if _projectile_material != null:
-		_projectile_material.emission_enabled = true
-		_projectile_material.emission = Color(0.78, 0.60, 0.18, 1.0)
-		_projectile_material.emission_energy_multiplier = 3.0
-
 func _process_projectile_collision(delta: float) -> void:
 	if not _projectile_active:
 		return
@@ -401,9 +377,6 @@ func is_grounded_on_solid() -> bool:
 
 func has_ground_contact() -> bool:
 	return _ground_contact
-
-func is_projectile_active() -> bool:
-	return _projectile_active
 
 func is_steel_special_response_pending() -> bool:
 	return _steel_special_response_pending

@@ -32,10 +32,6 @@ const NAMES := {
 }
 ## Clockwise from the top; each canonical pair shares a quadrant.
 const WHEEL_ORDER: Array[StringName] = [&"steel", &"iron", &"tin", &"pewter", &"zinc", &"brass", &"copper", &"bronze"]
-const PAIR_OF := {
-	&"steel": &"iron", &"iron": &"steel", &"pewter": &"tin", &"tin": &"pewter",
-	&"zinc": &"brass", &"brass": &"zinc", &"copper": &"bronze", &"bronze": &"copper",
-}
 ## Game actions released when the window loses focus (no stuck held inputs).
 const HELD_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump", &"sprint", &"crouch",

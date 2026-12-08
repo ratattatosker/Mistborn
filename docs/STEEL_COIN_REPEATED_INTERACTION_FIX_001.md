@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08): HISTÓRICO.** Aunque abajo diga «actual», «current» o «fuente de verdad», este documento ya no describe la build. Lo vigente está en `CURRENT_DOCUMENTATION_INDEX.md`.
+
 > **Histórico supersedido (2026-10-08).** Esta versión describe la implementación de dos impulsos discretos. El comportamiento vigente es el Steelpush sostenido por frame documentado en `STEEL_COIN_SUSTAINED_PUSHPULL_001.md`; no usar esta ficha como contrato actual.
 
 # Steel + Coin — repeated interaction and mass-response fix 001

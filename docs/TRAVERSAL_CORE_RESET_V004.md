@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08): HISTÓRICO.** Aunque abajo diga «actual», «current» o «fuente de verdad», este documento ya no describe la build. Lo vigente está en `CURRENT_DOCUMENTATION_INDEX.md`.
+
 # Mistborn — Traversal Core Rebuild V0.4
 
 ## Player-facing contract

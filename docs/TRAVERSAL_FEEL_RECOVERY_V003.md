@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08): HISTÓRICO.** Aunque abajo diga «actual», «current» o «fuente de verdad», este documento ya no describe la build. Lo vigente está en `CURRENT_DOCUMENTATION_INDEX.md`.
+
 > **Nota V0.4:** este documento conserva el historial/diseño previo. Para el comportamiento actual de runtime, la fuente de verdad es `docs/TRAVERSAL_CORE_RESET_V004.md`.
 
 # Mistborn v0.0.3 — Recuperación de sensación de traversal

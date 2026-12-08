@@ -32,7 +32,6 @@ signal movement_state_changed(state: String)
 @export var jump_velocity: float = 7.75
 @export var gravity: float = 15.0
 @export var gameplay_mass: float = 75.0
-@export var allomantic_air_turn_rate: float = 7.0
 @export var coyote_time: float = 0.16
 @export var jump_buffer_time: float = 0.16
 @export var steel_coin_double_tap_window: float = 0.42
@@ -97,7 +96,6 @@ var _jump_charge: float = 0.0
 ## Force pointing along the current velocity fades out near the speed ceiling instead of being clipped.
 @export var soft_speed_cap_enabled: bool = true
 ## Cancel the post-Iron momentum lock if a collision bleeds the horizontal speed (stops pushing into walls).
-@export var iron_release_cancels_lock_on_impact: bool = true
 @export_category("Pass 15 Physics")
 ## Pass 15 physics: one consistent "allomantic flight" gravity from the first metal action
 ## until you land (no fall clamps, no velocity rewrites), force-based air control instead of
@@ -338,10 +336,10 @@ func _physics_process(delta: float) -> void:
 		# Entering Focus cleanly suspends any live Q/E force and releases its action
 		# target lock. Momentum is carried by the player; a prepared replacement
 		# target can now be selected instead of being trapped behind the old anchor.
-		if _steel != null and _steel.has_method("suspend_for_focus"):
-			_steel.call("suspend_for_focus")
-		if _iron != null and _iron.has_method("suspend_for_focus"):
-			_iron.call("suspend_for_focus")
+		if _steel != null:
+			_steel.suspend_for_focus()
+		if _iron != null:
+			_iron.suspend_for_focus()
 	if focus_requested:
 		# Focus keeps refreshing its own handling window while held. It never stops
 		# the player, gravity, camera, input or collision simulation.
@@ -619,21 +617,6 @@ func _soft_cap_scale(force_direction: Vector3) -> float:
 	var alignment := clampf((velocity / speed).dot(force_direction), 0.0, 1.0)
 	return lerpf(1.0, FORCE_MODEL.soft_cap_factor(speed), alignment)
 
-func apply_allomantic_impulse(direction: Vector3, impulse_speed: float) -> bool:
-	if impulse_speed <= 0.0:
-		return false
-	var dir := direction
-	if dir.length_squared() <= 0.000001:
-		return false
-	dir = dir.normalized()
-	velocity += dir * impulse_speed
-	_allomantic_action_active = true
-	_flight_since_takeoff = true
-	var speed := velocity.length()
-	if speed > FORCE_MODEL.MAX_TRAVERSAL_SPEED:
-		velocity = velocity.normalized() * FORCE_MODEL.MAX_TRAVERSAL_SPEED
-	return true
-
 func _is_running_with_sprint() -> bool:
 	return Input.is_action_pressed("sprint") and _last_move_input.length_squared() > 0.01 and not _is_crouching
 
@@ -727,7 +710,7 @@ func _start_coin_push() -> bool:
 		and float(landing["speed"]) > float(landing["safe"])
 		and float(landing["time"]) <= coin_landing_window
 	)
-	if not bool(_steel.call("begin_coin_push")):
+	if not _steel.begin_coin_push():
 		return false
 	coin_brake_count += 1
 	if parry:
@@ -747,7 +730,7 @@ func _push_below_allowed() -> bool:
 func _start_push_below() -> bool:
 	if not _push_below_allowed() or not _steel.has_method("begin_push_below"):
 		return false
-	if not bool(_steel.call("begin_push_below")):
+	if not _steel.begin_push_below():
 		return false
 	_jump_buffer_left = 0.0
 	_push_below_armed = false
@@ -758,10 +741,10 @@ func _start_push_below() -> bool:
 ## the held keys do not re-acquire until released (so you are not launched off the
 ## roof you just climbed onto).
 func _on_mantle_started() -> void:
-	if _steel != null and _steel.has_method("interrupt_for_mantle"):
-		_steel.call("interrupt_for_mantle")
-	if _iron != null and _iron.has_method("interrupt_for_mantle"):
-		_iron.call("interrupt_for_mantle")
+	if _steel != null:
+		_steel.interrupt_for_mantle()
+	if _iron != null:
+		_iron.interrupt_for_mantle()
 
 ## Called by Iron when it has pulled you next to an anchor with a top to stand on.
 func try_arrival_mantle(anchor: Vector3) -> bool:
@@ -1025,9 +1008,6 @@ func _set_crouching(value: bool, force: bool = false) -> void:
 	if _visual.has_method("set_crouched"):
 		_visual.call("set_crouched", value)
 
-func set_allomantic_action_active() -> void:
-	_allomantic_action_active = true
-
 func _update_post_move_state() -> void:
 	_last_horizontal_speed = Vector3(velocity.x, 0.0, velocity.z).length()
 	var just_landed := is_on_floor() and not _was_on_floor
@@ -1112,8 +1092,8 @@ func is_crouching() -> bool:
 ## Pass 22: Q "pressed" as far as pushing goes. In the optional aim-on-release scheme a
 ## held Q is only aiming, and the short push after the release counts as pressed.
 func is_steel_push_input_down() -> bool:
-	if _steel != null and _steel.has_method("is_push_input_down"):
-		return bool(_steel.call("is_push_input_down"))
+	if _steel != null:
+		return _steel.is_push_input_down()
 	return Input.is_action_pressed("steel_push")
 
 ## Pass 25: a Steel/Iron force (Q, E, a coin push or Empujar abajo) is acting right now.
@@ -1153,17 +1133,6 @@ func get_allomantic_origin() -> Vector3:
 		if socket != null and is_instance_valid(socket):
 			return socket.global_position
 	return global_position + Vector3.UP * 0.95
-
-func apply_allomantic_anchor_response(action_name: StringName, point: Vector3, delta: float) -> bool:
-	if point == Vector3.ZERO or delta <= 0.0:
-		return false
-	var origin := get_allomantic_origin()
-	var direction := origin - point if action_name == &"steel" else point - origin
-	if direction.length_squared() <= 0.0001:
-		return false
-	# Compatibility hook for older targets. The new targetable system owns the
-	# normal path; this fallback still behaves as a force, never as a speed set.
-	return apply_allomantic_force(direction, FORCE_MODEL.BASE_FORCE_NEWTONS * FORCE_MODEL.HERO_STRENGTH, delta)
 
 func get_debug_state() -> Dictionary:
 	var targeting_state: Dictionary = _targeting.get_debug_state() if _targeting != null else {}

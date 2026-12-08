@@ -60,8 +60,9 @@ class LuthadelExpansionStaticTests(unittest.TestCase):
         self.assertIn("RENDER_TOTAL_DRAW_CALLS_IN_FRAME", self.fps)
         self.assertIn("TIME_PHYSICS_PROCESS", self.fps)
 
-    def test_traversal_district_is_the_default_run_scene_and_luthadel_is_preserved(self):
-        self.assertIn('run/main_scene="res://scenes/traversal_test.tscn"', self.project)
+    def test_luthadel_is_the_default_run_scene_and_main_is_preserved(self):
+        # Since Pass 21 the game starts in the Luthadel district (luthadel.tscn).
+        self.assertIn('run/main_scene="res://scenes/luthadel.tscn"', self.project)
         self.assertTrue((ROOT / "scenes/main.tscn").exists())
 
     def test_canal_water_material_is_declared(self):

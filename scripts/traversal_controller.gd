@@ -98,15 +98,6 @@ func try_spend_coin_for_steel_interaction() -> bool:
 	coin_inventory_changed.emit(_coin_count)
 	return true
 
-func try_spend_coin_for_projectile() -> bool:
-	if infinite_test_coins:
-		return true
-	if _coin_count <= 0:
-		return false
-	_coin_count -= 1
-	coin_inventory_changed.emit(_coin_count)
-	return true
-
 func collect_world_coin(coin: MistbornCoin = null) -> bool:
 	if _player == null:
 		return false

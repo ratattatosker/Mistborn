@@ -11,8 +11,9 @@ MAIN_SCENE = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
 
 
 class TraversalDistrictStaticTests(unittest.TestCase):
-    def test_project_starts_in_traversal_scene(self):
-        self.assertIn('run/main_scene="res://scenes/traversal_test.tscn"', PROJECT)
+    def test_project_starts_in_luthadel_district(self):
+        # Since Pass 21 the game starts in luthadel.tscn; traversal_test.tscn stays a test district.
+        self.assertIn('run/main_scene="res://scenes/luthadel.tscn"', PROJECT)
 
     def test_existing_luthadel_scene_is_instanced_not_replaced(self):
         self.assertIn('path="res://scenes/main.tscn"', SCENE)

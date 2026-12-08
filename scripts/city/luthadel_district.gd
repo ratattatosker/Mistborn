@@ -48,14 +48,13 @@ const WALL_WEST_X := -548.0
 const WALL_THICK := 14.0
 const SPAWN := Vector3(0.0, 0.25, 46.0)
 
-const KIND_PAINT := 1.0
-const KIND_METAL := 0.66
-const KIND_GLOW := 0.33
+const KIND_PAINT := BUILDER.KIND_PAINT
+const KIND_METAL := BUILDER.KIND_METAL
+const KIND_GLOW := BUILDER.KIND_GLOW
 
 const IRON := Color(0.19, 0.19, 0.21)
 const IRON_RUST := Color(0.30, 0.20, 0.15)
 const LANTERN := Color(1.0, 0.70, 0.40)
-const ROAD := Color(0.29, 0.265, 0.25)
 const PAVEMENT := Color(0.39, 0.36, 0.33)
 const WOOD := Color(0.30, 0.22, 0.16)
 
@@ -96,7 +95,6 @@ var _visibility_budget := Vector3(INF, INF, INF)
 var _night := false
 var _nearest_cache: Array[Vector3] = []
 var _nearest_cache_pos := Vector3(INF, INF, INF)
-var _glint_boost := 1.0
 var _lamp_boost := 1.0
 var refuges: Array[Node] = []
 var test_people: Array[Node] = []
@@ -1624,7 +1622,6 @@ func set_lamp_boost(value: float) -> void:
 
 ## Tin sharpens the eye: usable metal glints brighter.
 func set_metal_glint_boost(value: float) -> void:
-	_glint_boost = value
 	_material.set_shader_parameter("metal_glint_strength", 0.55 * value)
 
 func get_nearest_lamps(pos: Vector3, count: int) -> Array[Vector3]:

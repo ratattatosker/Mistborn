@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08):** describe la build Pass 21. Donde choque con Pass 25 (`docs/PASS_25_CONTROLES_NPC_TEJADOS.md` y `docs/PASS_25_FEEDBACK_BETA.md`), manda Pass 25. Índice: `CURRENT_DOCUMENTATION_INDEX.md`.
+
 # Pass 21 — Guardias y sigilo
 
 Build `MISTBORN_004_PASS_021_GUARDS_STEALTH` · versión `0.1.0-pass21` · Godot 4.7.2.

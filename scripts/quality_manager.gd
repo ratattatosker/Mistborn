@@ -16,6 +16,8 @@ class_name MistbornQualityManager
 ##    (city, atmosphere…) through `apply_quality(preset: Dictionary)`.
 ##  - Pushes camera settings (sensitivity, FOV, invert Y, speed effects) to the rig.
 
+## Without the GameSettings autoload (tests), fall back to its Medio preset.
+const GAME_SETTINGS_SCRIPT := preload("res://scripts/game_settings.gd")
 const STEP_DOWN := 0.05
 const STEP_UP := 0.03
 const CHECK_INTERVAL := 1.0
@@ -77,7 +79,7 @@ func get_settings() -> Node:
 func get_preset() -> Dictionary:
 	if _settings != null:
 		return _settings.get_preset()
-	return GameSettingsFallback.preset()
+	return GAME_SETTINGS_SCRIPT.PRESETS[GAME_SETTINGS_SCRIPT.QUALITY_MEDIUM]
 
 func get_quality_name() -> String:
 	return _settings.get_quality_name() if _settings != null else "Medio"
@@ -293,13 +295,3 @@ func _decide() -> void:
 		else:
 			_last_decision = "estable %.2fx" % _dynamic_scale
 
-
-class GameSettingsFallback:
-	static func preset() -> Dictionary:
-		return {
-			"render_scale": 0.8, "max_height": 720.0, "internal_height": 720.0, "min_scale": 0.5,
-			"shadows": false, "shadow_distance": 0.0, "night_draw_scale": 1.0, "people_range": 80.0,
-			"glow": true, "ash_amount": 340, "lamp_lights": 4, "detail_range": 170.0,
-			"prop_range": 95.0, "far_range": 800.0, "fog_density_scale": 1.0,
-			"mist_steps": 6, "mist_lamps": 5,
-		}

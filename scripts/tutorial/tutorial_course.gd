@@ -20,9 +20,9 @@ const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")
 const ARCH := preload("res://scripts/luthadel_architecture_library.gd")
 const DIRECTOR := preload("res://scripts/tutorial/tutorial_director.gd")
 
-const KIND_PAINT := 1.0
-const KIND_METAL := 0.66
-const KIND_GLOW := 0.33
+const KIND_PAINT := BUILDER.KIND_PAINT
+const KIND_METAL := BUILDER.KIND_METAL
+const KIND_GLOW := BUILDER.KIND_GLOW
 
 const STONE := Color(0.40, 0.37, 0.34)
 const STONE_DARK := Color(0.30, 0.28, 0.26)
@@ -212,15 +212,6 @@ func _edge_post(edge: Vector3, out: Vector3) -> void:
 	var body := _static_body("EdgePost", base + Vector3.UP * size.y * 0.5, size)
 	var target := ARCH.add_target(body, "TutorialEdgePost", Vector3.ZERO, size * 1.1)
 	target.display_name = "Poste de hierro"
-
-func _bollard(base: Vector3) -> void:
-	var size := Vector3(0.6, 0.9, 0.6)
-	var center := base + Vector3.UP * 0.45
-	_builder.cylinder(base, 0.32, 0.26, 0.9, 10, IRON, KIND_METAL)
-	_builder.box(base + Vector3.UP * 0.92, Vector3(0.62, 0.08, 0.62), IRON, KIND_METAL)
-	var body := _static_body("Bollard", center, size)
-	var target := ARCH.add_target(body, "TutorialBollard", Vector3.ZERO, size * 1.2)
-	target.display_name = "Bolardo de hierro"
 
 ## A street lamp standing in the mist; its iron head is the anchor.
 func _lamp(base: Vector3, height: float) -> void:

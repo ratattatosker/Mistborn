@@ -68,9 +68,6 @@ var _forced_crouched: bool = false
 var _animation_player: AnimationPlayer
 var _animation_tree: AnimationTree
 var _animation_names: Array[StringName] = []
-var _focus_animation_paused: bool = false
-var _focus_saved_animation_speed: float = 1.0
-var _fallback_animation_names: Dictionary = {}
 var _time_scale: float = 1.0
 var _fallback_figure: Node3D
 
@@ -564,7 +561,7 @@ func _clip_length(key: String) -> float:
 	return _animation_player.get_animation(clip).length
 
 func _set_clip_speed(value: float) -> void:
-	if _animation_player == null or _focus_animation_paused:
+	if _animation_player == null:
 		return
 	_clip_speed_base = value
 	_animation_player.speed_scale = value * _time_scale
@@ -846,15 +843,6 @@ func _ensure_animation_source() -> void:
 		library.add_animation(&"Fall", _build_fall_animation())
 		library.add_animation(&"Land", _build_land_animation())
 		_animation_player.add_animation_library(FALLBACK_LIBRARY, library)
-
-	_fallback_animation_names = {
-		"IDLE": StringName("MistbornFallback/Idle"),
-		"RUN": StringName("MistbornFallback/Walk"),
-		"SPRINT": StringName("MistbornFallback/Run"),
-		"AIR_JUMP": StringName("MistbornFallback/Jump"),
-		"AIR_FALL": StringName("MistbornFallback/Fall"),
-		"LAND": StringName("MistbornFallback/Land")
-	}
 
 
 func _attach_external_animation_library() -> void:
@@ -1170,23 +1158,12 @@ func set_movement_state(state: String, horizontal_speed: float, vertical_speed: 
 		return
 	_update_visual_state(state, horizontal_speed, vertical_speed, grounded, get_process_delta_time() if not Engine.is_in_physics_frame() else get_physics_process_delta_time())
 
-func set_focus_paused(paused: bool) -> void:
-	if _animation_player == null or not is_instance_valid(_animation_player):
-		return
-	if paused and not _focus_animation_paused:
-		_focus_saved_animation_speed = _animation_player.speed_scale
-		_animation_player.speed_scale = 0.0
-		_focus_animation_paused = true
-	elif not paused and _focus_animation_paused:
-		_animation_player.speed_scale = _focus_saved_animation_speed
-		_focus_animation_paused = false
-
 ## Pass 15: Focus bullet-time slows the character's animation together with its motion.
 func set_time_scale(scale: float) -> void:
 	_time_scale = clampf(scale, 0.0, 4.0)
 	if _fallback_figure != null and is_instance_valid(_fallback_figure):
 		_fallback_figure.call("set_time_scale", _time_scale)
-	if _animation_player == null or not is_instance_valid(_animation_player) or _focus_animation_paused:
+	if _animation_player == null or not is_instance_valid(_animation_player):
 		return
 	# Clip speed is re-applied every update with the time scale; this keeps a
 	# running clip in step between updates.

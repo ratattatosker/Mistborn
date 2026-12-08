@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08):** describe la build Pass 23. Donde choque con Pass 25 (`docs/PASS_25_CONTROLES_NPC_TEJADOS.md` y `docs/PASS_25_FEEDBACK_BETA.md`), manda Pass 25. Pass 25 revierte «el doble Espacio ya no existe»: la moneda vuelve a ser Espacio×2. Índice: `CURRENT_DOCUMENTATION_INDEX.md`.
+
 # Pass 23 — Biblia: Acero y Hierro (primera implementación)
 
 Fuente: `docs/BIBLIA/04_ACERO_HIERRO.md` (S-AC / S-HI) y el análisis del vídeo del

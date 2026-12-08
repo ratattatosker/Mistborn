@@ -979,17 +979,6 @@ func _get_target_action_distance(target: MistbornTargetable) -> float:
 	)
 	return origin.distance_to(action_point)
 
-func _get_web_origin() -> Vector3:
-	if _player == null:
-		return Vector3.ZERO
-	var origin: Vector3 = _player.global_position + Vector3.UP * web_origin_height
-	var visual: Node = _player.get_node_or_null("Visual")
-	if visual != null and visual.has_method("get_target_socket"):
-		var socket: Node3D = visual.call("get_target_socket") as Node3D
-		if socket != null and is_instance_valid(socket):
-			origin = socket.global_position
-	return origin
-
 func suspend_for_focus() -> void:
 	# End a live Q action without erasing carried momentum or granting an extra
 	# chain timer. Focus itself protects the hand-off. Clearing the button edge

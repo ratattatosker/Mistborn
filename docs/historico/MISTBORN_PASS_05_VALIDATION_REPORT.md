@@ -39,7 +39,7 @@ This verifies the registered coin and the player/time isolation contract in the 
 
 The inherited suite previously reported 21 PASS / 13 FAIL. Pass 05 repairs the test fixtures and assertions: deterministic ground/platform, replacement target fixtures for the Luthadel scene, target points aligned with test camera/reticle, Godot forward-axis correction, clean per-test jump/coyote/buffer resets, jump buffer timing inside its actual window, and Coin Jump assertions aligned with the shared Steel resolver and correct response tick. Current result: **35 PASS / 0 FAIL**.
 
-The repair is described in `docs/PLAYER_CORE_REPAIR_PASS_05.md`. A PASS indicates functional runtime assertions, not subjective movement quality.
+The repair is described in `docs/historico/PLAYER_CORE_REPAIR_PASS_05.md`. A PASS indicates functional runtime assertions, not subjective movement quality.
 
 ## Known warnings and limitations
 

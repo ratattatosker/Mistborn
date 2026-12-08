@@ -302,70 +302,8 @@ func get_allomantic_action_point(_action_name: StringName, _actor_position: Vect
 	# separate stand surface, but it never changes the visible Allomantic anchor.
 	return get_allomantic_visual_point()
 
-func get_allomantic_stand_point() -> Vector3:
-	if not standable_on:
-		return get_allomantic_visual_point()
-	var body: PhysicsBody3D = _physical_body
-	if body == null or not is_instance_valid(body):
-		return get_allomantic_visual_point()
-	var highest_y: float = -INF
-	for child in body.get_children():
-		if not child is CollisionShape3D:
-			continue
-		var collision := child as CollisionShape3D
-		if collision.shape == null or not collision.disabled:
-			var top_y: float = _collision_top_y(collision)
-			if top_y > highest_y:
-				highest_y = top_y
-	if is_inf(highest_y):
-		return get_allomantic_visual_point()
-	var point := get_allomantic_visual_point()
-	point.y = highest_y
-	return point
-
 func is_mountable_on_arrival() -> bool:
 	return mountable_on_arrival and standable_on
-
-func get_mount_stand_point() -> Vector3:
-	return get_allomantic_stand_point()
-
-func _collision_top_y(collision: CollisionShape3D) -> float:
-	var basis := collision.global_transform.basis
-	if collision.shape is BoxShape3D:
-		var box := collision.shape as BoxShape3D
-		var half := box.size * 0.5
-		var y_offset := absf(basis.y.x) * half.x + absf(basis.y.y) * half.y + absf(basis.y.z) * half.z
-		return collision.global_position.y + y_offset
-	if collision.shape is CylinderShape3D:
-		var cylinder := collision.shape as CylinderShape3D
-		var radial_y := sqrt(basis.y.x * basis.y.x + basis.y.z * basis.y.z)
-		var y_offset := absf(basis.y.y) * (cylinder.height * 0.5) + radial_y * cylinder.radius
-		return collision.global_position.y + y_offset
-	return collision.global_position.y
-
-func is_actor_on_stand_surface(actor: CharacterBody3D) -> bool:
-	if not standable_on or actor == null or not is_instance_valid(actor):
-		return false
-	var body: PhysicsBody3D = _physical_body
-	if body == null or not is_instance_valid(body):
-		return false
-	var world := get_world_3d()
-	if world == null:
-		return false
-	var from := actor.global_position + Vector3.UP * 0.08
-	var to := actor.global_position + Vector3.DOWN * 0.38
-	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.collision_mask = 1
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	query.exclude = [actor.get_rid()]
-	var hit := world.direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return false
-	var collider: Variant = hit.get("collider")
-	if collider == body:
-		return true
-	return collider is Node and body.is_ancestor_of(collider)
 
 func get_allomantic_player_reaction_direction(action_name: StringName, actor: CharacterBody3D) -> Vector3:
 	if actor == null or not is_instance_valid(actor):
@@ -409,14 +347,6 @@ func would_player_receive_response(action_name: StringName, actor: CharacterBody
 	if actor.has_method("get_gameplay_mass"):
 		player_mass = maxf(float(actor.call("get_gameplay_mass")), 0.001)
 	return FORCE_MODEL.player_receives_response(player_mass, effective_mass)
-
-func get_allomantic_action_distance(action_name: StringName, actor: CharacterBody3D) -> float:
-	if actor == null or not is_instance_valid(actor):
-		return INF
-	var origin: Vector3 = actor.global_position + Vector3.UP * 0.95
-	if actor.has_method("get_allomantic_origin"):
-		origin = actor.call("get_allomantic_origin") as Vector3
-	return origin.distance_to(get_allomantic_action_point(action_name, actor.global_position, actor.is_on_floor()))
 
 func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3D, delta: float, strength: float = 1.0, move_target: bool = true, reaction_direction_override: Vector3 = Vector3.ZERO, include_support_mass: bool = true) -> bool:
 	if actor == null or not is_instance_valid(actor) or delta <= 0.0:
@@ -477,75 +407,6 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 				if rigid.has_method("get_world_force_multiplier"):
 					target_force *= maxf(float(rigid.call("get_world_force_multiplier")), 0.0)
 				rigid.apply_central_force(target_force_direction * target_force)
-
-	set_meta("allomantic_blocked_by_support", support_mass > 0.0)
-	set_meta("allomantic_support_mass", support_mass)
-	set_meta("allomantic_effective_interaction_mass", effective_interaction_mass)
-	set_meta("allomantic_player_receives_response", player_receives)
-	set_meta("allomantic_target_receives_response", target_receives)
-
-	return player_receives or target_receives
-
-func apply_allomantic_impulse_interaction(action_name: StringName, actor: CharacterBody3D, strength: float = 1.0, move_target: bool = true, reaction_direction_override: Vector3 = Vector3.ZERO, include_support_mass: bool = true) -> bool:
-	if actor == null or not is_instance_valid(actor):
-		return false
-	if not selectable or not is_metallic:
-		return false
-	if action_name == &"steel" and not steel_pushable:
-		return false
-	if action_name == &"iron" and not iron_pullable:
-		return false
-
-	var actor_position: Vector3 = actor.global_position
-	var actor_origin: Vector3 = actor_position + Vector3.UP * 0.95
-	if actor.has_method("get_allomantic_origin"):
-		actor_origin = actor.call("get_allomantic_origin") as Vector3
-	var target_point: Vector3 = get_allomantic_action_point(action_name, actor_position, actor.is_on_floor())
-	var toward: Vector3 = target_point - actor_origin
-	var distance: float = toward.length()
-	# Pass 22: a running action is kept up to HOLD_RANGE (force fades past 35 m);
-	# starting one is limited to SHARED_RANGE by the controllers and targeting.
-	if distance <= 0.0001 or distance >= FORCE_MODEL.HOLD_RANGE:
-		return false
-
-	var player_reaction_direction := reaction_direction_override if reaction_direction_override.length_squared() > 0.0001 else get_allomantic_player_reaction_direction(action_name, actor)
-	if player_reaction_direction.length_squared() <= 0.0001:
-		return false
-	player_reaction_direction = player_reaction_direction.normalized()
-	var target_force_direction: Vector3 = -player_reaction_direction
-	var force: float = FORCE_MODEL.force_magnitude(distance, strength)
-	if force <= 0.0:
-		return false
-
-	var target_mass: float = get_allomantic_mass()
-	# Explicit one-shot interactions may need to distinguish a nearby floor from actual
-	# directional blocking. The caller can defer support mass until physical contact;
-	# sustained Steel/Iron callers keep the default unless they explicitly opt out.
-	var support_mass: float = _get_blocking_support_mass(target_force_direction, actor) if include_support_mass else 0.0
-	var effective_interaction_mass: float = FORCE_MODEL.effective_interaction_mass(target_mass, support_mass)
-	var player_mass: float = FORCE_MODEL.PLAYER_MASS
-	if actor.has_method("get_gameplay_mass"):
-		player_mass = maxf(float(actor.call("get_gameplay_mass")), 0.001)
-	var player_receives: bool = FORCE_MODEL.player_receives_response(player_mass, effective_interaction_mass)
-	var target_receives: bool = not player_receives
-
-	if player_receives:
-		if actor.has_method("apply_allomantic_impulse"):
-			var pulse_duration: float = FORCE_MODEL.DISCRETE_PULSE_DURATION
-			var acceleration: float = force / maxf(player_mass, 0.001)
-			actor.call("apply_allomantic_impulse", player_reaction_direction, acceleration * pulse_duration)
-	else:
-		var body := _physical_body
-		if move_target and target_receives and body != null and is_instance_valid(body) and body is RigidBody3D:
-			var rigid := body as RigidBody3D
-			if not rigid.freeze:
-				rigid.sleeping = false
-				var target_force: float = FORCE_MODEL.target_force_for_mass(force, target_mass)
-				var pulse_duration: float = FORCE_MODEL.DISCRETE_PULSE_DURATION
-				var target_impulse := target_force * pulse_duration
-				if rigid.has_method("get_world_impulse_multiplier"):
-					target_impulse *= maxf(float(rigid.call("get_world_impulse_multiplier")), 0.0)
-				rigid.apply_central_impulse(target_force_direction * target_impulse)
 
 	set_meta("allomantic_blocked_by_support", support_mass > 0.0)
 	set_meta("allomantic_support_mass", support_mass)
@@ -682,23 +543,6 @@ func get_allomantic_mass() -> float:
 		if _physical_body is StaticBody3D:
 			return FORCE_MODEL.STATIC_EFFECTIVE_MASS
 	return FORCE_MODEL.effective_mass_from_profile(StringName(allomantic_profile), allomantic_visual_mass)
-
-func get_allomantic_reaction_shares(actor: CharacterBody3D) -> Dictionary:
-	var player_mass := FORCE_MODEL.PLAYER_MASS
-	if actor != null and is_instance_valid(actor) and actor.has_method("get_gameplay_mass"):
-		player_mass = maxf(float(actor.call("get_gameplay_mass")), 0.001)
-	var target_mass := get_allomantic_mass()
-	var player_receives := FORCE_MODEL.player_receives_response(player_mass, target_mass)
-	return {
-		"player_mass": player_mass,
-		"target_mass": target_mass,
-		"effective_target_mass": target_mass,
-		"player_share": 1.0 if player_receives else 0.0,
-		"target_share": 0.0 if player_receives else 1.0
-	}
-
-func execute_allomantic_action(action_name: StringName, actor: CharacterBody3D, delta: float) -> bool:
-	return apply_allomantic_interaction(action_name, actor, delta)
 
 func set_physical_body(body: PhysicsBody3D) -> void:
 	_physical_body = body

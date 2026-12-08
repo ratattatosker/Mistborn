@@ -28,8 +28,6 @@ const HERO_STRENGTH: float = 2.60
 ## between SOFT_CAP_START_SPEED and MAX_TRAVERSAL_SPEED instead of the whole velocity
 ## vector being clipped at 34 m/s (which felt like running into a wall of air).
 const SOFT_CAP_START_SPEED: float = 26.0
-## Legacy value retained for rollback/older compatibility paths; active Steel/Iron use sustained interaction.
-const DISCRETE_PULSE_DURATION: float = 0.78
 
 ## Binary mass-response model. There is no proportional sharing for the current pass:
 ## lighter target -> target receives the interaction; target as heavy as/heavier
