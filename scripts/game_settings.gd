@@ -13,7 +13,7 @@ signal changed
 
 const SETTINGS_PATH := "user://settings.cfg"
 ## Bumped when a default changes meaning; load_settings() migrates older files.
-const SETTINGS_VERSION := 22
+const SETTINGS_VERSION := 23
 
 const QUALITY_LOW := 0
 const QUALITY_MEDIUM := 1
@@ -115,7 +115,7 @@ const DEFAULTS := {
 	"pewter_reflex": true,
 	"steel_aim_on_release": false,
 	# Audit 2026-12-08: off = Pass 25 flight (0.60 gravity until you land).
-	"flight_fast_fall": false,
+	"flight_fast_fall": true,
 	"tutorial_done": false,
 	"tutorial_offered": false,
 	"tutorial_best_time": 0.0,
@@ -151,6 +151,9 @@ func load_settings() -> void:
 func _migrate(from_version: int) -> void:
 	if from_version < 22:
 		values["vsync"] = false
+	# 2026-12-08: flight fast fall went from an opt-in test to the default (research on falls).
+	if from_version < 23:
+		values["flight_fast_fall"] = true
 	values["settings_version"] = SETTINGS_VERSION
 	save_settings()
 

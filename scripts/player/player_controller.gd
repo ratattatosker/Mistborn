@@ -108,6 +108,10 @@ var _jump_charge: float = 0.0
 @export_range(0.2, 1.0, 0.01) var flight_gravity_scale: float = 0.60
 ## How fast gravity eases between normal and flight values (scale units per second).
 @export_range(0.5, 20.0, 0.5) var gravity_blend_rate: float = 4.0
+## Research 2026-12-08: a ground jump falls faster than it rises (Psychonauts 2 uses ×1.5 on the
+## way down; Mario raises gravity at the apex). Applies from the apex down to the takeoff height
+## only, so the jump keeps its 2 m height and long drops keep their fall-damage calibration.
+@export_range(1.0, 3.0, 0.05) var jump_fall_gravity_scale: float = 1.5
 ## Quadratic air drag (1/m). Gives a natural terminal speed instead of hard clamps.
 @export_range(0.0, 0.02, 0.0005) var air_drag_coefficient: float = 0.003
 ## Sideways acceleration WASD can apply in allomantic flight (m/s²). Turn rate = this / speed,
@@ -169,6 +173,8 @@ var _prev_speed_for_camera: float = 0.0
 var _player_time_scale: float = 1.0
 var _air_gravity_scale: float = 1.0
 var _flight_since_takeoff: bool = false
+var _jump_arc_active: bool = false
+var _jump_takeoff_y: float = 0.0
 # Pass 19: metals, Pewter, health and ledges.
 var _metals: MistbornMetalReserves
 var _pewter: MistbornPewterController
@@ -497,6 +503,8 @@ func _update_ground_state(_delta: float) -> void:
 		_focus_release_assist_left = 0.0
 		_flight_since_takeoff = false
 		_air_gravity_scale = 1.0
+		if velocity.y <= 0.0:
+			_jump_arc_active = false
 		_coyote_left = coyote_time * (_pewter.get_reflex_multiplier() if _pewter != null else 1.0)
 		# A tiny downward contact bias keeps the capsule planted without changing
 		# the perceived jump height.
@@ -511,7 +519,8 @@ func _apply_vertical_gravity(delta: float) -> void:
 		return
 	_apply_flight_gravity(delta)
 
-## Pass 15: a single, predictable rule. Normal jumps fall with full gravity. From the first
+## Pass 15: a single, predictable rule. Normal jumps rise with full gravity and fall back to the
+## takeoff height with jump_fall_gravity_scale (research 2026-12-08). From the first
 ## Steel/Iron/Coin Jump force after leaving the ground until you land, you are in
 ## "allomantic flight" and gravity eases to flight_gravity_scale. Nothing clips or rewrites
 ## velocity; quadratic air drag provides a natural terminal speed in every direction.
@@ -520,11 +529,21 @@ func _apply_flight_gravity(delta: float) -> void:
 	var iron_active := _iron != null and _iron.is_active()
 	if steel_active or iron_active or get_focus_assist_strength() > 0.001:
 		_flight_since_takeoff = true
-	var target_scale := flight_gravity_scale if _flight_since_takeoff else 1.0
-	# Audit 2026-12-08, option "flight_fast_fall": falling with no metal acting uses full gravity.
-	if _flight_since_takeoff and velocity.y < 0.0 and not steel_active and not iron_active and _is_flight_fast_fall_enabled():
-		target_scale = 1.0
-	_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
+	if not _flight_since_takeoff:
+		# Ground jump: full gravity up, jump_fall_gravity_scale from the apex to the takeoff height.
+		var jump_fall := _jump_arc_active and velocity.y < 0.0 and global_position.y > _jump_takeoff_y
+		_air_gravity_scale = jump_fall_gravity_scale if jump_fall else 1.0
+	else:
+		# Flight starting during a jump fall: drop the jump-fall extra at once, then ease as before.
+		_air_gravity_scale = minf(_air_gravity_scale, 1.0)
+		var target_scale := flight_gravity_scale
+		# Option "flight_fast_fall" (on by default since the 2026-12-08 research): falling with no
+		# metal acting uses full gravity: powered launch, lighter climb, faster fall. The short
+		# Steel chain / Iron release graces still count as acting, so chains keep their arc.
+		var grace := _steel_chain_momentum_grace_left > 0.0 or _iron_fall_assist_grace_left > 0.0
+		if velocity.y < 0.0 and not steel_active and not iron_active and not grace and _is_flight_fast_fall_enabled():
+			target_scale = 1.0
+		_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
 	velocity.y -= gravity * _air_gravity_scale * delta
 	var speed := velocity.length()
 	if air_drag_coefficient > 0.0 and speed > 0.01:
@@ -533,7 +552,7 @@ func _apply_flight_gravity(delta: float) -> void:
 
 func _is_flight_fast_fall_enabled() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
-	return settings != null and bool(settings.get_value("flight_fast_fall"))
+	return settings == null or bool(settings.get_value("flight_fast_fall"))
 
 ## Pass 14: tell the camera how hard metal is accelerating the player (speed gained per second
 ## while a power is acting). The camera turns it into a small FOV "kick"; zero when no power acts.
@@ -798,6 +817,8 @@ func _perform_normal_jump() -> void:
 	if _is_crouching:
 		_set_crouching(false)
 	velocity.y = jump_velocity * (_pewter.get_jump_multiplier() if _pewter != null else 1.0) * charge_multiplier
+	_jump_arc_active = true
+	_jump_takeoff_y = global_position.y
 	_jump_buffer_left = 0.0
 	_coyote_left = 0.0
 

@@ -2,7 +2,7 @@ extends Node
 
 ## Pass 25 — beta tester feedback on Pass 20, in the real engine, on top of Pass 25:
 ## higher jump and heavier world, gentler falls (with the Pass 22 Pewter Reflex), wall
-## grab, a faster coin thrown against the WASD tilt, burning Tin = clear mist + outlines.
+## grab, a faster coin thrown against the WASD tilt, burning Tin = thinner mist + outlines (flaring clears it, research 2026-12-08).
 ##   godot --headless --path . res://tests/pass25_feedback_playtest.tscn
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
@@ -240,14 +240,17 @@ func _test_tin() -> void:
 	# Headless has no GPU to look at: check the shader keeps visible parts (outline).
 	var code: String = tin.get_silhouette_material().shader.code
 	var outline := code.contains("uniform float outline_alpha") and not code.contains("discard")
-	_expect(not off_overlay and burning and on_overlay and is_equal_approx(tin.get_mist_density_scale(), 0.07) and outline, "P25_18_burning_tin_clears_mist_and_outlines_people_in_view", {"off": off_overlay, "on": on_overlay, "mist": tin.get_mist_density_scale(), "outline_shader": outline})
+	# Research 2026-12-08 (canonical mist): burning thins the mist (×0.35), flaring clears it.
+	var burn_mist := tin.get_mist_density_scale()
+	_expect(not off_overlay and burning and on_overlay and burn_mist <= 0.4 and outline, "P25_18_burning_tin_thins_mist_and_outlines_people_in_view", {"off": off_overlay, "on": on_overlay, "mist": burn_mist, "outline_shader": outline})
 	var burn_range := tin.get_silhouette_range()
 	Input.action_press("allomantic_focus")
 	await _wait(0.3)
 	var flaring := _metals.is_flaring(&"tin")
 	var flare_range := tin.get_silhouette_range()
+	var flare_mist := tin.get_mist_density_scale()
 	Input.action_release("allomantic_focus")
-	_expect(burn_range >= 75.0 and flaring and flare_range > burn_range, "P25_19_flaring_only_extends_the_range", {"burn": burn_range, "flare": flare_range, "flaring": flaring})
+	_expect(burn_range >= 75.0 and flaring and flare_range > burn_range and flare_mist < burn_mist, "P25_19_flaring_extends_the_range_and_clears_the_mist", {"burn": burn_range, "flare": flare_range, "flaring": flaring, "flare_mist": flare_mist})
 	_metals.set_burning(&"tin", false)
 	await _wait(0.3)
 	_expect(not tin.is_revealing(person), "P25_20_no_outline_without_tin", {})

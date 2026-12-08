@@ -4,6 +4,8 @@ extends Node
 ## with real inputs, to compare them with reference games. It prints numbers and has no
 ## pass/fail (see docs/AUDITORIA_NUMEROS_2026-12-08.md).
 ##   godot --headless --path . res://tests/feel_metrics_probe.tscn
+## Add "-- --legacy" to measure the numbers before the 2026-12-08 research (symmetric jump,
+## floating flight fall, uncapped Space push).
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
@@ -42,6 +44,12 @@ func _run() -> void:
 	_steel = _player.get_node("Steel") as MistbornSteelController
 	_iron = _player.get_node("Iron") as MistbornIronController
 	_targeting = _player.get_node("Targeting") as MistbornTargetingController
+	var legacy := OS.get_cmdline_user_args().has("--legacy")
+	if legacy:
+		_player.jump_fall_gravity_scale = 1.0
+		_steel.space_push_max_rise_speed = 34.0
+	if settings != null:
+		settings.set_value("flight_fast_fall", not legacy, false)
 	_box(BASE + Vector3.DOWN * 0.5, Vector3(400, 1, 400))
 	await _wait(0.2)
 
@@ -50,13 +58,8 @@ func _run() -> void:
 	await _ground_speed("sprint_pewter", true, true)
 	await _jump(false)
 	await _jump(true)
-	await _coin_jump(0.02)
-	await _coin_jump(0.3)
-	await _coin_jump(0.7)
-	if settings != null:
-		settings.set_value("flight_fast_fall", true, false)
-		await _coin_jump(0.7)
-		settings.set_value("flight_fast_fall", false, false)
+	for hold in [0.02, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0]:
+		await _coin_jump(hold)
 	await _steel_push_air()
 	await _steel_push_up_from_ground()
 	await _iron_pull()
@@ -106,9 +109,11 @@ func _jump(pewter: bool) -> void:
 	var t_apex := 0.0
 	var t_land := -1.0
 	var left_ground := false
+	var land_speed := 0.0
 	while t < 3.0:
 		await get_tree().physics_frame
 		t += get_physics_process_delta_time()
+		land_speed = maxf(land_speed, -_player.velocity.y) if not _player.is_on_floor() else land_speed
 		var y := _player.global_position.y
 		if y > apex:
 			apex = y
@@ -118,7 +123,7 @@ func _jump(pewter: bool) -> void:
 		if left_ground and _player.is_on_floor():
 			t_land = t
 			break
-	_out("jump_pewter" if pewter else "jump", {"height_m": snappedf(apex - y0, 0.01), "t_apex_s": snappedf(t_apex, 0.01), "air_s": snappedf(t_land, 0.01)})
+	_out("jump_pewter" if pewter else "jump", {"height_m": snappedf(apex - y0, 0.01), "t_apex_s": snappedf(t_apex, 0.01), "fall_s": snappedf(t_land - t_apex, 0.01), "air_s": snappedf(t_land, 0.01), "land_mps": snappedf(land_speed, 0.01)})
 
 func _coin_jump(hold: float) -> void:
 	await _reset(BASE + Vector3(-50, 0.1, 50), false)
@@ -148,7 +153,7 @@ func _coin_jump(hold: float) -> void:
 	_release_all()
 	var gs := get_node_or_null("/root/GameSettings")
 	var fast := gs != null and bool(gs.get_value("flight_fast_fall"))
-	_out("coin_jump_hold_%.2fs%s" % [hold, "_fast_fall" if fast else ""], {"height_m": snappedf(apex - y0, 0.01), "t_apex_s": snappedf(t_apex + 0.1, 0.01), "air_s": snappedf(t_land + 0.1, 0.01), "peak_vy_mps": snappedf(vmax, 0.01)})
+	_out("coin_jump_hold_%.2fs%s" % [hold, "" if fast else "_slow_fall"], {"height_m": snappedf(apex - y0, 0.01), "t_apex_s": snappedf(t_apex + 0.1, 0.01), "air_s": snappedf(t_land + 0.1, 0.01), "peak_vy_mps": snappedf(vmax, 0.01)})
 	await _wait_landed(6.0)
 
 ## Push off a fixed anchor 2 m behind, in the air (no ground friction): acceleration and

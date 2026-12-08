@@ -1,3 +1,12 @@
+## 2026-12-08 — Gravedad y números, tras investigar (ejecutado en Godot 4.7.2)
+- Investigación y medidas antes/después: `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`.
+- Salto normal: sube igual (2,06 m en 0,52 s) y baja ×1,5 hasta la altura de despegue (0,53 → 0,45 s). Las caídas largas no cambian.
+- Vuelo: al caer sin metal, gravedad completa de serie (la opción «Caída rápida en vuelo» ya existía). Las gracias de cadena de Acero y de soltar Hierro siguen con la gravedad de vuelo. Opciones guardadas: versión 23.
+- Espacio mantenido (salto con moneda, Empujar abajo): sube como mucho a 15 m/s; la altura crece unos 15 m por segundo pulsado (0,7 s: de 41,4 a 20,6 m). Hasta 0,3 s, igual que antes. Q no cambia.
+- Estaño: quemar = bruma ×0,35 (≈ 130 m de visibilidad), avivar = ×0,07 (≈ 640 m).
+- Sonda: `-- --legacy` mide los números de antes.
+- Pruebas nuevas `tests/gravity_numbers_playtest.tscn` 6/6. Ajustadas al nuevo Estaño: P25_18, P25_19, TIN03 y la de la bruma de `pass20_city_playtest`.
+
 ## 2026-12-08 — Auditoría y lo que se pudo hacer ya (ejecutado en Godot 4.7.2)
 - Auditoría completa: `docs/AUDITORIA_2026-12-08.md`, con las correcciones del director. Números medidos de Acero, Hierro, Peltre y Estaño: `docs/AUDITORIA_NUMEROS_2026-12-08.md`, con la sonda `tests/feel_metrics_probe.tscn`.
 - Personaje: `character.glb` (rama `Character`, `character.zip`) instalado en `assets/characters/`. La regresión pasa con él.
@@ -10,7 +19,7 @@
   - aviso IMPACTO solo en los últimos 1,5 s (2,5 s si es mortal), y su frase larga solo las tres primeras veces;
   - textos inferiores más grandes y con más contraste;
   - ficha F1 en tres bloques, con las teclas de desarrollo aparte.
-- Opción «Caída rápida en vuelo» (desactivada de serie): al caer sin metal, gravedad completa. Salto con moneda de 0,7 s: 5,85 s en el aire en vez de 6,48.
+- Opción «Caída rápida en vuelo» (desactivada de serie; activada de serie desde la investigación de gravedad): al caer sin metal, gravedad completa. Salto con moneda de 0,7 s: 5,85 s en el aire en vez de 6,48.
 - Título de la ventana «Mistborn», puesto al arrancar (`config/name` no cambia, para no perder `user://`).
 - Integración continua: `.github/workflows/regression.yml` ejecuta `tools/run_regression.sh` en cada push.
 - Pruebas nuevas `tests/guard_metal_playtest.tscn` 5/5.

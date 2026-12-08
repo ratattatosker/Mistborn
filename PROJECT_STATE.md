@@ -22,17 +22,18 @@
 | Autoridad temporal única (leases) | implementado, probado | `docs/PASS_20_…md` §3 |
 | Peltre completo, vida, al límite, arrastre | implementado, probado (sin combate) | `docs/PASS_20_…md` §5 |
 | Frascos (cargas) y refugios | implementado, probado | `docs/PASS_20_…md` §6 |
-| Estaño visual y siluetas #008CFF | implementado, probado. Pass 25: quemar = bruma ×0,07 y contornos a 75 m, también a la vista | `docs/PASS_20_…md` §7, `docs/PASS_25_FEEDBACK_BETA.md` |
+| Estaño visual y siluetas #008CFF | implementado, probado. Pass 25: quemar = bruma ×0,07 y contornos a 75 m, también a la vista. Desde el 2026-12-08: quemar ×0,35, avivar ×0,07 | `docs/PASS_20_…md` §7, `docs/PASS_25_FEEDBACK_BETA.md` |
 | Escucha (bus acústico) y entidades de prueba | implementado, probado | `docs/PASS_20_…md` §8 |
 | Guardias: vista, oído, alarma, persecución, golpe, búsqueda, indicadores | implementado, probado; sin navmesh, sin derribos, equilibrio sin probar a mano | `docs/PASS_21_GUARDIAS_SIGILO.md` |
 | Noche de bruma | implementado, probado; coste en HD 620 sin medir | `docs/PASS_20_…md` §9 |
 | Tutorial: 8 lecciones + prueba cronometrada, entrada por T / Esc, progreso guardado | implementado; completado por bot con entradas reales; sin probar con una persona | `docs/TUTORIAL.md` |
 | Acero/Hierro sobre la armadura de los guardias (S-AC-07): empujar derriba, tirar arrastra, contra una pared te mueves tú | implementado, probado (5/5); sin probar con una persona; desarme pendiente | `docs/AUDITORIA_2026-12-08.md` |
 | Auditoría y números medidos; HUD más legible, aviso IMPACTO al final de la caída, ficha F1 en tres bloques, opción «Caída rápida en vuelo», integración continua, `character.glb` instalado | implementado, probado | `docs/AUDITORIA_2026-12-08.md`, `docs/AUDITORIA_NUMEROS_2026-12-08.md` |
+| Investigación de gravedad y números: el salto cae ×1,5 (sube igual), en vuelo se cae con gravedad completa sin metal, Espacio mantenido sube como mucho a 15 m/s, Estaño quemando = bruma ×0,35 | implementado, probado (6/6 y regresión); sin probar con una persona | `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md` |
 | Ataques del jugador (S-PE-04), cargar cuerpos, cazadores de alománticos, desarme, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
 ## Validación vigente (Godot 4.7.2, ejecutada)
-Pass 25 feedback 20/20 · Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
+Pass 25 feedback 20/20 · Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6 · Guardias y metal 5/5 · Gravedad y números 6/6. Regresión del 2026-12-08: 19 suites, 0 fallos.
 Player Core pasa de 51 a 46 porque se retiraron 5 pruebas del código eliminado en Pass 22.
 Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en altavoces.
 
@@ -44,10 +45,11 @@ Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en
 5. Pass 22: tras jugar, ¿el Reflejo de Peltre sigue activado por defecto? ¿Basta 0,1 s de retícula quieta para «Q · ESTE», o hace falta más para que no salte en vuelo?
 6. Pass 22: con los números de F9 (línea «Límite»), ¿se optimiza la CPU o la GPU en la siguiente pasada?
 7. Feedback beta: el tester pide quitar avivar el Estaño. Se mantuvo por la biblia (S-ES-04). ¿Se quita?
-8. Feedback beta: el vuelo se queda en ×0,60 (9,0 m/s²) por los huecos de las cadenas del tutorial. ¿Se acortan para que flote menos?
+8. Hecho el 2026-12-08 de otra forma: el vuelo sigue a ×0,60 al subir, pero al caer sin metal la gravedad es completa (`docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`). Las cadenas del tutorial no se han tocado.
 9. Feedback beta: con 4 de daño por m/s, el límite de 70 ya no se alcanza. ¿Se deja así?
-10. Feedback beta: el bot de la prueba cronometrada pasa de 21,3 s (oro) a 26,8 s (plata). El oro (22 s) estaba calibrado con el bot. ¿Se recalibra?
-11. Auditoría: el Estaño quita el 93 % de la bruma y dura 250 s por reserva, así que la bruma canónica desaparece casi siempre. ¿Quemar = ×0,35 y avivar = ×0,07? (`docs/AUDITORIA_NUMEROS_2026-12-08.md` §3)
-12. Auditoría: ¿la «Caída rápida en vuelo» pasa a ser la de serie tras probarla?
+10. Feedback beta: el bot de la prueba cronometrada pasa de 21,3 s (oro) a 26,8 s (plata); con la caída rápida, 24,3 s. El oro (22 s) estaba calibrado con el bot. ¿Se recalibra?
+11. Hecho el 2026-12-08: quemar Estaño = bruma ×0,35, avivar = ×0,07. Revierte lo que pidió el beta tester en Pass 25; para volver, `mist_density_burning` = 0.07. ¿Se queda así tras jugarlo?
+12. Hecho el 2026-12-08: la «Caída rápida en vuelo» es la de serie; se puede desactivar en Opciones.
+13. Tras jugarlo: ¿el tope de 15 m/s de Espacio mantenido es el bueno? Con 0,7 s de pulsación, antes subías 41 m y ahora 20,6 m. Subir el tope da más altura por pulsación, pero cuesta más dosificar (`space_push_max_rise_speed`).
 
 Historial completo de pases: `CHANGELOG.md`. Estados de pases anteriores: documentos `docs/PASS_*` y `docs/historico/` (históricos). Qué documento manda en cada tema: `CURRENT_DOCUMENTATION_INDEX.md`.

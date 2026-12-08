@@ -50,6 +50,13 @@ var _special_coin_ground_force_tick_count: int = 0
 @export_range(10.0, 70.0, 1.0) var hover_max_tilt_degrees: float = 40.0
 ## Coin Jump at hover level 1: balance height above the coin (Space held = keep floating).
 @export_range(4.0, 30.0, 0.5) var coin_hover_zenith: float = 14.0
+## Research 2026-12-08: Space-held pushes (Coin Jump, Empujar abajo) climb at most this fast;
+## past it the push only holds the speed. Height then grows about linearly with hold time
+## instead of with its square, so it can be dosed by hand (human timing error is ~10-14 % of
+## the interval). Q on an anchor is not capped: it stays the cannon.
+@export_range(6.0, 34.0, 0.5) var space_push_max_rise_speed: float = 15.0
+## Rise speed band (m/s) below the cap in which the push eases toward holding.
+const SPACE_PUSH_RISE_EASE: float = 3.0
 
 @export_category("Pass 16 Multi-Line")
 ## Hold Q on a metal below you and Steel adds up to two more metals underneath to form a
@@ -750,7 +757,7 @@ func _process_push_below(delta: float) -> void:
 		_end_push_below()
 		return
 	_publish_lines()
-	if not _apply_sustained_steelpush(target, delta, Vector3.ZERO, _dual_key_scale()):
+	if not _apply_sustained_steelpush(target, delta, Vector3.ZERO, _space_push_strength(target, Vector3.ZERO)):
 		_end_push_below()
 
 func _end_push_below() -> void:
@@ -771,6 +778,20 @@ func get_push_below_target() -> MistbornTargetable:
 func get_push_below_counts() -> Array[int]:
 	var counts: Array[int] = [_push_below_metal_count, _push_below_coin_count]
 	return counts
+
+## Strength scale for a Space-held push: full force below space_push_max_rise_speed, easing to
+## the force that only balances gravity at the cap. Braking (falling) is never reduced.
+func _space_push_strength(target: MistbornTargetable, reaction: Vector3) -> float:
+	var full := _dual_key_scale()
+	var ease := clampf((space_push_max_rise_speed - _player.velocity.y) / SPACE_PUSH_RISE_EASE, 0.0, 1.0)
+	if ease >= 1.0:
+		return full
+	var origin: Vector3 = _player.get_allomantic_origin()
+	var point := target.get_allomantic_action_point(&"steel", _player.global_position, false)
+	var up := reaction.normalized().y if reaction.length_squared() > 0.0001 else (origin - point).normalized().y
+	var accel := FORCE_MODEL.player_acceleration(origin.distance_to(point), FORCE_MODEL.HERO_STRENGTH)
+	var hold := minf(_player.get_effective_gravity_acceleration() / maxf(accel * maxf(up, 0.1), 0.001), full)
+	return lerpf(hold, full, ease)
 
 ## Coin pushes go straight down (you straight up); in bible mode WASD leans it.
 func _coin_push_reaction() -> Vector3:
@@ -880,7 +901,7 @@ func _process_special_coin_interactions(delta: float) -> void:
 		if coin_hover == "ON":
 			coin_hover_live = true
 		else:
-			acted = _apply_sustained_steelpush(target, delta, _coin_push_reaction(), _dual_key_scale())
+			acted = _apply_sustained_steelpush(target, delta, _coin_push_reaction(), _space_push_strength(target, _coin_push_reaction()))
 			player_received = bool(target.get_meta("allomantic_player_receives_response", false))
 		if acted:
 			_special_coin_force_tick_count += 1

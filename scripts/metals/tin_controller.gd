@@ -41,7 +41,11 @@ const SILHOUETTE_SHADER := preload("res://scripts/perception/tin_silhouette.gdsh
 @export var silhouette_range_burning: float = 75.0
 @export var silhouette_range_flaring: float = 110.0
 @export var silhouette_refresh_seconds: float = 0.15
-@export var mist_density_burning: float = 0.07
+## Research 2026-12-08 + director (canonical mist): burning thins the mist (visibility ~45 m ->
+## ~130 m), flaring clears it (~640 m) at a high cost and stun risk. A cheap sense that is always
+## better gets left on and the mist stops existing (bible R17, the detective-mode problem).
+## Pass 25 had burning at 0.07 (beta request); set it back to 0.07 to restore that.
+@export var mist_density_burning: float = 0.35
 @export var mist_density_flaring: float = 0.07
 @export var exposure_burning: float = 1.6
 @export var exposure_flaring: float = 1.6

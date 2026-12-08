@@ -26,6 +26,7 @@ SCENE_SUITES=(
 	tests/pass21_guards_playtest
 	tests/pass21_city_guards
 	tests/guard_metal_playtest
+	tests/gravity_numbers_playtest
 )
 # SceneTree scripts, run with -s.
 SCRIPT_SUITES=(

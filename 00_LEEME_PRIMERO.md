@@ -1,3 +1,13 @@
+# PRIMERO — Gravedad y números (2026-12-08)
+
+- **El salto cae más rápido de lo que sube.** Sigue midiendo 2 m.
+- **En vuelo, si caes sin metal, caes con la gravedad completa.** Se desactiva en Opciones → «Caída rápida en vuelo».
+- **Salto con moneda más fácil de dosificar:** hasta 0,3 s de Espacio, igual que antes; después, unos 15 m más por cada segundo pulsado.
+- **Estaño:** quemarlo aclara la bruma (de ~45 a ~130 m); avivarlo la despeja.
+- Por qué, fuentes y medidas: `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`.
+
+---
+
 # PRIMERO — Pass 25: lo que pidió el beta tester
 
 - Build: Mistborn 004 · Pass 25 (`0.1.0-pass25`). Incluye los controles de Pass 25 y el tutorial.

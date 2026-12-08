@@ -502,7 +502,8 @@ func _test_tin_levels_and_consumption() -> void:
 	_expect(lvl1 == 1 and lvl2 == 2 and _tin.get_level() == 0, "TIN01_three_levels", {})
 	_expect(absf(burn - 0.4) < 0.08 and flare > 2.0, "TIN02_consumption_burn_and_flare", {"burn_1s": burn, "flare_1s": flare})
 	# Pass 25 (beta feedback): burning already clears the mist; flaring adds range only.
-	_expect(is_equal_approx(_tin.mist_density_burning, 0.07) and _tin.mist_density_flaring <= _tin.mist_density_burning, "TIN03_mist_density_scales", {})
+	# Research 2026-12-08 (canonical mist): burning thins (×0.35), flaring clears (×0.07).
+	_expect(_tin.mist_density_burning <= 0.4 and _tin.mist_density_flaring < _tin.mist_density_burning, "TIN03_mist_density_scales", {"burning": _tin.mist_density_burning, "flaring": _tin.mist_density_flaring})
 	_router.select_metal(&"steel")
 
 func _test_tin_silhouettes() -> void:

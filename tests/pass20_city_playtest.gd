@@ -81,8 +81,9 @@ func _run() -> void:
 	Input.action_release("allomantic_focus")
 	metals.set_burning(&"tin", false)
 	await _frames(4)
-	# Pass 25 (beta feedback): burning already clears the mist; flaring only adds range.
-	_check("tin_burning_clears_mist", is_equal_approx(density_burn, 0.07) and density_flare <= density_burn and is_equal_approx(mist.get_density_scale(), 1.0), [density_burn, density_flare])
+	# Research 2026-12-08 (canonical mist): burning thins the mist on the real mist volume,
+	# flaring clears it, and both are undone when Tin stops.
+	_check("tin_burning_thins_mist_flaring_clears_it", density_burn <= 0.4 and density_flare < density_burn and is_equal_approx(mist.get_density_scale(), 1.0), [density_burn, density_flare])
 	_check("tin_extends_draw_distance_in_mist", budget_burn.x > budget_off.x * 2.0, [budget_off, budget_burn])
 	_check("tin_night_vision_exposure", exposure_flare > 1.4, exposure_flare)
 	_player.get_router().select_metal(&"steel")

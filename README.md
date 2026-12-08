@@ -18,7 +18,7 @@ Build actual: ver `BUILD_ID.txt` y `VERSION.txt`.
 - Regresión completa (todas las suites, sin ventana): `tools/run_regression.sh` usa el `godot` del PATH; `tools/run_regression.sh /ruta/a/godot` usa otro binario.
   Imprime PASS/FAIL por suite y termina con código 0 solo si todas pasan.
   GitHub la ejecuta en cada push (`.github/workflows/regression.yml`).
-- Números de movimiento, Acero y Hierro (sin pasa/falla): `godot --headless --path . res://tests/feel_metrics_probe.tscn`.
+- Números de movimiento, Acero y Hierro (sin pasa/falla): `godot --headless --path . res://tests/feel_metrics_probe.tscn`. Con `-- --legacy` al final mide los números de antes de la investigación de gravedad.
 - Sesiones de Claude Code en la nube: el entorno «mistborn» instala Godot 4.7.2 en `/usr/local/bin/godot` al arrancar (descarga oficial de GitHub, comprobada con SHA-512) e importa el proyecto.
 - Pruebas estáticas en Python: `cd tools && python3 -m unittest test_traversal_district_static`.
 

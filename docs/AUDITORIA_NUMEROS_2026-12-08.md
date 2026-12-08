@@ -1,5 +1,9 @@
 # Números de Acero, Hierro, Peltre y Estaño — 2026-12-08
 
+> **Actualización:** las propuestas de este documento (caída del salto ×1,5, salto con moneda lineal, Estaño quemando
+> ×0,35, caída rápida en vuelo de serie) están hechas y medidas en `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`.
+> Las cifras de abajo son las de antes.
+
 Responde a tres preguntas: ¿están bien hechos?, ¿son divertidos?, ¿tienen buenos números comparados con
 juegos de éxito? Complementa `docs/AUDITORIA_2026-12-08.md`.
 

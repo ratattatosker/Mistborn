@@ -1,0 +1,260 @@
+extends Node
+
+## Research 2026-12-08 on gravity and power numbers, in the real engine with real inputs:
+## the ground jump falls faster than it rises (only down to the takeoff height), the
+## Space-held Coin Jump climbs at a capped speed (height about linear in hold time),
+## flight falls with full gravity when no metal acts, and burning Tin only thins the mist.
+##   godot --headless --path . res://tests/gravity_numbers_playtest.tscn
+
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
+
+var _main: Node3D
+var _player: MistbornPlayerController
+var _metals: MistbornMetalReserves
+var _steel: MistbornSteelController
+var _passed := 0
+var _failed := 0
+const BASE := Vector3(-600.0, 0.0, 600.0)
+
+func _ready() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	INPUT_ACTIONS.ensure_defaults()
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null:
+		settings.set_value("fall_damage", false, false)
+		settings.set_value("flight_fast_fall", true, false)
+	_main = MAIN_SCENE.instantiate() as Node3D
+	add_child(_main)
+	var frames := 0
+	while _player == null and frames < 600:
+		_player = _main.get_node_or_null("Player") as MistbornPlayerController
+		await get_tree().process_frame
+		frames += 1
+	frames = 0
+	while not bool(_main.call("is_runtime_prewarm_complete")) and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+	_metals = _player.get_metals()
+	_steel = _player.get_node("Steel") as MistbornSteelController
+	_box(BASE + Vector3.DOWN * 0.5, Vector3(300, 1, 300))
+	await _wait(0.2)
+
+	await _test_jump_falls_faster_than_it_rises()
+	await _test_plain_drop_keeps_normal_gravity()
+	await _test_jump_off_a_roof_reverts_below_takeoff()
+	await _test_coin_jump_height_is_linear_in_hold()
+	await _test_flight_fall_uses_full_gravity(settings)
+	await _test_tin_thins_mist_and_flaring_clears_it()
+	print("GRAVITY_NUMBERS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+# ------------------------------------------------------------------ tests
+
+func _test_jump_falls_faster_than_it_rises() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var y0 := _player.global_position.y
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var apex := y0
+	var t := 0.0
+	var t_apex := 0.0
+	var t_land := -1.0
+	var land_speed := 0.0
+	var left := false
+	while t < 3.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var y := _player.global_position.y
+		if y > apex:
+			apex = y
+			t_apex = t
+		if not _player.is_on_floor():
+			land_speed = maxf(land_speed, -_player.velocity.y)
+		left = left or y > y0 + 0.2
+		if left and _player.is_on_floor():
+			t_land = t
+			break
+	var h := apex - y0
+	var fall := t_land - t_apex
+	_expect(h > 1.9 and h < 2.2 and t_land > 0.0 and fall < t_apex - 0.04 and land_speed > 8.8 and land_speed < 9.9, "GN1_jump_keeps_2m_and_falls_faster_than_it_rises", {"h": h, "rise_s": t_apex, "fall_s": fall, "land_mps": land_speed})
+
+func _test_plain_drop_keeps_normal_gravity() -> void:
+	# A drop that is not a jump uses plain gravity: the fall-damage calibration is unchanged.
+	await _reset(BASE + Vector3(20, 10.1, 0))
+	var max_scale := 0.0
+	var land_speed := 0.0
+	var end_ms := Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
+		await get_tree().physics_frame
+		max_scale = maxf(max_scale, _player.get_air_gravity_scale())
+		land_speed = maxf(land_speed, -_player.velocity.y)
+	var expected := sqrt(2.0 * _player.gravity * 10.0)
+	_expect(is_equal_approx(max_scale, 1.0) and absf(land_speed - expected) < 1.0, "GN2_plain_drop_uses_normal_gravity", {"max_scale": max_scale, "land_mps": land_speed, "expected": expected})
+
+func _test_jump_off_a_roof_reverts_below_takeoff() -> void:
+	var roof := _box(BASE + Vector3(40, 9.5, 0), Vector3(1, 1, 1))
+	await _reset(BASE + Vector3(40, 10.1, 0))
+	await _wait_landed(2.0)
+	var y0 := _player.global_position.y
+	Input.action_press("move_forward")
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var above := 0.0
+	var below := -1.0
+	var end_ms := Time.get_ticks_msec() + 5000
+	var left := false
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		var y := _player.global_position.y
+		left = left or y > y0 + 0.3
+		if left and _player.velocity.y < 0.0 and y > y0 + 0.2:
+			above = maxf(above, _player.get_air_gravity_scale())
+		if left and y < y0 - 1.5 and below < 0.0:
+			below = _player.get_air_gravity_scale()
+		if left and _player.is_on_floor():
+			break
+	Input.action_release("move_forward")
+	roof.queue_free()
+	_expect(is_equal_approx(above, _player.jump_fall_gravity_scale) and is_equal_approx(below, 1.0), "GN3_jump_fall_extra_only_above_takeoff_height", {"above": above, "below": below})
+
+func _test_coin_jump_height_is_linear_in_hold() -> void:
+	var heights: Array[float] = []
+	var peak := 0.0
+	for hold in [0.5, 1.0, 1.5]:
+		var result := await _coin_jump(hold)
+		heights.append(result[0])
+		peak = maxf(peak, result[1])
+	var d1 := heights[1] - heights[0]
+	var d2 := heights[2] - heights[1]
+	var cap := _steel.space_push_max_rise_speed
+	_expect(d1 > 4.0 and d2 > 4.0 and absf(d1 - d2) < 1.5 and peak <= cap + 0.6, "GN4_coin_jump_height_grows_linearly_with_hold", {"h": heights, "d1": d1, "d2": d2, "peak_vy": peak, "cap": cap})
+
+func _test_flight_fall_uses_full_gravity(settings: Node) -> void:
+	var fast := await _flight_fall_scale()
+	var slow := -1.0
+	if settings != null:
+		settings.set_value("flight_fast_fall", false, false)
+		slow = await _flight_fall_scale()
+		settings.set_value("flight_fast_fall", true, false)
+	_expect(fast > 0.99 and (settings == null or absf(slow - _player.flight_gravity_scale) < 0.02), "GN5_flight_fall_without_metal_uses_full_gravity", {"fast": fast, "option_off": slow})
+
+func _test_tin_thins_mist_and_flaring_clears_it() -> void:
+	await _reset(BASE + Vector3(-40, 0.1, 0))
+	var tin := _player.get_tin()
+	var router := _player.get_router()
+	_metals.set_amount(&"tin", 100.0)
+	router.select_metal(&"tin")
+	Input.action_press("target_sight")
+	await get_tree().physics_frame
+	Input.action_release("target_sight")
+	await _wait(0.3)
+	var burn := tin.get_mist_density_scale()
+	Input.action_press("allomantic_focus")
+	await _wait(0.3)
+	var flare := tin.get_mist_density_scale()
+	Input.action_release("allomantic_focus")
+	_metals.set_burning(&"tin", false)
+	await _wait(0.2)
+	var off := tin.get_mist_density_scale()
+	router.select_metal(&"steel")
+	# Visibility ~ 1/density: off ~45 m, burning ~130 m, flaring ~640 m.
+	_expect(is_equal_approx(off, 1.0) and burn >= 0.25 and burn <= 0.4 and flare < 0.1, "GN6_burning_tin_thins_the_mist_flaring_clears_it", {"off": off, "burning": burn, "flaring": flare})
+
+# ------------------------------------------------------------------ helpers
+
+## Jump, Space×2 with Space held for `hold` seconds. Returns [height above start, peak rise speed].
+func _coin_jump(hold: float) -> Array[float]:
+	await _reset(BASE + Vector3(-80, 0.1, -60))
+	var y0 := _player.global_position.y
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	Input.action_press("jump")
+	var apex := y0
+	var vmax := 0.0
+	var t := 0.0
+	while t < 10.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if t > hold:
+			Input.action_release("jump")
+		vmax = maxf(vmax, _player.velocity.y)
+		apex = maxf(apex, _player.global_position.y)
+		if t > 0.3 and _player.is_on_floor():
+			break
+	_release_all()
+	await _wait_landed(6.0)
+	var out: Array[float] = [apex - y0, vmax]
+	return out
+
+## Gravity scale while falling after a coin jump with Space released (no metal acting).
+func _flight_fall_scale() -> float:
+	await _reset(BASE + Vector3(-80, 0.1, 60))
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	await _wait(0.1)
+	Input.action_press("jump")
+	await _wait(0.4)
+	Input.action_release("jump")
+	var scale := -1.0
+	var end_ms := Time.get_ticks_msec() + 6000
+	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
+		await get_tree().physics_frame
+		if _player.velocity.y < -3.0 and not _player.is_metal_force_active():
+			scale = _player.get_air_gravity_scale()
+	await _wait_landed(4.0)
+	return scale
+
+func _release_all() -> void:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight"]:
+		Input.action_release(action)
+
+func _reset(position: Vector3) -> void:
+	_release_all()
+	_player._jump_buffer_left = 0.0
+	_player._coyote_left = 0.0
+	_player._steel_coin_followup_window_left = 0.0
+	_player._jump_tap_age = INF
+	_player._push_below_armed = false
+	_player.global_position = position
+	_player.velocity = Vector3.ZERO
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	rig.set_playtest_look(0.0, -10.0)
+	await _wait(0.3)
+
+func _box(center: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	_main.add_child(body)
+	body.global_position = center
+	return body
+
+func _wait(seconds: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+
+func _wait_landed(timeout: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(timeout * 1000.0)
+	while Time.get_ticks_msec() < end_ms and not _player.is_on_floor():
+		await get_tree().physics_frame
+	await _wait(0.1)
+
+func _expect(ok: bool, label: String, metrics: Dictionary) -> void:
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+	print("%s | %s | %s" % ["PASS" if ok else "FAIL", label, JSON.stringify(metrics)])
