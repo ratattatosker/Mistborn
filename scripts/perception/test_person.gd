@@ -149,6 +149,7 @@ func _physics_process(real_delta: float) -> void:
 		rig.gait = &"look"
 	else:
 		rig.gait = &"idle"
+	rig.speed = speed if move.length() > 0.01 else 0.0
 	rig.advance(delta)
 	if move.length() > 0.01 and rig.foot_down(prev_phase):
 		var loud: float = {"walk": 7.0, "run": 16.0, "crouch": 2.0}[style]

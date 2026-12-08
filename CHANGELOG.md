@@ -1,3 +1,9 @@
+## 2026-12-08 — Integración UAL1 Standard
+- `external_character.gd`: mapeo exacto de los 43 clips UAL1 (sin `_Loop`), bucles por rol e inspección de clips, máquina Jump_Start → Jump → Jump_Land, histéresis de locomoción, root motion cancelado, un solo AnimationPlayer.
+- Causa del "idle de salto" (por análisis del código, no ejecutado): se buscaban nombres UAL2 (`Idle_Loop`, `Walk_Loop`...) que no existen en UAL1, mientras `Jump_Start` y `Jump_Land` sí coincidían. IDLE/RUN caían a clips procedurales cuyos huesos no existen en el rig UAL (pistas vacías), así que tras `Jump_Land` el cuerpo se quedaba congelado en su último fotograma.
+- Guardias y NPC usan el mismo GLB (`humanoid_rig.gd` delega en `MistbornExternalCharacter` en `npc_mode`).
+- Documentación UAL2 sustituida por `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`.
+
 ## 2026-12-07 — Pass 21: guardias y sigilo
 - `MistbornGuard` (`scripts/ai/guard.gd`): medidor de detección por vista (cono, luz, farolas, agachado, bruma) y oído (bus, solo estimaciones; el ruido no pasa de 0,85).
 - Estados patrulla/sospecha/investigación/búsqueda/combate/aturdido; alarma audible que atrae a otros; golpe con preparación esquivable (22, atenuado por Peltre); vigilan sin atacar si estás en un tejado; reinicio al morir.

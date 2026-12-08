@@ -9,7 +9,7 @@
 - Allomantic Sight moved from Ctrl toggle to V toggle to avoid sharing the same input.
 - Runtime input setup explicitly replaces action events; stale F and Ctrl bindings are removed.
 - District HUD and F3 overlay updated.
-- Added `docs/UAL2_MODEL_AND_ANIMATION_IMPORT_GUIDE.md` for using the UAL2 Standard combined rig/model/animation GLB as a character scene, and for the alternate separate AnimationLibrary retarget workflow.
+- Added `docs/UAL2_MODEL_AND_ANIMATION_IMPORT_GUIDE.md` (retirada; ver docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md) for using the UAL2 Standard combined rig/model/animation GLB as a character scene, and for the alternate separate AnimationLibrary retarget workflow.
 - Added manual verification checklist.
 
 ## Automated results

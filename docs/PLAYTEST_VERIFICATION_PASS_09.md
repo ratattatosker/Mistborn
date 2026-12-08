@@ -13,14 +13,14 @@
 4. Hold Ctrl while using Q or E. Confirm the selected action target remains fixed and no retargeting occurs.
 5. Press F. Confirm it does not activate Focus.
 
-## UAL2 Standard — model and animations
-Follow `docs/UAL2_MODEL_AND_ANIMATION_IMPORT_GUIDE.md`.
+## UAL1 Standard — model and animations
+Follow `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`.
 
-1. Unzip UAL2 Standard and locate `Unreal-Godot/UAL2_Standard.glb` (or the equivalent no-root-motion GLB in the package).
+1. Unzip UAL1 Standard and locate `Unreal-Godot/UAL2_Standard.glb` (or the equivalent no-root-motion GLB in the package).
 2. Import it as a Scene first. Confirm the scene contains a skinned MeshInstance3D, Skeleton3D and AnimationPlayer with clips.
 3. Copy the combined mannequin GLB to `res://assets/characters/character.glb` if using the included mannequin as the player. Keep the no-`_RM` version.
 4. Run the project. Confirm `CHARACTER_IMPORT_OK` reports the skeleton bone count and animation count.
-5. Inspect and play clips in the Animation panel. The UAL2 Standard subset complements UAL1; do not assume it contains all basic idle/walk/run clips.
+5. Inspect and play clips in the Animation panel. The UAL1 Standard subset complements UAL1; do not assume it contains all basic idle/walk/run clips.
 6. If using the clips on a separate player model, create a renamed duplicate of the same UAL2 GLB and import the duplicate as AnimationLibrary. Retarget with matching `SkeletonProfileHumanoid` BoneMaps, then assign it to `Visual > External Animation Library`.
 7. Confirm the character faces forward, stands on the floor, and does not receive duplicated root motion.
 

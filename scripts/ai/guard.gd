@@ -324,6 +324,7 @@ func _physics_body(real_delta: float) -> void:
 			_face(global_position + move, delta, 6.0)
 		gait = &"run" if speed >= chase_speed else &"walk"
 	rig.gait = gait
+	rig.speed = speed if move.length() > 0.01 else 0.0
 	if player_far:
 		_update_indicator()
 		return

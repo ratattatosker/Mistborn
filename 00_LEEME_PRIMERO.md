@@ -204,7 +204,7 @@ El distrito actual contiene edificios estáticos y monedas dinámicas, pero no e
 
 
 
-Para importar el modelo y clips incluidos en UAL2 Standard, sigue `docs/UAL2_MODEL_AND_ANIMATION_IMPORT_GUIDE.md`.
+Para importar el modelo y clips incluidos en UAL1 Standard, sigue `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`.
 
 
 ## Cambios Pass 10 — estado vigente
