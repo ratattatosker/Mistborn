@@ -1,6 +1,6 @@
 # Estado activo del proyecto — Pass 25
 
-- **Build:** `MISTBORN_004_PASS_022_MOVEMENT_PERFORMANCE` · versión `0.1.0-pass22` · Godot 4.7.2.
+- **Build:** `MISTBORN_004_PASS_025_BETA_FEEDBACK` · versión `0.1.0-pass25` · Godot 4.7.2.
 - **Escena principal:** `scenes/luthadel.tscn` (ciudad de Pass 18). Distrito antiguo de pruebas: `scenes/traversal_test.tscn`.
 - **Renderer por defecto:** Compatibility (OpenGL 3). F8 reinicia en Forward+.
 - **Ambiente por defecto:** Noche de bruma (F10 alterna con Atardecer de ceniza).
@@ -8,12 +8,13 @@
 ## Sistemas vigentes
 | Sistema | Estado | Documento |
 |---|---|---|
+| Pass 25, feedback del beta tester: gravedad 15, salto 2 m, vuelo 9 m/s², fuerza ×1,86, 4 de daño por m/s de caída, agarre a pared, Estaño quemado = bruma despejada y contornos a la vista, moneda rápida contra el empuje | implementado, probado en Godot 4.7.2 (15 suites, 299 casos, 0 fallos); sin probar con una persona | `docs/PASS_25_FEEDBACK_BETA.md` |
 | Pass 25: C agacharse, capa solo visual, moneda solo con Espacio×2, aterrizaje con moneda, NPC con filtro de color, tejados a saltitos, colisiones de tejados a dos aguas corregidas | implementado, probado en Godot 4.7.2 (16 suites, 279 casos, 0 fallos); sin probar con una persona; FPS de las chimeneas sin medir | `docs/PASS_25_CONTROLES_NPC_TEJADOS.md` |
 | Biblia S-PE/S-ES (Pass 24): aterrizaje con Z a tiempo, salto cargado, fatiga y arrastre visibles, aturdimiento del Estaño por luz y ruido | implementado, probado en Godot 4.7.2 (7/7; regresión 15 suites, 276 casos, 0 fallos) y con capturas; sin probar con una persona | `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md` |
 | Biblia S-AC/S-CAM (Pass 23): intent sin inclinación, Empujar abajo con Espacio, TÚ/METAL, cámara, tacto, previsualización, capa | implementado, probado en Godot 4.7.2 (12 suites, 269 casos, 0 fallos) y con capturas; poses/capa del GLB sin ver; sin probar con una persona | `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` |
 | Acero / Hierro / Coin Jump / targeting / Visión / Foco | implementado, probado | `docs/CURRENT_ALLOMANCY_SPEC.md` (cabecera Pass 22), `docs/PASS_15..17_*.md` |
 | Apuntado único (Acero intención + «Q · ESTE», Hierro retícula, clic izq./der.), rearme Q/E, alcance 35→42 m | implementado, probado; sensación sin probar a mano | `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md` §2, §5 |
-| Caídas: moneda de frenado, Reflejo de Peltre, límite 70, aviso de impacto | implementado, probado; equilibrio sin probar a mano | `docs/PASS_22_…md` §3 |
+| Caídas: moneda de frenado, Reflejo de Peltre, límite 70, aviso de impacto | implementado, probado; equilibrio sin probar a mano. Pass 25: daño y alturas nuevos, el límite de 70 ya no se alcanza | `docs/PASS_22_…md` §3, `docs/PASS_25_FEEDBACK_BETA.md` |
 | Cornisa con poderes activos, llegada de Hierro con subida | implementado, probado | `docs/PASS_22_…md` §4 |
 | Ciudad, calidad, opciones, benchmark | implementado, probado; presets, VSync, resolución dinámica y F9 rehechos en Pass 22 | `docs/PASS_18_CIUDAD_RENDIMIENTO.md`, `docs/PASS_22_…md` §1, §8 |
 | Reservas de los 8 metales | implementado; Zinc/Latón/Cobre/Bronce sin poder | `docs/PASS_20_…md` §4 |
@@ -21,7 +22,7 @@
 | Autoridad temporal única (leases) | implementado, probado | `docs/PASS_20_…md` §3 |
 | Peltre completo, vida, al límite, arrastre | implementado, probado (sin combate) | `docs/PASS_20_…md` §5 |
 | Frascos (cargas) y refugios | implementado, probado | `docs/PASS_20_…md` §6 |
-| Estaño visual y siluetas #008CFF | implementado, probado | `docs/PASS_20_…md` §7 |
+| Estaño visual y siluetas #008CFF | implementado, probado. Pass 25: quemar = bruma ×0,07 y contornos a 75 m, también a la vista | `docs/PASS_20_…md` §7, `docs/PASS_25_FEEDBACK_BETA.md` |
 | Escucha (bus acústico) y entidades de prueba | implementado, probado | `docs/PASS_20_…md` §8 |
 | Guardias: vista, oído, alarma, persecución, golpe, búsqueda, indicadores | implementado, probado; sin navmesh, sin derribos, equilibrio sin probar a mano | `docs/PASS_21_GUARDIAS_SIGILO.md` |
 | Noche de bruma | implementado, probado; coste en HD 620 sin medir | `docs/PASS_20_…md` §9 |
@@ -29,7 +30,7 @@
 | Ataques del jugador (S-PE-04), cargar cuerpos, cazadores de alománticos, Acero/Hierro sobre el metal de los guardias, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
 ## Validación vigente (Godot 4.7.2, ejecutada)
-Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
+Pass 25 feedback 20/20 · Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6.
 Player Core pasa de 51 a 46 porque se retiraron 5 pruebas del código eliminado en Pass 22.
 Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en altavoces.
 
@@ -40,5 +41,9 @@ Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en
 4. ¿Acero/Hierro sobre el metal de los guardias (casco, porra) como siguiente paso?
 5. Pass 22: tras jugar, ¿el Reflejo de Peltre sigue activado por defecto? ¿Basta 0,1 s de retícula quieta para «Q · ESTE», o hace falta más para que no salte en vuelo?
 6. Pass 22: con los números de F9 (línea «Límite»), ¿se optimiza la CPU o la GPU en la siguiente pasada?
+7. Feedback beta: el tester pide quitar avivar el Estaño. Se mantuvo por la biblia (S-ES-04). ¿Se quita?
+8. Feedback beta: el vuelo se queda en ×0,60 (9,0 m/s²) por los huecos de las cadenas del tutorial. ¿Se acortan para que flote menos?
+9. Feedback beta: con 4 de daño por m/s, el límite de 70 ya no se alcanza. ¿Se deja así?
+10. Feedback beta: el bot de la prueba cronometrada pasa de 21,3 s (oro) a 26,8 s (plata). El oro (22 s) estaba calibrado con el bot. ¿Se recalibra?
 
 Historial completo de pases: `CHANGELOG.md`. Estados de pases anteriores: documentos `docs/PASS_*` y `MISTBORN_PASS_*_VALIDATION_REPORT.md` (históricos).

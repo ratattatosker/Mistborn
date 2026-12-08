@@ -96,7 +96,9 @@ func _play_steel_up() -> void:
 	_look(0.0, 55.0)
 	await _wait(0.2)
 	Input.action_press("steel_push")
-	await _wait(0.55)
+	# Pass 25 (stronger push): 0.4 s lands where 0.55 s used to (about z −32). 0.55 s now
+	# peaks near 28 m and lands past the ingot of the next lesson.
+	await _wait(0.4)
 	Input.action_release("steel_push")
 	Input.action_press("move_forward")
 	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 11.0, 6.0)

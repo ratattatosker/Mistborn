@@ -45,15 +45,18 @@ La prueba final repite las mismas distancias y desniveles que las lecciones 4 a 
 | PLATA | ≤ 32 s |
 | BRONCE | más de 32 s |
 
-Calibradas con el bot de la prueba automática. Va limpio pero sin atajos y se para antes de cada poder: **21,1 s**. El oro pide eso; la plata, una carrera limpia con alguna duda. Como en el Gauntlet, el mejor tiempo es «de desarrollador». Están en `tutorial_director.gd` (`GOLD_TIME`, `SILVER_TIME`).
+Calibradas con el bot de la prueba automática. Va limpio pero sin atajos y se para antes de cada poder: **21,1 s**. El oro pide eso; la plata, una carrera limpia con alguna duda. Pass 25: con la física nueva, el mismo bot hace 26,8 s (plata); recalibrar las medallas está pendiente de decidir. Como en el Gauntlet, el mejor tiempo es «de desarrollador». Están en `tutorial_director.gd` (`GOLD_TIME`, `SILVER_TIME`).
 
 ## Medidas que condicionan la geometría
 
 Medidas con el bot. Si cambia la física, hay que volver a medir.
 
+> Pass 25 (feedback beta) subió la gravedad a 15 m/s², el vuelo a ×0,60 y la fuerza ×1,86 (`docs/PASS_25_FEEDBACK_BETA.md`). Se volvieron a medir el Acero hacia arriba, el salto con moneda de la prueba cronometrada y su tiempo. Las demás medidas son anteriores.
+
 - **Acero hacia arriba:**
   - Solo elige la placa si estás encima y miras arriba (≥ ~35°).
-  - Medio segundo te sube ~11,6 m.
+  - Pass 25: 0,35 s te sube ~12 m; 0,4 s, ~14 m; medio segundo, ~27 m (antes ~11,6 m). La subida crece muy deprisa con el tiempo: la pista dice «un instante».
+  - Si te pasas, aterrizas detrás del lingote de LIGERO Y PESADO.
   - La placa está a ras de suelo: un escalón de 0,14 m ya frena al jugador al andar.
 - **Acero contra metal a tu altura:** solo da fuerza horizontal. Por eso las cabezas de las farolas están 15 a 19 m por debajo del tejado de salida.
 - **Hierro a un tejado:**
@@ -64,6 +67,7 @@ Medidas con el bot. Si cambia la física, hay que volver a medir.
   - Para la muralla de 18 m de VISIÓN hay que apartarse del muro (el bot tira desde unos 16 m). La pista lo dice.
 - **Salto con moneda:**
   - Es no lineal: 0,6 s ≈ 13 m; 0,8 s basta para 14 m; 1,2 s supera los 60 m.
+  - Pass 25, desde los 16 m de la prueba cronometrada: 0,35 s sube 13,7 m (no llega a la torre de 30 m); 0,4 s, 16,6 m; 0,5 s, 24,5 m; 0,8 s, 48 m.
   - En vuelo se sigue subiendo al soltar. Por eso la torre es ancha (16×12) y pegada al patio, y pasarte de largo te devuelve arriba con un consejo.
 - **Frenar:**
   - Mantener Espacio al caer frena.

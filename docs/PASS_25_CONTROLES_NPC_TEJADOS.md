@@ -2,6 +2,8 @@
 
 Ejecutado en Godot 4.7.2. Sin probar con una persona. Captura de las chimeneas: `docs/capturas/pass25_tejados_chimeneas.jpg`.
 
+> Ampliado por `docs/PASS_25_FEEDBACK_BETA.md` (física, caídas, agarre a pared, Estaño y moneda). Los controles de aquí siguen igual. Las medidas de abajo son de antes de ese ajuste de física.
+
 ## Qué cambia
 1. **Agacharse va en C** (antes Z). La Z queda libre.
 2. **La capa de bruma es solo visual.** Se retiró el freno de capa (Z mantenida en el aire), su indicador en el HUD y su efecto en el anillo de aterrizaje y en el aviso IMPACTO.

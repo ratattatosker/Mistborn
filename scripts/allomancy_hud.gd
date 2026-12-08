@@ -148,6 +148,7 @@ func _build_help() -> void:
 		"WASD  mover          Shift  correr          Espacio  saltar          C  agacharse",
 		"Espacio×2  MONEDA: salta y vuelve a pulsar = salto con moneda · cayendo = frena · justo al tocar suelo = aterrizaje sin daño",
 		"Espacio en el aire (mantener)  EMPUJAR ABAJO el metal de debajo (sin moneda)",
+		"En el aire contra una pared  te agarras · Espacio salta (y otra vez: salto con moneda) · C te suelta",
 		"",
 		"Q / clic izq.  Acero — empuja el metal que te lleva hacia donde vas (cámara + WASD; para subir: Espacio)",
 		"     retícula quieta sobre un metal pesado: «Q · ESTE», empujas ese (frenar, invertir)",

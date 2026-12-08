@@ -22,7 +22,8 @@ const EXCEPTIONAL_PUSH_DISTANCE: float = 30.0
 const PLAYER_MASS: float = 75.0
 const BASE_FORCE_NEWTONS: float = 1450.0
 const MAX_TRAVERSAL_SPEED: float = 34.0
-const HERO_STRENGTH: float = 1.40
+## Pass 25 (beta feedback: "más fuerza"): 1.40 -> 2.60, to keep pace with the heavier gravity.
+const HERO_STRENGTH: float = 2.60
 ## Pass 14: soft speed ceiling. Force that pushes along the current velocity fades out
 ## between SOFT_CAP_START_SPEED and MAX_TRAVERSAL_SPEED instead of the whole velocity
 ## vector being clipped at 34 m/s (which felt like running into a wall of air).
@@ -35,7 +36,8 @@ const DISCRETE_PULSE_DURATION: float = 0.78
 ## than the player -> player receives the interaction. Support mass is added to
 ## the target mass before this comparison.
 const STATIC_EFFECTIVE_MASS: float = 1000000.0
-const MAX_TARGET_RESPONSE_ACCELERATION: float = 80.0
+## Pass 25 (beta feedback): 80 -> 200 m/s², so a pushed coin or light metal flies off fast.
+const MAX_TARGET_RESPONSE_ACCELERATION: float = 200.0
 const MAX_BLOCKING_CHAIN_DEPTH: int = 16
 const BLOCKING_CHAIN_PROBE_DISTANCE: float = 2.0
 

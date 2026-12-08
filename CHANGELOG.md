@@ -1,3 +1,19 @@
+## 2026-12-08 — Pass 25: opinión del beta tester sobre la build Pass 20 (ejecutado en Godot 4.7.2)
+- Ya estaba hecho antes: el Reflejo de Peltre gasta Peltre de la reserva en vez de dejarte morir (Pass 22); WASD inclina el salto con moneda (Pass 23).
+- Física más pesada y más fuerte:
+  - gravedad de 9,81 a 15 m/s²; en vuelo alomántico, de 5,7 a 9,0 m/s²;
+  - salto de 1,19 a 2,06 m; fuerza alomántica ×1,86.
+- Caídas:
+  - sin daño hasta ~12,5 m sin Peltre (antes 8,8 m);
+  - 4 de daño por m/s de más (antes 9);
+  - con la reserva de Peltre vacía, mata desde ~82 m (antes 42 m).
+- Agarre a pared en el aire: resbalas despacio, Espacio salta (otra vez = salto con moneda), C suelta.
+- Estaño: quemar despeja la bruma (×0,07) y marca a la gente hasta 75 m, también a la vista con un contorno azul. Avivar solo llega más lejos (110 m).
+- Moneda: sale a 18 m/s contra el empuje (abajo, y atrás si inclinas). De 25 m al suelo en 0,38 s (antes 0,62 s).
+- Tutorial: pista de ACERO «mantén {Q} un instante», porque medio segundo ahora sube ~27 m.
+- Pruebas nuevas `tests/pass25_feedback_playtest.tscn` 20/20. Regresión: 15 suites, 299 casos, 0 fallos, sin errores de script.
+- Detalle: `docs/PASS_25_FEEDBACK_BETA.md`.
+
 ## 2026-12-08 — Pass 25: controles, NPC y tejados (decisiones del director, ejecutado en Godot 4.7.2)
 - Agacharse en C. La capa de bruma es solo visual: freno de capa retirado.
 - La moneda solo sale con Espacio×2 (salto con moneda, frenado). Espacio mantenido en el aire solo empuja un metal anclado debajo.

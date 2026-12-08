@@ -1,4 +1,4 @@
-# Índice de documentación vigente — Pass 22
+# Índice de documentación vigente — Pass 25
 
 ## Empezar aquí
 - `00_LEEME_PRIMERO.md` — qué hay en esta build y cómo probarla.
@@ -10,6 +10,7 @@
 - `docs/BIBLIA/00_INDICE.md` — pilares P01–P12, referencias R01–R30, especificaciones de Acero/Hierro, cámara, Peltre/Estaño, Zinc/Latón, HUD y checklist Q-xx. Incluye el análisis del vídeo de juego del 2026-12-07.
 
 ## Contratos vigentes
+- `docs/PASS_25_FEEDBACK_BETA.md` — **manda sobre todo lo anterior en física y caídas**: gravedad 15, salto 2 m, vuelo ×0,60, fuerza ×1,86, 4 de daño por m/s, agarre a pared, Estaño quemado = bruma despejada y contornos a la vista, moneda rápida contra el empuje. Respuesta punto por punto al beta tester. 15 suites, 299 casos, 0 fallos.
 - `docs/PASS_25_CONTROLES_NPC_TEJADOS.md` — **manda sobre Pass 23/24 en controles**: C agacharse, capa solo visual, moneda solo con Espacio×2, aterrizaje con moneda, NPC con filtro de color, tejados a saltitos y colisiones de tejados corregidas. 16 suites sin fallos.
 - `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md` — aterrizaje con Z a tiempo (S-PE-03), salto cargado (S-PE-01), fatiga y arrastre (S-PE-02), aturdimiento del Estaño por luz y ruido (S-ES-03/04). Ejecutado en Godot 4.7.2: 7/7; regresión de 15 suites sin fallos.
 - `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` — **manda sobre Pass 22 en controles de Acero**. Cubre: intent sin inclinación de cámara (S-AC-01), Empujar abajo con Espacio mantenido y sin doble toque (S-AC-04), indicador TÚ/METAL, línea fina, cámara, tacto e interruptor `bible_controls`. Ejecutado en Godot 4.7.2 (parte 4 del documento): 12 suites sin fallos.

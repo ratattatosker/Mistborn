@@ -14,7 +14,8 @@ const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
 @export var steel_coin_spawn_height: float = 1.35
 @export var steel_coin_spawn_forward_offset: float = 0.62
 ## Pass 14: downward flick speed (m/s) of the Space×2 coin. 0 = Pass 13 plain drop.
-@export_range(0.0, 20.0, 0.5) var steel_coin_initial_drop_speed: float = 8.0
+## Pass 25 (beta feedback: "las monedas caen muy lento"): 8 -> 18 m/s.
+@export_range(0.0, 30.0, 0.5) var steel_coin_initial_drop_speed: float = 18.0
 
 var _player: MistbornPlayerController
 var _targeting: MistbornTargetingController
@@ -39,7 +40,7 @@ func physics_step(delta: float) -> void:
 	# Traversal never preselects or retargets behind their backs.
 	_update_state()
 
-func spawn_steel_coin_interaction_coin() -> MistbornCoin:
+func spawn_steel_coin_interaction_coin(throw_direction: Vector3 = Vector3.DOWN) -> MistbornCoin:
 	if _player == null:
 		return null
 	if not try_spend_coin_for_steel_interaction():
@@ -84,7 +85,7 @@ func spawn_steel_coin_interaction_coin() -> MistbornCoin:
 	)
 	coin.global_position = spawn_position
 	coin.global_rotation = Vector3(0.0, spawn_yaw, 0.0)
-	coin.begin_steel_special_drop(steel_coin_initial_drop_speed)
+	coin.begin_steel_special_drop(steel_coin_initial_drop_speed, throw_direction)
 	steel_coin_interaction_started.emit(coin)
 	return coin
 

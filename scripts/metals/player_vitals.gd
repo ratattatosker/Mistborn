@@ -29,7 +29,8 @@ signal pewter_reflex(pewter_spent: float, speed_absorbed: float)
 signal timed_landing(with_pewter: bool, impact_speed: float)
 
 @export var max_health: float = 100.0
-@export var damage_per_speed: float = 9.0
+## Pass 25 (beta feedback: "daño reducido por caída"): 9 -> 4 health per m/s over the safe speed.
+@export var damage_per_speed: float = 4.0
 @export_category("Natural healing (no pewter)")
 @export var regen_delay: float = 6.0
 @export var regen_per_second: float = 1.5
@@ -43,8 +44,7 @@ signal timed_landing(with_pewter: bool, impact_speed: float)
 ## in the air costs a lot but does not kill you from full health.
 @export var fall_damage_cap: float = 70.0
 ## Landings this much faster than the safe speed are extreme and are not capped
-## (13 + 14 = 27 m/s without Pewter: about 42 m with normal gravity, ~80 m in
-## allomantic flight).
+## (Pass 25: 19 + 14 = 33 m/s without Pewter, a drop of about 41 m at 15 m/s² with drag).
 @export var fall_uncapped_excess_speed: float = 14.0
 ## Pewter Reflex: with pewter in the reserve (and the option on), a dangerous
 ## landing is paid in pewter instead of health (canon: the body burns pewter to
@@ -56,7 +56,9 @@ signal timed_landing(with_pewter: bool, impact_speed: float)
 @export_category("Landing balance")
 ## Pass 22: only a landing faster than the safe speed (one that hurts) makes you
 ## stumble; a jump or a Steel/Iron action cancels the stumble.
-@export var stumble_impact_speed: float = 9.0
+## Pass 25: 9 -> 13 m/s (a normal jump now lands at ~7.75 m/s); must stay above
+## drag_stumble_speed_mild so the drag stumble below still applies.
+@export var stumble_impact_speed: float = 13.0
 @export var stumble_seconds: float = 0.35
 @export_range(0.05, 1.0, 0.05) var stumble_speed_multiplier: float = 0.3
 @export var collapse_recover_seconds: float = 1.2
@@ -122,15 +124,17 @@ func get_safe_point() -> Vector3:
 	return _safe_point
 
 func get_safe_impact_speed() -> float:
-	return _pewter.get_safe_impact_speed() if _pewter != null else 13.0
+	return _pewter.get_safe_impact_speed() if _pewter != null else 19.0
 
 ## Bible S-PE-03-B: a coin-parried landing (Space×2 just before impact) takes no
 ## damage, costs no Pewter and never stumbles, with or without Pewter.
 var last_timed_landing: bool = false
 ## Bible S-PE-02: during Pewter drag the legs give: landings this fast stumble
 ## (mild drag → severe drag), so even an ordinary jump can trip you.
-@export var drag_stumble_speed_mild: float = 7.0
-@export var drag_stumble_speed_severe: float = 4.5
+## Pass 25: scaled with the higher jump (7.0/4.5 -> 11/7): severe drag still trips a
+## normal jump (lands at ~7.75 m/s), mild drag only a bigger drop.
+@export var drag_stumble_speed_mild: float = 11.0
+@export var drag_stumble_speed_severe: float = 7.0
 var drag_stumble_count: int = 0
 
 func get_stumble_threshold() -> float:

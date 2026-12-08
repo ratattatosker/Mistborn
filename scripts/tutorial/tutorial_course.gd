@@ -379,7 +379,7 @@ func _define_stations() -> void:
 			"checkpoint": Vector3(0, 1.55, -10.0), "yaw": 0.0,
 			"goal": AABB(Vector3(-8, 11.5, -45), Vector3(16, 6, 18)),
 			"prompt": "{Q} o {CLIC IZQ.} ACERO: empuja el metal que te lleva adonde vas. No hace falta mirar al cielo.",
-			"hint": "Ponte sobre la placa y mantén {Q} medio segundo (o salta y mantén {ESPACIO}: empujas lo que tienes debajo). En el aire, {W} te lleva al balcón.",
+			"hint": "Ponte sobre la placa y mantén {Q} un instante (o salta y mantén {ESPACIO}: empujas lo que tienes debajo). En el aire, {W} te lleva al balcón.",
 			"hint_delay": 16.0,
 			"mentor": "El metal no es un muro. Es un escalón.",
 			"done": "Empujar un metal pesado te mueve a ti. Cuanto más mantienes, más lejos.",

@@ -137,11 +137,20 @@ func _test_climb() -> void:
 		var health_before := vitals.health
 		# Walk back over the edge onto the lower roof and stop there.
 		Input.action_press("move_forward")
+		var stuck := 0
 		for i in range(60 * 4):
 			await get_tree().physics_frame
 			if _player.is_on_floor() and _player.global_position.y < float(l["high"]) - 0.5 and (_player.global_position - joint).dot(away) > 1.0:
 				break
+			# Pass 25: the 2 m jump can carry you over the ridge onto the far slope, too
+			# steep to walk back up: like a player, jump when walking gets you nowhere.
+			stuck = stuck + 1 if _player.is_on_floor() and Vector2(_player.velocity.x, _player.velocity.z).length() < 0.3 else 0
+			if stuck == 10:
+				Input.action_press("jump")
+			elif stuck == 13 or stuck == 0:
+				Input.action_release("jump")
 		Input.action_release("move_forward")
+		Input.action_release("jump")
 		await _frames(30)
 		var down_ok := vitals.health >= health_before - 0.01 and _player.global_position.y < float(l["high"]) - 0.5 and _player.global_position.y > float(l["low"]) - 1.0
 		if down_ok:

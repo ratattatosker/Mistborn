@@ -34,7 +34,8 @@ var _special_coin_ground_force_tick_count: int = 0
 ## Q must be held this long (and you must not be rocketing upward) before a hover forms.
 ## Short taps and fast launches behave exactly as before.
 @export_range(0.05, 1.0, 0.01) var hover_formation_hold_time: float = 0.25
-@export_range(1.0, 15.0, 0.5) var hover_engage_max_rise_speed: float = 6.0
+## Pass 25: 6 -> 12 m/s, scaled with the stronger push (a tripod still forms).
+@export_range(1.0, 20.0, 0.5) var hover_engage_max_rise_speed: float = 12.0
 @export_range(1.0, 6.0, 0.1) var hover_min_height: float = 2.0
 @export_range(6.0, 33.0, 0.5) var hover_max_height: float = 28.0
 ## Hold Space / crouch while floating to raise / lower the balance height (m/s).
@@ -791,7 +792,8 @@ func try_special_coin_interaction() -> bool:
 	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
 	if traversal == null:
 		return false
-	var coin := traversal.spawn_steel_coin_interaction_coin()
+	# Pass 25: the coin leaves opposite to the push you get (down and back with WASD).
+	var coin := traversal.spawn_steel_coin_interaction_coin(-_coin_push_reaction())
 	if coin == null:
 		return false
 	var target := coin.get_targetable()

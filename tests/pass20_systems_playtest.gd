@@ -442,13 +442,14 @@ func _test_crash_when_dry() -> void:
 
 func _test_balance() -> void:
 	# Pass 22: only a landing that hurts (faster than the 13 m/s safe speed) makes
-	# you stumble, so the drop is 12 m instead of 5.5 m.
-	await _reset(BASE + Vector3(10, 12.0, 10), false)
+	# you stumble, so the drop is 12 m instead of 5.5 m. Pass 25: safe up to 19 m/s
+	# under 15 m/s² gravity, so 16 m.
+	await _reset(BASE + Vector3(10, 16.0, 10), false)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled := _vitals.is_stumbling()
 	_vitals.health = 100.0
-	await _reset(BASE + Vector3(10, 12.0, 10), true)
+	await _reset(BASE + Vector3(10, 16.0, 10), true)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled_pewter := _vitals.is_stumbling()
@@ -501,7 +502,8 @@ func _test_tin_levels_and_consumption() -> void:
 	await _frames(2)
 	_expect(lvl1 == 1 and lvl2 == 2 and _tin.get_level() == 0, "TIN01_three_levels", {})
 	_expect(absf(burn - 0.4) < 0.08 and flare > 2.0, "TIN02_consumption_burn_and_flare", {"burn_1s": burn, "flare_1s": flare})
-	_expect(is_equal_approx(_tin.mist_density_burning, 0.28) and is_equal_approx(_tin.mist_density_flaring, 0.07), "TIN03_mist_density_scales", {})
+	# Pass 25 (beta feedback): burning already clears the mist; flaring adds range only.
+	_expect(is_equal_approx(_tin.mist_density_burning, 0.07) and _tin.mist_density_flaring <= _tin.mist_density_burning, "TIN03_mist_density_scales", {})
 	_router.select_metal(&"steel")
 
 func _test_tin_silhouettes() -> void:
@@ -511,7 +513,7 @@ func _test_tin_silhouettes() -> void:
 	near.global_position = BASE + Vector3(0, 0.1, -20)
 	var far := TEST_PERSON.new()
 	_main.add_child(far)
-	far.global_position = BASE + Vector3(0, 0.1, -60)
+	far.global_position = BASE + Vector3(0, 0.1, -90)  # Pass 25: burning reaches 75 m, flaring 110 m
 	_fixtures.append(near)
 	_fixtures.append(far)
 	_box(BASE + Vector3(0, 2, -10), Vector3(8, 4, 0.5))

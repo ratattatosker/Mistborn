@@ -9,13 +9,17 @@ class_name MistbornTinController
 ## too much light becomes painful.
 ## Game translation — kept SEPARATE from Allomantic Sight (metal lines),
 ## listening (sound) and Bronze (allomantic pulses):
-##   BURNING  mist density ×0.28 · night vision (moon/ambient/lamps) · longer
-##            draw distance in the mist · metal and vial glints sharper ·
-##            body silhouettes #008CFF through walls within 45 m · hearing ×1.6
-##   FLARING  (Ctrl with Tin selected) mist ×0.07 · stronger night vision ·
-##            silhouettes within 75 m · hearing ×2.4 · pain and Pewter drag
-##            suppressed while held · healing starts at once · burns 6× faster ·
-##            looking at a near lamp GLARES (light spike + white veil).
+##   BURNING  mist density ×0.07 (the mist almost clears) · night vision
+##            (moon/ambient/lamps) · far draw distance in the mist · metal and vial
+##            glints sharp · people within 75 m marked #008CFF: solid behind walls,
+##            blue outline in view · hearing ×1.6
+##   FLARING  (Ctrl with Tin selected) the same view, further: silhouettes within
+##            110 m · hearing ×2.4 · pain and Pewter drag suppressed while held ·
+##            healing starts at once · burns 6× faster · looking at a near lamp
+##            GLARES (light spike + white veil) and stuns (S-ES-03/04 below).
+## Pass 25 (beta feedback: "quemar estaño despeje la bruma y muestre el outline"):
+## burning now gives what only flaring gave before; flaring stays as the bible's
+## riskier, longer-range extension (S-ES-04).
 ## Other systems read `get_level()`, `get_glare()` and the getters below.
 ##
 ## Pass 24 — bible S-ES-03/04: the risk lives in the world, not in a timer (R17, R24).
@@ -34,12 +38,12 @@ signal stunned(kind: StringName, seconds: float)
 const METAL := &"tin"
 const SILHOUETTE_SHADER := preload("res://scripts/perception/tin_silhouette.gdshader")
 
-@export var silhouette_range_burning: float = 45.0
-@export var silhouette_range_flaring: float = 75.0
+@export var silhouette_range_burning: float = 75.0
+@export var silhouette_range_flaring: float = 110.0
 @export var silhouette_refresh_seconds: float = 0.15
-@export var mist_density_burning: float = 0.28
+@export var mist_density_burning: float = 0.07
 @export var mist_density_flaring: float = 0.07
-@export var exposure_burning: float = 1.35
+@export var exposure_burning: float = 1.6
 @export var exposure_flaring: float = 1.6
 @export var glare_distance: float = 16.0
 @export var hearing_burning: float = 1.6
@@ -215,13 +219,13 @@ func set_exposure_compensation(value: float) -> void:
 	_material.set_shader_parameter("exposure_compensation", value)
 
 func _update_glints() -> void:
-	var factor: float = [1.0, 2.0, 3.0][_level]
+	var factor: float = [1.0, 3.0, 3.0][_level]
 	for v in get_tree().get_nodes_in_group("mistborn_metal_vial"):
 		if v.has_method("set_tin_glint"):
 			v.call("set_tin_glint", factor)
 	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
 	if city != null and city.has_method("set_metal_glint_boost"):
-		city.call("set_metal_glint_boost", [1.0, 2.0, 2.9][_level])
+		city.call("set_metal_glint_boost", [1.0, 2.9, 2.9][_level])
 
 func _compute_glare() -> float:
 	if _level < 2:

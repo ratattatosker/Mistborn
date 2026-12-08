@@ -1,3 +1,18 @@
+# PRIMERO — Pass 25: lo que pidió el beta tester
+
+- Build: Mistborn 004 · Pass 25 (`0.1.0-pass25`). Incluye los controles de Pass 25 y el tutorial.
+- **Más peso y más fuerza:** gravedad 15 m/s², saltas 2 m, flotas menos en vuelo y los empujes pegan casi el doble.
+- **Caídas:** sin Peltre, hasta unos 12 m sin daño, y el daño es menos de la mitad. El Reflejo de Peltre (Pass 22) sigue gastando Peltre de la reserva en vez de dejarte morir.
+- **Agarre a pared:** en el aire, muévete contra una pared y te quedas agarrado.
+  - **Espacio** salta; si pulsas otra vez, es un salto con moneda.
+  - **C** te suelta.
+- **Estaño:** quemarlo ya despeja la bruma y marca a la gente en azul hasta 75 m, también a la vista. Avivar solo llega más lejos.
+- **Salto con moneda:** la moneda sale rápida contra el empuje. Con WASD inclinas el salto y corriges la trayectoria.
+- Detalle, medidas y decisiones pendientes: `docs/PASS_25_FEEDBACK_BETA.md`.
+- Ejecutado en Godot 4.7.2: 15 suites, 299 casos, 0 fallos. Sin probar con una persona.
+
+---
+
 # PRIMERO — Tutorial
 
 - **Nuevo: tutorial jugable.**

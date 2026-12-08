@@ -241,11 +241,12 @@ func _update_perception(_delta: float) -> void:
 			_mist.call("set_density_scale", float(tin.call("get_mist_density_scale")) if tin != null and night else 1.0)
 		_environment.ambient_light_energy = _base_ambient * (1.0 + (exposure_mult - 1.0) * 1.4)
 		if not night and _environment.fog_enabled:
-			_environment.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * [1.0, 0.6, 0.3][level]
+			_environment.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * [1.0, 0.3, 0.3][level]
 		var city := _get_city()
 		if city != null and city.has_method("set_visibility_budget"):
 			if night:
-				city.call("set_visibility_budget", [Vector3(170.0, 95.0, 60.0), Vector3(420.0, 170.0, 95.0), Vector3(900.0, 230.0, 130.0)][level])
+				# Pass 25: burning Tin already sees as far as flaring did.
+				city.call("set_visibility_budget", [Vector3(170.0, 95.0, 60.0), Vector3(900.0, 230.0, 130.0), Vector3(900.0, 230.0, 130.0)][level])
 			else:
 				city.call("set_visibility_budget", Vector3(INF, INF, INF))
 	# Night vision WITHOUT touching tonemap exposure: measured in Compatibility,

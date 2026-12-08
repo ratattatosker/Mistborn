@@ -66,6 +66,11 @@ func _connect() -> void:
 	_player.get_flask().notice.connect(func(t: String) -> void: show_message(t, 1.5))
 	_player.get_flask().drink_applied.connect(_on_drink)
 	_player.get_pewter().state_changed.connect(_on_pewter_state)
+	var grab := _player.get_wall_grab()
+	if grab != null:
+		grab.grabbed.connect(func() -> void:
+			if grab.grab_count <= 2:
+				show_message("EN LA PARED · Espacio salta · C suelta", 2.0))
 	if _player.get_tin() != null:
 		_player.get_tin().stunned.connect(func(kind: StringName, seconds: float) -> void:
 			show_message("ESTAÑO · " + ("CEGADO POR LA LUZ" if kind == &"light" else "OÍDOS PITANDO"), seconds))

@@ -103,10 +103,12 @@ func _test_timed_landing_cushions() -> void:
 	_vitals.health = _vitals.max_health
 
 func _test_timed_landing_heroic() -> void:
-	await _fall(48.0, 0.0, true)
+	# Pass 25 (beta feedback): burning Pewter is safe up to 40 m/s now, so the drop that
+	# still hurts with Pewter is higher (48 m -> 80 m).
+	await _fall(80.0, 0.0, true)
 	var plain := _vitals.last_damage
 	var impact := _vitals.last_impact_speed
-	await _fall(48.0, 0.2, true)
+	await _fall(80.0, 0.2, true)
 	var timed := _vitals.last_damage
 	_expect(plain > 0.0 and _vitals.last_timed_landing and timed == 0.0 and _vitals.last_reflex_cost == 0.0 and not _vitals.is_stumbling(),
 		"T2_space_x2_coin_parry_with_pewter_no_damage_no_cost",

@@ -296,9 +296,11 @@ func _test_fall_cap_and_extreme() -> void:
 	await _drop(30.0)
 	var capped_damage := _vitals.last_damage
 	var survived := _vitals.health > 0.0 and _vitals.health < _vitals.max_health
-	_expect(is_equal_approx(capped_damage, _vitals.fall_damage_cap) and survived and _vitals.last_impact_capped, "D1_a_30_m_fall_costs_70_HP_and_does_not_kill", {"damage": capped_damage, "impact": _vitals.last_impact_speed, "health": _vitals.health})
+	# Pass 25 (beta feedback): 4 HP per m/s, so a fall short of extreme stays under the
+	# 70 cap by itself (30 m: ~39 HP).
+	_expect(capped_damage > 0.0 and capped_damage <= _vitals.fall_damage_cap and survived, "D1_a_30_m_fall_costs_at_most_70_HP_and_does_not_kill", {"damage": capped_damage, "impact": _vitals.last_impact_speed, "health": _vitals.health})
 	var deaths := _vitals.death_count
-	await _drop(55.0)
+	await _drop(90.0)
 	_expect(_vitals.death_count > deaths, "D2_an_extreme_fall_still_kills", {"impact": _vitals.last_impact_speed})
 	_vitals.health = _vitals.max_health
 	await _wait(1.5)
@@ -315,7 +317,8 @@ func _test_pewter_reflex() -> void:
 	var full := _vitals.last_damage
 	await _drop(20.0, 4.0)
 	var partial := _vitals.last_damage
-	_expect(partial > 0.0 and partial < full - 10.0, "P3_little_pewter_absorbs_only_part", {"damage_no_pewter": full, "damage_4_pewter": partial})
+	# 4 pewter pays 2 m/s of the excess: 8 HP at Pass 25's 4 HP per m/s.
+	_expect(partial > 0.0 and partial < full - 5.0, "P3_little_pewter_absorbs_only_part", {"damage_no_pewter": full, "damage_4_pewter": partial})
 	_settings.set_value("pewter_reflex", false, false)
 	_metals.set_amount(&"pewter", 100.0)
 	_vitals.health = _vitals.max_health
@@ -339,7 +342,7 @@ func _test_impact_warning() -> void:
 func _test_stumble_rules() -> void:
 	await _drop(5.5)
 	var small_no_stumble := not _vitals.is_stumbling()
-	await _drop(12.0)
+	await _drop(16.0)  # Pass 25: 12 m no longer hurts (safe up to 19 m/s at 15 m/s²)
 	var big_stumble := _vitals.is_stumbling()
 	Input.action_press("jump")
 	await get_tree().physics_frame
