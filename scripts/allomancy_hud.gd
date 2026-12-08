@@ -10,7 +10,7 @@ extends Node
 const SCREEN_FX: Shader = preload("res://scripts/allomantic_screen_fx.gdshader")
 
 const COL_INK := Color(0.93, 0.90, 0.84, 0.92)        # warm parchment white
-const COL_DIM := Color(0.93, 0.90, 0.84, 0.38)
+const COL_DIM := Color(0.93, 0.90, 0.84, 0.55)  # ≥4.5:1 on the dark street; was 0.38
 const COL_BLUE := Color(0.50, 0.78, 1.0, 0.95)        # allomantic blue
 const COL_BLUE_SOFT := Color(0.50, 0.78, 1.0, 0.45)
 const COL_EMBER := Color(1.0, 0.56, 0.30, 0.95)       # ash-sun accent
@@ -390,8 +390,8 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 		var text_color := COL_INK if on else COL_DIM
 		canvas.draw_string(_font, Vector2(x + 14.0, origin.y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, text_color)
 		var word_width := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		canvas.draw_string(_font, Vector2(x + 18.0 + word_width, origin.y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(COL_INK, 0.30))
-		x += 14.0 + word_width + 4.0 + _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 22.0
+		canvas.draw_string(_font, Vector2(x + 18.0 + word_width, origin.y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(COL_INK, 0.55))
+		x += 14.0 + word_width + 4.0 + _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
 	if _steel != null and _steel.is_hovering():
 		var kind := _steel.get_hover_kind()
 		var label := "EQUILIBRIO · " + ("TRÍPODE" if kind == "TRIPODE" else ("MONEDA" if kind == "MONEDA" else "UN ANCLAJE"))

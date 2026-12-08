@@ -1,0 +1,24 @@
+#!/bin/bash
+# Pre-commit: parse every staged GDScript file with Godot (≈0.7 s per file).
+# Enable once per clone:  git config core.hooksPath .githooks
+# Skip once:              git commit --no-verify
+GODOT=${GODOT:-$(command -v godot || command -v godot4 || command -v Godot)}
+if [ -z "$GODOT" ]; then
+  echo "pre-commit: Godot no está en el PATH (o define GODOT=ruta); se omite la comprobación." >&2
+  exit 0
+fi
+root=$(git rev-parse --show-toplevel)
+failed=0
+while IFS= read -r f; do
+  [ -f "$root/$f" ] || continue
+  # Godot parses the working-tree file, so it must match what is staged.
+  if ! git diff --quiet -- "$root/$f"; then
+    echo "✗ $f: tiene cambios sin añadir; añade el archivo entero (git add) o usa --no-verify."
+    failed=1; continue
+  fi
+  if ! out=$("$GODOT" --headless --path "$root" --check-only --script "res://$f" 2>&1); then
+    echo "✗ $f"; echo "$out" | grep -E "SCRIPT ERROR|Parse Error" | head -3
+    failed=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.gd')
+[ $failed -eq 0 ] || { echo "pre-commit: corrige los errores de GDScript (o usa --no-verify)." >&2; exit 1; }

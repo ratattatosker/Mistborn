@@ -197,9 +197,27 @@ func _row(parent: Control, text: String) -> HBoxContainer:
 func _check_row(parent: Control, key: String, text: String) -> void:
 	var row := _row(parent, text)
 	var check := CheckBox.new()
+	# Godot's default "off" box is dark grey on this dark panel: an unchecked
+	# option looked like no control at all. Draw it as a muted outline instead.
+	check.add_theme_icon_override("unchecked", _unchecked_icon())
 	check.toggled.connect(func(v: bool) -> void: _write_setting(key, v))
 	row.add_child(check)
 	_controls[key] = check
+
+var _unchecked_tex: Texture2D
+
+func _unchecked_icon() -> Texture2D:
+	if _unchecked_tex == null:
+		var n := 16
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		var edge := Color(MUTED, 0.9)
+		for i in range(1, n - 1):
+			for j in [1, 2, n - 3, n - 2]:
+				img.set_pixel(i, j, edge)
+				img.set_pixel(j, i, edge)
+		_unchecked_tex = ImageTexture.create_from_image(img)
+	return _unchecked_tex
 
 func _option_row(parent: Control, key: String, text: String, items: Array) -> void:
 	var row := _row(parent, text)

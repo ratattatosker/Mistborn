@@ -556,7 +556,9 @@ func _set_state(s: StringName) -> void:
 	state = s
 	_stuck_timer = 0.0
 	_detour_left = 0.0
-	if s != &"combat" and _strike_t >= 0.0:
+	# Leaving combat always drops the swing, even if a caller (death reset,
+	# coin stun) already cleared _strike_t: a stale _swung made the next blow whiff.
+	if s != &"combat":
 		_strike_t = -1.0
 		if has_meta("_swung"):
 			remove_meta("_swung")

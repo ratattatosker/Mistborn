@@ -1,6 +1,9 @@
 # Índice de documentación vigente — Pass 21
 
 ## Empezar aquí
+- `README.md` — qué es, controles y cómo correr las pruebas.
+- `CLAUDE.md` — reglas para agentes que tocan el código.
+- `docs/ARCHITECTURE.md`, `docs/GLOSSARY.md`, `docs/adr/` — arquitectura, vocabulario y decisiones.
 - `00_LEEME_PRIMERO.md` — qué hay en esta build y cómo probarla.
 - `PROJECT_STATE.md` — estado real de cada sistema y validación ejecutada.
 - `MISTBORN_HANDOFF_PROMPT.md` — resumen para continuar el trabajo.
@@ -18,4 +21,4 @@
 - Paquete `Mistborn_P04_Entrega_v1.26` (fuera del proyecto): P-06 percepción, P-07 Peltre, P-09 rueda. Analiza otro árbol de código (PR137/PR138): se usan sus contratos, no sus rutas.
 
 ## Histórico (no vigente)
-- `docs/` de Pass 05–14, `MISTBORN_PASS_0x/1x_VALIDATION_REPORT.md`, `PERFORMANCE_*` — conservados como registro.
+- `docs/historico/` (informes de validación Pass 05–13, README de Pass 13, notas de arranque Pass 13–20) y los `docs/` de Pass 05–14 — conservados como registro.

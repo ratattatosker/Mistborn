@@ -1,3 +1,11 @@
+## 2026-12-08 — Pass 21.1: auditoría, arreglos y orden del repositorio
+- Guardias: el golpe que te mataba (o uno interrumpido por una moneda) dejaba puesta la marca `_swung` y el siguiente golpe de ese guardia fallaba siempre. `_set_state` la borra al salir de combate. Pruebas GD23 y GD24.
+- Fuga de memoria: Visión creaba un `MeshInstance3D` de apoyo por anclaje sin malla propia y nunca lo liberaba (2.206 nodos huérfanos por cada carga de la ciudad). Ahora se libera. Prueba `no_orphan_nodes_after_build` en Pass 18.
+- Monedas: con monedas infinitas se acumulaban para siempre en el mundo. `MistbornCoinPool.max_world_coins` (48) recicla la más vieja que no esté en uso. Prueba PS60.
+- HUD: las casillas desmarcadas del menú de opciones eran invisibles sobre el panel oscuro; la leyenda de poderes (Acero Q · Hierro E…) subía de contraste a ≥4,5:1.
+- Repositorio: README actual, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/GLOSSARY.md`, `docs/adr/0001`, hook de pre-commit que comprueba el GDScript (`.githooks/`), hook de Claude Code que bloquea comandos git destructivos (`.claude/`). Los informes de Pass 05–13 y el README de Pass 13 pasan a `docs/historico/`.
+- Validación (Godot 4.7.2, ejecutada): Player Core 51/51 · Traversal Feel 22/22 · Pass 17 12/12 · Pass 18 15/15 · Pass 19 19/19 · Pass 20 sistemas 57/57 · Pass 20 ciudad 14/14 · Pass 21 guardias 24/24 · Pass 21 ciudad 6/6. Las pruebas de tiempo de Pass 18/20 ciudad fallan si se ejecutan todas a la vez en una máquina de 2 núcleos; en serie pasan.
+
 ## 2026-12-07 — Pass 21: guardias y sigilo
 - `MistbornGuard` (`scripts/ai/guard.gd`): medidor de detección por vista (cono, luz, farolas, agachado, bruma) y oído (bus, solo estimaciones; el ruido no pasa de 0,85).
 - Estados patrulla/sospecha/investigación/búsqueda/combate/aturdido; alarma audible que atrae a otros; golpe con preparación esquivable (22, atenuado por Peltre); vigilan sin atacar si estás en un tejado; reinicio al morir.
