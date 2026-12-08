@@ -95,8 +95,8 @@ extends Node3D
 @export_range(0.05, 0.6, 0.01) var camera_sphere_radius: float = 0.28
 ## S-CAM-01: while Allomantic Focus is held the camera moves in over the shoulder for
 ## precise aiming (Dishonored-like precision), then eases back out on release.
-@export_range(1.4, 4.5, 0.05) var bible_focus_distance: float = 2.4
-@export_range(0.0, 1.5, 0.05) var bible_focus_shoulder: float = 0.75
+@export_range(1.4, 4.5, 0.05) var bible_focus_distance: float = 3.3
+@export_range(0.0, 1.5, 0.05) var bible_focus_shoulder: float = 0.9
 @export_range(0.0, 0.6, 0.02) var bible_focus_height_bonus: float = 0.12
 
 ## S-AC-08: largest shake offset (m) at full trauma; scaled by speed_effects_scale.

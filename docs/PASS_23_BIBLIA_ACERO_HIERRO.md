@@ -3,10 +3,10 @@
 Fuente: `docs/BIBLIA/04_ACERO_HIERRO.md` (S-AC / S-HI) y el análisis del vídeo del
 2026-12-07 (`docs/BIBLIA/01_ANALISIS_VIDEO_2026-12-07.md`).
 
-> **Estado: escrito, NO ejecutado.** En este entorno no hay binario de Godot. No se ha
-> abierto el editor ni se ha corrido ninguna prueba. Todo lo de abajo sale de leer el
-> código. La prueba nueva `tests/bible_steel_iron_playtest.tscn` todavía no se ha
-> ejecutado nunca.
+> **Estado: ejecutado en Godot 4.7.2 (2026-12-08), sin probar con una persona.** Las
+> partes 1–3 se escribieron sin Godot. La parte 4 (al final) recoge la ejecución
+> real: 12 suites, 269 casos, 0 fallos, y capturas renderizadas. Lo que no se ha
+> podido ver: poses, capa e inclinación del GLB (no hay GLB del personaje en el repo).
 
 ## Qué cambia
 
@@ -45,7 +45,7 @@ Fuente: `docs/BIBLIA/04_ACERO_HIERRO.md` (S-AC / S-HI) y el análisis del vídeo
 1. **Lección «Cadena» del tutorial.** El bot mira a +8°. Con el intent nuevo la elevación
    pasa de unos 8° a unos 27°, así que puede elegir otras farolas. Hay que comprobar
    `tutorial_playtest` y, si falla, ajustar `steel_intent_elevation_degrees`
-   (export en el Player).
+   (export en el Player). **Comprobado (parte 4): la lección pasa sin cambios.**
 2. **Saltar y mantener Espacio sin querer.** Gasta una moneda y te lanza hacia arriba.
    Es lo que pide la biblia, pero hay que probarlo con manos humanas. Si molesta, se
    sube `push_below_hold_delay`.
@@ -94,9 +94,9 @@ Fuente: `docs/BIBLIA/04_ACERO_HIERRO.md` (S-AC / S-HI) y el análisis del vídeo
 
 | Código | Cambio | Archivo |
 |---|---|---|
-| S-CAM-01 | **Cámara al hombro con Foco:** mientras se mantiene el Foco, la cámara se acerca a 2,4 m, se desplaza 0,75 m al hombro y sube 0,12 m. Vuelve suavemente al soltar. | `camera_rig.gd` |
+| S-CAM-01 | **Cámara al hombro con Foco:** mientras se mantiene el Foco, la cámara se acerca a 3,3 m (antes 2,4; ver parte 4), se desplaza 0,9 m al hombro y sube 0,12 m. Vuelve suavemente al soltar. | `camera_rig.gd` |
 | S-CAM-04 | **Viento:** el bucle `mist_wind.wav`, que existía y no se usaba, sube de −38 a −6 dB y de tono 0,85 a 1,35 entre 6 y 32 m/s. | `speed_feel.gd` |
-| S-CAM-04 | **Motas de bruma:** partículas alrededor de la cámara que se quedan quietas en el mundo, así que pasan rápido cuando vas rápido. Aparecen a partir de 9 m/s y hay más cuanto más rápido vas. | `speed_feel.gd` |
+| S-CAM-04 | **Motas de bruma:** partículas que se quedan quietas en el mundo, así que pasan rápido cuando vas rápido. Nacen por delante de la cámara, en la dirección del movimiento. Aparecen a partir de 9 m/s y se ven más cuanto más rápido vas. (Corregido en la parte 4.) | `speed_feel.gd` |
 | S-AC-08 | **Zumbido de poder:** bucle sin cortes `power_hum.wav` mientras Acero o Hierro actúan. Hierro suena más grave y el tono sube con la velocidad. Lo sintetiza `tools/gen_sfx_pass23.py`. | `speed_feel.gd` |
 | P07 | **Piernas:** al empujar un metal o una moneda que tienes debajo, rodillas y pies toman la pose de `Crouch_Idle`, encima de la animación del cuerpo (es el mismo modificador de los brazos, aplicado a las piernas). | `power_pose_modifier.gd`, `external_character.gd` |
 | P07 | **Inclinación del cuerpo:** en caída libre sin poderes, el cuerpo se inclina hacia delante hasta 24° (en picado). Al frenar (Empujar abajo cayendo o capa) se inclina 12° hacia atrás. Gira alrededor de la cadera. | `external_character.gd`, `player_controller.gd` |
@@ -109,8 +109,82 @@ Fuente: `docs/BIBLIA/04_ACERO_HIERRO.md` (S-AC / S-HI) y el análisis del vídeo
 1. **La capa:** el desplazamiento desde el hueso del pecho está estimado para un maniquí de 1,8 m. Puede atravesar la espalda o quedar separada. Se ajusta con `shoulder_offset` y `length_scale` del nodo `Mistcloak`.
 2. **Las piernas encogidas:** solo se copia la rotación de las piernas de `Crouch_Idle`, no la altura de la cadera. En el aire se leen como «recoger las piernas». Si se ven mal, se apaga con `max_influence = 0` en el nodo `LegPose`.
 3. **La transparencia:** la de `GeometryInstance3D` pasa la malla a la cola de transparentes. En Compatibility puede ordenarse mal con la bruma, porque la bruma es un pase a pantalla completa.
-4. **Las motas:** usan `GPUParticles3D` (como la ceniza que ya existía) y `amount_ratio`.
+4. **Las motas:** ~~usan `GPUParticles3D` y `amount_ratio`~~. Resuelto en la parte 4: no se veían.
 5. **Clips de aterrizaje:** si el aterrizaje agachado sustituye al `Jump_Land` en saltos normales, revisar `heavy_landing_speed`. Un salto normal aterriza a unos 5 m/s, muy por debajo del umbral de 12.
+
+## Parte 4 — ejecutado en Godot 4.7.2 (2026-12-08)
+
+Binario oficial `Godot_v4.7.2-stable_linux.x86_64` (SHA-512 comprobado con el
+`SHA512-SUMS.txt` oficial). Importación sin errores. Pruebas en `--headless`. Capturas
+con render por software (Xvfb + Mesa llvmpipe, OpenGL 3.3 Compatibility, ~15 fps).
+
+### Resultados (después de los arreglos de abajo)
+| Suite | Resultado |
+|---|---|
+| `bible_steel_iron_playtest` (B1–B12) | 12/12 |
+| `tutorial_playtest` | 14/14 (antes del arreglo: 13/14) |
+| `pass22_movement_playtest` | 32/32 |
+| `player_core_playtest` (`scenes/`) | 46/46 |
+| `traversal_feel_pass_playtest` | 22/22 |
+| `pass17_systems_playtest` | 12/12 |
+| `pass18_city_playtest` | 14/14 |
+| `pass19_pewter_playtest` | 19/19 |
+| `pass20_systems_playtest` / `pass20_city_playtest` | 56/56 · 14/14 |
+| `pass21_guards_playtest` / `pass21_city_guards` | 22/22 · 6/6 |
+
+Ningún `SCRIPT ERROR` en ninguna suite. Player Core ejecuta 46 casos y no 51: los 5 de
+Hierro que faltan los quitó Pass 22 (commit `afbf869`), no Pass 23. Se comprobó
+ejecutando la suite también en `318aa55`.
+
+### Fallos encontrados y corregidos
+1. **`occluder_fader.gd` — error de script en cada escaneo.** `AABB.intersects_segment`
+   devuelve `Vector3` o `null`, no `bool`. Ahora compara con `null`.
+2. **Tutorial R1 (prueba cronometrada).** El bot aún usaba el doble toque de Espacio
+   para el salto con moneda, que la biblia elimina (V05, B6). Ahora mantiene Espacio,
+   igual que la lección. No era un fallo del juego.
+3. **«CAPA · frenando la caída» se quedaba encendido** tras aterrizar: el indicador solo
+   se recalculaba en el aire. Se apaga en el suelo (`_apply_vertical_gravity`). Prueba B11.
+4. **Aviso IMPACTO falso con la capa.** Con la capa frenando a 12 m/s, el HUD avisaba
+   «IMPACTO −40» porque la predicción ignoraba la capa. Ahora el aviso
+   (`player_vitals.gd`) y el anillo de aterrizaje (`trajectory_model.gd`,
+   `cloak_terminal`) usan la misma resistencia extra que el jugador. Prueba B11.
+5. **Las motas de bruma no se veían.** Estaban centradas en la cámara y tardaban 0,6 s
+   en aparecer. A 28 m/s, cuando se volvían visibles ya estaban unos 17 m por detrás.
+   Ahora el emisor va unos 0,45 s por delante de la cámara en la dirección del
+   movimiento. Además aparecen en el 10 % de su vida, viven 1,4 s y son puntos difusos
+   y no cuadrados. Usan `CPUParticles3D`, con la intensidad en el alfa
+   (`get_motes_level()`). Prueba B12.
+6. **La cámara al hombro estaba demasiado cerca.** A 2,4 m la figura tapaba un cuarto
+   de la pantalla. Ahora va a 3,3 m, con 0,9 m de hombro.
+7. **HUD:**
+   - La bolsa «MONEDAS ∞» pisaba la línea de atajos de abajo a la derecha; ahora va al
+     final de la fila de poderes.
+   - La tarjeta F1 se salía por abajo: ahora crece desde el centro, con fuente 14.
+   - Su última línea decía «rueda del ratón: cambiar metal», que ya no es cierto.
+
+### Capturas
+`docs/capturas/pass23_biblia_capturas.jpg`, generadas por
+`tests/bible_screenshot_probe.tscn`. Necesita pantalla:
+`xvfb-run -a godot --path . --rendering-driver opengl3 res://tests/bible_screenshot_probe.tscn`.
+Muestran:
+- la línea fina y el marcador TÚ;
+- la bolsa de monedas;
+- el arco y el anillo con Foco;
+- Empujar abajo subiendo;
+- la cámara a 7,2 m y las motas a 28 m/s;
+- el freno de capa sin aviso falso.
+
+### Lo que sigue sin verse
+- **Poses de brazos y piernas, inclinación del cuerpo, aterrizaje agachado y capa
+  procedural.** Dependen del GLB del personaje, que no está en el repo (lo instalas en
+  local). Aquí se usa la figura de respaldo, así que esas cuatro cosas no se activan.
+- **Sonido.** Viento, zumbido y clang no se han oído: las pruebas son sin audio.
+- **Anillo en caída recta.** Queda justo debajo de la figura, tapado por ella, hasta que
+  la cámara se inclina sola (−38° tras 2 s de caída con el ratón quieto). Es para
+  revisarlo jugando.
+- **Empujar abajo cerca de un metal.** A 6 m sobre un ancla, mantener Espacio te lanza a
+  unos 24 m/s hacia arriba. Es la física de Acero (fuerza alta de cerca), no un error,
+  pero hay que sentirlo con las manos.
 
 ## Pendiente de la biblia (siguientes pasadas)
 - S-AC-05: monedas finitas (decisión de diseño pendiente de prueba).

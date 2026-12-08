@@ -63,7 +63,7 @@ tirar de un escudo para abrir guardia. El metal que atraviesa un cuerpo no respo
 Pausa de impacto de 2–4 fotogramas al anclar; temblor ligero proporcional a la fuerza;
 sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrás.
 
-## Estado de implementación (2026-12-08, Pass 23, sin ejecutar en Godot)
+## Estado de implementación (2026-12-08, Pass 23, ejecutado en Godot 4.7.2: B1–B12 12/12; sin probar con una persona)
 | Código | Estado |
 |---|---|
 | S-AC-01 | Hecho: el intent no depende de la inclinación de la cámara (elevación fija + ±15°). |
@@ -71,7 +71,7 @@ sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrá
 | S-AC-03 | Hecho: línea fina, TÚ/METAL, arco de trayectoria con Foco. |
 | S-AC-04 | Hecho: Empujar abajo (Espacio mantenido; metal anclado, si no una moneda; inclinación WASD ≤ 25°; sin doble toque). |
 | S-AC-05 | Parcial: bolsa visible; monedas aún infinitas (decisión pendiente). |
-| S-AC-06 | Hecho: freno de capa (Z). Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
+| S-AC-06 | Hecho: freno de capa (Z), que también cuenta en el anillo de aterrizaje y en el aviso IMPACTO. Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
 | S-AC-07 | Pendiente (con guardias). |
 | S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa, zumbido mientras actúa y capa procedural que se tensa al anclar. |
 | S-HI-01 | Cubierto por la llegada de Pass 22 y la física; sin código nuevo. |

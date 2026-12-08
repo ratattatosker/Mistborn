@@ -17,7 +17,7 @@
   - Retícula quieta sobre un metal pesado = «Q · ESTE», empujas ese.
   - **Opcional, para comparar:** Opciones → Juego → «Acero al soltar» (estilo Dishonored): mantienes Q para apuntar («SUELTA Q») y al soltar empujas.
 - **Q/E mantenidos** enganchan el siguiente metal cuando acaba el impulso.
-- **Pass 23 (biblia, sin ejecutar):** para subir ya no hay que mirar arriba. Espacio mantenido en el aire empuja el metal de debajo (o una moneda). Saltar y mantener = salto con moneda. Ya no se usa el doble Espacio. Ver `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`.
+- **Pass 23 (biblia, ejecutado en Godot 4.7.2, 12 suites sin fallos):** para subir ya no hay que mirar arriba. Espacio mantenido en el aire empuja el metal de debajo (o una moneda). Saltar y mantener = salto con moneda. Ya no se usa el doble Espacio. Ver `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`.
 - **Caídas:**
   - Espacio en el aire frena con una moneda.
   - El Reflejo de Peltre absorbe golpes (Opciones → Juego).

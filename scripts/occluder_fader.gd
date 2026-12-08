@@ -102,7 +102,7 @@ func _blocks(geo: GeometryInstance3D, from: Vector3, to: Vector3) -> bool:
 	var world := geo.global_transform * local
 	if world.size.length() > max_fade_size:
 		return false
-	return world.grow(0.2).intersects_segment(from, to)
+	return world.grow(0.2).intersects_segment(from, to) != null
 
 func _exit_tree() -> void:
 	for geo in _faded.keys():

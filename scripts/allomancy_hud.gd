@@ -123,8 +123,11 @@ func _build_help() -> void:
 	_help_panel.anchor_bottom = 0.5
 	_help_panel.offset_left = -340.0
 	_help_panel.offset_right = 340.0
-	_help_panel.offset_top = -300.0
-	_help_panel.offset_bottom = 300.0
+	_help_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_help_panel.offset_top = -280.0
+	_help_panel.offset_bottom = 280.0
+	# Grows from the centre: a longer card stays on screen instead of running off the bottom.
+	_help_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.06, 0.045, 0.04, 0.90)
@@ -163,10 +166,10 @@ func _build_help() -> void:
 		"R  Peltre directo · G  beber frasco / descansar en un refugio",
 		"F (mantener)  escuchar · F10  atardecer / noche de bruma",
 		"",
-		"F1 controles · F4 flotación · rueda del ratón: cambiar metal · botón central: fijarlo",
+		"F1 controles · F4 flotación · botón central del ratón: fijar el metal",
 		"Esc opciones y tutorial · F3 rendimiento · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
-	_style_label(label, 15, COL_INK)
+	_style_label(label, 14, COL_INK)
 	_help_panel.add_child(label)
 	_help_panel.visible = false
 	_hud_layer.add_child(_help_panel)
@@ -481,9 +484,9 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 		if traversal != null:
 			var infinite := bool(traversal.get("infinite_test_coins"))
 			var coins := "MONEDAS  " + ("∞" if infinite else str(traversal.get_coin_count()))
-			var cw := _font.get_string_size(coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			var low := not infinite and traversal.get_coin_count() <= 3
-			canvas.draw_string(_font, Vector2(size.x - 28.0 - cw, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_EMBER if low else COL_DIM)
+			canvas.draw_circle(Vector2(x + 4.0, origin.y - 4.0), 3.0, Color(COL_INK, 0.22))
+			canvas.draw_string(_font, Vector2(x + 14.0, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_EMBER if low else COL_DIM)
 		if _player.cloak_brake_active:
 			canvas.draw_string(_font, Vector2(origin.x, origin.y - 58.0), "CAPA · frenando la caída", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_INK, 0.8))
 	if _player != null:

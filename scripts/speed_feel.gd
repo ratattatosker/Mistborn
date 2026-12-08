@@ -14,13 +14,14 @@ extends Node3D
 @export_range(-30.0, 6.0, 1.0) var wind_max_db: float = -6.0
 @export_range(4.0, 30.0, 0.5) var motes_start_speed: float = 9.0
 @export_range(16, 400, 4) var motes_amount: int = 120
+@export_range(0.0, 1.0, 0.05) var motes_lead_seconds: float = 0.45
 @export_range(-40.0, 0.0, 1.0) var hum_db: float = -14.0
 
 var _player: MistbornPlayerController
 var _rig: Node3D
 var _wind: AudioStreamPlayer
 var _hum: AudioStreamPlayer
-var _motes: GPUParticles3D
+var _motes: CPUParticles3D
 var _headless := false
 var _wind_level := 0.0
 var _hum_level := 0.0
@@ -52,47 +53,61 @@ func _make_loop(id: String) -> AudioStreamPlayer:
 	return player
 
 func _build_motes() -> void:
-	_motes = GPUParticles3D.new()
+	# Pass 23 screenshots showed no motes at speed: centred on the camera with a slow
+	# fade-in, each mote reached full alpha ~17 m behind you at 28 m/s. Now the emitter
+	# leads the camera along the velocity (see _process), the fade-in is short and the
+	# lifetime too, so the motes appear ahead and stream past. CPUParticles3D keeps the
+	# placement exact and costs nothing at this count.
+	_motes = CPUParticles3D.new()
 	_motes.name = "MistMotes"
 	_motes.amount = motes_amount
-	_motes.lifetime = 2.5
+	_motes.lifetime = 1.4
 	_motes.local_coords = false
 	_motes.emitting = false
 	_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_motes.visibility_aabb = AABB(Vector3(-14, -10, -14), Vector3(28, 20, 28))
-	var process := ParticleProcessMaterial.new()
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process.emission_box_extents = Vector3(7.0, 4.0, 7.0)
-	process.direction = Vector3(0, 1, 0)
-	process.spread = 180.0
-	process.initial_velocity_min = 0.0
-	process.initial_velocity_max = 0.25
-	process.gravity = Vector3.ZERO
-	process.scale_min = 0.6
-	process.scale_max = 1.6
+	_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_motes.emission_box_extents = Vector3(6.0, 3.5, 6.0)
+	_motes.direction = Vector3(0, 1, 0)
+	_motes.spread = 180.0
+	_motes.initial_velocity_min = 0.0
+	_motes.initial_velocity_max = 0.25
+	_motes.gravity = Vector3.ZERO
+	_motes.scale_amount_min = 0.6
+	_motes.scale_amount_max = 1.6
 	# Fade in and out so motes never pop.
-	var curve := Curve.new()
-	curve.add_point(Vector2(0.0, 0.0))
-	curve.add_point(Vector2(0.25, 1.0))
-	curve.add_point(Vector2(0.75, 1.0))
-	curve.add_point(Vector2(1.0, 0.0))
-	var curve_tex := CurveTexture.new()
-	curve_tex.curve = curve
-	process.alpha_curve = curve_tex
-	_motes.process_material = process
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.1, 0.7, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	_motes.color_ramp = ramp
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.10, 0.10)
+	quad.size = Vector2(0.18, 0.18)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(0.82, 0.86, 0.92, 0.35)
+	mat.albedo_color = Color(0.82, 0.86, 0.92, 0.4)
+	# Soft round wisp, not a hard square.
+	var soft := Gradient.new()
+	soft.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	soft.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)])
+	var dot := GradientTexture2D.new()
+	dot.gradient = soft
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	dot.width = 32
+	dot.height = 32
+	mat.albedo_texture = dot
 	mat.disable_receive_shadows = true
 	mat.disable_fog = false
 	quad.material = mat
-	_motes.draw_pass_1 = quad
+	_motes.mesh = quad
 	add_child(_motes)
+
+## 0..1: how strongly the motes show (their colour alpha; CPUParticles3D has no amount_ratio).
+func get_motes_level() -> float:
+	return _motes.color.a if _motes != null and _motes.emitting else 0.0
 
 func _process(delta: float) -> void:
 	var on := _player != null and is_instance_valid(_player) and _player.bible_controls
@@ -110,11 +125,14 @@ func _process(delta: float) -> void:
 			_wind.stop()
 	# Mist motes around the camera (the emitter follows; particles stay in the world).
 	if _motes != null:
-		_motes.global_position = (_rig.get_node("Camera3D") as Node3D).global_position if _rig != null and _rig.has_node("Camera3D") else global_position
+		var cam_pos := (_rig.get_node("Camera3D") as Node3D).global_position if _rig != null and _rig.has_node("Camera3D") else global_position
+		# Lead the camera by ~0.45 s of travel so motes are born ahead and fly past.
+		var lead := _player.velocity.normalized() * minf(speed * motes_lead_seconds, 14.0) if on and speed > 0.1 else Vector3.ZERO
+		_motes.global_position = cam_pos + lead
 		var mote_on := on and speed >= motes_start_speed
 		if _motes.emitting != mote_on:
 			_motes.emitting = mote_on
-		_motes.amount_ratio = clampf((speed - motes_start_speed) / 18.0, 0.15, 1.0) if mote_on else 0.0
+		_motes.color = Color(1, 1, 1, clampf((speed - motes_start_speed) / 18.0, 0.15, 1.0) if mote_on else 0.0)
 	# Power hum.
 	var kind := StringName("")
 	if on:

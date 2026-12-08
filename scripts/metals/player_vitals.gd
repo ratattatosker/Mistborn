@@ -220,6 +220,12 @@ func _update_impact_warning(delta: float) -> void:
 	var scale := float(_player.call("get_air_gravity_scale")) if _player.has_method("get_air_gravity_scale") else 1.0
 	var k := float(_player.get("air_drag_coefficient")) if _player.get("air_drag_coefficient") != null else 0.0
 	var v0 := -_player.velocity.y
+	# Bible S-AC-06: while the cloak brake is held, its extra downward drag counts too
+	# (terminal fall speed cloak_terminal_fall_speed), so IMPACTO does not warn of a
+	# landing the cloak is already softening.
+	if bool(_player.get("cloak_brake_active")):
+		var vt := maxf(float(_player.get("cloak_terminal_fall_speed")), 1.0)
+		k += g * scale / (vt * vt)
 	var speed := predict_impact_speed(v0, height, g * scale, k)
 	var safe := get_safe_impact_speed()
 	var excess := speed - safe

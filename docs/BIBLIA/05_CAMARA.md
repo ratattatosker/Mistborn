@@ -23,7 +23,7 @@ Pilares: P05, P06. Referencias: R01, R04, R18, R19. Problemas: V06–V10.
 - **S-CAM-07 — Caídas largas.** Si la caída supera 2 s, la cámara se inclina 30–45°
   hacia delante (no cenital) para mostrar el destino y los metales disponibles.
 
-## Estado de implementación (2026-12-08, Pass 23, sin ejecutar en Godot)
+## Estado de implementación (2026-12-08, Pass 23, ejecutado en Godot 4.7.2; capturas en `docs/capturas/pass23_biblia_capturas.jpg`; sin probar con una persona)
 | Código | Estado |
 |---|---|
 | S-CAM-01 | Hecho: tercera persona y cámara al hombro (2,4 m) mientras se mantiene el Foco. |

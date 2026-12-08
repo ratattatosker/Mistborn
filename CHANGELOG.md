@@ -1,3 +1,21 @@
+## 2026-12-08 — Pass 23 parte 4: ejecutado en Godot 4.7.2
+- Primera ejecución real de Pass 23. Resultado: 12 suites, 269 casos, 0 fallos y ningún error de script:
+  - Biblia 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22;
+  - Pass 17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 56/56 y 14/14 · Pass 21 22/22 y 6/6.
+- Corregido:
+  - error de script en `occluder_fader.gd` (`intersects_segment` no devuelve bool);
+  - el bot de la prueba cronometrada usaba el doble Espacio;
+  - el indicador de la capa quedaba encendido en el suelo;
+  - el aviso IMPACTO y el anillo de aterrizaje ignoraban el freno de capa;
+  - las motas de bruma no se veían (ahora nacen por delante de la cámara; puntos difusos; CPUParticles3D).
+- Cámara al hombro con Foco: de 2,4 a 3,3 m; hombro de 0,75 a 0,9 m.
+- HUD: la bolsa de monedas va al final de la fila de poderes; la tarjeta F1 cabe en pantalla.
+- Pruebas nuevas:
+  - B11: la capa cuenta en la predicción y se apaga al aterrizar;
+  - B12: las motas nacen por delante.
+- Sonda de capturas nueva: `tests/bible_screenshot_probe.tscn` → `docs/capturas/pass23_biblia_capturas.jpg`.
+- Sin ver: poses, capa e inclinación del GLB (no está en el repo) y el sonido.
+
 ## 2026-12-08 — Pass 23 parte 3: resto de cámara y tacto (no ejecutado)
 - Cámara al hombro con Foco (S-CAM-01).
 - Viento según la velocidad y motas de bruma con parallax (S-CAM-04).

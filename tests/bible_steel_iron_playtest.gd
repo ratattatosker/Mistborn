@@ -58,6 +58,7 @@ func _run() -> void:
 	_test_clang_pitch()
 	await _test_cloak_brake()
 	await _test_wheel_cycles_best_metals()
+	await _test_motes_lead_the_camera()
 	print("BIBLE_STEEL_IRON_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -178,6 +179,37 @@ func _test_cloak_brake() -> void:
 	var active: bool = _player.cloak_brake_active
 	Input.action_release("crouch")
 	_expect(active and vy > -(_player.cloak_terminal_fall_speed + 2.0), "B9_cloak_brake_caps_the_fall_speed", {"vy": vy, "terminal": _player.cloak_terminal_fall_speed})
+	await _wait_landed(8.0)
+	await _wait(0.2)
+	# B11: the landing ring / IMPACTO use the same cloak drag, and the flag clears on the ground.
+	var vt: float = _player.cloak_terminal_fall_speed
+	var free := TRAJECTORY.simulate(Vector3.ZERO, Vector3(0, -20, 0), 9.81, 1.0, 0.0, 0.02, 2.0)
+	var cloaked := TRAJECTORY.simulate(Vector3.ZERO, Vector3(0, -20, 0), 9.81, 1.0, 0.0, 0.02, 2.0, &"", Vector3.ZERO, 0.0, TRAJECTORY.FORCE_MODEL.HERO_STRENGTH, vt)
+	var free_end := TRAJECTORY.speed_at(free, free.size() - 1, 0.02)
+	var cloak_end := TRAJECTORY.speed_at(cloaked, cloaked.size() - 1, 0.02)
+	var k_cloak := 9.81 / (vt * vt)
+	var vitals_cloak := MistbornPlayerVitals.predict_impact_speed(20.0, 30.0, 9.81, k_cloak)
+	_expect(free_end > 35.0 and absf(cloak_end - vt) < 1.0 and absf(vitals_cloak - vt) < 1.0 and not _player.cloak_brake_active,
+		"B11_cloak_brake_counts_in_the_landing_prediction_and_clears_on_landing",
+		{"free_end": free_end, "cloak_end": cloak_end, "vitals_cloak": vitals_cloak, "terminal": vt, "flag_on_ground": _player.cloak_brake_active})
+
+func _test_motes_lead_the_camera() -> void:
+	# B12: at speed the mist motes are born ahead of the camera along the velocity
+	# (Pass 23 screenshots: centred motes faded in behind you and never showed).
+	_clear_anchors()
+	await _reset(BIBLE_BASE + Vector3(-40, 40.0, 40), 0.0, -5.0)
+	var rig := _player.get_node("CameraRig")
+	var feel := rig.find_child("SpeedFeel", true, false) as MistbornSpeedFeel
+	var motes := rig.find_child("MistMotes", true, false) as CPUParticles3D
+	var cam := rig.get_node("Camera3D") as Node3D
+	var ahead := 0.0
+	for i in range(6):
+		_player.velocity = Vector3(0, 0, -26.0)
+		await get_tree().process_frame
+	if motes != null:
+		ahead = (motes.global_position - cam.global_position).dot(Vector3(0, 0, -1))
+	_expect(feel != null and motes != null and motes.emitting and ahead > 6.0 and feel.get_motes_level() > 0.5,
+		"B12_mist_motes_are_born_ahead_at_speed", {"ahead": ahead, "level": feel.get_motes_level() if feel != null else -1.0})
 	await _wait_landed(8.0)
 
 func _test_wheel_cycles_best_metals() -> void:

@@ -137,7 +137,9 @@ func _recompute() -> void:
 		max_predict_seconds,
 		StringName(request.get("action", &"")),
 		request.get("point", Vector3.ZERO),
-		arc_push_seconds
+		arc_push_seconds,
+		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH,
+		_player.cloak_terminal_fall_speed if _player.cloak_brake_active else 0.0
 	)
 	var space := _player.get_world_3d().direct_space_state
 	var kept := PackedVector3Array()

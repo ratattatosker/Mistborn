@@ -11,6 +11,7 @@ const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
 ## Returns the predicted positions, first entry = origin, one entry per `dt`.
 ## action_name: &"" (free flight), &"steel" (pushed away from metal_point) or
 ## &"iron" (pulled toward it). strength = FORCE_MODEL.HERO_STRENGTH for the player.
+## cloak_terminal > 0: the cloak brake is held (terminal fall speed in m/s).
 static func simulate(
 	origin: Vector3,
 	velocity: Vector3,
@@ -22,7 +23,8 @@ static func simulate(
 	action_name: StringName = &"",
 	metal_point: Vector3 = Vector3.ZERO,
 	push_time: float = 0.0,
-	strength: float = FORCE_MODEL.HERO_STRENGTH
+	strength: float = FORCE_MODEL.HERO_STRENGTH,
+	cloak_terminal: float = 0.0
 ) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	points.append(origin)
@@ -46,6 +48,10 @@ static func simulate(
 		var speed := v.length()
 		if drag > 0.0 and speed > 0.01:
 			v -= v / speed * minf(drag * speed * speed * dt, speed)
+		# Bible S-AC-06 cloak brake (player_controller): extra drag on the downward speed.
+		if cloak_terminal > 0.0 and v.y < 0.0:
+			var kc := gravity * gravity_scale / (cloak_terminal * cloak_terminal)
+			v.y += minf(kc * v.y * v.y * dt, -v.y)
 		p += v * dt
 		t += dt
 		points.append(p)

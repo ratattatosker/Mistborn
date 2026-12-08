@@ -452,6 +452,9 @@ func _update_ground_state(_delta: float) -> void:
 
 func _apply_vertical_gravity(delta: float) -> void:
 	if is_on_floor():
+		# The cloak brake is only judged in the air; clear it on the ground so the HUD
+		# label and the lean do not stay on after landing.
+		cloak_brake_active = false
 		return
 	_apply_flight_gravity_v2(delta)
 
