@@ -90,6 +90,7 @@ var _npc_gait: StringName = &""
 var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
 var _clip_speed_base: float = 1.0
+var _power_pose: MistbornPowerPoseModifier
 
 enum VisualPhase { GROUND, JUMP_START, AIRBORNE, LANDING }
 
@@ -235,6 +236,7 @@ func _load_external_character() -> void:
 	_play_key("IDLE", 0.0)
 	if not npc_mode:
 		_create_gameplay_sockets()
+		_create_power_pose()
 	_prepare_material_fade()
 
 	# Imported humanoid assets often put the origin at hips or leave a small
@@ -708,6 +710,25 @@ func get_npc_cycle_phase() -> float:
 	if anim.length <= 0.0:
 		return 0.0
 	return fmod(_animation_player.current_animation_position / anim.length, 1.0) * TAU + float(_npc_cycle_count) * TAU
+
+## Bible P07: arms layered toward the metal while Steel/Iron act (player only).
+func _create_power_pose() -> void:
+	if _skeleton == null or _animation_player == null:
+		return
+	_power_pose = MistbornPowerPoseModifier.new()
+	_power_pose.name = "PowerPose"
+	_skeleton.add_child(_power_pose)
+	_power_pose.setup(_animation_player)
+	if not _power_pose.has_pose_clips():
+		print("POWER_POSE | no aim/spell clips found: arms stay on the body animation")
+
+## kind: &"steel", &"iron" or &"" · vertical: y of the unit direction to the metal.
+func set_power_pose(kind: StringName, vertical: float) -> void:
+	if _power_pose != null and is_instance_valid(_power_pose):
+		_power_pose.set_power(kind, vertical)
+
+func get_power_pose_weight() -> float:
+	return _power_pose.get_weight() if _power_pose != null and is_instance_valid(_power_pose) else 0.0
 
 ## Play a mapped one-shot (e.g. "HIT_HEAD") for future systems. Not bound to input.
 func play_action(key: String) -> bool:

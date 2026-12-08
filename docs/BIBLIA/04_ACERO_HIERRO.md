@@ -67,8 +67,12 @@ sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrá
 | Código | Estado |
 |---|---|
 | S-AC-01 | Hecho: el intent no depende de la inclinación de la cámara (elevación fija + ±15°). |
-| S-AC-02 | Parcial: el objetivo se ve antes de pulsar y se queda fijo al mantener (ya existía). Falta la rueda del ratón y el estado «tachado». |
-| S-AC-03 | Parcial: línea azul fina e indicador TÚ/METAL. Falta el arco de trayectoria. |
+| S-AC-02 | Hecho: rueda entre los 3 mejores, estados LEJOS/TAPADO, objetivo fijo al mantener. |
+| S-AC-03 | Hecho: línea fina, TÚ/METAL, arco de trayectoria con Foco. |
 | S-AC-04 | Hecho: Empujar abajo (Espacio mantenido; metal anclado, si no una moneda; inclinación WASD ≤ 25°; sin doble toque). |
-| S-AC-05..08, S-HI-01 | Pendiente. |
+| S-AC-05 | Parcial: bolsa visible; monedas aún infinitas (decisión pendiente). |
+| S-AC-06 | Hecho: freno de capa (Z). Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
+| S-AC-07 | Pendiente (con guardias). |
+| S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa (sin capa: el modelo no la tiene). |
+| S-HI-01 | Cubierto por la llegada de Pass 22 y la física; sin código nuevo. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.

@@ -73,6 +73,41 @@ extends Node3D
 @export_range(0.0, 2.5, 0.05) var look_ahead_max_distance: float = 0.45
 @export_range(1.0, 14.0, 0.5) var look_ahead_smoothing: float = 3.0
 
+@export_category("Biblia S-CAM")
+## -1: follow Player.bible_controls · 0: classic Pass 15 camera · 1: bible camera.
+@export_range(-1, 1, 1) var bible_camera_override: int = -1
+## S-CAM-02: 4.5 m at rest, up to ~7.5 m at full speed (character stays small).
+@export_range(3.0, 7.0, 0.1) var bible_base_distance: float = 4.5
+@export_range(4.5, 10.0, 0.1) var bible_high_speed_distance: float = 7.5
+## S-CAM-03: extra pull-back while rising fast (you see where you left from).
+@export_range(0.0, 3.0, 0.1) var bible_rise_distance_bonus: float = 1.2
+## S-CAM-03: seconds without moving the mouse before the camera turns toward the
+## direction of travel (in the air only). Any mouse move hands control back at once.
+@export_range(0.3, 5.0, 0.1) var bible_auto_orient_delay: float = 1.5
+## How fast it turns (fraction of the remaining angle per second).
+@export_range(0.2, 4.0, 0.1) var bible_auto_orient_rate: float = 1.2
+@export_range(-50.0, 0.0, 1.0) var bible_rise_pitch_deg: float = -22.0
+## S-CAM-07: a fall longer than this tilts the view 30–45° down toward the landing.
+@export_range(0.5, 5.0, 0.1) var bible_long_fall_seconds: float = 2.0
+@export_range(-60.0, -20.0, 1.0) var bible_long_fall_pitch_deg: float = -38.0
+## S-CAM-05: the camera is a sphere, not a point: it cannot clip into a wall edge and
+## show the inside of a building (black frames in the 2026-12-07 video).
+@export_range(0.05, 0.6, 0.01) var camera_sphere_radius: float = 0.28
+
+## S-AC-08: largest shake offset (m) at full trauma; scaled by speed_effects_scale.
+@export_range(0.0, 0.2, 0.005) var shake_max_offset: float = 0.06
+@export_range(0.5, 6.0, 0.1) var shake_decay: float = 2.2
+
+const TRAVERSAL_PREVIEW = preload("res://scripts/traversal_preview.gd")
+const ALLOMANTIC_FEEL = preload("res://scripts/allomantic_feel.gd")
+
+var _shake_trauma := 0.0
+var _shake_time := 0.0
+
+var _mouse_idle_time := 0.0
+var _fall_time := 0.0
+var _sphere_shape: SphereShape3D
+
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-12.0)
 var _current_distance: float = 4.2
@@ -98,12 +133,42 @@ func _ready() -> void:
 	_follow_y = follow_height
 	rotation.y = _yaw
 	rotation.x = _pitch
+	_sphere_shape = SphereShape3D.new()
+	_sphere_shape.radius = camera_sphere_radius
+	# Bible S-AC-03 / S-CAM-06: landing ring + trajectory arc (draws only in bible mode).
+	var preview := TRAVERSAL_PREVIEW.new()
+	preview.name = "TraversalPreview"
+	add_child(preview)
+	# Bible S-AC-08: hit-stop, shake and anchor sound (feedback only, bible mode only).
+	var feel := ALLOMANTIC_FEEL.new()
+	feel.name = "AllomanticFeel"
+	add_child(feel)
 	_capture_mouse()
+
+## S-AC-08: add camera trauma (0..1). The shake is trauma², so small hits stay subtle.
+func add_shake(amount: float) -> void:
+	if not is_bible_camera():
+		return
+	_shake_trauma = clampf(_shake_trauma + maxf(amount, 0.0), 0.0, 1.0)
+
+func get_shake_trauma() -> float:
+	return _shake_trauma
+
+## True when the bible camera rules apply (S-CAM).
+func is_bible_camera() -> bool:
+	if bible_camera_override >= 0:
+		return bible_camera_override == 1
+	return _player != null and bool(_player.get("bible_controls"))
+
+## Playtest bots fix the look with set_playtest_look(); never steer it for them.
+func _is_look_locked_for_playtest() -> bool:
+	return _look_idle_left > 1000.0
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _mouse_capture:
 		var motion := event as InputEventMouseMotion
 		_look_idle_left = 0.18
+		_mouse_idle_time = 0.0
 		_yaw -= deg_to_rad(motion.relative.x * mouse_sensitivity)
 		var pitch_sign := -1.0 if invert_y else 1.0
 		_pitch -= deg_to_rad(motion.relative.y * mouse_sensitivity) * pitch_sign
@@ -187,6 +252,28 @@ func _process(delta: float) -> void:
 			assist_angle = clampf(assist_angle, -max_assist, max_assist)
 			_yaw += assist_angle * minf(traversal_look_assist_speed * delta, 1.0) * 0.55
 
+	# ---- Bible S-CAM-03 / S-CAM-07: look where you are going, show the landing --------
+	var bible := is_bible_camera()
+	_mouse_idle_time += delta
+	if _player != null and not _player.is_on_floor() and vertical_speed < -1.0:
+		_fall_time += delta
+	else:
+		_fall_time = 0.0
+	if bible and _player != null and not _player.is_on_floor() and not _is_look_locked_for_playtest() and not _is_focus_active() and _mouse_idle_time >= bible_auto_orient_delay:
+		var k := minf(bible_auto_orient_rate * delta, 1.0)
+		if velocity_dir.length_squared() > 0.001 and horizontal_speed > 4.0:
+			var cam_dir := -global_transform.basis.z
+			cam_dir.y = 0.0
+			if cam_dir.length_squared() > 0.001:
+				cam_dir = cam_dir.normalized()
+				_yaw += atan2(cam_dir.cross(velocity_dir).y, cam_dir.dot(velocity_dir)) * k
+		var wanted_pitch := _pitch
+		if _fall_time >= bible_long_fall_seconds:
+			wanted_pitch = deg_to_rad(bible_long_fall_pitch_deg)
+		elif vertical_speed > 6.0 and vertical_speed > horizontal_speed:
+			wanted_pitch = deg_to_rad(bible_rise_pitch_deg)
+		_pitch = clampf(lerpf(_pitch, wanted_pitch, k), deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
+
 	# ---- Field of view ----------------------------------------------------------------
 	var target_fov := base_fov
 	if motion_framing_active and speed_ratio > 0.0:
@@ -234,18 +321,36 @@ func _process(delta: float) -> void:
 
 	# ---- Distance + shoulder ---------------------------------------------------------
 	var distance_bonus := 0.0
-	if motion_framing_active:
+	var base_distance := camera_distance
+	if bible:
+		# S-CAM-02: small character at speed; S-CAM-03: pull back while rising.
+		base_distance = bible_base_distance
+		if motion_framing_active:
+			distance_bonus = (bible_high_speed_distance - bible_base_distance) * smoothstep(0.0, 1.0, speed_ratio)
+			if vertical_speed > 6.0:
+				distance_bonus += bible_rise_distance_bonus * clampf((vertical_speed - 6.0) / 12.0, 0.0, 1.0)
+	elif motion_framing_active:
 		distance_bonus = traversal_distance_bonus * speed_ratio
 		if total_speed > 14.0:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
 	var desired_shoulder := lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
 	_current_shoulder = lerpf(_current_shoulder, desired_shoulder, 1.0 - exp(-3.0 * delta))
-	var desired_distance := _solve_camera_distance(camera_distance + distance_bonus, _current_shoulder)
+	var desired_distance := _solve_camera_distance(base_distance + distance_bonus, _current_shoulder)
 	# Pull in fast when something blocks the camera; ease back out slowly.
 	var distance_rate := distance_smoothing * (3.0 if desired_distance < _current_distance else 1.0)
 	_current_distance = lerpf(_current_distance, desired_distance, 1.0 - exp(-distance_rate * delta))
-	var shoulder_scale := clampf(_current_distance / maxf(camera_distance, 0.01), 0.35, 1.0)
+	var shoulder_scale := clampf(_current_distance / maxf(base_distance, 0.01), 0.35, 1.0)
 	_camera.position = Vector3(_current_shoulder * shoulder_scale, 0.0, _current_distance)
+	# S-AC-08 shake: smooth pseudo-noise offset in the lens plane, decays in real time.
+	_shake_trauma = maxf(_shake_trauma - shake_decay * delta, 0.0)
+	if _shake_trauma > 0.0001:
+		_shake_time += delta
+		var amount := _shake_trauma * _shake_trauma * shake_max_offset * speed_effects_scale
+		_camera.h_offset = amount * (sin(_shake_time * 37.0) + 0.5 * sin(_shake_time * 71.0 + 1.3)) / 1.5
+		_camera.v_offset = amount * (sin(_shake_time * 43.0 + 0.7) + 0.5 * sin(_shake_time * 89.0)) / 1.5
+	elif _camera.h_offset != 0.0 or _camera.v_offset != 0.0:
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
 
 	if _player != null:
 		var fade := 1.0
@@ -271,6 +376,20 @@ func _solve_camera_distance(desired_distance: float = -1.0, shoulder: float = 0.
 	params.collide_with_bodies = true
 	if _player != null:
 		params.exclude = [_player.get_rid()]
+	if is_bible_camera() and _sphere_shape != null:
+		# S-CAM-05: sweep a sphere. cast_motion gives the safe fraction of the path.
+		var sweep := PhysicsShapeQueryParameters3D.new()
+		sweep.shape = _sphere_shape
+		sweep.transform = Transform3D(Basis(), from)
+		sweep.motion = to - from
+		sweep.collision_mask = 1
+		sweep.collide_with_areas = false
+		if _player != null:
+			sweep.exclude = [_player.get_rid()]
+		var fractions := get_world_3d().direct_space_state.cast_motion(sweep)
+		if fractions.size() >= 1 and float(fractions[0]) < 1.0:
+			return clampf(desired_distance * float(fractions[0]), min_camera_distance, desired_distance)
+		return desired_distance
 	var hit := get_world_3d().direct_space_state.intersect_ray(params)
 	if hit.is_empty():
 		return desired_distance
@@ -287,8 +406,10 @@ func reset_for_playtest(yaw_deg: float = 0.0, pitch_deg: float = -12.0) -> void:
 	_yaw = deg_to_rad(yaw_deg)
 	_pitch = deg_to_rad(pitch_deg)
 	_look_idle_left = 0.0
-	_current_distance = camera_distance
+	_current_distance = bible_base_distance if is_bible_camera() else camera_distance
 	_current_shoulder = shoulder_offset
+	_mouse_idle_time = 0.0
+	_fall_time = 0.0
 	_look_ahead_local = Vector3.ZERO
 	_motion_framing_active = false
 	_power_kick = 0.0

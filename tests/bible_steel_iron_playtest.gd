@@ -10,8 +10,14 @@ extends "res://tests/pass22_movement_playtest.gd"
 ##  B4 With no metal below, the same press drops ONE coin; no double-tap window (V05).
 ##  B5 A tap on the ground is only a jump; jump + hold becomes Empujar abajo.
 ##  B6 Two quick taps near the ground never throw a coin.
+##  B7 The trajectory model matches free fall (landing ring / arc, S-AC-03, S-CAM-06).
+##  B8 Anchor clang pitch falls with mass (S-AC-08).
+##  B9 Cloak brake caps the fall speed near cloak_terminal_fall_speed (S-AC-06).
+##  B10 The mouse wheel steps through the best intent metals (S-AC-02).
 
 const AIM_MODEL := preload("res://scripts/allomantic_aim_model.gd")
+const TRAJECTORY := preload("res://scripts/trajectory_model.gd")
+const FEEL := preload("res://scripts/allomantic_feel.gd")
 const BIBLE_BASE := Vector3(-620.0, 0.0, 620.0)
 
 func _run() -> void:
@@ -48,6 +54,10 @@ func _run() -> void:
 	await _test_push_below_coin()
 	await _test_ground_tap_and_hold()
 	await _test_double_tap_no_coin()
+	_test_trajectory_free_fall()
+	_test_clang_pitch()
+	await _test_cloak_brake()
+	await _test_wheel_cycles_best_metals()
 	print("BIBLE_STEEL_IRON_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -144,3 +154,46 @@ func _test_double_tap_no_coin() -> void:
 	await _wait_landed(2.0)
 	var counts: Array[int] = _steel.get_push_below_counts()
 	_expect(counts[1] == counts_before[1], "B6_two_quick_taps_near_the_ground_throw_no_coin", {"coins": counts[1] - counts_before[1]})
+
+func _test_trajectory_free_fall() -> void:
+	var points := TRAJECTORY.simulate(Vector3.ZERO, Vector3.ZERO, 9.81, 1.0, 0.0, 0.01, 1.0)
+	var drop := -points[points.size() - 1].y
+	var expected := 0.5 * 9.81 * 1.0 * 1.0
+	var pushed := TRAJECTORY.simulate(Vector3.ZERO, Vector3.ZERO, 9.81, 0.58, 0.0, 0.02, 0.6, &"steel", Vector3(0, -8, 0), 0.6)
+	_expect(absf(drop - expected) < 0.15 and pushed[pushed.size() - 1].y > 0.5, "B7_trajectory_model_matches_free_fall_and_rises_off_a_metal_below", {"drop": drop, "expected": expected, "pushed_end_y": pushed[pushed.size() - 1].y})
+
+func _test_clang_pitch() -> void:
+	var coin := FEEL.pitch_for_mass(0.03)
+	var lamp := FEEL.pitch_for_mass(400.0)
+	var wall := FEEL.pitch_for_mass(1000000.0)
+	_expect(coin > lamp and lamp > wall, "B8_anchor_clang_pitch_falls_with_mass", {"coin": coin, "lamp": lamp, "wall": wall})
+
+func _test_cloak_brake() -> void:
+	_clear_anchors()
+	await _reset(BIBLE_BASE + Vector3(40, 60.0, -40), 0.0, -10.0)
+	_player.velocity = Vector3(0, -20.0, 0)
+	Input.action_press("crouch")
+	await _wait(2.0)
+	var vy := _player.velocity.y
+	var active: bool = _player.cloak_brake_active
+	Input.action_release("crouch")
+	_expect(active and vy > -(_player.cloak_terminal_fall_speed + 2.0), "B9_cloak_brake_caps_the_fall_speed", {"vy": vy, "terminal": _player.cloak_terminal_fall_speed})
+	await _wait_landed(8.0)
+
+func _test_wheel_cycles_best_metals() -> void:
+	_clear_anchors()
+	var a := _anchor("BibleWheelA", BIBLE_BASE + Vector3(-3, 0.3, -12))
+	var b := _anchor("BibleWheelB", BIBLE_BASE + Vector3(3, 0.3, -12))
+	await _reset(BIBLE_BASE + Vector3(0, 0.2, 0), 180.0, -5.0)
+	await _wait(0.3)
+	var before: int = _targeting.get_intent_cycle_count()
+	_targeting.call("_cycle_target", 1)
+	await _wait(0.1)
+	var first := _targeting.get_manual_choice()
+	_targeting.call("_cycle_target", 1)
+	await _wait(0.1)
+	var second := _targeting.get_manual_choice()
+	var ranking := _targeting.get_intent_ranking(&"steel", 3)
+	_expect(_targeting.get_intent_cycle_count() == before + 2 and ranking.size() >= 2 and first != second and ranking.has(first) and ranking.has(second),
+		"B10_wheel_steps_through_the_best_intent_metals", {"ranking": ranking.size(), "first": str(first), "second": str(second), "a": str(a), "b": str(b)})
+	_clear_anchors()

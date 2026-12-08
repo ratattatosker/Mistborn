@@ -54,6 +54,12 @@ var coin_brake_count: int = 0
 @export_range(0.0, 1.0, 0.05) var steel_intent_pitch_weight: float = 0.3
 @export_range(0.0, 30.0, 1.0) var steel_intent_max_pitch_degrees: float = 15.0
 var push_below_count: int = 0
+## S-AC-06 «Freno de capa»: Z (agacharse) mantenido en el aire, sin Acero/Hierro activos,
+## abre la capa. Baja la velocidad máxima de caída a este valor. No planea: no da
+## avance horizontal (P12). Solo con bible_controls.
+@export var cloak_brake_enabled: bool = true
+@export_range(6.0, 30.0, 0.5) var cloak_terminal_fall_speed: float = 11.0
+var cloak_brake_active: bool = false
 var _push_below_armed: bool = false
 var _push_below_hold: float = 0.0
 @export_category("Allomancy Air Feel")
@@ -459,6 +465,21 @@ func _apply_flight_gravity_v2(delta: float) -> void:
 	if air_drag_coefficient > 0.0 and speed > 0.01:
 		var drag := air_drag_coefficient * speed * speed * delta
 		velocity -= velocity / speed * minf(drag, speed)
+	# Bible S-AC-06 cloak brake: extra drag on the DOWNWARD speed only, sized so the
+	# terminal fall speed becomes cloak_terminal_fall_speed. Horizontal speed untouched.
+	cloak_brake_active = (
+		bible_controls
+		and cloak_brake_enabled
+		and Input.is_action_pressed("crouch")
+		and not steel_active
+		and not iron_active
+		and not (_steel != null and _steel.is_hovering())
+		and velocity.y < 0.0
+	)
+	if cloak_brake_active:
+		var vt := maxf(cloak_terminal_fall_speed, 1.0)
+		var kc := gravity * _air_gravity_scale / (vt * vt)
+		velocity.y += minf(kc * velocity.y * velocity.y * delta, -velocity.y)
 
 ## Pass 14: tell the camera how hard metal is accelerating the player (speed gained per second
 ## while a power is acting). The camera turns it into a small FOV "kick"; zero when no power acts.
@@ -918,7 +939,28 @@ func _update_post_move_state() -> void:
 	movement_state_changed.emit(state)
 	if _visual != null and _visual.has_method("set_movement_state"):
 		_visual.call("set_movement_state", state, _last_horizontal_speed, velocity.y, is_on_floor())
+	if _visual != null and _visual.has_method("set_power_pose"):
+		_feed_power_pose()
 	_was_on_floor = is_on_floor()
+
+## Bible P07: tell the body which power acts and where its metal is (arms layer).
+func _feed_power_pose() -> void:
+	var kind := StringName("")
+	var target: MistbornTargetable = null
+	if _steel != null and _steel.is_active():
+		kind = &"steel"
+		var lines := _steel.get_live_line_targets()
+		if not lines.is_empty():
+			target = lines[0] as MistbornTargetable
+	elif _iron != null and _iron.is_active():
+		kind = &"iron"
+		target = _iron.get_active_target()
+	var vertical := -1.0  # coin pushes (no target line) point straight down
+	if target != null and is_instance_valid(target):
+		var to_metal := target.get_allomantic_visual_point() - get_allomantic_origin()
+		if to_metal.length_squared() > 0.0001:
+			vertical = to_metal.normalized().y
+	_visual.call("set_power_pose", kind, vertical)
 
 func _connect_visual_animation() -> void:
 	return

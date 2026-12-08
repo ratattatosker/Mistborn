@@ -54,12 +54,45 @@ Fuente: `docs/BIBLIA/04_ACERO_HIERRO.md` (S-AC / S-HI) y el análisis del vídeo
 4. **Equilibrio con el metal.** Si hay un metal anclado debajo, ahora tiene prioridad
    sobre la moneda (S-AC-04). Antes, Espacio en el aire siempre soltaba una moneda.
 
+## Parte 2 — todo lo que se puede hacer sin probar (2026-12-08)
+
+| Código | Cambio | Archivo |
+|---|---|---|
+| S-CAM-02 | **Distancia de cámara:** 4,5 m parado y hasta 7,5 m a toda velocidad. Al subir rápido se aleja hasta 1,2 m más. | `camera_rig.gd` |
+| S-CAM-03 | **Orientación automática:** en el aire, tras 1,5 s sin mover el ratón, la cámara gira suavemente hacia donde vas. Al subir en vertical baja la vista a −22°. Mover el ratón devuelve el control al momento. No actúa con Foco ni sobre los bots de prueba (`set_playtest_look`). | `camera_rig.gd` |
+| S-CAM-05 | **Colisión:** la cámara es una esfera (`cast_motion`, radio 0,28 m) en vez de un rayo. No puede asomarse por la arista de un muro y enseñar el interior negro. | `camera_rig.gd` |
+| S-CAM-06 | **Marcador de aterrizaje:** en el aire hay un anillo en el suelo donde caerás si no haces nada. Blanco = sin daño; ámbar = duele; rojo = extremo. Usa la misma integración que la física de vuelo: gravedad × escala + arrastre cuadrático. | `traversal_preview.gd`, `trajectory_model.gd` |
+| S-CAM-07 | **Caídas largas:** a partir de 2 s cayendo, la vista se inclina −38° hacia el destino. Requiere ratón quieto 1,5 s. | `camera_rig.gd` |
+| S-AC-03 | **Arco de trayectoria:** con Foco (o apuntando en «Acero al soltar») se dibuja un arco punteado. Muestra adónde te llevaría el metal previsto: 0,6 s de empuje y luego vuelo libre, acabando en el anillo. | `traversal_preview.gd` |
+| S-AC-08 | **Tacto:** al anclar un metal que te mueve hay una micro-pausa de impacto. Es un lease `hit_stop` de 0,06 s sobre la autoridad temporal, con 0,4 s de espera mínima entre pausas para que las cadenas sigan fluidas. También tiembla la cámara (trauma², respeta «efectos de velocidad») y suena un clang. El tono del clang depende de la masa: moneda aguda, farola media, muro grave. Al aterrizar fuerte también tiembla. Sonidos nuevos: `steel_anchor.wav` e `iron_anchor.wav`, sintetizados con `tools/gen_sfx_pass23.py`. | `allomantic_feel.gd`, `camera_rig.gd` |
+| S-AC-02 | **Rueda del ratón:** con Acero por intención, cambia entre los **3 mejores** metales para adonde vas. Antes recorría todos los de la pantalla. | `targeting_controller.gd` |
+| S-AC-02 | **Estados R10:** un metal bajo la retícula que no se puede usar se dibuja gris con «LEJOS» o tachado con «TAPADO». | `targeting_controller.gd`, `allomancy_hud.gd` |
+| S-AC-05 | **Bolsa de monedas** siempre visible abajo a la derecha (∞ mientras las monedas de prueba sean infinitas). Se pone ámbar con ≤ 3. | `allomancy_hud.gd` |
+| S-AC-06 | **Freno de capa:** Z mantenido en el aire, sin Acero/Hierro activos, baja la velocidad máxima de caída a 11 m/s. Solo frena en vertical: **no planea** (P12). El HUD muestra «CAPA». | `player_controller.gd` |
+| P07 | **Poses de brazos:** mientras actúa Acero o Hierro, los brazos y las manos toman la pose de un clip UAL1, encima de lo que haga el cuerpo. Según dónde esté el metal: abajo → `Pistol_Aim_Down`, a la altura → `Pistol_Aim_Neutral`, arriba → `Pistol_Aim_Up`; si faltan, `Spell_Simple_Idle`. Va en un `SkeletonModifier3D` que solo toca los huesos de brazos y manos. | `power_pose_modifier.gd`, `external_character.gd` |
+
+**Ya cubiertos por sistemas existentes (sin código nuevo):**
+- **Empujón lateral (S-AC-06):** Q + A/D ya elige por intención el metal que te empuja de lado.
+- **Picado de Hierro:** es lo que hace E sobre un metal bajo y delante; la física es canónica.
+- **S-HI-01:**
+  - la llegada con subida a la cornisa (Pass 22) es el aterrizaje suave;
+  - el péndulo sale solo de tirar mientras caes;
+  - tirar de una moneda la trae hasta la recogida automática.
+
+**Decisiones abiertas:**
+- **Monedas infinitas.** Siguen así (`infinite_test_coins`). Hacerlas finitas sin probar podría dejarte atascado en el tutorial. El contador ya está listo para cuando se decida (P08: avisar antes de cobrar).
+- **Bruma junto a la cámara y desvanecer la geometría que tapa (resto de S-CAM-05).** Pendiente: requiere tocar materiales y shaders, y conviene verlo en pantalla.
+
+**Riesgos añadidos para la primera prueba con Godot:**
+1. `SkeletonModifier3D._process_modification_with_delta`: es la API de Godot 4.4+. Si los ejes del rig no casan, los brazos se verán mal. Para desactivarlo: `max_influence = 0` en el nodo `PowerPose`.
+2. Pausa de impacto: el jugador se acerca a la escala del lease de forma suave (`focus_time_transition`), así que la pausa se nota como un «enganche» blando. Puede quedarse corta o sobrar.
+3. La orientación automática de la cámara cambia el yaw. Con Acero por intención eso cambia qué metal se elige en el siguiente rearme. Así lo pide la biblia (mirar hacia la trayectoria), pero hay que comprobarlo jugando.
+4. `.import` de los dos WAV nuevos: Godot los genera al abrir el editor. Hasta entonces el sonido no suena (y no da error).
+5. Prueba ampliada a B1–B10 (B7–B10 nuevas). Sin ejecutar.
+
 ## Pendiente de la biblia (siguientes pasadas)
-- S-AC-02: rueda del ratón para elegir entre los 2–3 mejores y el estado «tachado».
-- S-AC-03: arco de trayectoria estimada.
-- S-AC-05: bolsa de monedas visible y recoger monedas con Hierro.
-- S-AC-06: empujón lateral, freno de capa y picado de Hierro.
-- S-HI-01: aterrizaje suave en cornisa al llegar con Hierro (hoy existe la llegada de
-  Pass 22) y el péndulo.
-- S-AC-08: pausa de impacto, temblor y sonido por masa.
-- Cámara (S-CAM), Peltre/Estaño, Zinc/Latón.
+- S-AC-05: monedas finitas (decisión de diseño pendiente de prueba).
+- S-AC-07: combate con Acero/Hierro (desarmar, derribar), junto con los guardias.
+- S-CAM-05: bruma limitada junto a la cámara y geometría que se desvanece.
+- S-CAM-01: cámara sobre el hombro durante el Foco.
+- Peltre/Estaño, Zinc/Latón, HUD/tutorial (S-UI).

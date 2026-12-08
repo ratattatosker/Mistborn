@@ -39,6 +39,8 @@ var _hint_left := 9.0
 var _marker_positions: Dictionary = {}
 var _marker_fade: Dictionary = {}
 var _who_moves_cache: Dictionary = {}
+var _reticle_status: Dictionary = {}
+var _reticle_status_left := 0.0
 var _time := 0.0
 var _last_hover_level := -1
 var _toast_text := ""
@@ -151,6 +153,10 @@ func _build_help() -> void:
 		"Opción «Acero al soltar»: mantén Q para apuntar («SUELTA Q»), suelta para empujar",
 		"Q mantenido sobre metal bajo tus pies  trípode y flotación",
 		"   flotando: Espacio sube · Z baja · WASD te desplaza",
+		"Z mantenido en el aire (sin Acero/Hierro)  CAPA: caes más despacio (no planea)",
+		"Rueda del ratón  cambia entre los 3 mejores metales para ir adonde vas",
+		"Marcadores: TÚ = te mueves tú · METAL = sale volando él · LEJOS / TAPADO = no se puede",
+		"En el aire: círculo donde caerás (blanco bien, ámbar duele) · con Foco: el arco del empujón",
 		"Tab (mantener)  rueda de metales · suelta para elegir · Esc cancela",
 		"V  con Acero/Hierro: Visión (líneas azules) · con otro metal: quemarlo/apagarlo",
 		"Ctrl  con Acero/Hierro: Foco (tiempo bala; Q/E preparan el anclaje) · con otro: avivarlo",
@@ -259,6 +265,7 @@ func _draw_overlay(canvas: Control) -> void:
 			_marker_fade.erase(key)
 			_marker_positions.erase(key)
 
+	_draw_blocked_reticle_metal(canvas, size, entries, dt)
 	_draw_reticle(canvas, center, any_on_screen)
 	_draw_status(canvas, size, steel_on, iron_on)
 	if _focus_amount > 0.01:
@@ -322,6 +329,41 @@ func _who_moves(target: MistbornTargetable, action_name: StringName) -> int:
 	if _who_moves_cache.size() > 64:
 		_who_moves_cache.clear()
 	return value
+
+## Bible S-AC-02 (R10): a metal under the reticle that cannot be used is drawn grey
+## ("LEJOS", out of range) or crossed out ("TAPADO", something in the way).
+func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array, dt: float) -> void:
+	if _player == null or not _player.bible_controls or _targeting == null:
+		return
+	_reticle_status_left -= dt
+	if _reticle_status_left <= 0.0:
+		_reticle_status_left = 0.1
+		_reticle_status = _targeting.get_reticle_metal_status()
+	if _reticle_status.is_empty():
+		return
+	var target := _reticle_status.get("target") as MistbornTargetable
+	if target == null or not is_instance_valid(target):
+		return
+	for entry in entries:
+		if entry["target"] == target:
+			return
+	var point := target.get_allomantic_visual_point()
+	if _camera.is_position_behind(point):
+		return
+	var pos := _camera.unproject_position(point)
+	if not Rect2(Vector2.ZERO, size).has_point(pos):
+		return
+	var col := Color(COL_DIM, 0.55)
+	var r := 10.0
+	var pts := PackedVector2Array([pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r), pos + Vector2(-r, 0), pos + Vector2(0, -r)])
+	canvas.draw_polyline(pts, col, 1.4, true)
+	var blocked := String(_reticle_status.get("state", "")) == "BLOQUEADO"
+	if blocked:
+		var x := Color(COL_EMBER, 0.75)
+		canvas.draw_line(pos + Vector2(-r, -r), pos + Vector2(r, r), x, 1.6, true)
+		canvas.draw_line(pos + Vector2(-r, r), pos + Vector2(r, -r), x, 1.6, true)
+	var text := "TAPADO" if blocked else "LEJOS"
+	canvas.draw_string(_font, pos + Vector2(r + 6.0, 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 
 ## Small tag under a marker: "TÚ" (blue, you fly) or "METAL" (ember, it flies).
 func _draw_who_moves(canvas: Control, pos: Vector2, moves: int, vis: float) -> void:
@@ -433,6 +475,17 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 		var label := "EQUILIBRIO · " + ("TRÍPODE" if kind == "TRIPODE" else ("MONEDA" if kind == "MONEDA" else "UN ANCLAJE"))
 		var bob := 0.5 + 0.5 * sin(_time * 3.0)
 		canvas.draw_string(_font, Vector2(origin.x, origin.y - 40.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_BLUE, 0.65 + 0.3 * bob))
+	if _player != null and _player.bible_controls:
+		# S-AC-05: the coin bag is always visible (∞ while test coins are infinite).
+		var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
+		if traversal != null:
+			var infinite := bool(traversal.get("infinite_test_coins"))
+			var coins := "MONEDAS  " + ("∞" if infinite else str(traversal.get_coin_count()))
+			var cw := _font.get_string_size(coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var low := not infinite and traversal.get_coin_count() <= 3
+			canvas.draw_string(_font, Vector2(size.x - 28.0 - cw, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_EMBER if low else COL_DIM)
+		if _player.cloak_brake_active:
+			canvas.draw_string(_font, Vector2(origin.x, origin.y - 58.0), "CAPA · frenando la caída", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_INK, 0.8))
 	if _player != null:
 		var speed := _player.velocity.length()
 		if speed > 8.0:

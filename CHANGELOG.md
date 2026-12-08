@@ -1,3 +1,20 @@
+## 2026-12-08 — Pass 23 parte 2: cámara, tacto, previsualización, rueda, capa y poses (no ejecutado)
+- Cámara S-CAM:
+  - distancia de 4,5 a 7,5 m según la velocidad;
+  - autoorientación hacia donde vas tras 1,5 s sin ratón;
+  - vista hacia abajo al subir y en caídas largas;
+  - colisión con esfera.
+- Anillo de aterrizaje (blanco, ámbar o rojo) y arco de trayectoria con Foco (S-CAM-06, S-AC-03).
+- Tacto S-AC-08:
+  - micro-pausa de impacto con un lease `hit_stop`;
+  - temblor de cámara;
+  - clang de anclaje con el tono según la masa (2 WAV nuevos).
+- Rueda del ratón entre los 3 mejores metales; marcas LEJOS/TAPADO (S-AC-02).
+- Bolsa de monedas visible (S-AC-05).
+- Freno de capa con Z en el aire (S-AC-06; no planea).
+- Brazos con pose de apuntado UAL1 hacia el metal mientras actúa un poder (P07, `SkeletonModifier3D`).
+- Prueba de la biblia ampliada a B1–B10. Sin ejecutar.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (parte 2).
 ## 2026-12-08 — Pass 23: Biblia, Acero y Hierro (no ejecutado)
 - **S-AC-01 (V01).** Para subir ya no hay que mirar al cielo. El intent de Acero usa el
   yaw de la cámara + WASD, con una elevación fija (25° moviéndote, 50° quieto). La

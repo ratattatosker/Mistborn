@@ -757,6 +757,22 @@ func _apply_target_hysteresis(best_target: MistbornTargetable, candidates: Array
 func _cycle_target(direction: int) -> void:
 	if _action_active:
 		return
+	# Bible S-AC-02: with intent Steel the wheel steps through the 2–3 BEST metals for
+	# where you are going (not every metal on screen). The pick becomes the manual choice.
+	if not _sight_active and _player != null and bool(_player.get("bible_controls")) and is_intent_policy(&"steel"):
+		var best := get_intent_ranking(&"steel", 3)
+		if not best.is_empty():
+			var current := get_manual_choice()
+			if current == null:
+				current = get_cached_prediction(&"steel")
+			var index := best.find(current)
+			var next: MistbornTargetable = best[0] if index < 0 else best[posmod(index + direction, best.size())]
+			if next == current and best.size() > 1:
+				next = best[posmod(index + direction * 2, best.size())]
+			_set_target(next)
+			_manual_cycle_suppression = 0.65
+			_intent_cycle_count += 1
+			return
 	var candidates: Array[MistbornTargetable] = _collect_sight_candidates() if _sight_active else _collect_candidates(false)
 	if candidates.is_empty():
 		_clear_target()
@@ -1497,6 +1513,7 @@ func get_manual_choice() -> MistbornTargetable:
 ## Pass 22 optional "Acero al soltar": Steel aims with the reticle (what you look at is
 ## what you push), set by the Steel controller from the setting.
 var steel_reticle_override: bool = false
+var _intent_cycle_count := 0
 
 func _policy_for(action_name: StringName) -> PowerAimPolicy:
 	if action_name == &"steel":
@@ -1548,6 +1565,65 @@ func _intent_utility_for(target: MistbornTargetable, action_name: StringName, or
 		return 0.0
 	var reaction := AIM_MODEL.reaction_direction(action_name, origin, point)
 	return AIM_MODEL.intent_utility(reaction, desired, distance, intent_min_alignment, _get_sight_profile_weight(target))
+
+## Bible S-AC-02: the best `count` metals for the current travel intent, best first.
+## Same utility and physical checks as the intent pick.
+func get_intent_ranking(action_name: StringName, count: int) -> Array[MistbornTargetable]:
+	var result: Array[MistbornTargetable] = []
+	if _player == null or _camera == null:
+		return result
+	var origin := _allomantic_origin()
+	var desired := get_aim_intent_direction()
+	var ranked: Array = []
+	for target: MistbornTargetable in _get_targetables():
+		var utility := _intent_utility_for(target, action_name, origin, desired)
+		if utility > 0.0:
+			ranked.append([utility, target])
+	ranked.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	var checks := 0
+	for entry in ranked:
+		if result.size() >= count or checks >= intent_max_physical_checks + count:
+			break
+		checks += 1
+		var candidate := entry[1] as MistbornTargetable
+		if _is_intent_target_physically_usable(candidate, action_name, origin):
+			result.append(candidate)
+	return result
+
+func get_intent_cycle_count() -> int:
+	return _intent_cycle_count
+
+## Bible S-AC-02 (R10 states): the metal under the reticle when it CANNOT be used, so the
+## HUD can draw it grey (too far) or crossed out (something is in the way).
+## Returns {} when nothing is there or the metal is usable (it then has a normal marker).
+func get_reticle_metal_status() -> Dictionary:
+	if _player == null or _camera == null:
+		return {}
+	var origin := _allomantic_origin()
+	var best: MistbornTargetable = null
+	var best_screen := magnet_precise_radius * 1.6
+	var max_distance := FORCE_MODEL.SHARED_RANGE * 1.6
+	for target: MistbornTargetable in _get_targetables():
+		if target == null or not is_instance_valid(target) or not target.selectable or not target.is_metallic:
+			continue
+		var point := target.get_allomantic_visual_point()
+		if _camera.is_position_behind(point) or origin.distance_to(point) > max_distance:
+			continue
+		var normalized := _screen_normalized(point)
+		if normalized < best_screen:
+			best_screen = normalized
+			best = target
+	if best == null:
+		return {}
+	var point := best.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
+	var allowed := FORCE_MODEL.SHARED_RANGE
+	if best.max_range_override > 0.0:
+		allowed = minf(allowed, best.max_range_override)
+	if origin.distance_to(point) > allowed:
+		return {"target": best, "state": "FUERA"}
+	if best.requires_line_of_sight and not has_line_of_sight_from(origin, best, point):
+		return {"target": best, "state": "BLOQUEADO"}
+	return {}
 
 func _is_intent_target_physically_usable(target: MistbornTargetable, action_name: StringName, origin: Vector3) -> bool:
 	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
