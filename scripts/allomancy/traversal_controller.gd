@@ -7,8 +7,8 @@ signal coin_inventory_changed(count: int)
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 @export_category("Coin Inventory")
-@export var infinite_test_coins: bool = true
-@export var starting_coin_count: int = 20
+@export var infinite_test_coins: bool = false
+@export var starting_coin_count: int = 100
 
 @export_category("Steel Coin Interaction")
 @export var steel_coin_spawn_height: float = 1.35
