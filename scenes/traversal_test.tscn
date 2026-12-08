@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_main"]
-[ext_resource type="Script" path="res://scripts/traversal_test_district.gd" id="2_district"]
+[ext_resource type="Script" path="res://scripts/city/traversal_test_district.gd" id="2_district"]
 
 [node name="TraversalTestDistrict" type="Node3D"]
 script = ExtResource("2_district")

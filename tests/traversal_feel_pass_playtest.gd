@@ -3,7 +3,7 @@ extends Node
 ## Runtime checks for Traversal Feel Pass 04. Run with:
 ## godot --headless --path . res://tests/traversal_feel_pass_playtest.tscn
 
-const AIM_MODEL := preload("res://scripts/allomantic_aim_model.gd")
+const AIM_MODEL := preload("res://scripts/allomancy/allomantic_aim_model.gd")
 const COURSE_START := Vector3(-58.0, 11.05, 232.0)
 var _failed := 0
 var _passed := 0

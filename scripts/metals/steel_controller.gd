@@ -3,9 +3,9 @@ extends Node
 
 signal steel_target_used(target: MistbornTargetable)
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
-const HOVER_MODEL = preload("res://scripts/allomantic_hover_model.gd")
-const AIM_MODEL = preload("res://scripts/allomantic_aim_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
+const HOVER_MODEL = preload("res://scripts/allomancy/allomantic_hover_model.gd")
+const AIM_MODEL = preload("res://scripts/allomancy/allomantic_aim_model.gd")
 
 @export_category("Steel Traversal")
 @export var web_origin_height: float = 0.95

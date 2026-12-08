@@ -50,7 +50,7 @@ de 6 m/s. Con el nivel 0 por defecto, el Coin Jump es idéntico al de Pass 15.
 
 ## Pensado para los demás metales
 
-- `scripts/allomantic_hover_model.gd`: matemáticas puras (equilibrio, trípode, reparto de fuerza), sin nodos.
+- `scripts/allomancy/allomantic_hover_model.gd`: matemáticas puras (equilibrio, trípode, reparto de fuerza), sin nodos.
 - `MistbornTargetable.would_player_receive_response()`: regla de masa sin aplicar fuerza.
 - `Targeting.set_power_lines(dueño, objetivos)`: cualquier poder puede publicar sus líneas activas y se dibujan.
 - `Targeting.acquire_secondary_action_target()` y `find_underfoot_steel_targets()`: selección reutilizable.

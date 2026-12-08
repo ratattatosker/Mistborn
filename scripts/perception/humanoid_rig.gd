@@ -33,7 +33,7 @@ var _shin := {}
 ## Shared character model: when res://assets/characters has the player's GLB, every
 ## NPC uses it (animated with the same UAL1 clip map). The procedural body below is
 ## only the fallback when no model is installed.
-const EXTERNAL_CHARACTER := preload("res://scripts/external_character.gd")
+const EXTERNAL_CHARACTER := preload("res://scripts/player/external_character.gd")
 var _model: MistbornExternalCharacter
 var _model_phase := 0.0
 ## Director 2026-12-08: every NPC is the same character.glb; what kind of NPC it is

@@ -8,7 +8,7 @@ extends Node
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
 const PERSON := preload("res://scripts/perception/test_person.gd")
-const FORCE_MODEL := preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL := preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 var _main: Node3D
 var _player: MistbornPlayerController

@@ -1,7 +1,7 @@
 extends RefCounted
 class_name LuthadelBuildingGenerator
 
-const ARCHITECTURE := preload("res://scripts/luthadel_architecture_library.gd")
+const ARCHITECTURE := preload("res://scripts/city/luthadel_architecture_library.gd")
 
 static func build_building(parent: Node3D, spec: Dictionary, materials: Dictionary) -> Node3D:
 	var rng := RandomNumberGenerator.new()

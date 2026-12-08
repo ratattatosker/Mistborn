@@ -17,9 +17,9 @@ extends "res://tests/pass22_movement_playtest.gd"
 ##  B11 Crouch is C (director, 2026-12-08) and the cloak-brake API is gone.
 ##  B10 The mouse wheel steps through the best intent metals (S-AC-02).
 
-const AIM_MODEL := preload("res://scripts/allomantic_aim_model.gd")
-const TRAJECTORY := preload("res://scripts/trajectory_model.gd")
-const FEEL := preload("res://scripts/allomantic_feel.gd")
+const AIM_MODEL := preload("res://scripts/allomancy/allomantic_aim_model.gd")
+const TRAJECTORY := preload("res://scripts/allomancy/trajectory_model.gd")
+const FEEL := preload("res://scripts/allomancy/allomantic_feel.gd")
 const BIBLE_BASE := Vector3(-620.0, 0.0, 620.0)
 
 func _run() -> void:

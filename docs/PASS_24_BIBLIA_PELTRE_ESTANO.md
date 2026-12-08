@@ -52,13 +52,13 @@ Todo lo nuevo está activo solo con `Player.bible_controls` (activado por defect
 - El bus de sonido incluye ahora el volumen en lo que oye cada oyente. `ListeningController` se lo pasa al Estaño.
 
 ## Archivos
-- `scripts/player_controller.gd`: ventana de Z al aterrizar y salto cargado.
+- `scripts/player/player_controller.gd`: ventana de Z al aterrizar y salto cargado.
 - `scripts/metals/player_vitals.gd`: aterrizaje a tiempo (heroico o amortiguado) y tropiezo por arrastre (`get_stumble_threshold`).
 - `scripts/metals/tin_controller.gd`: aturdimiento por luz y ruido, inmunidad y efectos sobre oído y siluetas.
 - `scripts/perception/sound_bus.gd`, `scripts/perception/listening_controller.gd`: el volumen llega al Estaño.
-- `scripts/allomantic_screen_fx.gdshader`, `scripts/allomancy_hud.gd`: emborronado y viñeta del arrastre, blanco y doble imagen del Estaño.
+- `scripts/allomancy/allomantic_screen_fx.gdshader`, `scripts/ui/allomancy_hud.gd`: emborronado y viñeta del arrastre, blanco y doble imagen del Estaño.
 - `scripts/metals/metal_hud.gd`: barra de fatiga, arco de carga, avisos.
-- `scripts/traversal_preview.gd`: círculo de tiempo hasta el impacto.
+- `scripts/allomancy/traversal_preview.gd`: círculo de tiempo hasta el impacto.
 - `tools/gen_sfx_pass24.py` → `assets/audio/tin_ring.wav`.
 - Pruebas: `tests/bible_pewter_tin_playtest.tscn` (T1–T7). Capturas: `tests/pewter_tin_screenshot_probe.tscn`.
 

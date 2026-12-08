@@ -20,6 +20,15 @@ Build actual: ver `BUILD_ID.txt` y `VERSION.txt`.
 - Pruebas estáticas en Python: `cd tools && python3 -m unittest test_traversal_district_static`.
 
 ## Estructura
-- `scripts/` — código GDScript (subcarpetas: `metals/`, `ai/`, `city/`, `atmosphere/`, `perception/`, `tutorial/`).
+- `scripts/` — código GDScript. En la raíz, el núcleo: `main.gd`, ajustes, entrada, calidad, tiempo del mundo y renderer. Subcarpetas:
+  - `player/` — jugador, cámara, personaje y capa;
+  - `allomancy/` — fuerza, apuntado, objetivos, monedas y Foco;
+  - `metals/` — Acero, Hierro, Peltre, Estaño, reservas, frascos, vida y agarre;
+  - `ui/` — HUD, menús, minimapa y medidor de FPS;
+  - `city/` — ciudad, distrito de pruebas y generadores;
+  - `atmosphere/` — atmósfera y bruma;
+  - `ai/` — guardias;
+  - `perception/` — sonido y escucha;
+  - `tutorial/` — tutorial.
 - `scenes/` — escenas; `tests/` — suites de prueba en Godot; `tools/` — utilidades y pruebas estáticas.
 - `assets/` — modelos, audio y texturas; `docs/` — documentación de diseño y por pase.

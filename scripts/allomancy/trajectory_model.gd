@@ -6,7 +6,7 @@ extends RefCounted
 ## An optional Steel/Iron action pushes for `push_time` seconds from a FIXED metal point,
 ## with the force model's falloff, exactly like the shared resolver's reaction direction.
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 ## Returns the predicted positions, first entry = origin, one entry per `dt`.
 ## action_name: &"" (free flight), &"steel" (pushed away from metal_point) or

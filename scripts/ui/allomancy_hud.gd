@@ -7,7 +7,7 @@ extends Node
 ##  - Small metal status in the bottom-left (Acero / Hierro / Visión / Foco).
 ##  - F1 toggles the controls card. A one-line hint fades out after a few seconds.
 
-const SCREEN_FX: Shader = preload("res://scripts/allomantic_screen_fx.gdshader")
+const SCREEN_FX: Shader = preload("res://scripts/allomancy/allomantic_screen_fx.gdshader")
 
 const COL_INK := Color(0.93, 0.90, 0.84, 0.92)        # warm parchment white
 const COL_DIM := Color(0.93, 0.90, 0.84, 0.38)

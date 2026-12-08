@@ -1,8 +1,8 @@
 class_name MistbornTargetable
 extends Area3D
 
-const SIGHT_HIGHLIGHT_SHADER: Shader = preload("res://scripts/allomantic_sight.gdshader")
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const SIGHT_HIGHLIGHT_SHADER: Shader = preload("res://scripts/allomancy/allomantic_sight.gdshader")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 @export_category("Identity")
 @export var target_id: String = "target"

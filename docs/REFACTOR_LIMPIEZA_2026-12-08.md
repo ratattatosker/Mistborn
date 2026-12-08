@@ -6,7 +6,7 @@ Punto de restauración: etiqueta local `pre-refactor-2026-12-08` (commit `4c795c
 ## Cómo se comprobó
 
 - Antes de borrar algo se buscó su nombre en todo el repositorio (`.gd`, `.tscn`, `.tres`, `.py`, `.cfg`, `.md`), incluidas las llamadas por cadena (`call("…")`, `has_method("…")`, `get("…")`).
-- Tras cada lote se cargaron todos los `.gd`, `.tscn` y `.gdshader` con Godot 4.7.2 (149 archivos, 0 fallos) y se ejecutó `tools/run_regression.sh`.
+- Tras cada lote se cargaron todos los `.gd`, `.tscn` y `.gdshader` con Godot 4.7.2 (149 archivos en la primera tanda y 144 tras la segunda, 0 fallos) y se ejecutó `tools/run_regression.sh`. Tras mover los scripts arrancaron sin errores las cinco escenas jugables: `luthadel`, `tutorial`, `traversal_test`, `playground` y `agent_runtime`.
 - Estado final: 17 suites, 0 fallos, y en cada suite el mismo número de casos superados que antes de empezar. Pruebas en Python: todas pasan.
 - En la ejecución tras el lote 1 falló una vez `pass21_city_guards`. Es intermitente y ya fallaba antes de la limpieza (ver «Problemas que quedan»).
 
@@ -16,43 +16,43 @@ Punto de restauración: etiqueta local `pre-refactor-2026-12-08` (commit `4c795c
 
 | Archivo | Función | Líneas | Por qué estaba muerta |
 |---|---|---|---|
-| `scripts/targetable.gd` | `apply_allomantic_impulse_interaction` | 69 | Modelo de impulso discreto, sustituido por la interacción sostenida |
-| `scripts/targetable.gd` | `execute_allomantic_action` | 3 | Entrada del mismo modelo antiguo |
-| `scripts/targetable.gd` | `get_allomantic_reaction_shares` | 14 | Reparto de reacción del modelo antiguo |
-| `scripts/targetable.gd` | `is_actor_on_stand_surface` | 24 | Sin llamadas |
-| `scripts/targetable.gd` | `get_allomantic_action_distance` | 8 | Sin llamadas |
-| `scripts/targetable.gd` | `get_mount_stand_point` | 3 | Sin llamadas |
-| `scripts/targetable.gd` | `get_allomantic_stand_point` | 21 | Solo la usaba código borrado de esta lista |
-| `scripts/targetable.gd` | `_collision_top_y` | 14 | Solo la usaba `get_allomantic_stand_point` |
-| `scripts/coin.gd` | `launch_physical_projectile` | 23 | Lanzador antiguo; el vigente es el de la línea ~214 |
-| `scripts/coin.gd` | `is_projectile_active` | 3 | Sin llamadas |
-| `scripts/traversal_controller.gd` | `try_spend_coin_for_projectile` | 9 | Copia exacta de `try_spend_coin_for_steel_interaction` |
-| `scripts/player_controller.gd` | `apply_allomantic_anchor_response` | 11 | Gancho de compatibilidad para objetivos antiguos |
-| `scripts/player_controller.gd` | `apply_allomantic_impulse` | 15 | Solo lo usaba el modelo de impulso borrado |
-| `scripts/player_controller.gd` | `set_allomantic_action_active` | 3 | La variable se asigna directamente en todos los sitios |
-| `scripts/external_character.gd` | `set_focus_paused` | 11 | Pausa de animación del Foco antiguo; nunca se llamaba |
-| `scripts/steel_controller.gd` | `_get_web_origin` | 11 | Privada, sin llamadas |
-| `scripts/minimap.gd` | `_draw_world_line` | 11 | Privada, sin llamadas |
+| `scripts/allomancy/targetable.gd` | `apply_allomantic_impulse_interaction` | 69 | Modelo de impulso discreto, sustituido por la interacción sostenida |
+| `scripts/allomancy/targetable.gd` | `execute_allomantic_action` | 3 | Entrada del mismo modelo antiguo |
+| `scripts/allomancy/targetable.gd` | `get_allomantic_reaction_shares` | 14 | Reparto de reacción del modelo antiguo |
+| `scripts/allomancy/targetable.gd` | `is_actor_on_stand_surface` | 24 | Sin llamadas |
+| `scripts/allomancy/targetable.gd` | `get_allomantic_action_distance` | 8 | Sin llamadas |
+| `scripts/allomancy/targetable.gd` | `get_mount_stand_point` | 3 | Sin llamadas |
+| `scripts/allomancy/targetable.gd` | `get_allomantic_stand_point` | 21 | Solo la usaba código borrado de esta lista |
+| `scripts/allomancy/targetable.gd` | `_collision_top_y` | 14 | Solo la usaba `get_allomantic_stand_point` |
+| `scripts/allomancy/coin.gd` | `launch_physical_projectile` | 23 | Lanzador antiguo; el vigente es el de la línea ~214 |
+| `scripts/allomancy/coin.gd` | `is_projectile_active` | 3 | Sin llamadas |
+| `scripts/allomancy/traversal_controller.gd` | `try_spend_coin_for_projectile` | 9 | Copia exacta de `try_spend_coin_for_steel_interaction` |
+| `scripts/player/player_controller.gd` | `apply_allomantic_anchor_response` | 11 | Gancho de compatibilidad para objetivos antiguos |
+| `scripts/player/player_controller.gd` | `apply_allomantic_impulse` | 15 | Solo lo usaba el modelo de impulso borrado |
+| `scripts/player/player_controller.gd` | `set_allomantic_action_active` | 3 | La variable se asigna directamente en todos los sitios |
+| `scripts/player/external_character.gd` | `set_focus_paused` | 11 | Pausa de animación del Foco antiguo; nunca se llamaba |
+| `scripts/metals/steel_controller.gd` | `_get_web_origin` | 11 | Privada, sin llamadas |
+| `scripts/ui/minimap.gd` | `_draw_world_line` | 11 | Privada, sin llamadas |
 | `scripts/tutorial/tutorial_course.gd` | `_bollard` | 9 | Privada, sin llamadas |
-| `scripts/targeting_controller.gd` | `_get_sight_occlusion_factor` | 7 | Privada, sin llamadas |
-| `scripts/targeting_controller.gd` | `_is_action_candidate_valid` | 7 | Privada, sin llamadas |
+| `scripts/allomancy/targeting_controller.gd` | `_get_sight_occlusion_factor` | 7 | Privada, sin llamadas |
+| `scripts/allomancy/targeting_controller.gd` | `_is_action_candidate_valid` | 7 | Privada, sin llamadas |
 
 ### Constantes, variables y exports
 
 | Archivo | Símbolo | Motivo |
 |---|---|---|
-| `scripts/allomantic_force_model.gd` | `DISCRETE_PULSE_DURATION` | Solo la usaba `apply_allomantic_impulse_interaction` |
-| `scripts/allomancy_hud.gd` | `COL_BLUE_SOFT` | Sin uso |
+| `scripts/allomancy/allomantic_force_model.gd` | `DISCRETE_PULSE_DURATION` | Solo la usaba `apply_allomantic_impulse_interaction` |
+| `scripts/ui/allomancy_hud.gd` | `COL_BLUE_SOFT` | Sin uso |
 | `scripts/city/luthadel_district.gd` | `ROAD` | Sin uso |
 | `scripts/metals/allomancy_router.gd` | `PAIR_OF` | Sin uso |
-| `scripts/player_controller.gd` | `@export allomantic_air_turn_rate`, `@export iron_release_cancels_lock_on_impact` | Nadie los leía ni los fijaba (ninguna escena los cambia) |
-| `scripts/targeting_controller.gd` | `@export selected_line_width` | Nadie lo leía |
-| `scripts/coin.gd` | `@export world_coin_selection_priority` | Nadie lo leía |
+| `scripts/player/player_controller.gd` | `@export allomantic_air_turn_rate`, `@export iron_release_cancels_lock_on_impact` | Nadie los leía ni los fijaba (ninguna escena los cambia) |
+| `scripts/allomancy/targeting_controller.gd` | `@export selected_line_width` | Nadie lo leía |
+| `scripts/allomancy/coin.gd` | `@export world_coin_selection_priority` | Nadie lo leía |
 | `scripts/metals/pewter_controller.gd` | propiedad `drag_speed_multiplier` | «Para llamadas de Pass 19» que ya no existen |
 | `scripts/city/luthadel_district.gd` | `_glint_boost` | Solo se escribía |
-| `scripts/external_character.gd` | `_fallback_animation_names` | Solo se escribía |
-| `scripts/external_character.gd` | `_focus_animation_paused`, `_focus_saved_animation_speed` | Siempre `false`/sin leer tras borrar `set_focus_paused`; se quitaron también sus dos comprobaciones, que siempre daban `false` |
-| `scripts/traversal_test_district.gd` | `_detailed_building_count` | Solo se escribía |
+| `scripts/player/external_character.gd` | `_fallback_animation_names` | Solo se escribía |
+| `scripts/player/external_character.gd` | `_focus_animation_paused`, `_focus_saved_animation_speed` | Siempre `false`/sin leer tras borrar `set_focus_paused`; se quitaron también sus dos comprobaciones, que siempre daban `false` |
+| `scripts/city/traversal_test_district.gd` | `_detailed_building_count` | Solo se escribía |
 | `scripts/input_setup.gd` | borrado de las acciones `dash`, `mode_wheel`, `toggle_aim_mode` | Ninguna fuente crea esas acciones (ni `project.godot` ni el código), así que el borrado no hacía nada |
 
 ### Archivos
@@ -85,7 +85,7 @@ Ningún código ni escena referenciaba estos archivos. Los enlaces de los docume
 
 ## Llamadas directas en vez de `call("…")`
 
-En `scripts/player_controller.gd`, `_steel` e `_iron` ya tienen tipo (`MistbornSteelController`, `MistbornIronController`). Sus métodos se llamaban por cadena con `has_method` + `call`. Ahora se llaman directamente y el analizador de Godot comprueba que existen.
+En `scripts/player/player_controller.gd`, `_steel` e `_iron` ya tienen tipo (`MistbornSteelController`, `MistbornIronController`). Sus métodos se llamaban por cadena con `has_method` + `call`. Ahora se llaman directamente y el analizador de Godot comprueba que existen.
 
 Métodos afectados: `suspend_for_focus`, `begin_coin_push`, `begin_push_below`, `interrupt_for_mantle`, `is_push_input_down`.
 
@@ -149,7 +149,12 @@ Hecho:
 5. **Documentos antiguos.**
    - Los 90 documentos de `docs/` que no estaban en el índice, y `QA_STATIC_RESULT.json`, pasan a `docs/historico/`.
    - Las rutas `docs/…` que apuntaban a ellos se reescribieron.
-6. **Error previo corregido.**
+6. **Scripts a subcarpetas.**
+   - 34 scripts y 3 shaders salen de la raíz de `scripts/` hacia `player/`, `allomancy/`, `ui/` (carpetas nuevas), `metals/`, `city/` y `atmosphere/`, cada uno con su `.uid`.
+   - En la raíz quedan los 9 del núcleo.
+   - Se reescribieron 110 rutas en 38 archivos: código, escenas, pruebas, herramientas y documentos vigentes.
+   - `docs/historico/` y `CHANGELOG.md` conservan las rutas de su época.
+7. **Error previo corregido.**
    - `playtest_agent_bridge.gd` llamaba a `PacketPeerUDP.listen()`, que no existe en Godot 4 (es `bind()`). El arnés de agentes fallaba al arrancar.
    - Ahora arranca, responde por UDP, y su reset deja al jugador en el suelo del campo de pruebas.
 

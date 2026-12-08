@@ -25,7 +25,7 @@ class_name LuthadelDistrict
 const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
 const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")
 const WATER_SHADER := preload("res://scripts/city/canal_water.gdshader")
-const ARCH := preload("res://scripts/luthadel_architecture_library.gd")
+const ARCH := preload("res://scripts/city/luthadel_architecture_library.gd")
 const VIAL := preload("res://scripts/metals/metal_vial.gd")
 const REFUGE := preload("res://scripts/metals/refuge.gd")
 const BREAKABLE := preload("res://scripts/metals/breakable_prop.gd")

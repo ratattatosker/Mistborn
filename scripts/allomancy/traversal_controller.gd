@@ -4,7 +4,7 @@ extends Node
 signal steel_coin_interaction_started(coin: MistbornCoin)
 signal coin_inventory_changed(count: int)
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 @export_category("Coin Inventory")
 @export var infinite_test_coins: bool = true

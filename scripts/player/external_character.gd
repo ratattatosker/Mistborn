@@ -187,7 +187,7 @@ func _load_external_character() -> void:
 		if use_mistcloak_fallback and not npc_mode:
 			# Pass 15: never leave the player invisible. A stylised mistcloak figure is used
 			# until a GLB is placed in res://assets/characters/.
-			_fallback_figure = preload("res://scripts/mistcloak_figure.gd").new()
+			_fallback_figure = preload("res://scripts/player/mistcloak_figure.gd").new()
 			_fallback_figure.name = "MistcloakFallback"
 			add_child(_fallback_figure)
 			print("CHARACTER_FALLBACK | no GLB found, using stylised mistcloak figure")

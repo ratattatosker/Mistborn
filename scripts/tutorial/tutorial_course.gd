@@ -17,7 +17,7 @@ class_name MistbornTutorialCourse
 
 const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
 const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")
-const ARCH := preload("res://scripts/luthadel_architecture_library.gd")
+const ARCH := preload("res://scripts/city/luthadel_architecture_library.gd")
 const DIRECTOR := preload("res://scripts/tutorial/tutorial_director.gd")
 
 const KIND_PAINT := BUILDER.KIND_PAINT

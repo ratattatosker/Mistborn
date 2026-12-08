@@ -10,8 +10,8 @@ extends Node3D
 ## Prediction only (trajectory_model.gd, same integration as the flight physics); it
 ## never changes the player, the target or any force. Active with Player.bible_controls.
 
-const TRAJECTORY = preload("res://scripts/trajectory_model.gd")
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const TRAJECTORY = preload("res://scripts/allomancy/trajectory_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 @export var refresh_interval: float = 0.08
 @export_range(0.02, 0.15, 0.01) var step_seconds: float = 0.05

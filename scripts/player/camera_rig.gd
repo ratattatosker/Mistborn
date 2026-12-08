@@ -103,10 +103,10 @@ extends Node3D
 @export_range(0.0, 0.2, 0.005) var shake_max_offset: float = 0.06
 @export_range(0.5, 6.0, 0.1) var shake_decay: float = 2.2
 
-const TRAVERSAL_PREVIEW = preload("res://scripts/traversal_preview.gd")
-const ALLOMANTIC_FEEL = preload("res://scripts/allomantic_feel.gd")
-const SPEED_FEEL = preload("res://scripts/speed_feel.gd")
-const OCCLUDER_FADER = preload("res://scripts/occluder_fader.gd")
+const TRAVERSAL_PREVIEW = preload("res://scripts/allomancy/traversal_preview.gd")
+const ALLOMANTIC_FEEL = preload("res://scripts/allomancy/allomantic_feel.gd")
+const SPEED_FEEL = preload("res://scripts/player/speed_feel.gd")
+const OCCLUDER_FADER = preload("res://scripts/player/occluder_fader.gd")
 
 var _shake_trauma := 0.0
 var _shake_time := 0.0

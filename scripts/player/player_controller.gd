@@ -1,7 +1,7 @@
 class_name MistbornPlayerController
 extends CharacterBody3D
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 const METAL_RESERVES = preload("res://scripts/metals/metal_reserves.gd")
 const PEWTER = preload("res://scripts/metals/pewter_controller.gd")
 const VITALS = preload("res://scripts/metals/player_vitals.gd")

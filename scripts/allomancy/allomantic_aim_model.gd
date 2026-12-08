@@ -7,7 +7,7 @@ extends RefCounted
 ## pull, from you to the metal. "Where you want to go" comes from the camera and WASD
 ## (see build_intent_direction). The metal may be behind you or off-screen.
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 ## Direction the Allomancer is moved by acting on a metal at `point`.
 static func reaction_direction(action_name: StringName, origin: Vector3, point: Vector3) -> Vector3:

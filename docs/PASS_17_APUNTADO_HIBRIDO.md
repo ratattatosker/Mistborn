@@ -57,7 +57,7 @@ más recta y el empuje dura más, porque si una línea sale de alcance las otras
 | Línea tenue fuera de pantalla | `intent_offscreen_preview_line` |
 | Haz de líneas | `Steel › bundle_*` |
 
-Código: `scripts/allomantic_aim_model.gd` (matemáticas puras, reutilizable por otros metales: Bronce,
+Código: `scripts/allomancy/allomantic_aim_model.gd` (matemáticas puras, reutilizable por otros metales: Bronce,
 Zinc o Latón podrán elegir personas con la misma utilidad cambiando la dirección de reacción).
 
 ## Cambio de comportamiento a vigilar

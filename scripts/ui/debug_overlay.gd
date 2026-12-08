@@ -1,7 +1,7 @@
 class_name MistbornDebugOverlay
 extends CanvasLayer
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 var _panel: Panel
 var _label: Label

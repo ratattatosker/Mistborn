@@ -18,7 +18,7 @@ extends Node
 @export_range(0.0, 1.0, 0.05) var shake_on_anchor: float = 0.35
 @export_range(-30.0, 6.0, 0.5) var anchor_volume_db: float = -6.0
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 const HIT_STOP_LEASE := &"hit_stop"
 
 var _player: MistbornPlayerController

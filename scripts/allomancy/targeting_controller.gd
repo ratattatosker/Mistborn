@@ -1,10 +1,10 @@
 class_name MistbornTargetingController
 extends Node
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
-const SIGHT_LINES_SHADER: Shader = preload("res://scripts/allomantic_sight_lines.gdshader")
-const AIM_MODEL = preload("res://scripts/allomantic_aim_model.gd")
+const SIGHT_LINES_SHADER: Shader = preload("res://scripts/allomancy/allomantic_sight_lines.gdshader")
+const AIM_MODEL = preload("res://scripts/allomancy/allomantic_aim_model.gd")
 
 signal target_lock_changed(locked: bool)
 

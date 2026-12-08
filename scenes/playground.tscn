@@ -1,13 +1,13 @@
 [gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
-[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="3_camera"]
-[ext_resource type="Script" path="res://scripts/targeting_controller.gd" id="4_targeting"]
-[ext_resource type="Script" path="res://scripts/steel_controller.gd" id="5_steel"]
-[ext_resource type="Script" path="res://scripts/iron_controller.gd" id="6_iron"]
-[ext_resource type="Script" path="res://scripts/traversal_controller.gd" id="7_traversal"]
-[ext_resource type="Script" path="res://scripts/external_character.gd" id="10_character"]
+[ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="2_player"]
+[ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/allomancy/targeting_controller.gd" id="4_targeting"]
+[ext_resource type="Script" path="res://scripts/metals/steel_controller.gd" id="5_steel"]
+[ext_resource type="Script" path="res://scripts/metals/iron_controller.gd" id="6_iron"]
+[ext_resource type="Script" path="res://scripts/allomancy/traversal_controller.gd" id="7_traversal"]
+[ext_resource type="Script" path="res://scripts/player/external_character.gd" id="10_character"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.31

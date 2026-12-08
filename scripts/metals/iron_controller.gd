@@ -3,7 +3,7 @@ extends Node
 
 signal iron_target_used(target: MistbornTargetable)
 
-const FORCE_MODEL = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 @export_category("Iron Traversal")
 ## Pass 15: 0 by default. Air control is now force-based, so it can no longer "rewrite" the

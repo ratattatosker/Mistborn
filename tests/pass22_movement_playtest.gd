@@ -12,7 +12,7 @@ extends Node
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
 const BENCHMARK := preload("res://scripts/benchmark_flythrough.gd")
-const FORCE_MODEL := preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL := preload("res://scripts/allomancy/allomantic_force_model.gd")
 const QUALITY_MANAGER := preload("res://scripts/quality_manager.gd")
 const VITALS := preload("res://scripts/metals/player_vitals.gd")
 

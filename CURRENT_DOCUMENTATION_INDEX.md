@@ -28,7 +28,7 @@ Tres documentos forman el contrato maestro. Si dos documentos chocan, manda el p
 - `docs/PASS_18_CIUDAD_RENDIMIENTO.md` — ciudad, calidad, opciones, benchmark.
 - `docs/PASS_17_APUNTADO_HIBRIDO.md`, `docs/PASS_16_FLOTACION_LINEAS_IMAN.md`, `docs/PASS_15_CAMARA_PODERES_ARTE.md` — Acero/Hierro, apuntado, flotación, cámara.
 - `docs/CURRENT_ALLOMANCY_SPEC.md` — contratos base de Acero/Hierro/targeting (de Pass 13). Su cabecera Pass 25, la primera, manda sobre las cabeceras y secciones antiguas.
-- `docs/ALLOMANCY_MASS_RESPONSE_CURRENT.md` — respuesta binaria por masa y cadena de bloqueo (coincide con `scripts/allomantic_force_model.gd`).
+- `docs/ALLOMANCY_MASS_RESPONSE_CURRENT.md` — respuesta binaria por masa y cadena de bloqueo (coincide con `scripts/allomancy/allomantic_force_model.gd`).
 
 ## Temas técnicos vigentes
 - `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md` y `docs/CHARACTER_EXTERNAL_ASSET.md` — modelo GLB del personaje y animaciones UAL1.

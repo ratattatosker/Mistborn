@@ -8,8 +8,8 @@ extends Node
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
-const EXTERNAL_CHARACTER_SCRIPT := preload("res://scripts/external_character.gd")
-const AIM_MODEL := preload("res://scripts/allomantic_aim_model.gd")
+const EXTERNAL_CHARACTER_SCRIPT := preload("res://scripts/player/external_character.gd")
+const AIM_MODEL := preload("res://scripts/allomancy/allomantic_aim_model.gd")
 
 const GROUND_POS := Vector3(0.0, 0.0, 108.0)
 const TEST_PLATFORM_POS := Vector3(0.0, 8.0, 108.0)
@@ -306,7 +306,7 @@ func _wait_seconds(seconds: float) -> void:
 			frame_seconds = 1.0 / 60.0
 		elapsed += frame_seconds
 
-const FORCE_MODEL_PASS14 = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL_PASS14 = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 func _test_soft_speed_cap_contract() -> Dictionary:
 	var start_speed: float = FORCE_MODEL_PASS14.SOFT_CAP_START_SPEED

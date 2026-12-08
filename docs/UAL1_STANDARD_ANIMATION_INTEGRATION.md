@@ -1,7 +1,7 @@
 # Universal Animation Library 1 Standard (UAL1) — integración en Mistborn
 
 Documento único y vigente para modelos y animaciones (sustituye a las antiguas guías UAL2).
-Código: `scripts/external_character.gd` (`MistbornExternalCharacter`). Godot 4.7.
+Código: `scripts/player/external_character.gd` (`MistbornExternalCharacter`). Godot 4.7.
 
 ## 1. Modelo y clips
 
