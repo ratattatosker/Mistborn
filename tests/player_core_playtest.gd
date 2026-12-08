@@ -115,6 +115,8 @@ func _wait_for_player() -> void:
 		if is_instance_valid(_main):
 			_player = _main.get_node_or_null("Player") as MistbornPlayerController
 		if _player != null:
+			# Pass 22 contracts (Space×2 coin, pitch-steered intent): pin the classic scheme.
+			_player.bible_controls = false
 			_camera = _player.get_node_or_null("CameraRig") as MistbornCameraRig
 			return
 		await get_tree().process_frame

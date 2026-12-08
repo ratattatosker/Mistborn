@@ -95,10 +95,10 @@ enum PowerAimPolicy {
 ## lines keep a roughly constant on-screen thickness.
 @export_range(0.005, 0.08, 0.001) var sight_line_base_width: float = 0.018
 @export_range(0.0, 0.01, 0.0001) var sight_line_width_per_meter: float = 0.0016
-@export_range(1.0, 4.0, 0.05) var selected_line_width_multiplier: float = 2.1
+@export_range(1.0, 4.0, 0.05) var selected_line_width_multiplier: float = 1.4
 @export_range(0.0, 1.0, 0.01) var sight_origin_chest_offset: float = 0.38
 @export_range(0.06, 0.20, 0.01) var selected_line_width: float = 0.12
-@export_range(1.0, 12.0, 0.1) var selected_line_glow: float = 3.2
+@export_range(1.0, 12.0, 0.1) var selected_line_glow: float = 1.5
 @export_category("Allomantic Sight Through Walls (Pass 16)")
 ## Books: the lines pass through walls. To keep it readable only heavy, near metal shows
 ## behind walls, as a faint glint near the metal instead of a full thread.
@@ -856,7 +856,9 @@ func _build_sight_line_groups() -> void:
 	# harder. Both are camera-facing ribbons from the chest, like the books describe.
 	var definitions := {
 		"LINES": {"color": Color(0.30, 0.62, 1.0, 1.0), "glow": 1.6},
-		"ACTIVE": {"color": Color(0.62, 0.86, 1.0, 1.0), "glow": selected_line_glow}
+		# Bible S-AC-03 / V13: the in-use line is a thin, saturated blue thread, not a
+		# white beam (it used to read as a laser and hid the metal it pointed at).
+		"ACTIVE": {"color": Color(0.36, 0.70, 1.0, 1.0), "glow": selected_line_glow}
 	}
 	for profile in definitions.keys():
 		var mesh := ArrayMesh.new()
@@ -1510,6 +1512,17 @@ func get_aim_intent_direction() -> Vector3:
 		return Vector3.FORWARD
 	var cam_basis := _camera.global_transform.basis
 	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	if _player != null and bool(_player.get("bible_controls")):
+		# Bible S-AC-01 (V01): no more "look at the sky to go up".
+		return AIM_MODEL.build_bible_intent_direction(
+			-cam_basis.z,
+			cam_basis.x,
+			input_vec,
+			float(_player.get("steel_intent_elevation_degrees" if input_vec.length_squared() > 0.01 else "steel_intent_idle_elevation_degrees")),
+			float(_player.get("steel_intent_pitch_weight")),
+			float(_player.get("steel_intent_max_pitch_degrees")),
+			Input.is_action_pressed("crouch")
+		)
 	return AIM_MODEL.build_intent_direction(-cam_basis.z, cam_basis.x, input_vec)
 
 func _allomantic_origin() -> Vector3:

@@ -38,6 +38,7 @@ var _was_focus := false
 var _hint_left := 9.0
 var _marker_positions: Dictionary = {}
 var _marker_fade: Dictionary = {}
+var _who_moves_cache: Dictionary = {}
 var _time := 0.0
 var _last_hover_level := -1
 var _toast_text := ""
@@ -139,9 +140,9 @@ func _build_help() -> void:
 		"LUTHADEL · CONTROLES",
 		"",
 		"WASD  mover          Shift  correr          Espacio  saltar",
-		"Espacio ×2 (mantener)  salto con moneda · en el aire, lejos del suelo: moneda de frenado",
+		"Espacio en el aire (mantener)  EMPUJAR ABAJO: el metal de debajo, o una moneda · salta y mantén = salto con moneda",
 		"",
-		"Q / clic izq.  Acero — empuja el metal que te lleva adonde miras (WASD lo inclina)",
+		"Q / clic izq.  Acero — empuja el metal que te lleva hacia donde vas (cámara + WASD; para subir: Espacio)",
 		"     retícula quieta sobre un metal pesado: «Q · ESTE», empujas ese (frenar, invertir)",
 		"     apunta justo a algo ligero para lanzarlo · si está detrás: flecha en el borde",
 		"E / clic der.  Hierro — tira del metal que marca la retícula",
@@ -249,6 +250,7 @@ func _draw_overlay(canvas: Control) -> void:
 			pos = pos.lerp(screen, 1.0 - exp(-30.0 * dt))
 			_marker_positions[key] = pos
 			_draw_target_marker(canvas, pos, int(entry["mode"]), vis, String(entry["label"]))
+			_draw_who_moves(canvas, pos, int(entry.get("moves", 0)), vis)
 		else:
 			_marker_positions.erase(key)
 			_draw_offscreen_arrow(canvas, size, point, int(entry["mode"]), vis, String(entry["label"]))
@@ -272,6 +274,11 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 	if _targeting == null or _camera == null:
 		return result
 	var steel_target: MistbornTargetable = null
+	# Bible S-AC-04: Empujar abajo (Space) shows its anchor like a live Steel push.
+	if _steel != null and _steel.has_method("is_pushing_below") and _steel.is_pushing_below():
+		var below := _steel.get_push_below_target()
+		if below != null:
+			result.append({"target": below, "key": "steel_below", "mode": 1, "label": "ESPACIO", "moves": _who_moves(below, &"steel")})
 	if steel_on and _steel.is_q_action_active():
 		var lines := _steel.get_live_line_targets()
 		steel_target = lines[0] as MistbornTargetable if not lines.is_empty() else null
@@ -287,7 +294,7 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 	if steel_target != null and steel_target == iron_target:
 		var mode := 1 if steel_on else (2 if iron_on else 0)
 		var both_label := "SUELTA Q · E" if not steel_on and _steel != null and _steel.is_aiming_for_release() else "Q · E"
-		result.append({"target": steel_target, "key": "both", "mode": mode, "label": both_label})
+		result.append({"target": steel_target, "key": "both", "mode": mode, "label": both_label, "moves": _who_moves(steel_target, &"steel")})
 		return result
 	if steel_target != null:
 		# Pass 22: "Q · ESTE" = you rested the reticle on this heavy metal; Q pushes off it.
@@ -295,10 +302,43 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 		# Pass 22 optional "Acero al soltar": Q is held and only aiming; releasing pushes this.
 		if not steel_on and _steel != null and _steel.is_aiming_for_release():
 			steel_label = "SUELTA Q"
-		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": steel_label})
+		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": steel_label, "moves": _who_moves(steel_target, &"steel")})
 	if iron_target != null:
-		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E"})
+		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E", "moves": _who_moves(iron_target, &"iron")})
 	return result
+
+## Bible S-AC-02/03 (V03): who the push/pull will move, shown BEFORE pressing.
+## 1 = you (the metal holds: anchored or heavier), 2 = the metal flies, 0 = unknown.
+## Cached a short while per metal/action: the answer needs the support/mass resolver.
+func _who_moves(target: MistbornTargetable, action_name: StringName) -> int:
+	if target == null or not is_instance_valid(target) or _player == null:
+		return 0
+	var key := str(target.get_instance_id()) + String(action_name)
+	var cached: Array = _who_moves_cache.get(key, [])
+	if not cached.is_empty() and _time - float(cached[0]) < 0.25:
+		return int(cached[1])
+	var value := 1 if target.would_player_receive_response(action_name, _player) else 2
+	_who_moves_cache[key] = [_time, value]
+	if _who_moves_cache.size() > 64:
+		_who_moves_cache.clear()
+	return value
+
+## Small tag under a marker: "TÚ" (blue, you fly) or "METAL" (ember, it flies).
+func _draw_who_moves(canvas: Control, pos: Vector2, moves: int, vis: float) -> void:
+	if moves == 0:
+		return
+	var you := moves == 1
+	var col := COL_BLUE if you else COL_EMBER
+	col.a *= vis
+	var text := "TÚ" if you else "METAL"
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var base := pos + Vector2(0.0, 26.0)
+	# Arrow: points up toward the marker when the metal moves, down (toward you) when you do.
+	var dir := Vector2.DOWN if you else Vector2.UP
+	var tip := base + dir * 5.0
+	var side := Vector2(4.0, 0.0)
+	canvas.draw_colored_polygon(PackedVector2Array([tip, base - dir * 2.0 + side, base - dir * 2.0 - side]), col)
+	canvas.draw_string(_font, base + Vector2(-width * 0.5, 17.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 
 ## Arrow on the screen edge pointing at a metal behind you or off-screen.
 func _draw_offscreen_arrow(canvas: Control, size: Vector2, point: Vector3, mode: int, vis: float, label: String) -> void:

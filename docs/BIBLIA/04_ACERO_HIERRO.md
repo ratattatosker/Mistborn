@@ -62,3 +62,13 @@ tirar de un escudo para abrir guardia. El metal que atraviesa un cuerpo no respo
 ## S-AC-08 — Tacto
 Pausa de impacto de 2–4 fotogramas al anclar; temblor ligero proporcional a la fuerza;
 sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrás.
+
+## Estado de implementación (2026-12-08, Pass 23, sin ejecutar en Godot)
+| Código | Estado |
+|---|---|
+| S-AC-01 | Hecho: el intent no depende de la inclinación de la cámara (elevación fija + ±15°). |
+| S-AC-02 | Parcial: el objetivo se ve antes de pulsar y se queda fijo al mantener (ya existía). Falta la rueda del ratón y el estado «tachado». |
+| S-AC-03 | Parcial: línea azul fina e indicador TÚ/METAL. Falta el arco de trayectoria. |
+| S-AC-04 | Hecho: Empujar abajo (Espacio mantenido; metal anclado, si no una moneda; inclinación WASD ≤ 25°; sin doble toque). |
+| S-AC-05..08, S-HI-01 | Pendiente. |
+Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.

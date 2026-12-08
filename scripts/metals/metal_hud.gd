@@ -179,7 +179,7 @@ func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVital
 	var title := "IMPACTO  −%d" % int(round(float(warning.get("damage", 0.0))))
 	if level >= 3:
 		title = "IMPACTO MORTAL"
-	var hint := "Espacio: moneda de frenado · Q: empuja un metal de abajo"
+	var hint := "Mantén Espacio: empuja abajo (metal o moneda)"
 	if float(warning.get("reflex_cost", 0.0)) > 0.5:
 		hint += " · el Peltre absorberá parte"
 	var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x

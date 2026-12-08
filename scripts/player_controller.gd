@@ -39,6 +39,23 @@ signal movement_state_changed(state: String)
 @export var air_coin_brake_enabled: bool = true
 @export_range(0.5, 8.0, 0.1) var air_coin_brake_min_clearance: float = 2.6
 var coin_brake_count: int = 0
+@export_category("Biblia S-AC (Acero/Hierro)")
+## Bible controls (docs/BIBLIA/04_ACERO_HIERRO.md). On: Steel intent ignores most of the
+## camera pitch (S-AC-01) and Space held in the air is "Empujar abajo" (S-AC-04: the best
+## anchored metal below you, else one coin). No Space×2 double tap (V05).
+## Off: the Pass 22 scheme (double tap coin, pitch-steered intent), kept for old tests.
+@export var bible_controls: bool = true
+## S-AC-04: holding the jump press this long while airborne turns it into Empujar abajo.
+@export_range(0.05, 0.6, 0.01) var push_below_hold_delay: float = 0.20
+## S-AC-01: fixed travel elevation of Steel intent (with WASD / without: "launch me"),
+## plus a small clamped share of the camera pitch.
+@export_range(0.0, 60.0, 1.0) var steel_intent_elevation_degrees: float = 25.0
+@export_range(0.0, 60.0, 1.0) var steel_intent_idle_elevation_degrees: float = 50.0
+@export_range(0.0, 1.0, 0.05) var steel_intent_pitch_weight: float = 0.3
+@export_range(0.0, 30.0, 1.0) var steel_intent_max_pitch_degrees: float = 15.0
+var push_below_count: int = 0
+var _push_below_armed: bool = false
+var _push_below_hold: float = 0.0
 @export_category("Allomancy Air Feel")
 @export_range(0.10, 1.00, 0.05) var steel_chain_momentum_grace: float = 0.55
 @export_range(0.10, 0.80, 0.05) var iron_chain_momentum_grace: float = 0.50
@@ -560,6 +577,9 @@ func is_steel_coin_followup_window_active() -> bool:
 	return _steel_coin_followup_window_left > 0.0
 
 func _update_jump() -> void:
+	if bible_controls:
+		_update_jump_bible()
+		return
 	if Input.is_action_just_pressed("jump"):
 		# Pass 22: a jump gets you out of a landing stumble at once.
 		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
@@ -588,6 +608,50 @@ func _update_jump() -> void:
 	# first grounded frame, without increasing jump height or changing gravity.
 	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
 		_perform_normal_jump()
+
+## Bible S-AC-04 jump: tap = jump (buffered, coyote). In the air, Space is "Empujar abajo":
+## a fresh press high enough above the ground starts it at once; a press that began as a
+## jump starts it once held push_below_hold_delay while airborne (jump + hold = coin jump).
+## One action per press, never a double tap. Releasing Space ends the push (Steel side).
+func _update_jump_bible() -> void:
+	if Input.is_action_just_pressed("jump"):
+		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
+			_vitals.cancel_stumble()
+		_steel_coin_followup_window_left = 0.0
+		if _can_air_coin_brake():
+			if _start_push_below():
+				return
+		_push_below_armed = true
+		_push_below_hold = 0.0
+		_jump_buffer_left = jump_buffer_time * (_pewter.get_reflex_multiplier() if _pewter != null else 1.0)
+	if _push_below_armed:
+		if not Input.is_action_pressed("jump"):
+			_push_below_armed = false
+		elif not is_on_floor() and _coyote_left <= 0.0:
+			_push_below_hold += get_physics_process_delta_time()
+			if _push_below_hold >= push_below_hold_delay and _push_below_allowed():
+				_push_below_armed = false
+				_start_push_below()
+	if _jump_buffer_left > 0.0 and _coyote_left > 0.0:
+		_perform_normal_jump()
+
+func _push_below_allowed() -> bool:
+	if _steel == null or is_on_floor():
+		return false
+	if _steel.is_hovering():
+		return false
+	return _mantle == null or not _mantle.is_active()
+
+func _start_push_below() -> bool:
+	if not _push_below_allowed() or not _steel.has_method("begin_push_below"):
+		return false
+	if not bool(_steel.call("begin_push_below")):
+		return false
+	_jump_buffer_left = 0.0
+	_push_below_armed = false
+	push_below_count += 1
+	coin_brake_count += 1
+	return true
 
 ## Pass 22: a climb (ledge or Iron arrival) ends any running Steel/Iron action, and
 ## the held keys do not re-acquire until released (so you are not launched off the

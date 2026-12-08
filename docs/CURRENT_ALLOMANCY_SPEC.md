@@ -1,3 +1,5 @@
+> **Cabecera Pass 23 (manda sobre Pass 22).** Con `Player.bible_controls = true` (por defecto), el intent de Acero usa el yaw de la cámara + WASD con elevación fija. La inclinación de la cámara solo influye ±15°. Espacio mantenido en el aire = Empujar abajo: el metal anclado de debajo; si no hay, una moneda. Saltar y mantener = salto con moneda. **El doble toque Espacio×2 ya no existe.** Detalle en `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Sin ejecutar en Godot.
+>
 > **Cabecera Pass 22 (manda sobre lo que se contradiga más abajo).** Detalle en `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md`.
 > - **Alcance:** una acción empieza a ≤ 35 m; una acción en marcha sigue hasta 42 m (`HOLD_RANGE`), con la fuerza bajando suave entre 35 y 42 m.
 > - **Rearme con la tecla mantenida** (enmienda a «Sólo una nueva pulsación puede adquirir otro objetivo»): cuando el impulso de Q/E termina y la tecla sigue pulsada, se busca otro metal cada 0,1 s, excluyendo el anterior durante 0,6 s. Mientras un impulso está activo el objetivo sigue fijo. Tras una subida a cornisa no hay rearme hasta soltar.

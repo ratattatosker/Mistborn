@@ -37,6 +37,9 @@ func _run() -> void:
 		_player = _main.get_node_or_null("Player") as MistbornPlayerController
 		await get_tree().process_frame
 		frames += 1
+	# Pass 22 contracts (Space×2 coin, pitch-steered intent): pin the classic scheme.
+	if _player != null:
+		_player.bible_controls = false
 	frames = 0
 	while not bool(_main.call("is_runtime_prewarm_complete")) and frames < 600:
 		await get_tree().process_frame

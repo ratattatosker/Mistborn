@@ -110,6 +110,15 @@ var _aim_burst_target: MistbornTargetable
 var _aim_burst_left: float = 0.0
 var _aim_release_count: int = 0
 
+@export_category("Biblia S-AC-04 Empujar abajo")
+## Cone (from straight down) in which an anchored metal counts as "below you".
+@export_range(10.0, 60.0, 1.0) var push_below_cone_degrees: float = 35.0
+## With WASD the coin push leans up to this angle toward where you move.
+@export_range(0.0, 45.0, 1.0) var push_below_max_tilt_degrees: float = 25.0
+var _below_target: MistbornTargetable
+var _push_below_metal_count: int = 0
+var _push_below_coin_count: int = 0
+
 func _ready() -> void:
 	_player = get_parent() as MistbornPlayerController
 	_targeting = _player.get_node_or_null("Targeting") as MistbornTargetingController if _player != null else null
@@ -181,6 +190,7 @@ func physics_step(delta: float) -> void:
 	# Space×2 starts a sustained Steel interaction on a spawned coin. Its force
 	# lifecycle follows the held second Space, and it never needs Q.
 	_process_special_coin_interactions(delta)
+	_process_push_below(delta)
 	if _targeting == null:
 		_last_step_reason = "NO_TARGETING"
 		_stop()
@@ -231,6 +241,11 @@ func physics_step(delta: float) -> void:
 			# target of each push is still fixed; only a push that has ENDED is replaced.
 			if not held_rearm_enabled or _rearm_suppressed or _aim_on_release:
 				_last_step_reason = "WAITING_FOR_Q_RELEASE_EDGE"
+				return
+			# Bible S-AC-04: Space (Empujar abajo) started while Q is held wins until
+			# Space is released; the held Q rearms after that.
+			if _player.bible_controls and (is_pushing_below() or not _special_coin_interactions.is_empty()):
+				_last_step_reason = "PUSH_BELOW_RUNNING"
 				return
 			_rearm_left -= delta
 			if _rearm_left > 0.0:
@@ -373,6 +388,8 @@ func get_live_line_targets() -> Array:
 	for t in _extra_lines:
 		if t != null and is_instance_valid(t):
 			result.append(t)
+	if _below_target != null and is_instance_valid(_below_target) and not result.has(_below_target):
+		result.append(_below_target)
 	return result
 
 func _publish_lines() -> void:
@@ -673,6 +690,91 @@ func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vec
 	var upward_preferred := (horizontal_reaction * horizontal_weight + Vector3.UP * upward_weight).normalized()
 	return natural.lerp(upward_preferred, cone_strength).normalized()
 
+# ---------------------------------------------------------------------------------------
+# Bible S-AC-04: Empujar abajo (Space held in the air)
+# ---------------------------------------------------------------------------------------
+
+## Start "Empujar abajo": the best anchored metal below you (you rise off it), else one
+## coin dropped and Steelpushed (the canonical coin jump / brake). Replaces a running Q
+## push or an older coin push. The same force resolver as Q does all the physics.
+func begin_push_below() -> bool:
+	if _player == null or _targeting == null:
+		return false
+	if _active:
+		_stop()
+	_finish_special_coin_interactions()
+	var anchor := _find_push_below_anchor()
+	if anchor != null and _targeting.begin_action_target(anchor, &"steel"):
+		_below_target = anchor
+		_push_below_metal_count += 1
+		_publish_lines()
+		steel_target_used.emit(anchor)
+		return true
+	if try_special_coin_interaction():
+		_push_below_coin_count += 1
+		return true
+	return false
+
+func _find_push_below_anchor() -> MistbornTargetable:
+	var exclude: Array = []
+	var iron := _get_iron()
+	if iron != null and iron.get_active_target() != null:
+		exclude.append(iron.get_active_target())
+	var candidates := _targeting.find_underfoot_steel_targets(exclude, 4, push_below_cone_degrees, FORCE_MODEL.SHARED_RANGE)
+	for candidate in candidates:
+		# Only metals that hold (you move, not them). A loose metal below would just be
+		# shot into the ground, so a coin is the better anchor then.
+		if _is_valid_target(candidate) and candidate.would_player_receive_response(&"steel", _player):
+			return candidate
+	return null
+
+func _process_push_below(delta: float) -> void:
+	if _below_target == null:
+		return
+	if delta <= 0.0:
+		return
+	var target := _below_target
+	if (
+		not Input.is_action_pressed("jump")
+		or _player.is_on_floor()
+		or (Input.is_action_pressed("iron_pull") and not _simultaneous_allowed())
+		or not _is_valid_target(target, true)
+	):
+		_end_push_below()
+		return
+	_publish_lines()
+	if not _apply_sustained_steelpush(target, delta, Vector3.ZERO, _dual_key_scale()):
+		_end_push_below()
+
+func _end_push_below() -> void:
+	if _below_target == null:
+		return
+	var target := _below_target
+	_below_target = null
+	_end_coin_action_target(target)
+	_publish_lines()
+
+func is_pushing_below() -> bool:
+	return _below_target != null and is_instance_valid(_below_target)
+
+func get_push_below_target() -> MistbornTargetable:
+	return _below_target if is_pushing_below() else null
+
+## Empujar abajo starts so far: [on an anchored metal, on a dropped coin].
+func get_push_below_counts() -> Array[int]:
+	var counts: Array[int] = [_push_below_metal_count, _push_below_coin_count]
+	return counts
+
+## Coin pushes go straight down (you straight up); in bible mode WASD leans it.
+func _coin_push_reaction() -> Vector3:
+	if _player == null or not _player.bible_controls:
+		return Vector3.UP
+	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	if input_vec.length_squared() <= 0.01:
+		return Vector3.UP
+	var world_dir: Vector3 = _player.call("_get_world_move_direction", input_vec) as Vector3
+	return AIM_MODEL.push_below_reaction(world_dir, push_below_max_tilt_degrees)
+
 func try_special_coin_interaction() -> bool:
 	if _player == null:
 		return false
@@ -770,7 +872,7 @@ func _process_special_coin_interactions(delta: float) -> void:
 		if coin_hover == "ON":
 			coin_hover_live = true
 		else:
-			acted = _apply_sustained_steelpush(target, delta, Vector3.UP, _dual_key_scale())
+			acted = _apply_sustained_steelpush(target, delta, _coin_push_reaction(), _dual_key_scale())
 			player_received = bool(target.get_meta("allomantic_player_receives_response", false))
 		if acted:
 			_special_coin_force_tick_count += 1
@@ -787,6 +889,7 @@ func _process_special_coin_interactions(delta: float) -> void:
 		_end_hover()
 
 func _finish_special_coin_interactions() -> void:
+	_end_push_below()
 	if not _special_coin_interactions.is_empty() and not _active:
 		_end_hover()
 	for state in _special_coin_interactions:
@@ -900,7 +1003,7 @@ func _stop(start_chain_grace: bool = false) -> void:
 	if _special_coin_interactions.is_empty():
 		_end_hover()
 	if _targeting != null:
-		_targeting.set_power_lines(&"steel", [])
+		_publish_lines()  # only an Empujar-abajo line can still be live here
 	if had_q_action and _targeting != null and not _secondary:
 		_targeting.end_action_target(&"steel")
 	_secondary = false
@@ -911,7 +1014,7 @@ func _set_active(value: bool) -> void:
 func is_active() -> bool:
 	# A spawned coin is a real ongoing Steelpush action too, so other movement
 	# systems and traversal-state reporting must see it as active Steel.
-	return _active or not _special_coin_interactions.is_empty()
+	return _active or not _special_coin_interactions.is_empty() or is_pushing_below()
 
 func is_q_action_active() -> bool:
 	# Player air-control continuity must distinguish a normal Q chain from Coin Jump.

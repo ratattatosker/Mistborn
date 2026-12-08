@@ -1,3 +1,17 @@
+## 2026-12-08 — Pass 23: Biblia, Acero y Hierro (no ejecutado)
+- **S-AC-01 (V01).** Para subir ya no hay que mirar al cielo. El intent de Acero usa el
+  yaw de la cámara + WASD, con una elevación fija (25° moviéndote, 50° quieto). La
+  inclinación de la cámara solo aporta un 30 %, con un tope de ±15°.
+- **S-AC-04 Empujar abajo.** Espacio mantenido en el aire empuja el metal anclado de
+  debajo. Si no hay, empuja **una** moneda. Saltar y mantener = salto con moneda.
+  Eliminado el doble toque Espacio×2 (V05).
+- **S-AC-02/03.** El marcador indica quién se moverá («TÚ» / «METAL») antes de pulsar.
+  La línea activa es azul y fina (V13).
+- Interruptor `Player.bible_controls` (false = esquema Pass 22). Las pruebas de Pass 22
+  lo fijan a false.
+- Prueba nueva `tests/bible_steel_iron_playtest.tscn` (B1–B6), sin ejecutar.
+- Tutorial, ayuda F1, aviso de IMPACTO y overlay actualizados.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`.
 ## 2026-12-08 — Integración UAL1 Standard
 - `external_character.gd`: mapeo exacto de los 43 clips UAL1 (sin `_Loop`), bucles por rol e inspección de clips, máquina Jump_Start → Jump → Jump_Land, histéresis de locomoción, root motion cancelado, un solo AnimationPlayer.
 - Causa del "idle de salto" (por análisis del código, no ejecutado): se buscaban nombres UAL2 (`Idle_Loop`, `Walk_Loop`...) que no existen en UAL1, mientras `Jump_Start` y `Jump_Land` sí coincidían. IDLE/RUN caían a clips procedurales cuyos huesos no existen en el rig UAL (pistas vacías), así que tras `Jump_Land` el cuerpo se quedaba congelado en su último fotograma.

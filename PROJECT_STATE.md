@@ -8,6 +8,7 @@
 ## Sistemas vigentes
 | Sistema | Estado | Documento |
 |---|---|---|
+| Biblia S-AC (Pass 23): intent sin inclinación, Empujar abajo con Espacio, TÚ/METAL, línea fina | escrito, **sin ejecutar** | `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` |
 | Acero / Hierro / Coin Jump / targeting / Visión / Foco | implementado, probado | `docs/CURRENT_ALLOMANCY_SPEC.md` (cabecera Pass 22), `docs/PASS_15..17_*.md` |
 | Apuntado único (Acero intención + «Q · ESTE», Hierro retícula, clic izq./der.), rearme Q/E, alcance 35→42 m | implementado, probado; sensación sin probar a mano | `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md` §2, §5 |
 | Caídas: moneda de frenado, Reflejo de Peltre, límite 70, aviso de impacto | implementado, probado; equilibrio sin probar a mano | `docs/PASS_22_…md` §3 |

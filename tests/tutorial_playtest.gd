@@ -134,12 +134,10 @@ func _play_coin_jump() -> void:
 	await _walk_to(Vector3(0, 0, -147.5), 8.0)
 	_look(0.0, 10.0)
 	await _wait(0.2)
+	# Bible S-AC-04: jump and keep Space held; after push_below_hold_delay in the air the
+	# same press drops a coin and pushes off it (no double tap any more).
 	Input.action_press("jump")
-	await _wait(0.1)
-	Input.action_release("jump")
-	await _wait(0.08)
-	Input.action_press("jump")
-	await _wait(0.8)
+	await _wait(0.2 + 0.8)
 	Input.action_release("jump")
 	# Rise, then steer the fall onto the tower.
 	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)

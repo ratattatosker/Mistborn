@@ -10,6 +10,7 @@
 - `docs/BIBLIA/00_INDICE.md` — pilares P01–P12, referencias R01–R30, especificaciones de Acero/Hierro, cámara, Peltre/Estaño, Zinc/Latón, HUD y checklist Q-xx. Incluye el análisis del vídeo de juego del 2026-12-07.
 
 ## Contratos vigentes
+- `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` — **manda sobre Pass 22 en controles de Acero**. Cubre: intent sin inclinación de cámara (S-AC-01), Empujar abajo con Espacio mantenido y sin doble toque (S-AC-04), indicador TÚ/METAL, línea fina e interruptor `bible_controls`. No se ha ejecutado.
 - `docs/TUTORIAL.md` — tutorial: referencias y cómo se aplican, lecciones, medallas, medidas que condicionan la geometría, cómo ajustarlo y probarlo.
 - `docs/PASS_22_MOVIMIENTO_RENDIMIENTO.md` — calidad por preset, VSync, resolución dinámica, rearme de Q/E y alcance 35→42 m, caídas (moneda de frenado, Reflejo de Peltre, límite, aviso), cornisas con poderes, apuntado único con «Q · ESTE» y ratón, CPU, limpieza, F9; ajustes y prueba manual.
 - `docs/PASS_21_GUARDIAS_SIGILO.md` — guardias, detección, indicadores, monedas como distracción; pruebas y protocolo manual.
