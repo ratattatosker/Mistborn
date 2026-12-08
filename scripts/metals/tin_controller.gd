@@ -9,30 +9,64 @@ class_name MistbornTinController
 ## too much light becomes painful.
 ## Game translation — kept SEPARATE from Allomantic Sight (metal lines),
 ## listening (sound) and Bronze (allomantic pulses):
-##   BURNING  mist density ×0.28 · night vision (moon/ambient/lamps) · longer
-##            draw distance in the mist · metal and vial glints sharper ·
-##            body silhouettes #008CFF through walls within 45 m · hearing ×1.6
-##   FLARING  (Ctrl with Tin selected) mist ×0.07 · stronger night vision ·
-##            silhouettes within 75 m · hearing ×2.4 · pain and Pewter drag
-##            suppressed while held · healing starts at once · burns 6× faster ·
-##            looking at a near lamp GLARES (light spike + white veil).
+##   BURNING  mist density ×0.07 (the mist almost clears) · night vision
+##            (moon/ambient/lamps) · far draw distance in the mist · metal and vial
+##            glints sharp · people within 75 m marked #008CFF: solid behind walls,
+##            blue outline in view · hearing ×1.6
+##   FLARING  (Ctrl with Tin selected) the same view, further: silhouettes within
+##            110 m · hearing ×2.4 · pain and Pewter drag suppressed while held ·
+##            healing starts at once · burns 6× faster · looking at a near lamp
+##            GLARES (light spike + white veil) and stuns (S-ES-03/04 below).
+## Pass 25 (beta feedback: "quemar estaño despeje la bruma y muestre el outline"):
+## burning now gives what only flaring gave before; flaring stays as the bible's
+## riskier, longer-range extension (S-ES-04).
+## Director 2026-12-08 (later): Tin cannot be flared for now (MistbornMetalReserves.set_flare
+## refuses it); burning uses the flaring numbers above, minus its cost, glare stun and pain relief.
 ## Other systems read `get_level()`, `get_glare()` and the getters below.
+##
+## Pass 24 — bible S-ES-03/04: the risk lives in the world, not in a timer (R17, R24).
+##   Light: flaring and staring into a near lamp (glare ≥ light_stun_glare) burns
+##          the eyes white for light_stun_seconds.
+##   Noise: a loud sound close by (guard alarm 42 m, a crate smashing 30 m, a heavy
+##          landing) leaves the ears ringing. Flaring: from noise_min_loudness_flaring
+##          within loudness × noise_reach_flaring; burning: only very loud and very
+##          near (×noise_reach_burning). Guards shouting the alarm use it against you.
+##   While stunned: silhouettes go dark, hearing drops to stun_hearing_multiplier,
+##   the screen whites out (light) or doubles (noise). Then a short immunity.
 
 signal level_changed(level: int)
+signal stunned(kind: StringName, seconds: float)
 
 const METAL := &"tin"
 const SILHOUETTE_SHADER := preload("res://scripts/perception/tin_silhouette.gdshader")
 
-@export var silhouette_range_burning: float = 45.0
-@export var silhouette_range_flaring: float = 75.0
+@export var silhouette_range_burning: float = 110.0
+@export var silhouette_range_flaring: float = 110.0
 @export var silhouette_refresh_seconds: float = 0.15
-@export var mist_density_burning: float = 0.28
+## Research 2026-12-08 + director (canonical mist): burning thins the mist (visibility ~45 m ->
+## ~130 m), flaring clears it (~640 m) at a high cost and stun risk. A cheap sense that is always
+## better gets left on and the mist stops existing (bible R17, the detective-mode problem).
+## Pass 25 had burning at 0.07 (beta request); set it back to 0.07 to restore that.
+## Director 2026-12-08 (later): no flaring Tin for now; burning gives what flaring gave
+## (mist 0.07, silhouettes 110 m, hearing ×2.4) without its cost, light stun or pain relief.
+@export var mist_density_burning: float = 0.07
 @export var mist_density_flaring: float = 0.07
-@export var exposure_burning: float = 1.35
+@export var exposure_burning: float = 1.6
 @export var exposure_flaring: float = 1.6
 @export var glare_distance: float = 16.0
-@export var hearing_burning: float = 1.6
+@export var hearing_burning: float = 2.4
 @export var hearing_flaring: float = 2.4
+@export_category("Overload (S-ES-03)")
+@export_range(0.3, 1.0, 0.05) var light_stun_glare: float = 0.75
+@export var light_stun_seconds: float = 1.6
+@export var noise_stun_seconds_flaring: float = 1.8
+@export var noise_stun_seconds_burning: float = 1.0
+@export var noise_min_loudness_flaring: float = 20.0
+@export var noise_min_loudness_burning: float = 35.0
+@export_range(0.05, 1.0, 0.05) var noise_reach_flaring: float = 0.5
+@export_range(0.05, 1.0, 0.05) var noise_reach_burning: float = 0.25
+@export_range(0.0, 1.0, 0.05) var stun_hearing_multiplier: float = 0.2
+@export var stun_immunity_seconds: float = 3.0
 
 var _player: CharacterBody3D
 var _metals: MistbornMetalReserves
@@ -42,6 +76,11 @@ var _refresh_left := 0.0
 var _level := 0
 var _glare := 0.0
 var revealed_count := 0
+var stun_count := 0
+var _stun_left := 0.0
+var _stun_total := 0.0
+var _stun_kind: StringName = &""
+var _stun_immune_left := 0.0
 
 func _ready() -> void:
 	_player = get_parent() as CharacterBody3D
@@ -71,10 +110,55 @@ func get_exposure_multiplier() -> float:
 	return [1.0, exposure_burning, exposure_flaring][_level]
 
 func get_hearing_multiplier() -> float:
+	if is_stunned() and _stun_kind == &"noise":
+		return stun_hearing_multiplier
 	return [1.0, hearing_burning, hearing_flaring][_level]
 
 func get_silhouette_range() -> float:
+	if is_stunned():
+		return 0.0
 	return [0.0, silhouette_range_burning, silhouette_range_flaring][_level]
+
+# ------------------------------------------------------------ overload (S-ES-03)
+
+func is_stunned() -> bool:
+	return _stun_left > 0.0
+
+func get_stun_kind() -> StringName:
+	return _stun_kind if is_stunned() else &""
+
+## 0..1, strongest at the start of the stun.
+func get_stun_amount() -> float:
+	if not is_stunned() or _stun_total <= 0.0:
+		return 0.0
+	var f := _stun_left / _stun_total
+	return clampf(f * 1.6, 0.0, 1.0)
+
+## Called by the player's listener for every sound it perceives.
+func on_sound(perception: Dictionary) -> void:
+	if _level == 0 or _stun_immune_left > 0.0 or is_stunned():
+		return
+	if _player != null and int(perception.get("source_id", -1)) == _player.get_instance_id():
+		return  # your own landing does not deafen you
+	var loudness := float(perception.get("loudness", 0.0))
+	var distance := float(perception.get("distance", INF))
+	var occlusion := float(perception.get("occlusion", 1.0))
+	var flaring := _level == 2
+	var min_loud := noise_min_loudness_flaring if flaring else noise_min_loudness_burning
+	var reach := noise_reach_flaring if flaring else noise_reach_burning
+	if loudness >= min_loud and distance <= loudness * reach * occlusion:
+		_stun(&"noise", noise_stun_seconds_flaring if flaring else noise_stun_seconds_burning)
+
+func _stun(kind: StringName, seconds: float) -> void:
+	_stun_kind = kind
+	_stun_left = seconds
+	_stun_total = seconds
+	stun_count += 1
+	stunned.emit(kind, seconds)
+	_refresh_left = 0.0
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "tin_ring", -4.0 if kind == &"noise" else -10.0, 1.0)
 
 ## Flaring tin clears pain and exhaustion for as long as it is held.
 func suppresses_pain() -> bool:
@@ -97,12 +181,22 @@ func physics_step(delta: float) -> void:
 		elif level == 0:
 			_sfx("metal_off")
 		_refresh_left = 0.0
+	if _stun_left > 0.0:
+		_stun_left = maxf(_stun_left - delta, 0.0)
+		if _stun_left <= 0.0:
+			_stun_immune_left = stun_immunity_seconds
+			_refresh_left = 0.0
+	else:
+		_stun_immune_left = maxf(_stun_immune_left - delta, 0.0)
 	_refresh_left -= delta
 	if _refresh_left <= 0.0:
 		_refresh_left = silhouette_refresh_seconds
 		_update_silhouettes()
 		_update_glints()
 	_glare = move_toward(_glare, _compute_glare(), delta * 4.0)
+	# S-ES-03 light overload: flaring into a near lamp burns the eyes white.
+	if _level == 2 and _glare >= light_stun_glare and not is_stunned() and _stun_immune_left <= 0.0:
+		_stun(&"light", light_stun_seconds)
 
 func _update_silhouettes() -> void:
 	var range_m := get_silhouette_range()
@@ -133,13 +227,13 @@ func set_exposure_compensation(value: float) -> void:
 	_material.set_shader_parameter("exposure_compensation", value)
 
 func _update_glints() -> void:
-	var factor: float = [1.0, 2.0, 3.0][_level]
+	var factor: float = [1.0, 3.0, 3.0][_level]
 	for v in get_tree().get_nodes_in_group("mistborn_metal_vial"):
 		if v.has_method("set_tin_glint"):
 			v.call("set_tin_glint", factor)
 	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
 	if city != null and city.has_method("set_metal_glint_boost"):
-		city.call("set_metal_glint_boost", [1.0, 2.0, 2.9][_level])
+		city.call("set_metal_glint_boost", [1.0, 2.9, 2.9][_level])
 
 func _compute_glare() -> float:
 	if _level < 2:

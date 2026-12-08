@@ -24,13 +24,15 @@ func _ready() -> void:
 func _run() -> void:
 	INPUT_ACTIONS.ensure_defaults()
 	_main = MAIN_SCENE.instantiate() as Node3D
-	_main.set("playground_mode", true)
 	add_child(_main)
 	var frames := 0
 	while _player == null and frames < 600:
 		_player = _main.get_node_or_null("Player") as MistbornPlayerController
 		await get_tree().process_frame
 		frames += 1
+	# Pass 22 contracts (Space×2 coin, pitch-steered intent): pin the classic scheme.
+	if _player != null:
+		_player.bible_controls = false
 	if _player == null:
 		_expect(false, "player exists", {})
 		_finish()

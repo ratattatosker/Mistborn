@@ -1,9 +1,9 @@
 @tool
 extends EditorScript
 
-const ARCHITECTURE := preload("res://scripts/luthadel_architecture_library.gd")
-const GENERATOR := preload("res://scripts/luthadel_building_generator.gd")
-const STREET_LAYOUT := preload("res://scripts/luthadel_street_layout.gd")
+const ARCHITECTURE := preload("res://scripts/city/luthadel_architecture_library.gd")
+const GENERATOR := preload("res://scripts/city/luthadel_building_generator.gd")
+const STREET_LAYOUT := preload("res://scripts/city/luthadel_street_layout.gd")
 const OUTPUT_DIRECTORY := "res://scenes/generated_buildings"
 
 func _run() -> void:

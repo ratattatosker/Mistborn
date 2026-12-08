@@ -1,0 +1,205 @@
+extends Node
+
+## Audit 2026-12-08 (bible S-AC-07): Steel and Iron on the guards' armour, in the real
+## engine with real inputs.
+##   godot --headless --path . res://tests/guard_metal_playtest.tscn
+
+const MAIN_SCENE := preload("res://scenes/main.tscn")
+const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
+const GUARD := preload("res://scripts/ai/guard.gd")
+
+var _main: Node3D
+var _player: MistbornPlayerController
+var _targeting: MistbornTargetingController
+var _passed := 0
+var _failed := 0
+var _fixtures: Array[Node] = []
+const BASE := Vector3(600.0, 0.0, -600.0)
+
+func _ready() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	INPUT_ACTIONS.ensure_defaults()
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null:
+		settings.set_value("guards_enabled", true, false)
+		settings.set_value("fall_damage", false, false)
+	_main = MAIN_SCENE.instantiate() as Node3D
+	add_child(_main)
+	var frames := 0
+	while _player == null and frames < 600:
+		_player = _main.get_node_or_null("Player") as MistbornPlayerController
+		await get_tree().process_frame
+		frames += 1
+	frames = 0
+	while not bool(_main.call("is_runtime_prewarm_complete")) and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+	_targeting = _player.get_node("Targeting") as MistbornTargetingController
+	_box(BASE + Vector3.DOWN * 0.5, Vector3(160, 1, 160))
+	await _wait(0.2)
+
+	await _test_armour_is_light_metal()
+	await _test_steel_throws_guard()
+	await _test_iron_drags_guard()
+	await _test_pinned_guard_moves_you()
+	await _test_reticle_aim_without_lock()
+	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+# ------------------------------------------------------------------ tests
+
+func _test_armour_is_light_metal() -> void:
+	var guard := await _guard(BASE + Vector3(0, 0.1, -6))
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var armour := guard.armour
+	var ok := armour != null and armour.is_metallic and armour.steel_pushable and armour.iron_pullable
+	var light := ok and armour.get_allomantic_mass() < _player.get_gameplay_mass()
+	# Free-standing, he is lighter than you: travel intent never uses him (only precise aim).
+	var not_travel := ok and not armour.would_player_receive_response(&"steel", _player)
+	_expect(ok and light and not_travel, "GM1_guard_wears_pushable_metal_lighter_than_you", {"mass": armour.get_allomantic_mass() if ok else -1.0, "moves_you": not not_travel})
+	await _clear()
+
+func _test_steel_throws_guard() -> void:
+	var guard := await _guard(BASE + Vector3(0, 0.1, -6))
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var g0 := guard.global_position
+	var p0 := _player.global_position
+	_lock(guard.armour)
+	Input.action_press("steel_push")
+	await _wait(0.4)
+	Input.action_release("steel_push")
+	_unlock()
+	var knocked := guard.allomantic_knockdowns > 0 and guard.get_state() == &"stunned"
+	await _wait(0.6)
+	var thrown := guard.global_position.distance_to(g0)
+	var away := (guard.global_position - g0).dot(g0 - p0) > 0.0
+	var you_moved := _player.global_position.distance_to(p0)
+	_expect(knocked and thrown > 2.0 and away and you_moved < 1.0, "GM2_steel_on_armour_throws_the_guard_down_and_away", {"knocked": knocked, "thrown_m": thrown, "you_moved_m": you_moved})
+	await _clear()
+
+func _test_iron_drags_guard() -> void:
+	var guard := await _guard(BASE + Vector3(0, 0.1, -12))
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var d0 := guard.global_position.distance_to(_player.global_position)
+	_lock(guard.armour)
+	Input.action_press("iron_pull")
+	await _wait(0.4)
+	Input.action_release("iron_pull")
+	_unlock()
+	await _wait(0.5)
+	var d1 := guard.global_position.distance_to(_player.global_position)
+	_expect(guard.allomantic_knockdowns > 0 and d0 - d1 > 3.0, "GM3_iron_on_armour_drags_the_guard_off_his_feet", {"from_m": d0, "to_m": d1, "knockdowns": guard.allomantic_knockdowns})
+	await _clear()
+
+func _test_pinned_guard_moves_you() -> void:
+	# The guard stands against a wall: pushing him pushes YOU (S-AC-01, the support decides).
+	var guard := await _guard(BASE + Vector3(30, 0.1, -5.6))
+	_fixtures.append(_box(BASE + Vector3(30, 2.0, -6.6), Vector3(6.0, 4.0, 1.0)))
+	await _reset(BASE + Vector3(30, 0.1, 0))
+	await _wait(0.1)
+	var g0 := guard.global_position
+	var p0 := _player.global_position
+	_lock(guard.armour)
+	Input.action_press("steel_push")
+	await _wait(0.35)
+	Input.action_release("steel_push")
+	_unlock()
+	await _wait(0.2)
+	var you_moved := _player.global_position.distance_to(p0)
+	var guard_moved := guard.global_position.distance_to(g0)
+	_expect(you_moved > 1.0 and guard.allomantic_knockdowns == 0, "GM4_guard_pinned_to_a_wall_pushes_you_instead", {"you_moved_m": you_moved, "guard_moved_m": guard_moved})
+	await _clear()
+
+func _test_reticle_aim_without_lock() -> void:
+	# Real aim: the reticle on the guard's armour and Q, nothing locked.
+	var guard := await _guard(BASE + Vector3(-30, 0.1, -8))
+	await _reset(BASE + Vector3(-30, 0.1, 0))
+	var cam := _targeting.get_camera()
+	var forward := -cam.global_transform.basis.z
+	var visual_offset := guard.armour.get_allomantic_visual_point() - guard.global_position
+	var aim_point := cam.global_position + forward * 9.0
+	guard.global_position = Vector3(aim_point.x, guard.global_position.y, aim_point.z)
+	# Raise or lower the camera so the reticle sits on the armour.
+	var to := guard.global_position + visual_offset - cam.global_position
+	var pitch := rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	rig.set_playtest_look(0.0, pitch)
+	await _wait(0.25)
+	Input.action_press("steel_push")
+	await _wait(0.4)
+	Input.action_release("steel_push")
+	await _wait(0.2)
+	_expect(guard.allomantic_knockdowns > 0, "GM5_reticle_on_the_armour_and_Q_throws_him_without_a_lock", {"pitch": pitch, "knockdowns": guard.allomantic_knockdowns, "state": String(guard.get_state())})
+	await _clear()
+
+# ------------------------------------------------------------------ helpers
+
+func _guard(position: Vector3) -> MistbornGuard:
+	var guard := GUARD.new() as MistbornGuard
+	guard.name = "TestGuard_%d" % _fixtures.size()
+	var pts: Array[Vector3] = [position]
+	guard.patrol = pts
+	guard.position = position
+	# Facing away from the player (+Z): he has not seen you yet.
+	guard.rotation.y = 0.0
+	_main.add_child(guard)
+	_fixtures.append(guard)
+	await _wait(0.3)
+	_targeting.call("_refresh_targetables_cache")
+	return guard
+
+func _clear() -> void:
+	_release_all()
+	_unlock()
+	for f in _fixtures:
+		if is_instance_valid(f):
+			f.queue_free()
+	_fixtures.clear()
+	await _wait(0.1)
+	_targeting.call("_refresh_targetables_cache")
+
+func _lock(target: MistbornTargetable) -> void:
+	_targeting.call("_set_target", target)
+	_targeting.call("_set_locked", true)
+
+func _unlock() -> void:
+	_targeting.call("_set_locked", false)
+	_targeting.call("_set_target", null)
+
+func _release_all() -> void:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight"]:
+		Input.action_release(action)
+
+func _reset(position: Vector3) -> void:
+	_release_all()
+	_player.global_position = position
+	_player.velocity = Vector3.ZERO
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	rig.set_playtest_look(0.0, -10.0)
+	await _wait(0.2)
+
+func _box(center: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	_main.add_child(body)
+	body.global_position = center
+	return body
+
+func _wait(seconds: float) -> void:
+	var end_ms := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+
+func _expect(ok: bool, label: String, metrics: Dictionary) -> void:
+	if ok:
+		_passed += 1
+	else:
+		_failed += 1
+	print("%s | %s | %s" % ["PASS" if ok else "FAIL", label, JSON.stringify(metrics)])

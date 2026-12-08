@@ -36,17 +36,21 @@ func _run() -> void:
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
 		settings.set_value("fall_damage", true, false)
+		# Pass 22: these suites check the base fall rules; the Pewter Reflex has its own tests.
+		settings.set_value("pewter_reflex", false, false)
 		settings.set_value("pewter_flare_on_sprint", false, false)
 		settings.set_value("enhanced_listen", true, false)
 		settings.set_value("enhanced_listen_scan", 1.0, false)
 	_main = MAIN_SCENE.instantiate() as Node3D
-	_main.set("playground_mode", true)
 	add_child(_main)
 	var frames := 0
 	while _player == null and frames < 600:
 		_player = _main.get_node_or_null("Player") as MistbornPlayerController
 		await get_tree().process_frame
 		frames += 1
+	# Pass 22 contracts (Space×2 coin, pitch-steered intent): pin the classic scheme.
+	if _player != null:
+		_player.bible_controls = false
 	frames = 0
 	while not bool(_main.call("is_runtime_prewarm_complete")) and frames < 600:
 		await get_tree().process_frame
@@ -283,7 +287,8 @@ func _test_contextual_v_and_ctrl() -> void:
 	Input.action_release("allomantic_focus")
 	await _wait(0.1)
 	_expect(tin_on and sight_untouched, "CTX01_V_burns_selected_metal_not_sight", {})
-	_expect(tin_flaring and not focus_with_tin, "CTX02_Ctrl_flares_selected_metal", {})
+	# Director 2026-12-08: Tin is not flared (burning already gives the flare's senses).
+	_expect(not tin_flaring and not focus_with_tin, "CTX02_Ctrl_on_tin_neither_flares_nor_focuses", {})
 	_expect(focus_with_steel, "CTX03_Ctrl_is_focus_with_steel_iron", {})
 	Input.action_press("iron_pull")
 	_router.select_metal(&"tin")
@@ -436,11 +441,15 @@ func _test_crash_when_dry() -> void:
 	_vitals.health = 100.0
 
 func _test_balance() -> void:
-	await _reset(BASE + Vector3(10, 5.5, 10), false)
+	# Pass 22: only a landing that hurts (faster than the 13 m/s safe speed) makes
+	# you stumble, so the drop is 12 m instead of 5.5 m. Pass 25: safe up to 19 m/s
+	# under 15 m/s² gravity, so 16 m.
+	await _reset(BASE + Vector3(10, 16.0, 10), false)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled := _vitals.is_stumbling()
-	await _reset(BASE + Vector3(10, 5.5, 10), true)
+	_vitals.health = 100.0
+	await _reset(BASE + Vector3(10, 16.0, 10), true)
 	while not _player.is_on_floor():
 		await get_tree().physics_frame
 	var stumbled_pewter := _vitals.is_stumbling()
@@ -491,9 +500,10 @@ func _test_tin_levels_and_consumption() -> void:
 	Input.action_release("allomantic_focus")
 	_metals.set_burning(&"tin", false)
 	await _frames(2)
-	_expect(lvl1 == 1 and lvl2 == 2 and _tin.get_level() == 0, "TIN01_three_levels", {})
-	_expect(absf(burn - 0.4) < 0.08 and flare > 2.0, "TIN02_consumption_burn_and_flare", {"burn_1s": burn, "flare_1s": flare})
-	_expect(is_equal_approx(_tin.mist_density_burning, 0.28) and is_equal_approx(_tin.mist_density_flaring, 0.07), "TIN03_mist_density_scales", {})
+	# Director 2026-12-08: no flaring Tin; Ctrl leaves it at the burning level and cost.
+	_expect(lvl1 == 1 and lvl2 == 1 and _tin.get_level() == 0, "TIN01_two_levels_ctrl_does_not_flare", {})
+	_expect(absf(burn - 0.4) < 0.08 and absf(flare - 0.4) < 0.08, "TIN02_consumption_burn_only", {"burn_1s": burn, "with_ctrl_1s": flare})
+	_expect(_tin.mist_density_burning <= 0.08, "TIN03_burning_clears_the_mist", {"burning": _tin.mist_density_burning})
 	_router.select_metal(&"steel")
 
 func _test_tin_silhouettes() -> void:
@@ -503,7 +513,11 @@ func _test_tin_silhouettes() -> void:
 	near.global_position = BASE + Vector3(0, 0.1, -20)
 	var far := TEST_PERSON.new()
 	_main.add_child(far)
-	far.global_position = BASE + Vector3(0, 0.1, -60)
+	far.global_position = BASE + Vector3(0, 0.1, -90)  # director 2026-12-08: burning reaches 110 m
+	var beyond := TEST_PERSON.new()
+	_main.add_child(beyond)
+	beyond.global_position = BASE + Vector3(0, 0.1, -130)
+	_fixtures.append(beyond)
 	_fixtures.append(near)
 	_fixtures.append(far)
 	_box(BASE + Vector3(0, 2, -10), Vector3(8, 4, 0.5))
@@ -513,17 +527,13 @@ func _test_tin_silhouettes() -> void:
 	var near_part: MeshInstance3D = near.rig.get_mesh_parts()[0]
 	var far_part: MeshInstance3D = far.rig.get_mesh_parts()[0]
 	var near_on := near_part.material_overlay == _tin.get_silhouette_material()
-	var far_off := far_part.material_overlay == null
-	_router.select_metal(&"tin")
-	Input.action_press("allomantic_focus")
-	await _wait(0.4)
-	var far_on_flare := far_part.material_overlay == _tin.get_silhouette_material()
-	Input.action_release("allomantic_focus")
+	var far_on := far_part.material_overlay == _tin.get_silhouette_material()
+	var beyond_off := beyond.rig.get_mesh_parts()[0].material_overlay == null
 	_metals.set_burning(&"tin", false)
 	await _wait(0.4)
 	var all_off := near_part.material_overlay == null and far_part.material_overlay == null
 	var color: Color = _tin.get_silhouette_material().get_shader_parameter("tin_color")
-	_expect(near_on and far_off and far_on_flare and all_off, "TIN04_silhouettes_by_range_and_state_on_real_meshes", {"near": near_on, "far_off": far_off, "far_flare": far_on_flare, "off": all_off})
+	_expect(near_on and far_on and beyond_off and all_off, "TIN04_silhouettes_by_range_and_state_on_real_meshes", {"near": near_on, "far_90m": far_on, "beyond_130m_off": beyond_off, "off": all_off})
 	_expect(int(round(color.r * 255.0)) == 0 and int(round(color.g * 255.0)) == 140 and int(round(color.b * 255.0)) == 255, "TIN05_color_is_exactly_008CFF", {"color": color.to_html(false)})
 	_router.select_metal(&"steel")
 	near.queue_free()
@@ -542,7 +552,8 @@ func _test_tin_flare_pain() -> void:
 	var suppressed_speed := _pewter.get_speed_multiplier()
 	Input.action_release("allomantic_focus")
 	_metals.set_burning(&"tin", false)
-	_expect(dragging_speed < 0.9 and is_equal_approx(suppressed_speed, 1.0) and _pewter.is_dragging(), "TIN06_flaring_tin_suppresses_pewter_drag", {"drag": dragging_speed, "with_tin": suppressed_speed})
+	# Director 2026-12-08: no flaring Tin, so no pain relief from it.
+	_expect(dragging_speed < 0.9 and is_equal_approx(suppressed_speed, dragging_speed) and _pewter.is_dragging(), "TIN06_tin_cannot_flare_so_pewter_drag_stays", {"drag": dragging_speed, "with_tin_ctrl": suppressed_speed})
 	_pewter.rest()
 	_router.select_metal(&"steel")
 

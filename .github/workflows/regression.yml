@@ -1,0 +1,37 @@
+name: Regresión
+
+# Runs every scene suite of tools/run_regression.sh with the same pinned Godot as the
+# cloud environment, headless. Logs are kept as an artifact when something fails.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: 4.7.2
+      GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+      LOG_DIR: ${{ github.workspace }}/regression-logs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Godot
+        run: |
+          tmp=$(mktemp -d)
+          curl -fsSL --retry 4 -o "$tmp/godot.zip" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA512  $tmp/godot.zip" | sha512sum -c -
+          unzip -q "$tmp/godot.zip" -d "$tmp"
+          sudo install -m 0755 "$tmp/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          godot --version
+      - name: Importar el proyecto
+        run: timeout 900 godot --headless --path . --import || true
+      - name: Regresión
+        run: tools/run_regression.sh godot
+      - name: Guardar logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-logs
+          path: regression-logs

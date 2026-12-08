@@ -1,3 +1,5 @@
+> **Vigencia (2026-12-08):** describe la build Pass 20. Donde choque con Pass 25 (`docs/PASS_25_CONTROLES_NPC_TEJADOS.md` y `docs/PASS_25_FEEDBACK_BETA.md`), manda Pass 25. Índice: `CURRENT_DOCUMENTATION_INDEX.md`.
+
 # Pass 20 — Rueda de metales, Peltre completo, frascos, Estaño, escucha y Noche de bruma
 
 Build: `MISTBORN_004_PASS_020_WHEEL_PEWTER_TIN_MIST_LISTEN` · versión `0.1.0-pass20` · Godot 4.7.2 · renderer Compatibility.

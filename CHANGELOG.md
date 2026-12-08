@@ -1,3 +1,221 @@
+## 2026-12-08 — Alomancia dinámica: golpes, arcos y rebotes, a petición del director (ejecutado en Godot 4.7.2)
+- Detalle, referencias, medidas antes/después y cómo volver atrás: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md`. Manda sobre la biblia en Acero, Hierro, moneda, vuelo y Estaño (petición 4 del director).
+- Acero (Q): golpe al empezar (15 m/s × alcance, anula lo que llevabas en contra, tope 30 m/s), empuje del 70 % 0,25 s que se apaga a 0,8 s; luego se agota. Q mantenida en el aire engancha el siguiente metal al empezar a caer (`held_rearm_max_rise_speed`). En el aire, sobre metales que te rodean por debajo (trípode), el golpe va recto arriba y te equilibras arriba.
+- Hierro (E): golpe de 12 m/s × alcance y llegada a 26 m/s frenando lo justo; la deriva lateral se apaga. A 31,6 m: 3,6 → 1,42 s, sin vaivén.
+- Salto con moneda: golpe de 21 m/s × alcance; mantener = apoyo del 70 % de g que se apaga en 1 s; soltar subiendo = gravedad ×2 hasta la cima. Tope ~19 m (antes crecía sin límite con el tiempo). Espacio×2 en el aire = rebote de 15 m/s × alcance; en la ventana de aterrizaje, freno a 5 m/s.
+- Vuelo con gravedad completa (`flight_gravity_scale` 1,0). «Empujar abajo» implícito apagado (`implicit_push_below`). Opción «Vuelo sin flotar» retirada del menú.
+- Estaño: Ctrl ya no aviva; quemar = bruma ×0,07, siluetas 110 m, oído ×2,4.
+- Vista previa del arco con el mismo modelo (`trajectory_model.gd`).
+- Tutorial: tejado de la cadena 50 × 24 m, todo lo de detrás desplazado 25 m, textos nuevos de cadena, moneda y caídas. Bot: 14/14, prueba cronometrada 17,9 s (oro).
+- Esquema clásico de teclas (solo pruebas): la moneda usa el mismo golpe y apoyo.
+- Pruebas: `gravity_numbers_playtest` 11/11 reescrita (GN4, GN6, GN7, GN10); B3 activa `implicit_push_below`; sonda de sensaciones con Q por tiempo de pulsación y ritmo de rebotes. Ajustadas al modelo nuevo: F2 (`pass22`, distancia máxima activa desde 33 m), la moneda de `player_core` (apoyo frente a caída libre, sin exigir que la velocidad suba) y la bruma de `pass20_city`.
+
+## 2026-12-08 — Menos flotación y moneda como disparo, a petición del director (ejecutado en Godot 4.7.2)
+- Detalle, medidas antes/después y cómo volver atrás: `docs/MENOS_FLOTACION_MONEDA_DISPARO_2026-12-08.md`.
+- Moneda (Espacio×2): disparo instantáneo. Un rayo de 35 m la deja en el suelo ese mismo fotograma; la fuerza actúa al momento (frenar empieza en 0,1 s). Sin suelo a 35 m no sale. Desaparece 0,6 s después de soltar.
+- Salto con moneda tras un salto normal: lanza al instante a 12 m/s y lleva 7 m/s horizontales fijos en la dirección de WASD (andando o corriendo; sin WASD, recto).
+- Vuelo: sin metal actuando, gravedad completa también al subir. La opción pasa a llamarse «Vuelo sin flotar».
+- Salto normal: 2,06 → 1,80 m; cae ×2 (antes ×1,5).
+- Aterrizaje: como mucho 5,5 m/s (o tu carrera si pulsas una dirección). A 25 m/s: patina 0,71 m (antes 18,1).
+- Vista previa del arco con la misma gravedad tras el empuje. Textos del tutorial: «dispara una moneda».
+- Pruebas: `gravity_numbers_playtest` 11/11; ajustadas P25_01, P25_15 y GN1.
+
+## 2026-12-08 — Gravedad y números, tras investigar (ejecutado en Godot 4.7.2)
+- Investigación y medidas antes/después: `docs/INVESTIGACION_GRAVEDAD_2026-12-08.md`.
+- Salto normal: sube igual (2,06 m en 0,52 s) y baja ×1,5 hasta la altura de despegue (0,53 → 0,45 s). Las caídas largas no cambian.
+- Vuelo: al caer sin metal, gravedad completa de serie (la opción «Caída rápida en vuelo» ya existía). Las gracias de cadena de Acero y de soltar Hierro siguen con la gravedad de vuelo. Opciones guardadas: versión 23.
+- Espacio mantenido (salto con moneda, Empujar abajo): sube como mucho a 15 m/s; la altura crece unos 15 m por segundo pulsado (0,7 s: de 41,4 a 20,6 m). Hasta 0,3 s, igual que antes. Q no cambia.
+- Estaño: quemar = bruma ×0,35 (≈ 130 m de visibilidad), avivar = ×0,07 (≈ 640 m).
+- Sonda: `-- --legacy` mide los números de antes.
+- Pruebas nuevas `tests/gravity_numbers_playtest.tscn` 6/6. Ajustadas al nuevo Estaño: P25_18, P25_19, TIN03 y la de la bruma de `pass20_city_playtest`.
+
+## 2026-12-08 — Auditoría y lo que se pudo hacer ya (ejecutado en Godot 4.7.2)
+- Auditoría completa: `docs/AUDITORIA_2026-12-08.md`, con las correcciones del director. Números medidos de Acero, Hierro, Peltre y Estaño: `docs/AUDITORIA_NUMEROS_2026-12-08.md`, con la sonda `tests/feel_metrics_probe.tscn`.
+- Personaje: `character.glb` (rama `Character`, `character.zip`) instalado en `assets/characters/`. La regresión pasa con él.
+- Acero y Hierro sobre la armadura de los guardias (S-AC-07):
+  - el guardia pesa 70 kg y tú 75 kg, así que empujarle lo lanza y lo derriba, y tirar de él lo arrastra hasta ti;
+  - si está contra una pared, sales despedido tú;
+  - se apunta con la retícula; la intención de vuelo nunca lo elige.
+- Guardias: ya no pisan un borde (el del muelle a veces caía al canal; era la prueba «inestable» `pass21_city_guards`). La patrulla del muelle va por z = 180, sin obstáculos.
+- HUD:
+  - aviso IMPACTO solo en los últimos 1,5 s (2,5 s si es mortal), y su frase larga solo las tres primeras veces;
+  - textos inferiores más grandes y con más contraste;
+  - ficha F1 en tres bloques, con las teclas de desarrollo aparte.
+- Opción «Caída rápida en vuelo» (desactivada de serie; activada de serie desde la investigación de gravedad): al caer sin metal, gravedad completa. Salto con moneda de 0,7 s: 5,85 s en el aire en vez de 6,48.
+- Título de la ventana «Mistborn», puesto al arrancar (`config/name` no cambia, para no perder `user://`).
+- Integración continua: `.github/workflows/regression.yml` ejecuta `tools/run_regression.sh` en cada push.
+- Pruebas nuevas `tests/guard_metal_playtest.tscn` 5/5.
+
+## 2026-12-08 — Pass 25: opinión del beta tester sobre la build Pass 20 (ejecutado en Godot 4.7.2)
+- Ya estaba hecho antes: el Reflejo de Peltre gasta Peltre de la reserva en vez de dejarte morir (Pass 22); WASD inclina el salto con moneda (Pass 23).
+- Física más pesada y más fuerte:
+  - gravedad de 9,81 a 15 m/s²; en vuelo alomántico, de 5,7 a 9,0 m/s²;
+  - salto de 1,19 a 2,06 m; fuerza alomántica ×1,86.
+- Caídas:
+  - sin daño hasta ~12,5 m sin Peltre (antes 8,8 m);
+  - 4 de daño por m/s de más (antes 9);
+  - con la reserva de Peltre vacía, mata desde ~82 m (antes 42 m).
+- Agarre a pared en el aire: resbalas despacio, Espacio salta (otra vez = salto con moneda), C suelta.
+- Estaño: quemar despeja la bruma (×0,07) y marca a la gente hasta 75 m, también a la vista con un contorno azul. Avivar solo llega más lejos (110 m).
+- Moneda: sale a 18 m/s contra el empuje (abajo, y atrás si inclinas). De 25 m al suelo en 0,38 s (antes 0,62 s).
+- Tutorial: pista de ACERO «mantén {Q} un instante», porque medio segundo ahora sube ~27 m.
+- Pruebas nuevas `tests/pass25_feedback_playtest.tscn` 20/20. Regresión: 15 suites, 299 casos, 0 fallos, sin errores de script.
+- Detalle: `docs/PASS_25_FEEDBACK_BETA.md`.
+
+## 2026-12-08 — Pass 25: controles, NPC y tejados (decisiones del director, ejecutado en Godot 4.7.2)
+- Agacharse en C. La capa de bruma es solo visual: freno de capa retirado.
+- La moneda solo sale con Espacio×2 (salto con moneda, frenado). Espacio mantenido en el aire solo empuja un metal anclado debajo.
+- Aterrizaje con moneda: Espacio×2 justo antes de un aterrizaje que dolería = sin daño, sin coste, sin tropiezo (sustituye a la Z con Peltre).
+- Salto cargado con C + Peltre.
+- NPC: `character.glb` con un filtro de color por tipo (guardia, skaa, mensajero).
+- Tejados a saltitos sin metales: vecinos con ≤ 1 planta de diferencia y mismo tejado; chimenea medianera si el escalón supera 2,3 m.
+- Corregidas las colisiones de los tejados a dos aguas (estaban invertidas, el alero hacía de techo, sin pared en los hastiales, caballete afilado).
+- 16 suites, 279 casos, 0 fallos. Detalle: `docs/PASS_25_CONTROLES_NPC_TEJADOS.md`.
+
+## 2026-12-08 — Pass 24: biblia Peltre y Estaño (ejecutado en Godot 4.7.2)
+- S-PE-03 aterrizaje a tiempo:
+  - Z al tocar suelo (ventana de 0,30 s, bloqueo de 0,6 s contra machacar);
+  - con Peltre: heroico, sin daño ni coste; sin Peltre: +8 m/s de margen y sin tropiezo;
+  - círculo de tiempo sobre el anillo de aterrizaje, blanco dentro de la ventana.
+- S-PE-01 salto cargado: Z mantenida en el suelo con Peltre ardiendo, hasta ×1,45 (2,6 → 5,4 m), cuesta 1,2 de fatiga; arco de carga en pantalla.
+- S-PE-02:
+  - barra de fatiga en la línea del Peltre, con marcas de arrastre y de daño;
+  - durante el arrastre, un aterrizaje normal puede hacerte tropezar (umbral de 7 a 4,5 m/s);
+  - visión borrosa y sin color, y viñeta que late.
+- S-ES-03/04 aturdimiento del Estaño:
+  - farol de frente avivando: cegado 1,6 s;
+  - ruido fuerte cerca: oídos pitando 1–1,8 s (avivar es más vulnerable), con oído ×0,2, sin siluetas, imagen doble y `tin_ring.wav`;
+  - inmunidad de 3 s; tus propios sonidos no cuentan.
+- Pruebas nuevas `tests/bible_pewter_tin_playtest.tscn` 7/7. Regresión: 15 suites, 276 casos, 0 fallos, sin errores de script.
+- Capturas: `docs/capturas/pass24_peltre_estano_capturas.jpg`.
+- Pendiente: combate (S-PE-04, S-AC-07), cargar cuerpos y enemigos que aturden a propósito.
+- Detalle: `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.
+
+## 2026-12-08 — Pass 23 parte 4: ejecutado en Godot 4.7.2
+- Primera ejecución real de Pass 23. Resultado: 12 suites, 269 casos, 0 fallos y ningún error de script:
+  - Biblia 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22;
+  - Pass 17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 56/56 y 14/14 · Pass 21 22/22 y 6/6.
+- Corregido:
+  - error de script en `occluder_fader.gd` (`intersects_segment` no devuelve bool);
+  - el bot de la prueba cronometrada usaba el doble Espacio;
+  - el indicador de la capa quedaba encendido en el suelo;
+  - el aviso IMPACTO y el anillo de aterrizaje ignoraban el freno de capa;
+  - las motas de bruma no se veían (ahora nacen por delante de la cámara; puntos difusos; CPUParticles3D).
+- Cámara al hombro con Foco: de 2,4 a 3,3 m; hombro de 0,75 a 0,9 m.
+- HUD: la bolsa de monedas va al final de la fila de poderes; la tarjeta F1 cabe en pantalla.
+- Pruebas nuevas:
+  - B11: la capa cuenta en la predicción y se apaga al aterrizar;
+  - B12: las motas nacen por delante.
+- Sonda de capturas nueva: `tests/bible_screenshot_probe.tscn` → `docs/capturas/pass23_biblia_capturas.jpg`.
+- Sin ver: poses, capa e inclinación del GLB (no está en el repo) y el sonido.
+
+## 2026-12-08 — Pass 23 parte 3: resto de cámara y tacto (no ejecutado)
+- Cámara al hombro con Foco (S-CAM-01).
+- Viento según la velocidad y motas de bruma con parallax (S-CAM-04).
+- Bruma sin densidad pegada a la cámara; las mallas pequeñas que tapan se vuelven transparentes (S-CAM-05).
+- Zumbido sostenido de Acero/Hierro (`power_hum.wav`).
+- Poses (P07):
+  - piernas recogidas al empujar abajo;
+  - inclinación en caída libre y al frenar;
+  - aterrizaje agachado con polvo en caídas fuertes;
+  - capa de bruma procedural sobre el GLB, que se tensa al anclar.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (parte 3).
+## 2026-12-08 — Pass 23 parte 2: cámara, tacto, previsualización, rueda, capa y poses (no ejecutado)
+- Cámara S-CAM:
+  - distancia de 4,5 a 7,5 m según la velocidad;
+  - autoorientación hacia donde vas tras 1,5 s sin ratón;
+  - vista hacia abajo al subir y en caídas largas;
+  - colisión con esfera.
+- Anillo de aterrizaje (blanco, ámbar o rojo) y arco de trayectoria con Foco (S-CAM-06, S-AC-03).
+- Tacto S-AC-08:
+  - micro-pausa de impacto con un lease `hit_stop`;
+  - temblor de cámara;
+  - clang de anclaje con el tono según la masa (2 WAV nuevos).
+- Rueda del ratón entre los 3 mejores metales; marcas LEJOS/TAPADO (S-AC-02).
+- Bolsa de monedas visible (S-AC-05).
+- Freno de capa con Z en el aire (S-AC-06; no planea).
+- Brazos con pose de apuntado UAL1 hacia el metal mientras actúa un poder (P07, `SkeletonModifier3D`).
+- Prueba de la biblia ampliada a B1–B10. Sin ejecutar.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (parte 2).
+## 2026-12-08 — Pass 23: Biblia, Acero y Hierro (no ejecutado)
+- **S-AC-01 (V01).** Para subir ya no hay que mirar al cielo. El intent de Acero usa el
+  yaw de la cámara + WASD, con una elevación fija (25° moviéndote, 50° quieto). La
+  inclinación de la cámara solo aporta un 30 %, con un tope de ±15°.
+- **S-AC-04 Empujar abajo.** Espacio mantenido en el aire empuja el metal anclado de
+  debajo. Si no hay, empuja **una** moneda. Saltar y mantener = salto con moneda.
+  Eliminado el doble toque Espacio×2 (V05).
+- **S-AC-02/03.** El marcador indica quién se moverá («TÚ» / «METAL») antes de pulsar.
+  La línea activa es azul y fina (V13).
+- Interruptor `Player.bible_controls` (false = esquema Pass 22). Las pruebas de Pass 22
+  lo fijan a false.
+- Prueba nueva `tests/bible_steel_iron_playtest.tscn` (B1–B6), sin ejecutar.
+- Tutorial, ayuda F1, aviso de IMPACTO y overlay actualizados.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`.
+## 2026-12-08 — Integración UAL1 Standard
+- `external_character.gd`: mapeo exacto de los 43 clips UAL1 (sin `_Loop`), bucles por rol e inspección de clips, máquina Jump_Start → Jump → Jump_Land, histéresis de locomoción, root motion cancelado, un solo AnimationPlayer.
+- Causa del "idle de salto" (por análisis del código, no ejecutado): se buscaban nombres UAL2 (`Idle_Loop`, `Walk_Loop`...) que no existen en UAL1, mientras `Jump_Start` y `Jump_Land` sí coincidían. IDLE/RUN caían a clips procedurales cuyos huesos no existen en el rig UAL (pistas vacías), así que tras `Jump_Land` el cuerpo se quedaba congelado en su último fotograma.
+- Guardias y NPC usan el mismo GLB (`humanoid_rig.gd` delega en `MistbornExternalCharacter` en `npc_mode`).
+- Documentación UAL2 sustituida por `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md`.
+## 2026-12-07 — Tutorial «Los tejados de Kelsier»
+- **Escena nueva** `scenes/tutorial.tscn`, a partir de las mejores referencias: Mario 1-1, Half-Life 2/Portal, Celeste, el Gauntlet de Titanfall 2, Mirror's Edge, la Gran Meseta de BOTW y NN/g. Detalle: `docs/TUTORIAL.md`.
+  - 8 lecciones, cada una un lugar al que solo se llega con el poder: moverse, Acero, ligero/pesado, Hierro, cadena de farolas, salto con moneda, caídas y Visión.
+  - Prueba final cronometrada con medallas (ORO ≤ 22 s, PLATA ≤ 32 s) y mejor tiempo guardado.
+  - Reaparición inmediata al caer a la bruma.
+  - Baliza ámbar sobre la meta.
+  - Pista que solo aparece si te atascas (tiempo o 2 caídas).
+  - Una frase de Kelsier por lección.
+  - Se puede ir por delante: pisar una meta posterior salta a esa lección.
+  - Placas REPETIR y A LUTHADEL.
+- **Entrada:**
+  - tarjeta con **T** en el primer arranque de Luthadel;
+  - **Esc → Tutorial** siempre;
+  - dentro, Esc → «Saltar lección» e «Ir a Luthadel»;
+  - la ayuda F1 lo menciona.
+- **Progreso** en `GameSettings`: `tutorial_done`, `tutorial_offered`, `tutorial_best_time`. «Restablecer» no los borra.
+- **Soporte:**
+  - `PlayerVitals.fall_damage_override` (el daño por caída solo está en la lección de caídas);
+  - `SteelController.get_special_coin_count()`.
+- **Prueba nueva** `tests/tutorial_playtest.tscn` (14): un bot completa el tutorial y la prueba final solo con entradas reales.
+
+## 2026-12-07 — Pass 22: movimiento, caídas, apuntado y rendimiento
+- **Calidad:**
+  - Presets como fracción de la ventana con tope (Bajo 60 %/540p, Medio 80 %/720p, Alto 100 %/900p).
+  - VSync desactivado por defecto (migración `settings_version` 22).
+  - Resolución dinámica que solo baja si la GPU es el límite y deshace la bajada si no gana un 4 %.
+  - Sin sombras del sol en la noche de bruma.
+  - Bruma, personas y farolas escaladas por preset; personas lejanas a 5 Hz.
+  - F3 muestra el trabajo de CPU y GPU y qué limita.
+- **Q/E mantenidos:** rearme cada 0,1 s cuando el impulso termina, excluyendo el anterior 0,6 s. Alcance de mantenimiento de 42 m con la fuerza bajando suave desde 35 m.
+- **Caídas:**
+  - moneda de frenado (Espacio en el aire, a más de 2,6 m del suelo);
+  - Reflejo de Peltre (opción; 2 de Peltre por m/s de exceso);
+  - daño limitado a 70 salvo exceso ≥ 14 m/s;
+  - aviso de impacto en el HUD;
+  - saltar o usar Acero/Hierro cancela el tropiezo.
+- **Cornisas:** se agarran con los poderes activos. Hierro termina en una subida de cornisa a ≤ 2,6 m del anclaje. Control aéreo de vuelo 17.
+- **Apuntado único:**
+  - Acero por intención, Hierro por retícula; se elimina F2.
+  - «Q · ESTE»: retícula quieta sobre un metal pesado.
+  - Clic izquierdo = Acero, clic derecho = Hierro; el clic que captura el ratón no dispara.
+  - Modo opcional «Acero al soltar» (estilo Dishonored, desactivado por defecto): mantener Q apunta por retícula con el marcador «SUELTA Q»; soltar empuja ese metal 0,45 s.
+- **CPU:**
+  - La selección de objetivos lanza rayos solo a los mejores candidatos.
+  - Una sola pasada compartida entre el resaltado y el HUD.
+  - Sin copias por llamada.
+- **Limpieza:**
+  - física de Pass 14;
+  - experimentos de Hierro (cuadrático, suavizado, llegada a farolas);
+  - modos de apuntado y selección direccional muerta;
+  - `allomantic_action_line.gd`, el snapshot del tether y la ruta antigua de escala 3D.
+- **F9:**
+  - sin VSync ni límite durante la prueba, con restauración al acabar;
+  - CPU (proceso, física × ticks, render) y GPU por fotograma;
+  - «Límite: CPU/GPU».
+- **Pruebas:**
+  - Nueva `tests/pass22_movement_playtest.tscn` (32).
+  - Player Core pasa a 46: se retiran 5 pruebas de código eliminado y se reescriben 4.
+  - Traversal Feel, Pass 19 y Pass 20 adaptadas.
+
 ## 2026-12-07 — Pass 21: guardias y sigilo
 - `MistbornGuard` (`scripts/ai/guard.gd`): medidor de detección por vista (cono, luz, farolas, agachado, bruma) y oído (bus, solo estimaciones; el ruido no pasa de 0,85).
 - Estados patrulla/sospecha/investigación/búsqueda/combate/aturdido; alarma audible que atrae a otros; golpe con preparación esquivable (22, atenuado por Peltre); vigilan sin atacar si estás en un tejado; reinicio al morir.
@@ -77,7 +295,7 @@
 - Camera FOV kick (up to +3°) driven by actual metal acceleration; scaled by speed so stationary powers do not widen the lens.
 - Iron release momentum lock cancels if a collision bleeds horizontal speed.
 - Experimental (off): Iron arrival softening by time-to-arrival.
-- Added 4 regression tests (expected Player Core 51). NOT yet executed: Godot was unavailable when written. See `docs/IRON_STEEL_FEEL_POLISH_PASS_14.md`.
+- Added 4 regression tests (expected Player Core 51). NOT yet executed: Godot was unavailable when written. See `docs/historico/IRON_STEEL_FEEL_POLISH_PASS_14.md`.
 
 ## 2026-12-06 — Traversal Feel Pass 13: Focus Maneuver Assist
 - Replaced Pass 12 hard pause with selective 0.20× world time; player, camera, input and UI remain at 1×, and the player continues moving/falling.
@@ -261,7 +479,7 @@
 
 Este archivo conserva sólo el estado que sigue siendo relevante para el proyecto. Los historiales de implementaciones descartadas fueron eliminados del paquete.
 
-## Estado vigente
+## Estado vigente en octubre de 2026 (histórico; el estado actual está en `PROJECT_STATE.md`)
 - Retícula central discreta añadida como referencia visual; no duplica targeting ni líneas alománticas.
 
 - Retícula central discreta: brackets pequeños + punto central, siempre visible; no interactúa con el input ni crea targeting propio.
@@ -418,7 +636,7 @@ No consume prompt de producción.
 - F3 muestra estado de cámara/look-ahead y usa el término «Fijación» para no confundir el target lock con la futura habilidad Allomantic Focus.
 - Validación: Traversal Feel Pass 04 15/15; estáticas del distrito 14/14; Godot editor scan exit 0 sin errores de parseo; `compileall` correcto; waypoints 22/22.
 - Player Core conserva 21 PASS / 13 FAIL, mismo baseline documentado del Pass 03. Renderer dummy sigue dejando avisos de recursos/RID al cerrar headless.
-- Se añade `docs/PLAYTEST_VERIFICATION_PASS_04.md`. La cámara, Sight, Steel y Coin Jump aún requieren verificación humana en Godot gráfico. Focus no se implementa en este pass.
+- Se añade `docs/historico/PLAYTEST_VERIFICATION_PASS_04.md`. La cámara, Sight, Steel y Coin Jump aún requieren verificación humana en Godot gráfico. Focus no se implementa en este pass.
 
 
 ## 2026-12-05 — Traversal Feel Pass 05: Allomantic Focus + Player Core Repair
@@ -510,3 +728,31 @@ No consume prompt de producción.
 - Coin gameplay logic (projectile lifetime, collision queries, pickup timer) now returns early while frozen, not just its RigidBody.
 - Focus HUD explicitly explains that world + player are frozen while camera/aim remain active.
 - Validation: Player Core 44/44; Traversal Feel 22/22; district static 15/15; Luthadel static 16/16; Godot editor scan PASS.
+
+## Entradas sin fecha de Iron (antes en docs/CHANGELOG.md, archivo ya eliminado; históricas)
+
+### Iron quadratic propulsor — historical
+- Iron mantiene un vector de propulsión fijo durante cada acción sostenida.
+- La magnitud de la fuerza usó una rampa cuadrática de acercamiento (`boost=1.15`) en la iteración 001; esa aplicación global fue reemplazada.
+- Soltar E conserva el momentum generado.
+
+### Iron upper-cone quadratic assist — active
+- Fuera del cono superior, Iron usa exactamente la potencia base compartida con Steel.
+- Dentro de un cono de 45° centrado en `UP`, la asistencia cuadrática puede aumentar progresivamente la potencia hasta `2.15x` cerca del objetivo.
+- La condición del cono se fija al adquirir el objetivo; no se recalcula durante el viaje.
+
+### Sin título
+- Binary mass chain: directional blockers now propagate recursively through multiple bodies; contact alone never adds mass, and static world geometry terminates the chain as the heavy end.
+
+- Iron inertial release pass: hold E accelerates toward a fixed target; releasing before arrival preserves the current momentum/heading for 0.14 s against immediate air steering. Holding E through arrival still relies on physical collision.
+
+### Iron Fixed-Vector Propulsor 001
+- Iron now captures a single player-to-target propulsion vector at acquisition.
+- Held Iron owns the player's trajectory; normal steering and gravity cannot bend the active line.
+- Release preserves the velocity reached on that line and returns control to normal movement.
+
+### Iron Fixed-Vector Propulsor 001
+- Iron now captures one player-origin to target vector at acquisition.
+- While held, Iron owns the full player trajectory along that fixed vector; WASD and gravity cannot curve it.
+- Existing velocity is projected onto the vector, then propulsion accelerates along that same line.
+- Release still preserves the achieved momentum and re-enables normal steering after the existing short protection window.

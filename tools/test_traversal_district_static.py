@@ -4,15 +4,16 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = (ROOT / "scripts/traversal_test_district.gd").read_text(encoding="utf-8")
+SCRIPT = (ROOT / "scripts/city/traversal_test_district.gd").read_text(encoding="utf-8")
 SCENE = (ROOT / "scenes/traversal_test.tscn").read_text(encoding="utf-8")
 PROJECT = (ROOT / "project.godot").read_text(encoding="utf-8")
 MAIN_SCENE = (ROOT / "scenes/main.tscn").read_text(encoding="utf-8")
 
 
 class TraversalDistrictStaticTests(unittest.TestCase):
-    def test_project_starts_in_traversal_scene(self):
-        self.assertIn('run/main_scene="res://scenes/traversal_test.tscn"', PROJECT)
+    def test_project_starts_in_luthadel_district(self):
+        # Since Pass 21 the game starts in luthadel.tscn; traversal_test.tscn stays a test district.
+        self.assertIn('run/main_scene="res://scenes/luthadel.tscn"', PROJECT)
 
     def test_existing_luthadel_scene_is_instanced_not_replaced(self):
         self.assertIn('path="res://scenes/main.tscn"', SCENE)
@@ -20,7 +21,7 @@ class TraversalDistrictStaticTests(unittest.TestCase):
 
     def test_existing_full_player_controller_is_used(self):
         self.assertIn('get_node_or_null("Player") as CharacterBody3D', SCRIPT)
-        self.assertIn('preload("res://scripts/luthadel_architecture_library.gd")', SCRIPT)
+        self.assertIn('preload("res://scripts/city/luthadel_architecture_library.gd")', SCRIPT)
 
     def test_route_is_approximately_4_85_kilometres(self):
         self.assertIn('const EXPECTED_ROUTE_LENGTH := 4850.16', SCRIPT)
@@ -97,6 +98,22 @@ class TraversalDistrictStaticTests(unittest.TestCase):
         self.assertIn('func _count_district_collision_shapes()', SCRIPT)
         self.assertIn('find_children("*", "CollisionShape3D", true, false)', SCRIPT)
         self.assertIn('_catwalk_count', SCRIPT)
+
+
+class SharedCodeStaticTests(unittest.TestCase):
+    # Moved from the retired test_luthadel_expansion_static.py: they cover live code.
+    def test_fps_meter_is_connected_and_toggleable(self):
+        main = (ROOT / "scripts/main.gd").read_text(encoding="utf-8")
+        fps = (ROOT / "scripts/ui/fps_meter.gd").read_text(encoding="utf-8")
+        self.assertIn("_build_fps_meter()", main)
+        self.assertIn("KEY_F3", fps)
+        self.assertIn("RENDER_TOTAL_DRAW_CALLS_IN_FRAME", fps)
+        self.assertIn("TIME_PHYSICS_PROCESS", fps)
+
+    def test_building_generator_supports_per_building_lighting_density(self):
+        generator = (ROOT / "scripts/city/luthadel_building_generator.gd").read_text(encoding="utf-8")
+        self.assertIn("lit_window_chance", generator)
+        self.assertIn("masonry_tint", generator)
 
 
 if __name__ == "__main__":

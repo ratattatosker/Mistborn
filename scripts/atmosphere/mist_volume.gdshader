@@ -40,6 +40,11 @@ uniform float swirl_strength = 0.0;     // 0..1 while burning metals
 uniform float swirl_radius = 6.0;
 uniform vec4 push_wave = vec4(0.0);     // xyz origin, w seconds since the push
 uniform float glare = 0.0;              // Tin flare looking at a lamp
+// Bible S-CAM-05: mist density is limited right at the camera, so a wisp or the
+// camera sitting inside a dense patch never fills the screen (no white/black frames).
+// Zero density up to near_clear_distance, full density near_fade_length later.
+uniform float near_clear_distance = 0.6;
+uniform float near_fade_length = 2.5;
 
 float interleaved_gradient_noise(vec2 p) {
 	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
@@ -127,6 +132,7 @@ void fragment() {
 		prev_t = t;
 		vec3 p = cam + ray * t;
 		vec2 dw = mist_density(p);
+		dw.x *= smoothstep(near_clear_distance, near_clear_distance + max(near_fade_length, 0.01), t);
 		float a = 1.0 - exp(-dw.x * dt);
 		acc += T * a * in_scatter(p, ray, dw.y);
 		T *= 1.0 - a;

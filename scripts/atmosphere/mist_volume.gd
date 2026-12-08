@@ -25,6 +25,11 @@ var _density_scale := 1.0
 var _lamp_count := 8
 var _clock := 0.0
 var lamps_used := 0
+# Pass 22: cached group lookups (two of them ran every frame).
+var _world_time_ref: Node
+var _player_ref: CharacterBody3D
+var _metals_ref: Node
+var _city_ref: Node
 ## Base extinction per metre (≈30 m visibility at street level without Tin).
 @export var base_density: float = 0.07
 
@@ -95,12 +100,17 @@ func apply_quality(preset: Dictionary) -> void:
 	_lamp_count = int(preset.get("mist_lamps", 8))
 
 func _process(delta: float) -> void:
-	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
+	if _world_time_ref == null or not is_instance_valid(_world_time_ref):
+		_world_time_ref = get_tree().get_first_node_in_group("mistborn_world_time_controller")
+	var wt := _world_time_ref
 	_clock = float(wt.call("get_world_clock")) if wt != null else _clock + delta
 	_material.set_shader_parameter("world_time", _clock)
-	var player := get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
+		_metals_ref = _player_ref.get_node_or_null("Metals") if _player_ref != null else null
+	var player := _player_ref
 	if player != null:
-		var metals := player.get_node_or_null("Metals") as MistbornMetalReserves
+		var metals := _metals_ref as MistbornMetalReserves if _metals_ref != null and is_instance_valid(_metals_ref) else null
 		var burning := false
 		if metals != null:
 			for m in MistbornMetalReserves.METAL_ORDER:
@@ -125,7 +135,9 @@ func _process(delta: float) -> void:
 
 func _update_lamps() -> void:
 	var cam := get_viewport().get_camera_3d()
-	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	if _city_ref == null or not is_instance_valid(_city_ref):
+		_city_ref = get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	var city := _city_ref
 	var data := PackedVector4Array()
 	data.resize(8)
 	lamps_used = 0

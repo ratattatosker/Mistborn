@@ -3,6 +3,7 @@ extends Node
 ## Runtime checks for Traversal Feel Pass 04. Run with:
 ## godot --headless --path . res://tests/traversal_feel_pass_playtest.tscn
 
+const AIM_MODEL := preload("res://scripts/allomancy/allomantic_aim_model.gd")
 const COURSE_START := Vector3(-58.0, 11.05, 232.0)
 var _failed := 0
 var _passed := 0
@@ -31,7 +32,8 @@ func _run() -> void:
 
 	# Iron has one active canonical model. The tether prototype is archived only.
 	_expect(not iron.has_method("toggle_traversal_mode") and str(iron.get_debug_state().get("model_name", "")) == "CANONICAL RADIAL PULL", "Iron exposes only the canonical radial-pull model")
-	_expect(iron.quadratic_propulsion_boost == 0.0 and not iron.enable_contextual_lamp_arrival_assist, "canonical Iron defaults have no upward boost or automated lamp-arrival guidance")
+	# Pass 22: the boost and the scripted lamp-arrival assist were removed, not just disabled.
+	_expect(iron.get("quadratic_propulsion_boost") == null and iron.get("enable_contextual_lamp_arrival_assist") == null, "canonical Iron has no upward boost or automated lamp-arrival guidance")
 	_expect(is_zero_approx(steel.vertical_assist_strength), "Steel vertical vector-bending assist is disabled in the canonical default")
 
 	# Spawn-area allomantic network: nearby anchors must exist for both natural upward
@@ -61,19 +63,20 @@ func _run() -> void:
 	_expect(iron_up_count >= 3, "Iron has nearby elevated anchors that naturally pull upward")
 	_expect(steel_up_count >= 3, "Steel has nearby grounded supports that naturally push upward")
 	var targeting := player.get_node_or_null("Targeting") as MistbornTargetingController
-	var basis := Basis.IDENTITY
-	var w_intent := MistbornTargetingController.build_traversal_intent_direction(Vector2(0.0, -1.0), false, basis)
+	# Pass 22: the single aim system ranks by AIM_MODEL intent utility.
+	var min_alignment: float = targeting.intent_min_alignment if targeting != null else 0.5
+	var w_intent := Vector3.FORWARD
 	var up_intent := Vector3.UP
-	var diagonal_intent := MistbornTargetingController.build_traversal_intent_direction(Vector2(0.0, -1.0), true, basis)
-	var steel_w_ranked: Array = targeting.call("_build_traversal_ranked_candidates", local_candidates, w_intent, &"steel") if targeting != null else []
-	var iron_w_ranked: Array = targeting.call("_build_traversal_ranked_candidates", local_candidates, w_intent, &"iron") if targeting != null else []
-	var steel_up_ranked: Array = targeting.call("_build_traversal_ranked_candidates", local_candidates, up_intent, &"steel") if targeting != null else []
-	var iron_up_ranked: Array = targeting.call("_build_traversal_ranked_candidates", local_candidates, up_intent, &"iron") if targeting != null else []
-	var steel_diagonal_ranked: Array = targeting.call("_build_traversal_ranked_candidates", local_candidates, diagonal_intent, &"steel") if targeting != null else []
-	var iron_diagonal_ranked: Array = targeting.call("_build_traversal_ranked_candidates", local_candidates, diagonal_intent, &"iron") if targeting != null else []
+	var diagonal_intent := Vector3(0.0, 1.0, -1.0).normalized()
+	var steel_w_ranked := _intent_matches(player, local_candidates, &"steel", w_intent, min_alignment)
+	var iron_w_ranked := _intent_matches(player, local_candidates, &"iron", w_intent, min_alignment)
+	var steel_up_ranked := _intent_matches(player, local_candidates, &"steel", up_intent, min_alignment)
+	var iron_up_ranked := _intent_matches(player, local_candidates, &"iron", up_intent, min_alignment)
+	var steel_diagonal_ranked := _intent_matches(player, local_candidates, &"steel", diagonal_intent, min_alignment)
+	var iron_diagonal_ranked := _intent_matches(player, local_candidates, &"iron", diagonal_intent, min_alignment)
 	_expect(not steel_w_ranked.is_empty() and not iron_w_ranked.is_empty(), "W finds naturally forward Steel and Iron reactions")
-	_expect(not steel_up_ranked.is_empty() and not iron_up_ranked.is_empty(), "Space finds naturally upward Steel and Iron reactions")
-	_expect(not steel_diagonal_ranked.is_empty() and not iron_diagonal_ranked.is_empty(), "W+Space finds naturally forward-and-upward Steel and Iron reactions")
+	_expect(not steel_up_ranked.is_empty() and not iron_up_ranked.is_empty(), "looking up finds naturally upward Steel and Iron reactions")
+	_expect(not steel_diagonal_ranked.is_empty() and not iron_diagonal_ranked.is_empty(), "a diagonal look finds naturally forward-and-upward Steel and Iron reactions")
 
 	# Camera behavior: merely enabling a power at zero velocity must not inflate FOV.
 	var camera := player.get_node_or_null("CameraRig") as MistbornCameraRig
@@ -161,3 +164,17 @@ func _expect(condition: bool, description: String) -> void:
 func _finish() -> void:
 	print("TRAVERSAL_FEEL_PASS_04_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+## Pass 22: candidates whose reaction has positive intent utility for `desired`.
+func _intent_matches(player: MistbornPlayerController, candidates: Array[MistbornTargetable], action_name: StringName, desired: Vector3, min_alignment: float) -> Array:
+	var result: Array = []
+	for target: MistbornTargetable in candidates:
+		if action_name == &"steel" and not target.steel_pushable:
+			continue
+		if action_name == &"iron" and not target.iron_pullable:
+			continue
+		var reaction := target.get_allomantic_player_reaction_direction(action_name, player)
+		var distance := player.global_position.distance_to(target.get_allomantic_visual_point())
+		if AIM_MODEL.intent_utility(reaction, desired, distance, min_alignment) > 0.0:
+			result.append(target)
+	return result

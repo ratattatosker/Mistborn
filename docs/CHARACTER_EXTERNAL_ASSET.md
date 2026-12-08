@@ -30,4 +30,4 @@ Fuentes:
 
 The external character bridge now applies a configurable 180-degree forward-axis correction and automatically re-seats the imported mesh to the visual floor, so a hips-origin or root-offset GLB no longer appears to float or face backwards.
 
-The supplied Quaternius base GLB is rigged but deliberately contains no animation clips. It therefore cannot leave the T-pose by itself. Locomotion must be supplied separately, preferably from the compatible Universal Animation Library, then bound to this skeleton.
+The supplied Quaternius base GLB is rigged but deliberately contains no animation clips. It therefore cannot leave the T-pose by itself. Animation is provided by UAL1 Standard: see `docs/UAL1_STANDARD_ANIMATION_INTEGRATION.md` (current reference).

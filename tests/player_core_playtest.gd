@@ -8,7 +8,8 @@ extends Node
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
-const EXTERNAL_CHARACTER_SCRIPT := preload("res://scripts/external_character.gd")
+const EXTERNAL_CHARACTER_SCRIPT := preload("res://scripts/player/external_character.gd")
+const AIM_MODEL := preload("res://scripts/allomancy/allomantic_aim_model.gd")
 
 const GROUND_POS := Vector3(0.0, 0.0, 108.0)
 const TEST_PLATFORM_POS := Vector3(0.0, 8.0, 108.0)
@@ -37,10 +38,9 @@ func _run_suite() -> void:
 	INPUT_ACTIONS.ensure_defaults()
 	_main = MAIN_SCENE.instantiate() as Node3D
 	_main.name = "PlaytestMain"
-	# The production scene now builds LuthadelCity, while this legacy suite used
-	# named targets from the retired neighborhood. Run the deterministic playground
-	# and add explicit test fixtures instead of depending on production map names.
-	_main.set("playground_mode", true)
+	# Standalone main.tscn builds the deterministic playground. This legacy suite used
+	# named targets from the retired neighborhood, so it adds explicit test fixtures
+	# instead of depending on production map names.
 	add_child(_main)
 
 	await _wait_for_player()
@@ -91,17 +91,12 @@ func _run_suite() -> void:
 	_results.append(await _test_tall_lamp_allomantic_tip_only())
 	_results.append(await _test_tall_lamp_mount_contract())
 	_results.append(await _test_generic_metal_perch_contract())
-	_results.append(_test_iron_upper_cone_quadratic_contract())
 	_results.append(_test_soft_speed_cap_contract())
-	_results.append(_test_iron_arrival_factor_contract())
 	_results.append(await _test_fall_cap_never_clips_metal_speed())
 	_results.append(await _test_air_steering_inertia_and_lean_back())
 	_results.append(_test_iron_radial_direction_contract())
 	_results.append(_test_iron_velocity_components_contract())
 	_results.append(await _test_iron_additive_force_preserves_tangential_velocity())
-	_results.append(_test_mount_capture_envelope())
-	_results.append(_test_mount_arrival_guidance_math())
-	_results.append(_test_mount_clearance_waypoint())
 
 	_measurement_active = false
 	_release_all_inputs()
@@ -119,6 +114,8 @@ func _wait_for_player() -> void:
 		if is_instance_valid(_main):
 			_player = _main.get_node_or_null("Player") as MistbornPlayerController
 		if _player != null:
+			# Pass 22 contracts (Space×2 coin, pitch-steered intent): pin the classic scheme.
+			_player.bible_controls = false
 			_camera = _player.get_node_or_null("CameraRig") as MistbornCameraRig
 			return
 		await get_tree().process_frame
@@ -309,61 +306,7 @@ func _wait_seconds(seconds: float) -> void:
 			frame_seconds = 1.0 / 60.0
 		elapsed += frame_seconds
 
-func _test_mount_capture_envelope() -> Dictionary:
-	var near_below := MistbornIronController.is_mount_capture_eligible(2.0, -2.5, 3.2, 8.5, 1.7)
-	var directly_under_from_ground := MistbornIronController.is_mount_capture_eligible(0.0, -7.9, 3.2, 8.5, 1.7)
-	var too_low := MistbornIronController.is_mount_capture_eligible(1.0, -9.0, 3.2, 8.5, 1.7)
-	var too_far_sideways := MistbornIronController.is_mount_capture_eligible(3.7, -1.0, 3.2, 8.5, 1.7)
-	var above_perch := MistbornIronController.is_mount_capture_eligible(1.0, 1.1, 3.2, 8.5, 1.7)
-	var too_high := MistbornIronController.is_mount_capture_eligible(1.0, 2.0, 3.2, 8.5, 1.7)
-	var passed := near_below and directly_under_from_ground and not too_low and not too_far_sideways and above_perch and not too_high
-	return _result(
-		"IRON_MOUNT_CAPTURE_ENVELOPE",
-		passed,
-		"Arrival can guide from the ground beneath a lamp, while still rejecting excessive vertical or lateral distance." if passed else "Mount capture envelope does not cover the lamp's ground-to-top approach as intended.",
-		{"near_below": near_below, "directly_under_from_ground": directly_under_from_ground, "too_low": too_low, "too_far_sideways": too_far_sideways, "above_perch": above_perch, "too_high": too_high}
-	)
-
-func _test_mount_clearance_waypoint() -> Dictionary:
-	var surface := Vector3(4.0, 7.98, -2.0)
-	var waypoint := MistbornIronController.calculate_mount_clearance_goal(surface, Vector3(3.0, 4.0, 0.0), 0.95, 0.55)
-	var flat_offset := Vector3(waypoint.x - surface.x, 0.0, waypoint.z - surface.z).length()
-	var height_offset := waypoint.y - surface.y
-	var passed := is_equal_approx(flat_offset, 0.95) and is_equal_approx(height_offset, 0.55) and waypoint.x > surface.x
-	return _result(
-		"IRON_MOUNT_CLEARANCE_WAYPOINT",
-		passed,
-		"The first landing phase clears the lamp head laterally and vertically before entering the perch." if passed else "Mount clearance waypoint does not clear both the side and top of the lamp.",
-		{"flat_offset_m": flat_offset, "height_offset_m": height_offset, "waypoint": waypoint}
-	)
-
-func _test_mount_arrival_guidance_math() -> Dictionary:
-	var fast_goal := MistbornIronController.calculate_mount_desired_velocity(Vector3(0.0, 10.0, 0.0), 2.7, 9.5)
-	var near_goal := MistbornIronController.calculate_mount_desired_velocity(Vector3(0.0, 0.05, 0.0), 2.7, 9.5)
-	var braking := MistbornIronController.calculate_mount_velocity_correction(Vector3(0.0, -12.0, 0.0), Vector3(0.0, 5.0, 0.0), 4.8, 28.0)
-	var passed := is_equal_approx(fast_goal.length(), 9.5) and near_goal.length() < 0.2 and braking.y > 0.0 and braking.length() <= 28.001
-	return _result(
-		"IRON_MOUNT_GUIDANCE_MATH",
-		passed,
-		"Arrival guidance caps approach speed, eases to zero near the perch, and brakes downward motion before landing." if passed else "Mount guidance math failed its speed, settling, or braking contract.",
-		{"capped_desired_speed": fast_goal.length(), "near_goal_speed": near_goal.length(), "braking_correction": braking.length(), "braking_y": braking.y}
-	)
-
-func _test_iron_upper_cone_quadratic_contract() -> Dictionary:
-	var horizontal := MistbornIronController.calculate_upper_cone_factor(Vector3(1.0, 0.0, 0.0), 45.0)
-	var diagonal := MistbornIronController.calculate_upper_cone_factor(Vector3(1.0, 2.0, 0.0), 45.0)
-	var straight_up := MistbornIronController.calculate_upper_cone_factor(Vector3.UP, 45.0)
-	var base_multiplier := MistbornIronController.calculate_quadratic_multiplier(1.0, 1.15, 0.0)
-	var peak_multiplier := MistbornIronController.calculate_quadratic_multiplier(1.0, 1.15, 1.0)
-	var passed := is_zero_approx(horizontal) and diagonal > 0.0 and is_equal_approx(straight_up, 1.0) and is_equal_approx(base_multiplier, 1.0) and is_equal_approx(peak_multiplier, 2.15)
-	return _result(
-		"IRON_UPPER_CONE_QUADRATIC",
-		passed,
-		"Iron boost is zero outside the upward cone, ramps inside it, and reaches 2.15x only at the cone center." if passed else "Iron upper-cone quadratic math does not match the active contract.",
-		{"horizontal_factor": horizontal, "diagonal_factor": diagonal, "up_factor": straight_up, "base_multiplier": base_multiplier, "peak_multiplier": peak_multiplier}
-	)
-
-const FORCE_MODEL_PASS14 = preload("res://scripts/allomantic_force_model.gd")
+const FORCE_MODEL_PASS14 = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 func _test_soft_speed_cap_contract() -> Dictionary:
 	var start_speed: float = FORCE_MODEL_PASS14.SOFT_CAP_START_SPEED
@@ -380,20 +323,6 @@ func _test_soft_speed_cap_contract() -> Dictionary:
 		{"below": below, "at_start": at_start, "midway": midway, "at_max": at_max}
 	)
 
-func _test_iron_arrival_factor_contract() -> Dictionary:
-	var slow_climb: float = MistbornIronController.calculate_arrival_factor(3.0, 4.0, 0.30, 0.25)
-	var fast_far: float = MistbornIronController.calculate_arrival_factor(12.0, 20.0, 0.30, 0.25)
-	var fast_near: float = MistbornIronController.calculate_arrival_factor(2.0, 20.0, 0.30, 0.25)
-	var touching: float = MistbornIronController.calculate_arrival_factor(0.1, 20.0, 0.30, 0.25)
-	var moving_away: float = MistbornIronController.calculate_arrival_factor(1.0, -5.0, 0.30, 0.25)
-	var passed: bool = is_equal_approx(slow_climb, 1.0) and is_equal_approx(fast_far, 1.0) and fast_near > 0.30 and fast_near < 0.60 and touching < 0.30 and is_equal_approx(moving_away, 1.0)
-	return _result(
-		"IRON_ARRIVAL_SOFTENING_CONTRACT",
-		passed,
-		"Iron keeps full power on slow approaches and eases off only when it is about to arrive fast." if passed else "Iron arrival softening does not match its contract.",
-		{"slow_climb": slow_climb, "fast_far": fast_far, "fast_near": fast_near, "touching": touching, "moving_away": moving_away}
-	)
-
 func _test_fall_cap_never_clips_metal_speed() -> Dictionary:
 	await _reset_player(Vector3(0.0, 20.0, 108.0), 0.0, 0.0)
 	var iron := _player.get_node_or_null("Iron") as MistbornIronController
@@ -407,37 +336,36 @@ func _test_fall_cap_never_clips_metal_speed() -> Dictionary:
 	_player.call("_apply_vertical_gravity", 0.10)
 	var near_cap_after: float = _player.velocity.y
 	iron.call("_set_active", false)
-	var passed: bool = false
-	if _player.physics_v2_enabled:
-		# Pass 15 contract: there is no fall cap at all. Gravity keeps adding speed and only
-		# quadratic air drag limits it, so metal-driven descent is never clipped back.
-		_player.velocity = Vector3(0.0, -80.0, 0.0)
-		_player.call("_apply_vertical_gravity", 0.10)
-		var very_fast_after: float = _player.velocity.y
-		passed = fast_after <= -14.0 + 0.001 and near_cap_after < -7.45 and very_fast_after > -80.0
-	else:
-		passed = is_equal_approx(fast_after, -14.0) and is_equal_approx(near_cap_after, -_player.allomantic_max_fall_speed)
+	# Pass 15 contract: there is no fall cap at all. Gravity keeps adding speed and only
+	# quadratic air drag limits it, so metal-driven descent is never clipped back.
+	_player.velocity = Vector3(0.0, -80.0, 0.0)
+	_player.call("_apply_vertical_gravity", 0.10)
+	var very_fast_after: float = _player.velocity.y
+	var passed: bool = fast_after <= -14.0 + 0.001 and near_cap_after < -7.45 and very_fast_after > -80.0
 	return _result(
 		"ALLOMANCY_FALL_CAP_KEEPS_METAL_SPEED",
 		passed,
 		"The assisted fall cap stops gravity from adding speed but never clips descent speed that Steel/Iron produced." if passed else "The fall cap still clips metal-driven descent or no longer limits gravity-driven descent.",
-		{"fast_after": fast_after, "near_cap_after": near_cap_after, "cap": _player.allomantic_max_fall_speed}
+		{"fast_after": fast_after, "near_cap_after": near_cap_after, "very_fast_after": very_fast_after}
 	)
 
+## Pass 22: the Pass 14 rotation steering is gone; this is the flight air control in use
+## since Pass 15 (_steer_air_force): a sideways force bends the path and keeps your
+## speed, and holding against your travel brakes instead of turning you around.
 func _test_air_steering_inertia_and_lean_back() -> Dictionary:
 	await _reset_player(Vector3(0.0, 20.0, 108.0), 0.0, 0.0)
 	_player.velocity = Vector3(10.0, 0.0, 0.0)
-	var side: Vector3 = _player.call("_steer_air_horizontal", Vector3(10.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), 0.05)
+	var side: Vector3 = _player.call("_steer_air_force", Vector3(10.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), 0.05)
 	var side_keeps_speed: bool = absf(side.length() - 10.0) < 0.01 and side.z < -0.1
 	_player.velocity = Vector3(20.0, 0.0, 0.0)
-	var back: Vector3 = _player.call("_steer_air_horizontal", Vector3(20.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), 0.10)
-	var back_brakes_and_turns: bool = back.length() < 19.6 and back.length() > 18.5 and absf(back.z) > 1.0
-	var passed: bool = side_keeps_speed and back_brakes_and_turns
+	var back: Vector3 = _player.call("_steer_air_force", Vector3(20.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), 0.10)
+	var back_brakes_without_u_turn: bool = back.length() < 19.6 and back.length() > 18.5 and back.x > 0.0
+	var passed: bool = side_keeps_speed and back_brakes_without_u_turn
 	return _result(
 		"AIR_STEERING_INERTIA_AND_LEAN_BACK",
 		passed,
-		"Sideways air steering keeps speed; steering against travel turns the vector and gently bleeds speed instead of being ignored." if passed else "Air steering inertia or lean-back braking does not match its contract.",
-		{"side_speed": side.length(), "side_z": side.z, "back_speed": back.length(), "back_z": back.z}
+		"Sideways air control bends the path and keeps speed; holding against travel brakes without a free U-turn." if passed else "Flight air control does not match its contract.",
+		{"side_speed": side.length(), "side_z": side.z, "back_speed": back.length(), "back_x": back.x}
 	)
 
 func _test_iron_radial_direction_contract() -> Dictionary:
@@ -661,26 +589,26 @@ func _test_focus_fall_and_air_steering() -> Dictionary:
 	_player.velocity = Vector3(2.0, -6.0, 1.0)
 	var before_position := _player.global_position
 	var before_velocity := _player.velocity
-	var normal_steering_rate := _player.air_direction_change
+	var normal_steering_rate := 1.0
 	Input.action_press("allomantic_focus")
 	await _wait_seconds(0.12)
 	var held_strength := _player.get_focus_assist_strength()
-	var held_steering_rate := _player._get_air_steering_rate()
+	var held_steering_rate := _player.get_air_control_multiplier()
 	var held_fall_speed := _player.velocity.y
 	var held_moved := _player.global_position.y < before_position.y - 0.10
 	var held_not_hovering := _player.velocity.y < 0.0 and _player.velocity.y <= before_velocity.y + 0.05
 	var steering_boosted := held_steering_rate >= normal_steering_rate * 1.75 and held_strength > 0.95
-	var gravity_delta_expected := -_player.gravity * _player.focus_fall_gravity_scale * (1.0 / 60.0)
+	var gravity_delta_expected := -_player.gravity * _player.flight_gravity_scale * (1.0 / 60.0)
 	var no_upward_impulse := held_fall_speed < 0.0
 
 	Input.action_release("allomantic_focus")
 	await get_tree().physics_frame
 	var handoff_strength := _player.get_focus_assist_strength()
-	var handoff_steering_rate := _player._get_air_steering_rate()
+	var handoff_steering_rate := _player.get_air_control_multiplier()
 	var handoff_active := handoff_strength > 0.75 and handoff_steering_rate > normal_steering_rate * 1.5
 	var release_fall_continues := _player.velocity.y < 0.0 and _player.global_position.y < before_position.y - 0.10
 	await _wait_seconds(_player.focus_release_assist_duration + 0.10)
-	var assist_fades_out := _player.get_focus_assist_strength() <= 0.01 and is_equal_approx(_player._get_air_steering_rate(), normal_steering_rate)
+	var assist_fades_out := _player.get_focus_assist_strength() <= 0.01 and is_equal_approx(_player.get_air_control_multiplier(), normal_steering_rate)
 	var passed := held_moved and held_not_hovering and steering_boosted and no_upward_impulse and handoff_active and release_fall_continues and assist_fades_out
 	return _result(
 		"ALLOMANTIC_FOCUS_AIR_ASSIST_AND_HANDOFF",
@@ -1359,17 +1287,12 @@ func _test_iron_fall_assist() -> Dictionary:
 	var grace_delta := after_grace - before_grace
 	_player.call("cancel_iron_momentum_release")
 	var normal_delta := -_player.gravity * 0.10
-	var passed := false
-	if _player.physics_v2_enabled:
-		# Pass 15 contract: one "allomantic flight" gravity from the first power use until
-		# landing (eased toward flight_gravity_scale). It is the same during the pull and
-		# after release, it is always a pull DOWN (no upward impulse) and it is lighter than
-		# normal gravity.
-		var flight_delta := -_player.gravity * _player.flight_gravity_scale * 0.10
-		passed = active_delta < 0.0 and grace_delta < 0.0 and absf(active_delta) < absf(normal_delta) and absf(grace_delta) < absf(normal_delta) and absf(active_delta - flight_delta) < 0.06 and absf(grace_delta - active_delta) < 0.06
-	else:
-		var expected_delta := -_player.gravity * _player.allomantic_fall_gravity_scale * 0.10
-		passed = absf(active_delta - expected_delta) < 0.01 and absf(grace_delta - expected_delta) < 0.01 and absf(active_delta) < absf(normal_delta)
+	# Pass 15 contract: one "allomantic flight" gravity from the first power use until
+	# landing (eased toward flight_gravity_scale). It is the same during the pull and
+	# after release, it is always a pull DOWN (no upward impulse) and it is lighter than
+	# normal gravity.
+	var flight_delta := -_player.gravity * _player.flight_gravity_scale * 0.10
+	var passed := active_delta < 0.0 and grace_delta < 0.0 and absf(active_delta) < absf(normal_delta) and absf(grace_delta) < absf(normal_delta) and absf(active_delta - flight_delta) < 0.06 and absf(grace_delta - active_delta) < 0.06
 	return _result("ALLOMANCY_IRON_FALL_ASSIST", passed, "Iron and its short release grace reduce only downward gravity; no upward impulse or velocity reset is added." if passed else "Iron did not apply the intended descent-only gravity profile.", {"active_gravity_delta": active_delta, "release_grace_delta": grace_delta, "normal_gravity_delta": normal_delta, "iron_release_grace_s": _player.iron_chain_momentum_grace})
 
 func _test_steel_coin_interaction() -> Dictionary:
@@ -1383,9 +1306,10 @@ func _test_steel_coin_interaction() -> Dictionary:
 	if steel == null or traversal == null or targeting == null:
 		return _result("ALLOMANCY_STEEL_COIN_INTERACTION", false, "Steel/Traversal/Targeting dependencies missing.", {})
 
-	# First Space is the ordinary jump; the second starts an actual sustained Steelpush
-	# on the spawned coin. The coin must receive multiple force ticks in descent and
-	# multiple force ticks after real ground contact; no impulse/velocity shortcut is valid.
+	# First Space is the ordinary jump; the second shoots a coin and Steelpushes it.
+	# Director 2026-12-08: the push is a kick, then a support that fades (not a jetpack).
+	# The coin must still receive real force ticks after ground contact, and while the
+	# support lasts you lose speed more slowly than in a free fall.
 	var responses_before := int(steel.get_debug_state().get("special_coin_interaction_count", 0))
 	Input.action_press("jump")
 	await get_tree().physics_frame
@@ -1440,7 +1364,8 @@ func _test_steel_coin_interaction() -> Dictionary:
 		await get_tree().physics_frame
 		velocity_after_sustain = _player.velocity.y
 	var first_ground_ticks := int(coin.get_debug_state().get("steel_special_ground_force_ticks", 0)) if coin != null and is_instance_valid(coin) else 0
-	var first_sustained_response := first_response_received and first_ground_ticks > first_ground_ticks_initial and velocity_after_sustain > velocity_at_first_response + 0.25
+	var free_fall_loss := _player.get_effective_gravity_acceleration() * 6.0 / float(Engine.physics_ticks_per_second)
+	var first_sustained_response := first_response_received and first_ground_ticks > first_ground_ticks_initial and velocity_after_sustain > velocity_at_first_response - free_fall_loss + 0.25
 	Input.action_release("jump")
 	await get_tree().physics_frame
 	for _frame in range(4):
@@ -1482,8 +1407,8 @@ func _test_steel_coin_interaction() -> Dictionary:
 			velocity_at_second_response = _player.velocity.y
 			break
 	var velocity_after_second_sustain := _player.velocity.y
-	# Continue past the old 0.78-second cutoff. The force should keep resolving while
-	# this fixed target remains inside the shared range, without a Coin-Jump timer.
+	# The support fades over the Steel controller's space_push_support_seconds; it must
+	# still be acting on this fixed target for 30+ ticks while it stays inside the range.
 	for _frame in range(36):
 		await get_tree().physics_frame
 		velocity_after_second_sustain = _player.velocity.y
@@ -1496,14 +1421,17 @@ func _test_steel_coin_interaction() -> Dictionary:
 		if second_coin_target != null and is_instance_valid(second_coin_target):
 			second_coin_distance_after_window = _player.get_allomantic_origin().distance_to(second_coin_target.get_allomantic_visual_point())
 	var second_coin_still_in_range := second_coin_distance_after_window <= MistbornAllomanticForceModel.SHARED_RANGE
-	# Check the upward response on the exact tick it is applied. The player may
-	# naturally land again during the remaining hold window; a later zero vertical
-	# velocity is not evidence that the earlier force response failed.
+	# Check the response on the exact tick it is applied. The player may naturally land
+	# again during the remaining hold window; a later zero vertical velocity is not
+	# evidence that the earlier force response failed. Kicks do not stack, so a second
+	# coin while you still rise fast adds no kick: its support must make you lose speed
+	# more slowly than a free fall on that tick.
+	var frame_fall := _player.get_effective_gravity_acceleration() / float(Engine.physics_ticks_per_second)
 	var second_sustained_response := (
 		second_response_received
 		and second_ground_ticks > second_ground_ticks_initial + 30
 		and second_coin_still_in_range
-		and velocity_at_second_response > velocity_before_second_response + 0.25
+		and velocity_at_second_response > velocity_before_second_response - frame_fall * 0.75
 	)
 
 	var passed := special_exists and first_descent_ticks > 0 and not_a_separate_state and first_sustained_response and second_coin_created and second_descent_ticks > 0 and second_sustained_response
@@ -1561,18 +1489,18 @@ func _test_allomancy_camera_yaw_lock() -> Dictionary:
 func _horizontal_speed() -> float:
 	return Vector3(_player.velocity.x, 0.0, _player.velocity.z).length()
 
+## Pass 22: the old directional hard gate lived in the removed MOVEMENT_INTENT mode. The
+## same contract now belongs to the intent model: only a reaction that points roughly where
+## you want to go is worth anything.
 func _test_steel_direction_hard_gate() -> Dictionary:
-	var forward_intent := Vector3.FORWARD
-	var backward := Vector3.BACK
-	var sideways := Vector3.RIGHT
-	var upward := Vector3.UP
-	var passed := (
-		MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, forward_intent)
-		and not MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, backward)
-		and not MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, sideways)
-		and not MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, upward)
-	)
-	return _result("ALLOMANCY_STEEL_DIRECTION_HARD_GATE", passed, "Only a reaction aligned with the requested 3D direction is eligible." if passed else "The 3D intent gate accepted a perpendicular or opposing reaction.", {"forward_allowed": MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, forward_intent), "backward_allowed": MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, backward), "sideways_allowed": MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, sideways), "vertical_allowed_for_W": MistbornTargetingController._is_reaction_forward_or_neutral(forward_intent, upward)})
+	var desired := Vector3.FORWARD
+	var min_alignment := 0.5
+	var forward_u := AIM_MODEL.intent_utility(Vector3.FORWARD, desired, 10.0, min_alignment)
+	var backward_u := AIM_MODEL.intent_utility(Vector3.BACK, desired, 10.0, min_alignment)
+	var sideways_u := AIM_MODEL.intent_utility(Vector3.RIGHT, desired, 10.0, min_alignment)
+	var upward_u := AIM_MODEL.intent_utility(Vector3.UP, desired, 10.0, min_alignment)
+	var passed := forward_u > 0.5 and backward_u == 0.0 and sideways_u == 0.0 and upward_u == 0.0
+	return _result("ALLOMANCY_STEEL_INTENT_GATE", passed, "Only a reaction aligned with the requested 3D direction has intent value." if passed else "The intent model valued a perpendicular or opposing reaction.", {"forward": forward_u, "backward": backward_u, "sideways": sideways_u, "upward_for_forward": upward_u})
 
 func _test_allomantic_use_cone() -> Dictionary:
 	var forward := Vector3.FORWARD
@@ -1586,26 +1514,36 @@ func _test_allomantic_use_cone() -> Dictionary:
 	var passed: bool = inside_ok and edge_ok and not outside_ok
 	return _result("ALLOMANCY_USE_CONE", passed, "Steel/Iron acquisition accepts targets inside the use cone and rejects targets outside it." if passed else "Allomantic use cone classification is incorrect.", {"inside": inside_ok, "edge": edge_ok, "outside": outside_ok, "half_angle_degrees": 45.0})
 
+## Pass 22: intent comes from the camera (pitch included) tilted by WASD
+## (AIM_MODEL.build_intent_direction), the single aim system.
 func _test_traversal_horizontal_only_intent_scoring() -> Dictionary:
-	var camera_basis := Basis.IDENTITY
-	var w_intent := MistbornTargetingController.build_traversal_intent_direction(Vector2(0.0, -1.0), false, camera_basis)
-	var space_intent := MistbornTargetingController.build_traversal_intent_direction(Vector2.ZERO, true, camera_basis)
-	var w_space_intent := MistbornTargetingController.build_traversal_intent_direction(Vector2(0.0, -1.0), true, camera_basis)
-	var forward_alignment := MistbornTargetingController._full_3d_alignment(w_intent, Vector3.FORWARD)
-	var upward_for_w := MistbornTargetingController._full_3d_alignment(w_intent, Vector3.UP)
-	var up_alignment := MistbornTargetingController._full_3d_alignment(space_intent, Vector3.UP)
-	var diagonal_alignment := MistbornTargetingController._full_3d_alignment(w_space_intent, w_space_intent)
-	var forward_for_diagonal := MistbornTargetingController._full_3d_alignment(w_space_intent, Vector3.FORWARD)
-	var up_for_diagonal := MistbornTargetingController._full_3d_alignment(w_space_intent, Vector3.UP)
+	var level_forward := Vector3.FORWARD
+	var right := Vector3.RIGHT
+	var w_intent := AIM_MODEL.build_intent_direction(level_forward, right, Vector2(0.0, -1.0))
+	var up_look := AIM_MODEL.build_intent_direction(Vector3(0.0, 0.999, -0.04).normalized(), right, Vector2.ZERO)
+	var diagonal_look := AIM_MODEL.build_intent_direction(Vector3(0.0, 1.0, -1.0).normalized(), right, Vector2.ZERO)
+	var diagonal_w := AIM_MODEL.build_intent_direction(Vector3(0.0, 1.0, -1.0).normalized(), right, Vector2(0.0, -1.0))
+	var a := 0.5
+	# Perfect alignment at 10 m (the force falls off with distance, so this is < 1).
+	var ideal := AIM_MODEL.intent_utility(Vector3.FORWARD, Vector3.FORWARD, 10.0, a)
+	var forward_u := AIM_MODEL.intent_utility(Vector3.FORWARD, w_intent, 10.0, a)
+	var up_for_w := AIM_MODEL.intent_utility(Vector3.UP, w_intent, 10.0, a)
+	var up_u := AIM_MODEL.intent_utility(Vector3.UP, up_look, 10.0, a)
+	var diagonal_u := AIM_MODEL.intent_utility(Vector3(0.0, 1.0, -1.0).normalized(), diagonal_look, 10.0, a)
+	var forward_for_diagonal := AIM_MODEL.intent_utility(Vector3.FORWARD, diagonal_look, 10.0, a)
+	var up_for_diagonal := AIM_MODEL.intent_utility(Vector3.UP, diagonal_look, 10.0, a)
 	var passed := (
-		forward_alignment > 0.99
-		and upward_for_w < 0.01
-		and up_alignment > 0.99
-		and diagonal_alignment > forward_for_diagonal
-		and diagonal_alignment > up_for_diagonal
+		w_intent.is_equal_approx(Vector3.FORWARD)
+		and diagonal_w.is_equal_approx(diagonal_look)
+		and ideal > 0.0
+		and forward_u >= ideal * 0.99
+		and up_for_w == 0.0
+		and up_u >= ideal * 0.99
+		and diagonal_u > forward_for_diagonal
+		and diagonal_u > up_for_diagonal
 		and is_equal_approx(forward_for_diagonal, up_for_diagonal)
 	)
-	return _result("ALLOMANCY_TRAVERSAL_FULL_3D_INTENT", passed, "W requests forward reaction, Space requests upward reaction, and W+Space prefers a naturally diagonal force." if passed else "Full 3D traversal intent did not rank natural reactions as expected.", {"W_forward": forward_alignment, "W_up_rejected": upward_for_w, "Space_up": up_alignment, "W_space_diagonal": diagonal_alignment, "W_space_forward_only": forward_for_diagonal, "W_space_up_only": up_for_diagonal})
+	return _result("ALLOMANCY_TRAVERSAL_FULL_3D_INTENT", passed, "W requests forward reaction, looking up requests upward reaction, and a diagonal look prefers a naturally diagonal force." if passed else "Full 3D traversal intent did not rank natural reactions as expected.", {"W_forward": forward_u, "W_up_rejected": up_for_w, "look_up": up_u, "diagonal": diagonal_u, "diagonal_forward_only": forward_for_diagonal, "diagonal_up_only": up_for_diagonal})
 
 
 func _test_steel_iron_single_acquisition_authority() -> Dictionary:
@@ -1679,17 +1617,21 @@ func _test_tall_lamp_allomantic_tip_only() -> Dictionary:
 	var passed: bool = tip_root != null and tip_target != null and targetable_count == 1 and tall_enough
 	return _result("WORLD_TALL_LAMP_TIP_ONLY", passed, "Lamp is tall and only the tip is an Allomantic Targetable." if passed else "Lamp still exposes more than one Allomantic target or is not tall enough.", {"targetable_count": targetable_count, "tip_y": tip_root.position.y if tip_root != null else -1.0})
 
+## Pass 22: the contract of the flight physics in use since Pass 15 (the Pass 13/14 fall
+## scale and cap were removed with the old physics branch).
 func _test_air_feel_contract() -> Dictionary:
-	var scale_ok: bool = _player.allomantic_fall_gravity_scale < 1.0 and _player.allomantic_fall_gravity_scale > 0.0
-	var fall_cap_ok: bool = _player.allomantic_max_fall_speed < 14.0
-	var passed: bool = scale_ok and fall_cap_ok
+	var scale_ok: bool = _player.flight_gravity_scale < 1.0 and _player.flight_gravity_scale > 0.0
+	var drag_ok: bool = _player.air_drag_coefficient > 0.0
+	var terminal := sqrt(_player.gravity / _player.air_drag_coefficient) if drag_ok else INF
+	var passed: bool = scale_ok and drag_ok and terminal > 30.0 and terminal < 80.0
 	return _result(
 		"ALLOMANCY_AIR_FEEL_CONTRACT",
 		passed,
-		"Air feel keeps world gravity intact and softens only the falling phase of sustained Steel/Iron traversal." if passed else "Air feel governor configuration is invalid.",
+		"Flight lightens gravity and quadratic drag gives a natural terminal speed; nothing clips velocity." if passed else "Air feel configuration is invalid.",
 		{
-			"fall_gravity_scale": _player.allomantic_fall_gravity_scale,
-			"max_fall_speed": _player.allomantic_max_fall_speed
+			"flight_gravity_scale": _player.flight_gravity_scale,
+			"air_drag_coefficient": _player.air_drag_coefficient,
+			"terminal_speed": terminal
 		}
 	)
 

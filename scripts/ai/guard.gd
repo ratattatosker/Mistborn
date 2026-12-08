@@ -57,6 +57,17 @@ var sees_player := false
 var alarms_raised := 0
 var strikes_landed := 0
 var stuns := 0
+## Audit 2026-12-08 (S-AC-07): Steel on the guard's armour throws him, Iron drags him to
+## you. He weighs less than the player, so he is the one who moves (S-AC-01); pinned
+## against a wall he is the heavy side and you move instead. Past KNOCKDOWN_SPEED he goes
+## down like after a coin.
+const GUARD_MASS := 70.0
+const KNOCKDOWN_SPEED := 5.0
+const MAX_THROW_SPEED := 16.0
+const PUSH_DECAY := 20.0
+var allomantic_knockdowns := 0
+var armour: MistbornTargetable
+var _push_velocity := Vector3.ZERO
 
 var _player: CharacterBody3D
 var _home_position := Vector3.ZERO
@@ -90,6 +101,7 @@ static var _mist_cap := 999.0
 
 func _ready() -> void:
 	cloth_tint = Color(0.24, 0.16, 0.14)
+	npc_kind = &"guardia"
 	super._ready()
 	remove_from_group("mistborn_test_person")
 	add_to_group("mistborn_guard")
@@ -130,6 +142,23 @@ func _dress() -> void:
 	var lantern := BoxMesh.new()
 	lantern.size = Vector3(0.1, 0.14, 0.1)
 	rig.add_prop(&"hips", lantern, Vector3(-0.2, -0.05, -0.08), Color(1.0, 0.62, 0.25), 2.2)
+	# Helmet, buckle and cudgel fittings: metal you can aim at like any light object.
+	armour = MistbornTargetable.new()
+	armour.name = "ArmourMetal"
+	armour.target_id = String(name) + "_Armour"
+	armour.display_name = "Armadura del guardia"
+	armour.target_type = "METAL_OBJECT"
+	armour.selectable = true
+	armour.requires_line_of_sight = true
+	armour.show_in_allomantic_sight = true
+	armour.is_metallic = true
+	armour.steel_pushable = true
+	armour.iron_pullable = true
+	armour.allomantic_profile = "CHARACTER"
+	armour.allomantic_visual_mass = GUARD_MASS
+	armour.position = Vector3.UP * 1.25
+	add_child(armour)
+	armour.set_physical_body(self)
 
 func get_awareness() -> float:
 	return awareness
@@ -149,6 +178,7 @@ func reset_to_post() -> void:
 	sees_player = false
 	_strike_t = -1.0
 	_stun_left = 0.0
+	_push_velocity = Vector3.ZERO
 	_watchful_left = 0.0
 	_target_index = 0
 	_set_state(&"patrol")
@@ -201,6 +231,31 @@ func receive_coin_hit(speed: float, direction: Vector3) -> void:
 	velocity = Vector3(direction.x, 0.0, direction.z).normalized() * minf(speed * 0.12, 4.0)
 	awareness = maxf(awareness, 0.85)
 	focus_point = global_position - Vector3(direction.x, 0.0, direction.z).normalized() * 8.0
+	_set_state(&"stunned")
+	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+
+## Steel or Iron acting on the armour (called by its Targetable every physics frame the
+## force runs). `force` is in newtons along `direction`.
+func receive_allomantic_force(direction: Vector3, force: float, delta: float) -> void:
+	if not _enabled or delta <= 0.0:
+		return
+	_push_velocity += direction * (force / GUARD_MASS) * delta
+	if _push_velocity.length() > MAX_THROW_SPEED:
+		_push_velocity = _push_velocity.normalized() * MAX_THROW_SPEED
+	if state == &"stunned":
+		velocity = _push_velocity
+		_stun_left = maxf(_stun_left, 1.2)
+		return
+	if _push_velocity.length() < KNOCKDOWN_SPEED:
+		return
+	allomantic_knockdowns += 1
+	stuns += 1
+	_stun_left = 2.0
+	_strike_t = -1.0
+	velocity = _push_velocity
+	awareness = maxf(awareness, 0.9)
+	var player := _get_player()
+	focus_point = player.global_position if player != null else global_position - direction * 8.0
 	_set_state(&"stunned")
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 
@@ -311,9 +366,10 @@ func _physics_body(real_delta: float) -> void:
 	if state != &"stunned":
 		velocity.x = move.x * speed
 		velocity.z = move.z * speed
+	_push_velocity = _push_velocity.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
 	if not is_on_floor():
 		velocity.y -= 9.8 * delta
-	else:
+	elif velocity.y <= 0.0:
 		velocity.y = -0.1
 	var v := velocity
 	velocity *= _world_scale * stretch
@@ -324,6 +380,7 @@ func _physics_body(real_delta: float) -> void:
 			_face(global_position + move, delta, 6.0)
 		gait = &"run" if speed >= chase_speed else &"walk"
 	rig.gait = gait
+	rig.speed = speed if move.length() > 0.01 else 0.0
 	if player_far:
 		_update_indicator()
 		return
@@ -520,18 +577,38 @@ func _steer(target: Vector3, delta: float) -> Vector3:
 			_detour_left = 1.1
 		_stuck_check = global_position
 		_stuck_timer = 0.0
+	var space := get_world_3d().direct_space_state
 	if _detour_left > 0.0:
 		_detour_left -= delta
-		return (_detour + dir * 0.3).normalized()
-	# Whiskers: avoid walls and props ahead.
-	var space := get_world_3d().direct_space_state
+		var detour := (_detour + dir * 0.3).normalized()
+		if not _drop_ahead(space, detour):
+			return detour
+		# The sidestep leads off a ledge (quay, canal): take the other side.
+		_detour = -_detour
+		detour = (_detour + dir * 0.3).normalized()
+		if not _drop_ahead(space, detour):
+			return detour
+		_detour_left = 0.0
+	# Whiskers: avoid walls and props ahead, and never step off a ledge.
 	var origin := global_position + Vector3.UP * 0.6
-	if _ray_blocked(space, origin, dir, 1.4):
+	if _ray_blocked(space, origin, dir, 1.4) or _drop_ahead(space, dir):
 		for a in [0.6, -0.6, 1.2, -1.2]:
 			var alt := dir.rotated(Vector3.UP, a)
-			if not _ray_blocked(space, origin, alt, 1.4):
+			if not _ray_blocked(space, origin, alt, 1.4) and not _drop_ahead(space, alt):
 				return alt
+		if _drop_ahead(space, dir):
+			return Vector3.ZERO
 	return dir
+
+## Audit 2026-12-08: the quay guard sometimes sidestepped into the canal. True when one
+## step along `dir` has no floor within 0.6 m below the guard's feet.
+func _drop_ahead(space: PhysicsDirectSpaceState3D, dir: Vector3) -> bool:
+	var from := global_position + dir * 0.9 + Vector3.UP * 0.5
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 2.5)
+	q.collision_mask = 1
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	return hit.is_empty() or (hit["position"] as Vector3).y < global_position.y - 0.6
 
 func _ray_blocked(space: PhysicsDirectSpaceState3D, origin: Vector3, dir: Vector3, length: float) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * length)

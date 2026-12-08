@@ -47,9 +47,11 @@ const METAL := &"pewter"
 @export var pewter_per_health: float = 0.35
 @export var heal_delay_after_damage: float = 1.0
 @export_category("Falls (safe impact speed, m/s)")
-@export var safe_impact_speed_normal: float = 13.0
-@export var safe_impact_speed_burning: float = 27.0
-@export var safe_impact_speed_flaring: float = 45.0
+## Pass 25 (beta feedback: less fall damage with the heavier gravity): 13/27/45 -> 19/40/60.
+## Without Pewter that is a ~12 m drop at 15 m/s² (before: ~8.6 m at 9.81).
+@export var safe_impact_speed_normal: float = 19.0
+@export var safe_impact_speed_burning: float = 40.0
+@export var safe_impact_speed_flaring: float = 60.0
 @export_category("Ledges (reach above the feet, m)")
 @export var ledge_reach_normal: float = 1.6
 @export var ledge_reach_burning: float = 2.6
@@ -73,11 +75,6 @@ const METAL := &"pewter"
 ## Running dry involuntarily with this much strain hurts (canon: it can kill).
 @export var crash_strain_threshold: float = 25.0
 @export var crash_damage: float = 35.0
-
-# Kept for Pass 19 callers/tests: speed multiplier of a mild drag.
-var drag_speed_multiplier: float:
-	get:
-		return _drag_speed()
 
 var _player: CharacterBody3D
 var _reserves: MistbornMetalReserves

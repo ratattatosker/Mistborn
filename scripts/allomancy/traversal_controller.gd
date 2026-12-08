@@ -1,0 +1,180 @@
+class_name MistbornTraversalController
+extends Node
+
+signal steel_coin_interaction_started(coin: MistbornCoin)
+signal coin_inventory_changed(count: int)
+
+const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
+
+@export_category("Coin Inventory")
+@export var infinite_test_coins: bool = true
+@export var starting_coin_count: int = 20
+
+@export_category("Steel Coin Interaction")
+@export var steel_coin_spawn_height: float = 1.35
+@export var steel_coin_spawn_forward_offset: float = 0.62
+## Director 2026-12-08: the Space×2 coin is a shot (no flight time). It reaches whatever
+## is within this distance along the push's aim at once; past it there is nothing to push.
+## Pass 14/25 threw a physical coin instead (8, then 18 m/s).
+@export_range(5.0, 60.0, 0.5) var steel_coin_shot_range: float = FORCE_MODEL.SHARED_RANGE
+
+var _player: MistbornPlayerController
+var _targeting: MistbornTargetingController
+var _steel: MistbornSteelController
+var _iron: MistbornIronController
+var _coin_count: int = 0
+var _state: String = "GROUND"
+
+func _ready() -> void:
+	_coin_count = maxi(starting_coin_count, 0)
+	_player = get_parent() as MistbornPlayerController
+	if _player != null:
+		_targeting = _player.get_node_or_null("Targeting") as MistbornTargetingController
+		_steel = _player.get_node_or_null("Steel") as MistbornSteelController
+		_iron = _player.get_node_or_null("Iron") as MistbornIronController
+
+func physics_step(delta: float) -> void:
+	if _player == null:
+		return
+	_update_targeting_mode()
+	# Steel/Iron controllers own acquisition on the first held frame.
+	# Traversal never preselects or retargets behind their backs.
+	_update_state()
+
+func spawn_steel_coin_interaction_coin(throw_direction: Vector3 = Vector3.DOWN) -> MistbornCoin:
+	if _player == null:
+		return null
+	if not try_spend_coin_for_steel_interaction():
+		return null
+
+	var scene_root: Node = _player.get_parent()
+	if scene_root == null:
+		if not infinite_test_coins:
+			_coin_count += 1
+			coin_inventory_changed.emit(_coin_count)
+		return null
+
+	var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
+	var coin: MistbornCoin = pool.acquire(scene_root) if pool != null else MistbornCoin.new()
+	if coin == null:
+		if not infinite_test_coins:
+			_coin_count += 1
+			coin_inventory_changed.emit(_coin_count)
+		return null
+
+	if coin.get_parent() != scene_root:
+		coin.reparent(scene_root, true)
+	coin.name = "SteelSpecialCoin"
+
+	# Spawn just outside the player's capsule, in front of the chest, so the coin
+	# is actually visible instead of being hidden inside the character mesh. Camera
+	# direction is used only for this small placement offset; it does not aim Steel.
+	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
+	var horizontal_forward := -_player.global_basis.z
+	var spawn_yaw := _player.global_rotation.y
+	if camera != null and is_instance_valid(camera):
+		horizontal_forward = -camera.global_basis.z
+		spawn_yaw = camera.global_rotation.y
+	horizontal_forward.y = 0.0
+	if horizontal_forward.length_squared() < 0.001:
+		horizontal_forward = -_player.global_basis.z
+	horizontal_forward = horizontal_forward.normalized()
+	var spawn_position := (
+		_player.global_position
+		+ Vector3.UP * steel_coin_spawn_height
+		+ horizontal_forward * steel_coin_spawn_forward_offset
+	)
+	coin.global_position = spawn_position
+	coin.global_rotation = Vector3(0.0, spawn_yaw, 0.0)
+	if not coin.begin_steel_special_shot(_player.get_allomantic_origin(), throw_direction, steel_coin_shot_range):
+		# Nothing in range: the shot is not spent.
+		if not infinite_test_coins:
+			_coin_count += 1
+			coin_inventory_changed.emit(_coin_count)
+		if pool != null:
+			pool.reclaim(coin)
+		else:
+			coin.queue_free()
+		return null
+	steel_coin_interaction_started.emit(coin)
+	return coin
+
+func try_spend_coin_for_steel_interaction() -> bool:
+	if infinite_test_coins:
+		return true
+	if _coin_count <= 0:
+		return false
+	_coin_count -= 1
+	coin_inventory_changed.emit(_coin_count)
+	return true
+
+func collect_world_coin(coin: MistbornCoin = null) -> bool:
+	if _player == null:
+		return false
+	if coin != null and not is_instance_valid(coin):
+		return false
+	if coin != null and coin.get_targetable() == null:
+		return false
+	if not infinite_test_coins:
+		_coin_count += 1
+		coin_inventory_changed.emit(_coin_count)
+	return true
+
+func get_coin_count() -> int:
+	return 999999 if infinite_test_coins else _coin_count
+
+func is_steel_coin_interaction_ready() -> bool:
+	return _has_coin_available()
+
+func _has_coin_available() -> bool:
+	return infinite_test_coins or _coin_count > 0
+
+func prewarm_steel_coin_interaction() -> void:
+	var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
+	if pool == null or _player == null:
+		return
+	var scene_root: Node = _player.get_parent()
+	if scene_root == null:
+		return
+	var coin := pool.acquire(scene_root)
+	if coin == null:
+		return
+	coin.name = "__SteelSpecialPrewarm"
+	coin.global_position = _player.global_position + Vector3.UP * steel_coin_spawn_height
+	coin.begin_steel_special_shot(_player.get_allomantic_origin(), Vector3.DOWN, steel_coin_shot_range)
+	for _i in range(8):
+		if not is_instance_valid(coin):
+			return
+		coin.is_grounded_on_solid()
+		await get_tree().physics_frame
+	if is_instance_valid(coin):
+		pool.reclaim(coin)
+
+func _update_targeting_mode() -> void:
+	if _targeting == null or _player == null:
+		return
+	_targeting.targeting_mode = MistbornTargetingController.TargetingMode.EXPLORATION if _player.is_on_floor() else MistbornTargetingController.TargetingMode.TRAVERSAL
+
+func _update_state() -> void:
+	if _player.is_on_floor():
+		_set_state("GROUND")
+		return
+	if _steel != null and _steel.is_active():
+		_set_state("FLIGHT_STEEL")
+	elif _iron != null and _iron.is_active():
+		_set_state("FLIGHT_IRON")
+	else:
+		_set_state("AIR")
+
+func _set_state(value: String) -> void:
+	_state = value
+
+func get_traversal_state() -> String:
+	return _state
+
+func get_debug_state() -> Dictionary:
+	return {
+		"state": _state,
+		"coin_count": _coin_count,
+		"steel_coin_interaction_ready": is_steel_coin_interaction_ready()
+	}

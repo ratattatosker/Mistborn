@@ -1,2 +1,5 @@
-# Godot editor cache
 .godot/
+*.tmp
+__pycache__/
+# Builds/zips del juego entregados al director (no se versionan).
+/Mistborn_*.zip

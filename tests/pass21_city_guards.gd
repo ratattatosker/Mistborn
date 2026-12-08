@@ -50,6 +50,7 @@ func _run() -> void:
 	var advanced := 0
 	var patrollers := 0
 	var bad: Array = []
+	var stuck: Array = []
 	for g in guards:
 		var p := (g as Node3D).global_position
 		if p.y < -0.6 or p.y > 1.2:
@@ -62,8 +63,10 @@ func _run() -> void:
 			# 20 s at walking pace ≈ 30 m minus pauses: at least 12 m along the route.
 			if p.distance_to(start[g]) > 12.0 or int(g.get("_target_index")) != int(start_idx[g]):
 				advanced += 1
+			else:
+				stuck.append([g.name, snappedf(p.distance_to(start[g]), 0.1), String(g.call("get_state"))])
 	_check("guards_stay_on_the_street_level", grounded, bad)
-	_check("patrols_walk_and_reach_waypoints", moved == patrollers and advanced == patrollers, [moved, advanced, patrollers])
+	_check("patrols_walk_and_reach_waypoints", moved == patrollers and advanced == patrollers, [moved, advanced, patrollers, stuck])
 	var spawn_calm := true
 	for g in guards:
 		if float(g.call("get_awareness")) > 0.0:

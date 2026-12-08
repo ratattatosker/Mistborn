@@ -12,6 +12,8 @@ extends Node
 signal changed
 
 const SETTINGS_PATH := "user://settings.cfg"
+## Bumped when a default changes meaning; load_settings() migrates older files.
+const SETTINGS_VERSION := 23
 
 const QUALITY_LOW := 0
 const QUALITY_MEDIUM := 1
@@ -19,9 +21,15 @@ const QUALITY_HIGH := 2
 const QUALITY_NAMES: Array[String] = ["Bajo", "Medio", "Alto"]
 
 ## Per-preset budget. Every knob here has a measurable GPU/CPU cost on the HD 620.
+## Pass 22: the 3D resolution is a fraction of the window ("render_scale") capped at
+## "max_height" lines, so the three presets differ at every window size (before,
+## Medio and Alto both rendered at 1.0 in a 720p window). At night the mist budget
+## is multiplied by "night_draw_scale" instead of overriding every preset.
 const PRESETS: Array[Dictionary] = [
 	{
-		# Bajo: 540p internal, no glow, short detail range, two real lamp lights.
+		# Bajo: ~60 % of the window (≤540 lines), no glow, short ranges, two lamp lights.
+		"render_scale": 0.60,
+		"max_height": 540.0,
 		"internal_height": 540.0,
 		"min_scale": 0.42,
 		"shadows": false,
@@ -34,10 +42,14 @@ const PRESETS: Array[Dictionary] = [
 		"far_range": 650.0,
 		"fog_density_scale": 1.25,
 		"mist_steps": 4,
-		"mist_lamps": 4,
+		"mist_lamps": 3,
+		"night_draw_scale": 0.75,
+		"people_range": 55.0,
 	},
 	{
-		# Medio: 720p internal, glow on, no real-time shadows.
+		# Medio: ~80 % of the window (≤720 lines), glow, no real-time shadows.
+		"render_scale": 0.80,
+		"max_height": 720.0,
 		"internal_height": 720.0,
 		"min_scale": 0.50,
 		"shadows": false,
@@ -51,22 +63,28 @@ const PRESETS: Array[Dictionary] = [
 		"fog_density_scale": 1.0,
 		"mist_steps": 6,
 		"mist_lamps": 5,
+		"night_draw_scale": 1.0,
+		"people_range": 80.0,
 	},
 	{
-		# Alto: 900p internal, short sun shadows, longer detail range.
+		# Alto: the full window (≤900 lines), sun shadows at dusk, longer ranges.
+		"render_scale": 1.0,
+		"max_height": 900.0,
 		"internal_height": 900.0,
 		"min_scale": 0.55,
 		"shadows": true,
 		"shadow_distance": 60.0,
 		"glow": true,
 		"ash_amount": 560,
-		"lamp_lights": 8,
+		"lamp_lights": 6,
 		"detail_range": 230.0,
 		"prop_range": 130.0,
 		"far_range": 950.0,
 		"fog_density_scale": 0.85,
 		"mist_steps": 8,
 		"mist_lamps": 8,
+		"night_draw_scale": 1.35,
+		"people_range": 110.0,
 	},
 ]
 
@@ -74,7 +92,9 @@ const DEFAULTS := {
 	"quality": QUALITY_MEDIUM,
 	"auto_resolution": true,
 	"target_fps": 60,
-	"vsync": true,
+	# Pass 22: off by default. With VSync on, a 60 Hz panel shows 30 FPS as soon as a
+	# frame takes a little over 16.7 ms, which hid every difference between presets.
+	"vsync": false,
 	"fullscreen": false,
 	"mouse_sensitivity": 0.08,
 	"invert_y": false,
@@ -91,12 +111,26 @@ const DEFAULTS := {
 	# Pass 21
 	"guards_enabled": true,
 	"detection_indicators": true,
+	# Pass 22
+	"pewter_reflex": true,
+	"steel_aim_on_release": false,
+	# Audit 2026-12-08: off = Pass 25 flight (0.60 gravity until you land).
+	"flight_fast_fall": true,
+	"tutorial_done": false,
+	"tutorial_offered": false,
+	"tutorial_best_time": 0.0,
+	"settings_version": SETTINGS_VERSION,
 }
 
 var values: Dictionary = DEFAULTS.duplicate()
 
+const WINDOW_TITLE := "Mistborn"
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The player-facing title. config/name stays as it is: it names the user:// folder
+	# that holds the saved settings and tutorial progress.
+	get_window().title = WINDOW_TITLE
 	load_settings()
 	apply_window()
 
@@ -108,7 +142,20 @@ func load_settings() -> void:
 	for key in DEFAULTS.keys():
 		if config.has_section_key("settings", key):
 			values[key] = config.get_value("settings", key, DEFAULTS[key])
+	var stored_version := int(config.get_value("settings", "settings_version", 0))
+	if stored_version < SETTINGS_VERSION:
+		_migrate(stored_version)
 	_sanitize()
+
+## Older files stored VSync on because it was the default, not a player choice.
+func _migrate(from_version: int) -> void:
+	if from_version < 22:
+		values["vsync"] = false
+	# 2026-12-08: flight fast fall went from an opt-in test to the default (research on falls).
+	if from_version < 23:
+		values["flight_fast_fall"] = true
+	values["settings_version"] = SETTINGS_VERSION
+	save_settings()
 
 func save_settings() -> void:
 	var config := ConfigFile.new()
@@ -130,8 +177,15 @@ func set_value(key: String, value: Variant, persist: bool = true) -> void:
 		save_settings()
 	changed.emit()
 
+## Restores the options; tutorial progress and the best run are not options.
+const PROGRESS_KEYS := ["tutorial_done", "tutorial_offered", "tutorial_best_time"]
+
 func reset_to_defaults() -> void:
+	var kept := {}
+	for key in PROGRESS_KEYS:
+		kept[key] = values.get(key, DEFAULTS[key])
 	values = DEFAULTS.duplicate()
+	values.merge(kept, true)
 	apply_window()
 	save_settings()
 	changed.emit()
@@ -145,13 +199,16 @@ func get_quality_name() -> String:
 func get_preset() -> Dictionary:
 	return PRESETS[get_quality()]
 
-## 3D scale that renders the preset's internal height for the current window.
-## Example: a 1080p window on Medio renders the 3D at 720p (scale 0.67).
+## 3D scale for the current window: the preset's fraction of the window, capped so
+## the 3D never renders more than "max_height" lines.
+## Examples: a 720p window renders Bajo at 0.60 (432 lines), Medio at 0.80 (576) and
+## Alto at 1.0 (720); a 1080p window renders 540, 720 and 900 lines.
 func get_preset_render_scale(window_height: float) -> float:
 	var preset := get_preset()
-	if window_height <= 1.0:
-		return 1.0
-	return clampf(float(preset["internal_height"]) / window_height, float(preset["min_scale"]), 1.0)
+	var scale := float(preset.get("render_scale", 1.0))
+	if window_height > 1.0:
+		scale = minf(scale, float(preset.get("max_height", preset["internal_height"])) / window_height)
+	return clampf(scale, float(preset["min_scale"]), 1.0)
 
 func apply_window() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -170,7 +227,9 @@ func _sanitize() -> void:
 	values["fov"] = clampf(float(values["fov"]), 50.0, 75.0)
 	values["speed_effects"] = clampf(float(values["speed_effects"]), 0.0, 1.0)
 	values["ambience"] = clampi(int(values["ambience"]), 0, 1)
+	values["settings_version"] = int(values.get("settings_version", SETTINGS_VERSION))
 	values["enhanced_listen_range"] = clampf(float(values["enhanced_listen_range"]), 10.0, 30.0)
 	values["enhanced_listen_scan"] = clampf(float(values["enhanced_listen_scan"]), 1.0, 5.0)
-	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators"]:
+	values["tutorial_best_time"] = maxf(float(values["tutorial_best_time"]), 0.0)
+	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release", "flight_fast_fall", "tutorial_done", "tutorial_offered"]:
 		values[key] = bool(values[key])
