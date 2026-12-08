@@ -91,6 +91,15 @@ var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
 var _clip_speed_base: float = 1.0
 var _power_pose: MistbornPowerPoseModifier
+var _leg_pose: MistbornPowerPoseModifier
+var _body_lean := 0.0
+var _heavy_landing_request := 0.0
+var _landing_hold := 0.0
+## Bible P07: height (m) of the pivot the body leans around (about the hips).
+@export_range(0.3, 1.5, 0.05) var body_lean_pivot_height: float = 0.95
+## Bible P07: hang a procedural tasselled mistcloak from the chest (player only).
+@export var show_mistcloak_cape: bool = true
+var _cape: MistbornMistcloakCape
 
 enum VisualPhase { GROUND, JUMP_START, AIRBORNE, LANDING }
 
@@ -636,8 +645,11 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 				return
 			if _phase == VisualPhase.LANDING:
 				var land_length := minf(_clip_length("LAND"), land_max_duration)
+				if _landing_hold > 0.0:
+					land_length = _landing_hold
 				var wants_to_move := horizontal_speed > 1.5 or state == "CROUCH" or _forced_crouched
 				if _phase_time >= land_length or (wants_to_move and _phase_time >= land_min_lock):
+					_landing_hold = 0.0
 					_enter_phase(VisualPhase.GROUND)
 					_apply_locomotion(state, horizontal_speed, step, 0.2)
 				return
@@ -655,6 +667,15 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 				_on_touchdown(state, horizontal_speed, step)
 
 func _on_touchdown(state: String, horizontal_speed: float, step: float) -> void:
+	# Bible P07: a hard (Pewter) landing holds a crouch instead of the light Jump_Land.
+	if _heavy_landing_request > 0.0:
+		var hold := _heavy_landing_request
+		_heavy_landing_request = 0.0
+		if _play_key("CROUCH_IDLE", 0.05):
+			_enter_phase(VisualPhase.LANDING)
+			_landing_hold = hold
+			_set_clip_speed(1.0)
+			return
 	# Exactly one Jump_Land per touchdown, only after a real airborne phase.
 	if _air_time >= land_min_air_time and _play_key("LAND", 0.08, true):
 		_enter_phase(VisualPhase.LANDING)
@@ -721,11 +742,56 @@ func _create_power_pose() -> void:
 	_power_pose.setup(_animation_player)
 	if not _power_pose.has_pose_clips():
 		print("POWER_POSE | no aim/spell clips found: arms stay on the body animation")
+	if show_mistcloak_cape:
+		var chest := get_bone_attachment(&"spine")
+		if chest != null:
+			_cape = MistbornMistcloakCape.new()
+			_cape.name = "Mistcloak"
+			_cape.setup(self, _find_player_body())
+			chest.add_child(_cape)
+	_leg_pose = MistbornPowerPoseModifier.new()
+	_leg_pose.name = "LegPose"
+	_leg_pose.bone_group = "legs"
+	_skeleton.add_child(_leg_pose)
+	_leg_pose.setup(_animation_player)
+
+func _find_player_body() -> CharacterBody3D:
+	var node: Node = get_parent()
+	while node != null:
+		if node is CharacterBody3D:
+			return node as CharacterBody3D
+		node = node.get_parent()
+	return null
+
+## S-AC-08: the cloak snaps taut for an instant when a metal is anchored.
+func snap_cape(strength: float = 1.0) -> void:
+	if _cape != null and is_instance_valid(_cape):
+		_cape.snap(strength)
 
 ## kind: &"steel", &"iron" or &"" · vertical: y of the unit direction to the metal.
 func set_power_pose(kind: StringName, vertical: float) -> void:
 	if _power_pose != null and is_instance_valid(_power_pose):
 		_power_pose.set_power(kind, vertical)
+	# Pushing a metal/coin below you: knees tucked over it (P07 "piernas hacia la moneda").
+	if _leg_pose != null and is_instance_valid(_leg_pose):
+		_leg_pose.set_power(&"steel" if kind == &"steel" and vertical <= -0.5 and not _was_grounded else &"", vertical)
+
+## Bible P07: whole-body lean, radians. Positive = forward (diving), negative = back
+## (braking). Rotates the model around a pivot at the hips; smoothed here.
+func set_body_lean(angle: float, delta: float) -> void:
+	if _model_facing_root == null or not is_instance_valid(_model_facing_root):
+		return
+	_body_lean = move_toward(_body_lean, clampf(angle, -0.6, 0.6), maxf(delta, 0.0) * 1.8)
+	var lean_basis := Basis(Vector3.RIGHT, -_body_lean)
+	var pivot := Vector3(0.0, body_lean_pivot_height, 0.0)
+	_model_facing_root.transform = Transform3D(
+		lean_basis * Basis(Vector3.UP, deg_to_rad(model_forward_offset_degrees)),
+		pivot - lean_basis * pivot
+	)
+
+## Bible P07: next touchdown uses a crouched landing held for `seconds` (Pewter landing).
+func play_heavy_landing(seconds: float) -> void:
+	_heavy_landing_request = maxf(seconds, 0.0)
 
 func get_power_pose_weight() -> float:
 	return _power_pose.get_weight() if _power_pose != null and is_instance_valid(_power_pose) else 0.0
@@ -1125,6 +1191,8 @@ func set_time_scale(scale: float) -> void:
 	# Clip speed is re-applied every update with the time scale; this keeps a
 	# running clip in step between updates.
 	_animation_player.speed_scale = _clip_speed_base * _time_scale
+	if _cape != null and is_instance_valid(_cape):
+		_cape.set_time_scale(_time_scale)
 
 func get_character_instance() -> Node3D:
 	return _character_instance

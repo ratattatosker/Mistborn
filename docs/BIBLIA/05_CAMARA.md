@@ -26,11 +26,11 @@ Pilares: P05, P06. Referencias: R01, R04, R18, R19. Problemas: V06–V10.
 ## Estado de implementación (2026-12-08, Pass 23, sin ejecutar en Godot)
 | Código | Estado |
 |---|---|
-| S-CAM-01 | Base en tercera persona (existente). Falta el modo sobre el hombro con Foco. |
+| S-CAM-01 | Hecho: tercera persona y cámara al hombro (2,4 m) mientras se mantiene el Foco. |
 | S-CAM-02 | Hecho: 4,5 m → 7,5 m con la velocidad. |
 | S-CAM-03 | Hecho: autoorientación tras 1,5 s sin ratón (solo en el aire) y vista baja al subir. |
-| S-CAM-04 | Existente: FOV suave con la velocidad. Los valores de Pass 15 son verticales (60→67° ≈ 91→99° horizontales) y se mantienen por comodidad. |
-| S-CAM-05 | Parcial: colisión con esfera. Falta la bruma cerca de la cámara y el desvanecido de la geometría. |
+| S-CAM-04 | Hecho: FOV suave (valores verticales de Pass 15, 60→67° ≈ 91→99° horizontales, por comodidad), viento que sube con la velocidad y motas de bruma que pasan (parallax). |
+| S-CAM-05 | Hecho: colisión con esfera, bruma sin densidad en los primeros 0,6–3,1 m y desvanecido de las mallas pequeñas que tapan. |
 | S-CAM-06 | Hecho: anillo de aterrizaje con color por daño. |
 | S-CAM-07 | Hecho: vista inclinada −38° en caídas de más de 2 s. |
-Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (parte 2). Interruptor: `bible_camera_override` en CameraRig (−1 = sigue `Player.bible_controls`).
+Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (partes 2 y 3). Interruptor: `bible_camera_override` en CameraRig (−1 = sigue `Player.bible_controls`).

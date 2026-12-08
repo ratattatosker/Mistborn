@@ -60,6 +60,12 @@ var push_below_count: int = 0
 @export var cloak_brake_enabled: bool = true
 @export_range(6.0, 30.0, 0.5) var cloak_terminal_fall_speed: float = 11.0
 var cloak_brake_active: bool = false
+## P07: landing faster than this (m/s down) plays the crouched "Pewter" landing.
+@export_range(6.0, 30.0, 0.5) var heavy_landing_speed: float = 12.0
+@export_range(0.15, 1.2, 0.05) var heavy_landing_pose_seconds: float = 0.45
+## P07: free fall leans the body forward up to this angle; braking leans it back.
+@export_range(0.0, 40.0, 1.0) var free_fall_lean_degrees: float = 24.0
+@export_range(0.0, 30.0, 1.0) var brake_lean_degrees: float = 12.0
 var _push_below_armed: bool = false
 var _push_below_hold: float = 0.0
 @export_category("Allomancy Air Feel")
@@ -921,6 +927,9 @@ func _update_post_move_state() -> void:
 	var just_landed := is_on_floor() and not _was_on_floor
 	if just_landed and _vitals != null:
 		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0))
+	# Bible P07: a hard landing is a crouched (Pewter) landing, sold by the body.
+	if bible_controls and just_landed and -_pre_move_velocity_y > heavy_landing_speed and _visual != null and _visual.has_method("play_heavy_landing"):
+		_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
 	if just_landed and -_pre_move_velocity_y > 4.0:
 		var land_bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 		if land_bus != null:
@@ -961,6 +970,15 @@ func _feed_power_pose() -> void:
 		if to_metal.length_squared() > 0.0001:
 			vertical = to_metal.normalized().y
 	_visual.call("set_power_pose", kind, vertical)
+	if _visual.has_method("set_body_lean"):
+		var lean := 0.0
+		if bible_controls and not is_on_floor():
+			var braking := cloak_brake_active or (_steel != null and _steel.is_pushing_below() and velocity.y < 0.0)
+			if braking:
+				lean = -deg_to_rad(brake_lean_degrees)
+			elif kind == &"" and velocity.y < -8.0:
+				lean = deg_to_rad(free_fall_lean_degrees) * clampf((-velocity.y - 8.0) / 16.0, 0.0, 1.0)
+		_visual.call("set_body_lean", lean, get_physics_process_delta_time())
 
 func _connect_visual_animation() -> void:
 	return

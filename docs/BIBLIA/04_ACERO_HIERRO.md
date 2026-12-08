@@ -73,6 +73,6 @@ sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrá
 | S-AC-05 | Parcial: bolsa visible; monedas aún infinitas (decisión pendiente). |
 | S-AC-06 | Hecho: freno de capa (Z). Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
 | S-AC-07 | Pendiente (con guardias). |
-| S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa (sin capa: el modelo no la tiene). |
+| S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa, zumbido mientras actúa y capa procedural que se tensa al anclar. |
 | S-HI-01 | Cubierto por la llegada de Pass 22 y la física; sin código nuevo. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.

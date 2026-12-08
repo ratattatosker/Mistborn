@@ -31,6 +31,7 @@ var _cooldown_left := 0.0
 var _was_airborne := false
 var _last_air_vy := 0.0
 var anchor_feedback_count := 0
+var dust_count := 0
 var hit_stop_count := 0
 
 func _ready() -> void:
@@ -69,8 +70,55 @@ func _track_landing() -> void:
 		return
 	if _was_airborne and -_last_air_vy > landing_shake_speed:
 		_rig.add_shake(landing_shake * clampf(-_last_air_vy / landing_shake_speed - 0.5, 0.5, 2.0))
+		_spawn_landing_dust(clampf(-_last_air_vy / landing_shake_speed, 1.0, 2.5))
 	_was_airborne = false
 	_last_air_vy = 0.0
+
+## P07: a ring of dust and ash kicked up by a hard landing (one-shot, frees itself).
+func _spawn_landing_dust(strength: float) -> void:
+	var parent := _player.get_parent()
+	if parent == null:
+		return
+	var dust := CPUParticles3D.new()
+	dust.name = "LandingDust"
+	dust.one_shot = true
+	dust.explosiveness = 0.95
+	dust.amount = int(18 * strength)
+	dust.lifetime = 0.9
+	dust.local_coords = false
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	dust.emission_ring_axis = Vector3.UP
+	dust.emission_ring_radius = 0.45
+	dust.emission_ring_inner_radius = 0.2
+	dust.emission_ring_height = 0.05
+	dust.direction = Vector3(0, 0.35, 0)
+	dust.spread = 80.0
+	dust.flatness = 0.75
+	dust.initial_velocity_min = 1.2 * strength
+	dust.initial_velocity_max = 2.6 * strength
+	dust.gravity = Vector3(0, -2.0, 0)
+	dust.damping_min = 2.0
+	dust.damping_max = 3.5
+	dust.scale_amount_min = 0.6
+	dust.scale_amount_max = 1.4
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.55, 0.52, 0.50, 0.55))
+	fade.set_color(1, Color(0.55, 0.52, 0.50, 0.0))
+	dust.color_ramp = fade
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.28, 0.28)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	dust.mesh = quad
+	parent.add_child(dust)
+	dust.global_position = _player.global_position + Vector3.UP * 0.05
+	dust.emitting = true
+	dust_count += 1
+	get_tree().create_timer(dust.lifetime + 0.3, true, false, true).timeout.connect(dust.queue_free)
 
 func _world_time() -> MistbornWorldTimeController:
 	return get_tree().get_first_node_in_group("mistborn_world_time_controller") as MistbornWorldTimeController
@@ -89,6 +137,9 @@ func _on_power_used(target: MistbornTargetable, power: StringName) -> void:
 	var strength := clampf(FORCE_MODEL.range_factor(distance), 0.0, 1.0)
 	if _rig != null:
 		_rig.add_shake(shake_on_anchor * (0.4 + 0.6 * strength))
+	var visual := _player.get_node_or_null("Visual")
+	if visual != null and visual.has_method("snap_cape"):
+		visual.call("snap_cape", 0.6 + 0.4 * strength)
 	if hit_stop_enabled and _cooldown_left <= 0.0:
 		var authority := _world_time()
 		if authority != null:

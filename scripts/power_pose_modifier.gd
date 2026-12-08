@@ -11,6 +11,8 @@ extends SkeletonModifier3D
 ## Runs as a SkeletonModifier3D, i.e. after the AnimationPlayer has posed the skeleton,
 ## and blends with SkeletonModifier3D.influence. Only arm/hand bones are touched.
 
+const LEG_TOKENS := ["thigh", "upleg", "up_leg", "calf", "shin", "lowerleg", "lower_leg", "leg", "knee", "foot", "toe", "ball"]
+const CLIP_LEGS := ["Crouch_Idle"]
 const ARM_TOKENS := ["clavicle", "shoulder", "upperarm", "upper_arm", "lowerarm", "lower_arm", "forearm", "arm", "hand", "finger", "thumb", "index", "middle", "ring", "pinky"]
 const CLIP_DOWN := ["Pistol_Aim_Down", "Spell_Simple_Idle"]
 const CLIP_LEVEL := ["Pistol_Aim_Neutral", "Spell_Simple_Idle"]
@@ -20,6 +22,8 @@ const CLIP_UP := ["Pistol_Aim_Up", "Spell_Simple_Idle"]
 @export_range(0.02, 0.8, 0.01) var blend_out_seconds: float = 0.25
 @export_range(0.0, 1.0, 0.05) var max_influence: float = 0.9
 
+## "arms" (aim clips, by metal direction) or "legs" (knees tucked: Crouch_Idle legs).
+var bone_group: String = "arms"
 var _player: AnimationPlayer
 ## clip name -> Array of [track_index, bone_index]
 var _tracks: Dictionary = {}
@@ -39,6 +43,8 @@ func setup(animation_player: AnimationPlayer) -> void:
 		return
 	for slot in ["down", "level", "up"]:
 		var options: Array = CLIP_DOWN if slot == "down" else (CLIP_UP if slot == "up" else CLIP_LEVEL)
+		if bone_group == "legs":
+			options = CLIP_LEGS
 		for clip in options:
 			var found := _find_clip(String(clip))
 			if found != &"":
@@ -70,6 +76,13 @@ func _find_clip(clip_name: String) -> StringName:
 func _is_arm_bone(bone_name: String) -> bool:
 	var lower := bone_name.to_lower()
 	if lower.contains("spine") or lower.contains("neck") or lower.contains("head"):
+		return false
+	if bone_group == "legs":
+		if lower.contains("hip") or lower.contains("pelvis") or lower.contains("root"):
+			return false
+		for token in LEG_TOKENS:
+			if lower.contains(token):
+				return true
 		return false
 	for token in ARM_TOKENS:
 		if lower.contains(token):

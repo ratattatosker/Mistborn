@@ -90,9 +90,29 @@ Fuente: `docs/BIBLIA/04_ACERO_HIERRO.md` (S-AC / S-HI) y el análisis del vídeo
 4. `.import` de los dos WAV nuevos: Godot los genera al abrir el editor. Hasta entonces el sonido no suena (y no da error).
 5. Prueba ampliada a B1–B10 (B7–B10 nuevas). Sin ejecutar.
 
+## Parte 3 — resto de cámara y de tacto (2026-12-08)
+
+| Código | Cambio | Archivo |
+|---|---|---|
+| S-CAM-01 | **Cámara al hombro con Foco:** mientras se mantiene el Foco, la cámara se acerca a 2,4 m, se desplaza 0,75 m al hombro y sube 0,12 m. Vuelve suavemente al soltar. | `camera_rig.gd` |
+| S-CAM-04 | **Viento:** el bucle `mist_wind.wav`, que existía y no se usaba, sube de −38 a −6 dB y de tono 0,85 a 1,35 entre 6 y 32 m/s. | `speed_feel.gd` |
+| S-CAM-04 | **Motas de bruma:** partículas alrededor de la cámara que se quedan quietas en el mundo, así que pasan rápido cuando vas rápido. Aparecen a partir de 9 m/s y hay más cuanto más rápido vas. | `speed_feel.gd` |
+| S-AC-08 | **Zumbido de poder:** bucle sin cortes `power_hum.wav` mientras Acero o Hierro actúan. Hierro suena más grave y el tono sube con la velocidad. Lo sintetiza `tools/gen_sfx_pass23.py`. | `speed_feel.gd` |
+| P07 | **Piernas:** al empujar un metal o una moneda que tienes debajo, rodillas y pies toman la pose de `Crouch_Idle`, encima de la animación del cuerpo (es el mismo modificador de los brazos, aplicado a las piernas). | `power_pose_modifier.gd`, `external_character.gd` |
+| P07 | **Inclinación del cuerpo:** en caída libre sin poderes, el cuerpo se inclina hacia delante hasta 24° (en picado). Al frenar (Empujar abajo cayendo o capa) se inclina 12° hacia atrás. Gira alrededor de la cadera. | `external_character.gd`, `player_controller.gd` |
+| P07 | **Aterrizaje con Peltre:** caer a más de 12 m/s hace que el aterrizaje sea agachado (`Crouch_Idle`) durante 0,45 s en lugar del `Jump_Land` ligero, y levanta un anillo de polvo y ceniza. | `external_character.gd`, `allomantic_feel.gd` |
+| P07 | **Capa de bruma:** una capa de 11 tiras, la misma idea que la figura de respaldo, colgada del pecho del GLB. Sigue la orientación del personaje y su inclinación, no los ejes del hueso. Las tiras ondean en contra de la velocidad, se levantan en las caídas y se tensan un instante al anclarte (S-AC-08). Se desactiva con `show_mistcloak_cape`. | `mistcloak_cape.gd` |
+| S-CAM-05 | **Bruma junto a la cámara:** la densidad es 0 hasta 0,6 m de la cámara y llega al valor completo 2,5 m después. Un jirón denso ya no llena la pantalla. Afecta a todos los modos porque es el shader. | `atmosphere/mist_volume.gdshader` |
+| S-CAM-05 | **Geometría que tapa:** cada 0,1 s se lanzan rayos de la cámara al pecho. Las mallas pequeñas que se interponen (≤ 30 m de caja) pasan a transparencia 0,7 y se restauran al dejar de tapar. Nunca se desvanece un bloque entero de ciudad. | `occluder_fader.gd` |
+
+**Riesgos de esta parte:**
+1. **La capa:** el desplazamiento desde el hueso del pecho está estimado para un maniquí de 1,8 m. Puede atravesar la espalda o quedar separada. Se ajusta con `shoulder_offset` y `length_scale` del nodo `Mistcloak`.
+2. **Las piernas encogidas:** solo se copia la rotación de las piernas de `Crouch_Idle`, no la altura de la cadera. En el aire se leen como «recoger las piernas». Si se ven mal, se apaga con `max_influence = 0` en el nodo `LegPose`.
+3. **La transparencia:** la de `GeometryInstance3D` pasa la malla a la cola de transparentes. En Compatibility puede ordenarse mal con la bruma, porque la bruma es un pase a pantalla completa.
+4. **Las motas:** usan `GPUParticles3D` (como la ceniza que ya existía) y `amount_ratio`.
+5. **Clips de aterrizaje:** si el aterrizaje agachado sustituye al `Jump_Land` en saltos normales, revisar `heavy_landing_speed`. Un salto normal aterriza a unos 5 m/s, muy por debajo del umbral de 12.
+
 ## Pendiente de la biblia (siguientes pasadas)
 - S-AC-05: monedas finitas (decisión de diseño pendiente de prueba).
 - S-AC-07: combate con Acero/Hierro (desarmar, derribar), junto con los guardias.
-- S-CAM-05: bruma limitada junto a la cámara y geometría que se desvanece.
-- S-CAM-01: cámara sobre el hombro durante el Foco.
 - Peltre/Estaño, Zinc/Latón, HUD/tutorial (S-UI).

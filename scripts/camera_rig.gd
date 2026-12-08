@@ -93,6 +93,11 @@ extends Node3D
 ## S-CAM-05: the camera is a sphere, not a point: it cannot clip into a wall edge and
 ## show the inside of a building (black frames in the 2026-12-07 video).
 @export_range(0.05, 0.6, 0.01) var camera_sphere_radius: float = 0.28
+## S-CAM-01: while Allomantic Focus is held the camera moves in over the shoulder for
+## precise aiming (Dishonored-like precision), then eases back out on release.
+@export_range(1.4, 4.5, 0.05) var bible_focus_distance: float = 2.4
+@export_range(0.0, 1.5, 0.05) var bible_focus_shoulder: float = 0.75
+@export_range(0.0, 0.6, 0.02) var bible_focus_height_bonus: float = 0.12
 
 ## S-AC-08: largest shake offset (m) at full trauma; scaled by speed_effects_scale.
 @export_range(0.0, 0.2, 0.005) var shake_max_offset: float = 0.06
@@ -100,6 +105,8 @@ extends Node3D
 
 const TRAVERSAL_PREVIEW = preload("res://scripts/traversal_preview.gd")
 const ALLOMANTIC_FEEL = preload("res://scripts/allomantic_feel.gd")
+const SPEED_FEEL = preload("res://scripts/speed_feel.gd")
+const OCCLUDER_FADER = preload("res://scripts/occluder_fader.gd")
 
 var _shake_trauma := 0.0
 var _shake_time := 0.0
@@ -143,6 +150,14 @@ func _ready() -> void:
 	var feel := ALLOMANTIC_FEEL.new()
 	feel.name = "AllomanticFeel"
 	add_child(feel)
+	# Bible S-CAM-04: wind, mist motes and the power hum (bible mode only).
+	var speed_feel := SPEED_FEEL.new()
+	speed_feel.name = "SpeedFeel"
+	add_child(speed_feel)
+	# Bible S-CAM-05: fade small meshes that come between the camera and the player.
+	var fader := OCCLUDER_FADER.new()
+	fader.name = "OccluderFader"
+	add_child(fader)
 	_capture_mouse()
 
 ## S-AC-08: add camera trauma (0..1). The shake is trauma², so small hits stay subtle.
@@ -297,6 +312,8 @@ func _process(delta: float) -> void:
 			desired_follow_height += clampf((vertical_speed - 2.0) / 22.0, 0.0, 1.0) * vertical_framing_amount
 		elif vertical_speed < -2.0:
 			desired_follow_height -= clampf((-vertical_speed - 2.0) / 22.0, 0.0, 1.0) * vertical_framing_amount * 0.8
+	if bible:
+		desired_follow_height += bible_focus_height_bonus * focus_ease
 	_follow_y = lerpf(_follow_y, desired_follow_height, 1.0 - exp(-2.5 * delta))
 	position.y = _follow_y
 
@@ -334,12 +351,19 @@ func _process(delta: float) -> void:
 		if total_speed > 14.0:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
 	var desired_shoulder := lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
+	if bible and focus_ease > 0.0:
+		# S-CAM-01: over the shoulder while Focus is held (eased with the Focus blend).
+		var full_distance := base_distance + distance_bonus
+		distance_bonus = lerpf(full_distance, bible_focus_distance, focus_ease) - base_distance
+		desired_shoulder = lerpf(desired_shoulder, bible_focus_shoulder, focus_ease)
 	_current_shoulder = lerpf(_current_shoulder, desired_shoulder, 1.0 - exp(-3.0 * delta))
 	var desired_distance := _solve_camera_distance(base_distance + distance_bonus, _current_shoulder)
 	# Pull in fast when something blocks the camera; ease back out slowly.
 	var distance_rate := distance_smoothing * (3.0 if desired_distance < _current_distance else 1.0)
 	_current_distance = lerpf(_current_distance, desired_distance, 1.0 - exp(-distance_rate * delta))
 	var shoulder_scale := clampf(_current_distance / maxf(base_distance, 0.01), 0.35, 1.0)
+	if bible and focus_ease > 0.0:
+		shoulder_scale = lerpf(shoulder_scale, 1.0, focus_ease)
 	_camera.position = Vector3(_current_shoulder * shoulder_scale, 0.0, _current_distance)
 	# S-AC-08 shake: smooth pseudo-noise offset in the lens plane, decays in real time.
 	_shake_trauma = maxf(_shake_trauma - shake_decay * delta, 0.0)

@@ -159,7 +159,7 @@ func _build_help() -> void:
 		"En el aire: círculo donde caerás (blanco bien, ámbar duele) · con Foco: el arco del empujón",
 		"Tab (mantener)  rueda de metales · suelta para elegir · Esc cancela",
 		"V  con Acero/Hierro: Visión (líneas azules) · con otro metal: quemarlo/apagarlo",
-		"Ctrl  con Acero/Hierro: Foco (tiempo bala; Q/E preparan el anclaje) · con otro: avivarlo",
+		"Ctrl  con Acero/Hierro: Foco (tiempo bala, cámara al hombro; Q/E preparan el anclaje) · con otro: avivarlo",
 		"R  Peltre directo · G  beber frasco / descansar en un refugio",
 		"F (mantener)  escuchar · F10  atardecer / noche de bruma",
 		"",

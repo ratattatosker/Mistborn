@@ -1,3 +1,14 @@
+## 2026-12-08 — Pass 23 parte 3: resto de cámara y tacto (no ejecutado)
+- Cámara al hombro con Foco (S-CAM-01).
+- Viento según la velocidad y motas de bruma con parallax (S-CAM-04).
+- Bruma sin densidad pegada a la cámara; las mallas pequeñas que tapan se vuelven transparentes (S-CAM-05).
+- Zumbido sostenido de Acero/Hierro (`power_hum.wav`).
+- Poses (P07):
+  - piernas recogidas al empujar abajo;
+  - inclinación en caída libre y al frenar;
+  - aterrizaje agachado con polvo en caídas fuertes;
+  - capa de bruma procedural sobre el GLB, que se tensa al anclar.
+- Detalle y riesgos: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (parte 3).
 ## 2026-12-08 — Pass 23 parte 2: cámara, tacto, previsualización, rueda, capa y poses (no ejecutado)
 - Cámara S-CAM:
   - distancia de 4,5 a 7,5 m según la velocidad;
