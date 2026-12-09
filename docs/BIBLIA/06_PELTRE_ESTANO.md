@@ -1,23 +1,43 @@
 # Peltre y Estaño (S-PE / S-ES)
 
 ## Peltre — fuerza, velocidad, aguante y equilibrio
-Pilares: P07, P08, P09, P11. Referencias: R11, R20, R21, R22, R23.
+Pilares: P07, P08, P09, P11. Referencias: R11, R21, R22, R23, R30, R41. Informe: `docs/INVESTIGACION/04_PELTRE.md`
+(manda sobre este bloque). El Peltre es **el metal de las manos**: lo que el jugador hace con el cuerpo de otro.
+Todos los números son iniciales.
 
-- **S-PE-01 — Estado, no botón de daño.** Quemar Peltre es un modo que se mantiene:
-  más velocidad de carrera, salto cargado (R11), aguantar golpes, equilibrio perfecto
-  en cornisas y vigas, cargar cuerpos/cajas pesadas.
-- **S-PE-02 — Riesgo canónico: arrastre de peltre.** Tras quemarlo mucho tiempo, al
-  apagarlo o agotarlo llega el cansancio: movimiento lento, tropiezos (R20 al revés:
-  Peltre te da el equilibrio que luego pierdes), visión borrosa. El jugador lo ve venir
-  con un indicador de fatiga acumulada.
+- **S-PE-01 — Estado que se enciende en la rueda.** Encendido: andar ×1,3, correr ×1,5, salto hasta 3,7 m, daño
+  recibido ×0,7, equilibrio en cornisas y vigas. Gasto (regla de la rueda): 0,3 u/s encendido; correr +0,5 u/s;
+  cada derribo o golpe cargado 2 u; cargar un cuerpo +0,3 u/s. Curación gradual: 4 de vida/s tras 2 s sin daño, a
+  0,35 u por punto; lo instantáneo es del frasco (S-PE-06). R deja de encenderlo.
+- **S-PE-02 — Sin arrastre (decisión del director).** Se eliminan tensión, arrastre y derrumbe. El coste del Peltre
+  es el ruido de correr (pasos de 24 m frente a 18 m; andar igual que sin Peltre, 8 m), visible con Estaño
+  (S-ES-05), y el gasto por uso. Agotarlo con la vida < 30 %: vista nublada y movimiento ×0,8 durante 2 s (canon:
+  el dolor vuelve). Aterrizajes con Peltre: ruido al 60 %.
 - **S-PE-03 — Aterrizar es una habilidad (R23).** Pulsar en el momento del impacto =
   rodar o aterrizaje heroico sin coste. Fallarlo con Peltre encendido = gasto visible
   mientras ocurre, nunca un «−28» sorpresa (V16, P08). Sin Peltre y desde mucha altura
   = daño.
-- **S-PE-04 — Combate.** Golpes que derriban, agarres, romper puertas/cajas; base de
-  combate reactivo tipo flujo libre (R21) con contraataques.
-  Golpe en picado (traído de S-AC-06): ataque en el aire sobre un enemigo; Peltre + caída = derribo
-  (R03, R11). Lo revisa el informe de Peltre.
+- **S-PE-04 — Combate cuerpo a cuerpo: contraataque corto (R21).** Aviso 0,6 s antes del golpe enemigo; ventana de
+  contraataque 0,30 s con Peltre y 0,20 s sin él. Con Peltre el contraataque deja inconsciente a un soldado; sin
+  Peltre, lo desarma. Cadena de hasta 2 remates a ≤ 4 m. Como mucho 2 enemigos atacan a la vez. Tipos: soldado
+  (se contraataca), bruto (no; esquivar o 2 golpes cargados), capitán (corta la cadena, bloquea un combo repetido
+  3 veces), tirador (lo resuelve el Acero). Golpe cargado 0,5 s. Regla: el combate abierto cuesta más que el
+  sigilo; contra 4 o más, la salida esperada es huir. Golpe en picado y Aplastar: S-AC-12.
+- **S-PE-05 — Derribo silencioso y cuerpos (R30).** Guardia que no te ha detectado, por detrás o desde arriba.
+  Alcance 1,5 m (2,0 m con Peltre). Estrangular: 3,0 s sin Peltre, 1,2 s con Peltre, ruido 2 m. Golpe seco: 0,6 s,
+  ruido 10 m (6 m con Peltre). Derribo aéreo (solo Peltre, desde ≥ 2,5 m): 0,8 s, ruido 4 m. Cadena: +1 guardia a
+  ≤ 3 m (máximo 2). Todo guardia con línea de visión a ≤ 15 m lo ve; si te ven a mitad, se cancela y el guardia
+  pasa a alerta. Las manos no matan.
+  Cuerpos persistentes toda la noche (inconscientes y muertos); los inconscientes no despiertan solos; un guardia que
+  encuentra uno lo despierta en 5 s. Sin Peltre se arrastra a 1,5 m/s con 4 m de ruido; con Peltre se carga a
+  hombros a 3,5 m/s, sin correr ni saltar. Coger 0,6 s, soltar 0,3 s. Lanzar (Peltre) hasta 5 m, ruido 8 m.
+  Escondites: contenedores (2 cuerpos), oscuridad total, canal, tejados fuera de patrulla. Detección del cuerpo con
+  la regla de luz y cono del jugador quieto. Cuerpo encontrado: búsqueda 45 s en 20 m; si es muerto, alarma
+  (S-AC-10). Tecla del cuerpo: F (propuesta para `05_CONTROLES.md`).
+- **S-PE-06 — Frascos: bolsa común de cargas (R41).** 4 cargas al empezar, máximo 12; reparto solo en los refugios.
+  3 ranuras activas: Peltre (fija) y 2 a elegir. Frasco de Peltre = Estus: cura el 40 % de la vida al terminar de
+  beber (1,1 s, movimiento ×0,35) y +30 u de Peltre. Los demás: +50 u de su metal. Mejoras por cargas (raro) y por
+  potencia (común). Frascos sueltos en la ciudad: +1 carga. Sustituye al frasco único de +45 a todos.
 
 ## Estaño — sentidos
 Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
@@ -51,9 +71,11 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
 | Código | Estado |
 |---|---|
 | S-PE-01 | Hecho: salto cargado (C mantenida en el suelo con Peltre ardiendo, hasta ×1,45, cuesta fatiga). Carrera, aguante y equilibrio ya existían (Pass 19/20). Pendiente: cargar cuerpos y cajas. |
-| S-PE-02 | Hecho: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
+| S-PE-02 | **Retirado por decisión del director (sin arrastre); el código aún lo tiene.** Antes: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
 | S-PE-03 | Hecho, rehecho el 2026-12-08 por decisión del director: **aterrizaje con moneda**. Espacio×2 cuya segunda pulsación cae en los últimos 0,35 s antes de un aterrizaje que dolería: la moneda corta la caída a 5 m/s y ese aterrizaje no hace daño, no gasta Peltre y no hace tropezar, con o sin Peltre. Una sola pulsación no suelta moneda. Círculo de tiempo sobre el anillo (blanco = ahora). La Z ya no hace nada. Sin voltereta. |
-| S-PE-04 | Pendiente (pasada de combate, junto con S-AC-07). |
+| S-PE-04 | Pendiente (pasada de combate, junto con S-AC-07). Rehecho en `04_PELTRE.md`. |
+| S-PE-05 | Pendiente: derribos, cuerpos persistentes, carga y escondites (`04_PELTRE.md`). |
+| S-PE-06 | Pendiente: bolsa de cargas y ranuras de frasco (`04_PELTRE.md`). |
 | S-ES-01 a S-ES-06 | Pendiente (revisados el 2026-12-09, `docs/INVESTIGACION/03_ESTANO.md`). Hoy: siluetas a ≤ 110 m a través de paredes; escuchar en F; riesgo por luz solo al avivar (nunca ocurre). |
 | S-ES-03 | Hecho: un farol de frente o un ruido fuerte cerca te aturden (blanco o imagen doble, pitido, 1–2 s, inmunidad de 3 s). Pendiente: enemigos que lo usan a propósito. |
 Detalle: `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.
