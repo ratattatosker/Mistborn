@@ -90,10 +90,12 @@ func _jump_apex(burn: bool, flare: bool) -> float:
 func _test_jump_heights() -> void:
 	var plain := await _jump_apex(false, false)
 	var burning := await _jump_apex(true, false)
-	var ctrl_held := await _jump_apex(true, true)
 	_expect(plain > 1.8 and plain < 2.3, "jump_plain", {"h": plain})
 	_expect(burning > plain * 1.8, "jump_pewter_higher", {"plain": plain, "pewter": burning})
-	_expect(absf(ctrl_held - burning) < 0.35 and not _pewter.is_flaring(), "ctrl_never_flares_pewter", {"pewter": burning, "ctrl": ctrl_held})
+	_metals.set_burning(&"pewter", true)
+	_metals.set_flare(&"pewter", true)
+	_expect(not _pewter.is_flaring() and not _metals.is_flaring(&"pewter"), "pewter_never_flares", {})
+	_metals.set_burning(&"pewter", false)
 
 func _sprint_speed(burn: bool, sprint: bool, flare: bool = false) -> float:
 	await _reset(BASE + Vector3(-30, 0.1, 30), burn)
@@ -131,7 +133,7 @@ func _test_consumption() -> void:
 
 func _test_runs_out() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0), true)
-	_metals.set_amount(&"pewter", 0.4)
+	_metals.set_amount(&"pewter", 0.1)
 	await _wait(0.8)
 	_expect(not _pewter.is_burning() and _metals.get_amount(&"pewter") == 0.0, "stops_when_empty", {"amount": _metals.get_amount(&"pewter")})
 	_metals.set_amount(&"pewter", 100.0)

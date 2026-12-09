@@ -192,16 +192,21 @@ func _test_wheel_keeps_burns_and_sight() -> void:
 	_router.open_wheel()
 	_router.set_hover_from_screen(_sector_pos(&"steel"))
 	_router.confirm_wheel()
+	var steel_on := _metals.is_burning(&"steel")
 	var sight_on := targeting.is_sight_toggled()
+	var others_kept := _metals.is_burning(&"pewter") and _metals.is_burning(&"tin")
 	_router.open_wheel()
 	_router.set_hover_from_screen(_sector_pos(&"steel"))
 	_router.confirm_wheel()
-	var still_on := targeting.is_sight_toggled()
+	var steel_off := not _metals.is_burning(&"steel")
+	var sight_off := not targeting.is_sight_toggled()
 	_router.open_wheel()
 	_router.set_hover_from_screen(_sector_pos(&"tin"))
 	_router.confirm_wheel()
-	_expect(_metals.is_burning(&"pewter") and _metals.is_burning(&"tin"), "MW19_selection_never_stops_burns", {})
-	_expect(sight_on and still_on and targeting.is_sight_toggled(), "MW18_steel_ensures_sight_idempotent_and_tin_keeps_it", {})
+	var tin_off := not _metals.is_burning(&"tin")
+	# Director 2026-12-09: the wheel burns or stops burning the marked metal; others keep burning.
+	_expect(others_kept and _metals.is_burning(&"pewter") and tin_off, "MW19_wheel_toggles_only_the_marked_metal", {"others_kept": others_kept, "tin_off": tin_off})
+	_expect(steel_on and sight_on and steel_off and sight_off, "MW18_burning_steel_is_the_sight", {"steel_on": steel_on, "sight_on": sight_on, "steel_off": steel_off, "sight_off": sight_off})
 	targeting.set_sight_toggled(false)
 	_metals.stop_all_burning()
 
@@ -227,7 +232,8 @@ func _test_reserves_follow_slow_time() -> void:
 	var spent := 100.0 - _metals.get_amount(&"pewter")
 	_router.cancel_wheel()
 	_metals.set_burning(&"pewter", false)
-	_expect(spent > 0.3 and spent < 0.55, "MW22_drain_follows_simulation_time", {"spent_1s_wheel": spent})
+	# Pewter burns 0.3 u/s (director 2026-12-09); the wheel runs the world at ×0.40.
+	_expect(spent > 0.08 and spent < 0.18, "MW22_drain_follows_simulation_time", {"spent_1s_wheel": spent})
 
 func _test_wheel_blocks_new_keys() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0))
@@ -335,9 +341,9 @@ func _test_strength_breakables() -> void:
 	await _charge_into(p, false, false)
 	var survived := not crate.broken
 	var strain_before := 0.0
-	await _charge_into(p, true, true)
+	await _charge_into(p, true, false)
 	_expect(survived, "PEW01_crate_resists_without_pewter", {})
-	_expect(crate.broken and _bus.events_emitted > events_before, "PEW02_flared_charge_smashes_and_is_loud", {"broken": crate.broken})
+	_expect(crate.broken and _bus.events_emitted > events_before, "PEW02_pewter_charge_smashes_and_is_loud", {"broken": crate.broken})
 	crate.on_rest_reset()
 	_expect(not crate.broken, "PEW03_rest_resets_breakables", {})
 
@@ -367,8 +373,7 @@ func _cart_speed(burn: bool, flare: bool) -> float:
 func _test_strength_cart() -> void:
 	var plain := await _cart_speed(false, false)
 	var burning := await _cart_speed(true, false)
-	var flaring := await _cart_speed(true, true)
-	_expect(plain < 0.4 and burning > 0.8 and flaring > burning * 1.8, "PEW04_cart_push_grows_with_strength", {"plain": plain, "burning": burning, "flaring": flaring})
+	_expect(plain < 0.4 and burning > 0.8, "PEW04_cart_push_grows_with_strength", {"plain": plain, "burning": burning})
 
 func _test_damage_tolerance_and_healing() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0), false)
@@ -387,7 +392,8 @@ func _test_damage_tolerance_and_healing() -> void:
 	await _wait(2.0)
 	var healed := _vitals.health - 50.0
 	var spent := _vitals.pewter_spent_healing - spent_before
-	_expect(healed > 8.0 and absf(spent - healed * _pewter.pewter_per_health) < 0.5, "PEW06_healing_is_paid_in_pewter", {"healed": healed, "pewter_spent": spent})
+	# Director 2026-12-09: Pewter does not heal (the Pewter flask does).
+	_expect(healed < 0.5 and spent < 0.01, "PEW06_pewter_does_not_heal", {"healed": healed, "pewter_spent": spent})
 	_metals.set_burning(&"pewter", false)
 	_vitals.health = 50.0
 	_vitals.set("_since_damage", 0.0)
@@ -406,7 +412,8 @@ func _test_critical_state() -> void:
 	var drained := pewter_before - _metals.get_amount(&"pewter")
 	_expect(critical and drained > 3.0, "PEW08_lethal_blow_while_burning_leaves_you_at_the_limit", {"health": _vitals.health, "pewter_drained_1s": drained})
 	await _wait(2.5)
-	_expect(not _vitals.is_critical() and _vitals.health >= _vitals.critical_exit_health, "PEW09_pewter_heals_you_out_of_critical", {"health": _vitals.health})
+	# Pewter no longer heals: it only keeps you alive at the limit (the flask gets you out).
+	_expect(_vitals.is_critical() and _vitals.health < _vitals.critical_exit_health, "PEW09_pewter_keeps_you_alive_but_does_not_heal", {"health": _vitals.health})
 	_vitals.health = 5.0
 	_vitals.apply_damage(50.0)
 	_metals.set_amount(&"pewter", 0.5)
@@ -414,29 +421,23 @@ func _test_critical_state() -> void:
 	_expect(_vitals.death_count == deaths + 1, "PEW10_running_dry_at_the_limit_kills", {"deaths": _vitals.death_count - deaths})
 
 func _test_drag_scales_with_effort() -> void:
+	# Director 2026-12-09: no pewter drag, no strain, whatever the effort.
 	await _reset(BASE + Vector3(0, 0.1, 0), true)
-	_pewter.set("_strain", 6.0)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _wait(2.0)
+	_release_all()
 	_metals.set_burning(&"pewter", false)
 	await _frames(2)
-	var short_left := _pewter.get_drag_left()
-	var short_speed := _pewter.get_speed_multiplier()
-	_metals.set_burning(&"pewter", true)
-	await _frames(2)
-	_pewter.set("_strain", 30.0)
-	_metals.set_burning(&"pewter", false)
-	await _frames(2)
-	var long_left := _pewter.get_drag_left()
-	var long_speed := _pewter.get_speed_multiplier()
-	_expect(long_left > short_left * 3.0 and long_speed < short_speed - 0.2, "PEW11_drag_severity_scales_with_effort", {"short": [short_left, short_speed], "long": [long_left, long_speed]})
+	_expect(_pewter.get_strain() == 0.0 and not _pewter.is_dragging() and is_equal_approx(_pewter.get_speed_multiplier(), 1.0), "PEW11_no_drag_whatever_the_effort", {"drag_left": _pewter.get_drag_left()})
 	_pewter.rest()
 
 func _test_crash_when_dry() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0), true)
 	_vitals.health = 100.0
-	_pewter.set("_strain", 28.0)
-	_metals.set_amount(&"pewter", 0.2)
+	_metals.set_amount(&"pewter", 0.05)
 	await _wait(0.5)
-	_expect(_vitals.health < 100.0 and _vitals.last_damage >= 30.0, "PEW12_running_dry_after_long_effort_hurts", {"health": _vitals.health})
+	_expect(is_equal_approx(_vitals.health, 100.0) and not _pewter.is_dragging(), "PEW12_running_dry_healthy_costs_nothing", {"health": _vitals.health})
 	_pewter.rest()
 	_vitals.health = 100.0
 
