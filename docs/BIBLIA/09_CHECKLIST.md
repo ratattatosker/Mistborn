@@ -14,6 +14,8 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
 - **Q-A08** Con Estaño y sin escuchar, nadie se ve a través de una pared; escuchando, como mucho 4 y solo quien hizo
   ruido en los últimos 2,5 s (S-ES-01, S-ES-02).
 - **Q-A09** Ni arrastre ni derrumbe del Peltre: tras 60 s corriendo con Peltre, al apagarlo, la carrera sigue a ≥ 7,4 m/s (S-PE-02).
+- **Q-A10** Ninguna tecla tiene más de dos significados ni cambia según el metal elegido; Ctrl nunca aviva (S-UI-07).
+- **Q-A11** Todas las acciones del jugador se pueden reasignar en teclado y mando, y los avisos muestran la tecla nueva (S-UI-08).
 
 ## Prioridad B
 - **Q-B01** El personaje ocupa < 12 % de la pantalla durante el vuelo (S-CAM-02).
