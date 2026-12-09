@@ -103,8 +103,21 @@ Referentes acordados para Acero (y base para los demás):
   de controles.
 - Que Shift + clic choque con correr es aceptable si el modo contextual está bien hecho.
 
+## Ronda del 2026-12-09 (tras el informe de Acero; manda sobre lo anterior)
+- **Controles: se intentará E-2** (Q/E = moverse; clic izquierdo y derecho = actuar sobre enemigos,
+  objetos y lámparas; Shift solo corre). Condición: todo debe encajar y **el jugador debe sentir que
+  usa Acero en cada interacción que en el canon es de Acero**. Sustituye a Shift + clic de los
+  apartados de Acero y Hierro.
+- **«Aplastar» (clic en el aire sobre un guardia de debajo): aplazado.** Antes hay que investigar
+  **cómo distingue el jugador entre empujar (a un guardia o un objeto) y lanzar una moneda** con E-2.
+  Aplastar se decide después de resolver eso.
+- **Métrica extra de Acero aceptada:** distracciones limpias **≥ 80 %**. Rechazadas: parpadeo del
+  marcador ≤ 0,5/s y muertes que acaban en alarma 30–60 %.
+- **Apuntado de travesía:** «Asistido» por defecto; «Al soltar» y «Retícula» como opciones del menú.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
+- Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
 - Cada documento de metal propone 2 o 3 métricas candidatas sacadas de lo que miden los referentes. El
   director elige.
 
@@ -113,6 +126,7 @@ Referentes acordados para Acero (y base para los demás):
 - Riesgo del Estaño.
 - Mejor opción de controles contextuales (incluido Shift + clic).
 - Si Q + E a la vez sirve.
+- Con E-2: cómo se distingue empujar de lanzar una moneda (de ello depende «Aplastar»).
 
 ## Entregables
 `docs/INVESTIGACION/01_ACERO.md`, `02_HIERRO.md`, `03_ESTANO.md`, `04_PELTRE.md`, `05_CONTROLES.md`,
