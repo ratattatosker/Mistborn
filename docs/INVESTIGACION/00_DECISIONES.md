@@ -170,6 +170,17 @@ Referentes acordados para Acero (y base para los demás):
 - **Ctrl con Estaño:** en el suelo escucha; en el aire es el Foco de travesía. F deja de escuchar.
 - Detalle: `docs/INVESTIGACION/03_ESTANO.md` y S-ES-01 a S-ES-06 de la biblia.
 
+## Ronda del 2026-12-09, noche: Peltre (manda sobre todo lo anterior)
+
+- **Combate «como Black Flag»:** se refiere al combate general del juego, no solo al Peltre. Referente: el Black Flag
+  de 2013, el único que el director ha jugado. Los números de `04_PELTRE.md` (ventana 0,30 s con Peltre y 0,20 s sin
+  él, cadena de 2, como mucho 2 atacantes) son el punto de partida y se ajustan al jugar.
+- **El Peltre no cura.** Curar es del frasco de Peltre (40 % de golpe, tipo Estus). Retira la curación del Peltre
+  encendido.
+- **Las manos no matan:** los derribos solo dejan inconsciente. Matar va con la moneda.
+- **Frascos:** bolsa común de cargas (4 al empezar, máximo 12) repartida en los refugios, con 3 ranuras activas
+  (Peltre fija y 2 a elegir). Sustituye al frasco único de +45 a todos los metales.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).

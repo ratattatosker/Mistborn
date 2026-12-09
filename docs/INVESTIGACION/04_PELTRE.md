@@ -36,7 +36,7 @@ Código: `scripts/metals/pewter_controller.gd`, `scripts/player/player_controlle
 | Cuerpos | No existen (los guardias solo quedan aturdidos o derribados) | No hay nada que esconder | Inconscientes y muertos persistentes; cargar, arrastrar, lanzar, esconder | A | ≤ 0,05 ms |
 | Cuerpo a cuerpo | El jugador no ataca; el guardia golpea 22 (15,4 con Peltre), recarga 1,2 s | Sin combate | Contraataque de 0,30 s, cadena de 2, enemigos por tipo | B | ≤ 0,02 ms |
 | Ruido | Correr con Peltre: pasos de 24 m (sin Peltre, 18 m); andar y agachado, igual | El Peltre empeora el sigilo al correr y no lo mejora en nada | Se mantiene como coste, dibujado; aterrizajes más suaves con Peltre | B | ≈ 0 |
-| Curación | 40 → 100 de vida en 5 s gastando ~26 u | Compite con el frasco-Estus | Peltre encendido cura despacio; el frasco cura de golpe | A | 0 |
+| Curación | 40 → 100 de vida en 5 s gastando ~26 u | Compite con el frasco-Estus | El Peltre no cura (decidido); cura el frasco de Peltre | A | 0 |
 | Gasto | 1 u/s encendido; R lo enciende | La rueda decidió «encendido poco, uso más» | 0,3 u/s encendido; gasto extra por correr, derribar, cargar y pelear | A | 0 |
 | Frascos | Uno, 3 cargas, +45 a todos | Contra «cada metal su frasco» | Bolsa común de cargas repartida en los refugios; Peltre = Estus | A | 0 |
 
@@ -153,7 +153,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 
 **Brecha.** No hay combate. Copiar el Black Flag de 2013 tal cual daría un combate fácil que le quitaría valor al sigilo.
 
-**Propuesta.** «Como Black Flag», ajustado a un juego de sigilo. El director debe decir a qué Black Flag se refiere (decisión 1).
+**Propuesta.** «Como Black Flag», ajustado a un juego de sigilo. **Decidido:** el referente es el Black Flag de 2013 y es el modelo del **combate general del juego**, no solo del Peltre. Los números que siguen son el punto de partida, más exigentes que los de 2013 para que el combate no le quite valor al sigilo; se ajustan al jugar.
 
 - **Contraataque.**
   - Aviso visible 0,6 s antes del golpe enemigo.
@@ -208,7 +208,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 **Canon.** Sanderson describe la curación del Peltre como «long term, quick healing… in a relative sort of way» (anotación de El Imperio Final, cap. 15). Es más aguantar que curar de golpe.
 
 **Propuesta.**
-- **Curación con el Peltre encendido.** Gradual: 4 de vida/s tras 2 s sin daño, a 0,35 u por punto. Lo instantáneo es del frasco. Así el frasco no queda debilitado y el canon («quick, in a relative sort of way») se respeta.
+- **Curación.** **Decidido: el Peltre no cura.** Curar es del frasco de Peltre (40 % de golpe). El Peltre solo reduce el daño recibido (×0,7).
 - **Gasto** (regla de la rueda):
   - Encendido: 0,3 u/s.
   - Correr: +0,5 u/s.
@@ -234,10 +234,13 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 
 ## Decisiones para el director
 
-1. **¿Qué Black Flag?** ¿El de 2013 (ventana larga, cadenas que barren) o el Resynced de 2026 (barra de defensa, parada perfecta, cadena de 4, enemigos que aprenden)? La propuesta se acerca al segundo.
-2. **Curación.** ¿El Peltre encendido sigue curando, más despacio (4 de vida/s), y el frasco cura de golpe (40 %)?
-3. **Matar con las manos.** ¿Solo derribos no letales, o un estrangulamiento letal (1 s más)?
-4. **Frascos.** ¿Bolsa común de cargas repartida en los refugios, con 3 ranuras activas?
+Respondidas el 2026-12-09 (registradas en `00_DECISIONES.md`):
+1. **Black Flag:** el de 2013, como modelo del combate general del juego.
+2. **Curación:** el Peltre no cura; cura el frasco de Peltre.
+3. **Matar con las manos:** no; los derribos solo dejan inconsciente.
+4. **Frascos:** bolsa común con 3 ranuras activas, aprobada.
+
+Pendiente:
 5. **Métricas.** ¿Cuáles de las tres candidatas (abajo) se aceptan?
 
 ## Cambios a la biblia, código a código

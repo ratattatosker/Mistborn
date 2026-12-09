@@ -7,8 +7,8 @@ Todos los números son iniciales.
 
 - **S-PE-01 — Estado que se enciende en la rueda.** Encendido: andar ×1,3, correr ×1,5, salto hasta 3,7 m, daño
   recibido ×0,7, equilibrio en cornisas y vigas. Gasto (regla de la rueda): 0,3 u/s encendido; correr +0,5 u/s;
-  cada derribo o golpe cargado 2 u; cargar un cuerpo +0,3 u/s. Curación gradual: 4 de vida/s tras 2 s sin daño, a
-  0,35 u por punto; lo instantáneo es del frasco (S-PE-06). R deja de encenderlo.
+  cada derribo o golpe cargado 2 u; cargar un cuerpo +0,3 u/s. **El Peltre no cura** (decisión del director,
+  2026-12-09): curar es del frasco de Peltre (S-PE-06). R deja de encenderlo.
 - **S-PE-02 — Sin arrastre (decisión del director).** Se eliminan tensión, arrastre y derrumbe. El coste del Peltre
   es el ruido de correr (pasos de 24 m frente a 18 m; andar igual que sin Peltre, 8 m), visible con Estaño
   (S-ES-05), y el gasto por uso. Agotarlo con la vida < 30 %: vista nublada y movimiento ×0,8 durante 2 s (canon:
@@ -17,7 +17,10 @@ Todos los números son iniciales.
   rodar o aterrizaje heroico sin coste. Fallarlo con Peltre encendido = gasto visible
   mientras ocurre, nunca un «−28» sorpresa (V16, P08). Sin Peltre y desde mucha altura
   = daño.
-- **S-PE-04 — Combate cuerpo a cuerpo: contraataque corto (R21).** Aviso 0,6 s antes del golpe enemigo; ventana de
+- **S-PE-04 — Combate cuerpo a cuerpo: contraataque corto (R21).** Decisión del director (2026-12-09): «como Black
+  Flag» se refiere al **combate general del juego**, no solo al Peltre, y el referente es el **Black Flag de 2013**
+  (el único que ha jugado). Los números de abajo son el punto de partida ajustado al sigilo; con Peltre los
+  contraataques derriban y sin él desarman. Aviso 0,6 s antes del golpe enemigo; ventana de
   contraataque 0,30 s con Peltre y 0,20 s sin él. Con Peltre el contraataque deja inconsciente a un soldado; sin
   Peltre, lo desarma. Cadena de hasta 2 remates a ≤ 4 m. Como mucho 2 enemigos atacan a la vez. Tipos: soldado
   (se contraataca), bruto (no; esquivar o 2 golpes cargados), capitán (corta la cadena, bloquea un combo repetido
