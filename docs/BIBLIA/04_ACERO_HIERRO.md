@@ -4,7 +4,8 @@ Pilares: P01, P02, P03, P04, P07, P08, P09, P11. Referencias: R01–R10, R13, R1
 Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están integrados abajo).
 
 > Revisado el 2026-12-09 con `docs/INVESTIGACION/01_ACERO.md` (medidas, referentes y razones de cada cambio).
-> Todos los números son iniciales: se ajustan al jugar. S-HI-01 lo revisará el informe de Hierro.
+> Revisado el 2026-12-09 con `docs/INVESTIGACION/02_HIERRO.md` (S-HI-01 a S-HI-07).
+> Todos los números son iniciales: se ajustan al jugar.
 
 ## S-AC-01 — Física canónica, por golpes, sin volante de cámara
 - Fuerza en la línea pecho-del-alomántico ↔ metal. Acero aleja, Hierro acerca. La cámara solo selecciona.
@@ -74,20 +75,71 @@ trayectoria completo (supone 0,6 s de empuje). En la acción: etiqueta de result
 | Tapa o placa debajo | Q por intención | Subida silenciosa, sin gastar moneda |
 | Trípode | Q mantenida ≥ 0,25 s con metal debajo y 2 alrededor | Subida recta |
 | Disparo | Clic izq. (acción) | Moneda (S-AC-10) |
-| Aplastar (aplazado) | Clic izq. sobre un guardia debajo | S-AC-12 R5 |
+| Aplastar | Apuntar + Q sobre un guardia debajo | S-AC-12 R5 |
 Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objetivo válido (P06).
 
-## S-HI-01 — Hierro como tirón con impulso (R05)
-- Conserva el impulso de entrada; llegar a una cornisa = **aterrizaje suave**
-  automático (evita el rebote contra la pared criticado en Far Reach).
-- Tirar de objetos ligeros los atrae a la mano (desarmar, recoger monedas, viales).
-- Tirar de un ancla mientras caes = péndulo (sin cuerda: el tirón cambia la dirección).
-- Picado de Hierro (traído de S-AC-06): E sobre un metal bajo y delante convierte altura en velocidad
-  horizontal (R03). Lo revisa el informe de Hierro.
+## S-HI-01 — Hierro como tirón recto con llegada (R05, R36)
+- El tirón a un ancla va en línea recta hacia el pecho (canon). Su duración depende de la distancia, no de
+  una fuerza: `t = clamp(0,35 + d / 45, 0,45, 1,05) s` (0,71 s a 16 m; 1,05 s a 32 m). Crucero ≤ 30 m/s,
+  como el tope de un golpe de Acero.
+- Perfil: arranque en 0,1 s; crucero; frenada en los últimos 2 m hasta ≤ 4 m/s, con el ruido de un
+  aterrizaje suave (nunca un golpe contra la cornisa).
+- Soltar antes de llegar corta la fuerza y conserva la velocidad.
+- **Sin péndulo** (retirado el 2026-12-09: el canon tira recto y ningún referente de sigilo usa columpio).
+  La fuerza solo actúa a lo largo de la línea: la velocidad lateral que traes no se frena, salvo un 50 %
+  en los últimos 3 m para acertar el ancla.
+- **Picado de Hierro:** es el Foco de travesía (S-AC-02) sobre un ancla baja y delante; sin regla propia.
+
+## S-HI-02 — Posaderos y colgaderos (P06, R03, R36)
+- **Posadero** (farola con caperuza, alero con remate, reja con travesaño, gárgola; plataforma ≥ 0,8 × 0,8 m):
+  la llegada termina agachado y quieto encima (estado «posado»: silueta baja, pasos sin ruido). Se baja
+  con Espacio o con otro tirón o empujón.
+- **Colgadero** (gancho, viga, barandilla, cadena): la llegada termina colgado de una mano 1,2 m por
+  debajo, con pose propia. Colgar no gasta uso (solo encendido). Soltar = caer; Espacio sube si hay un
+  borde transitable a ≤ 1,5 m.
+- El marcador lleva el icono de la llegada (pie o mano) antes de pulsar.
+
+## S-HI-03 — Elegir el ancla: solo lo que se ve (P04, R36, R38)
+- Solo se fija un ancla dentro de la pantalla (margen del 5 % hacia dentro).
+- Tres estados del marcador: gris (fuera de alcance o sin visión), color del metal (usable), tachado
+  (bloqueado o pesado).
+- Si el ancla sale de la pantalla durante el tirón, el tirón sigue y aparece una flecha en el borde.
+- Pulsar E sin objetivo válido: sonido seco de rechazo de 0,15 s y destello del marcador gris más cercano.
+  Nunca una pulsación muda.
+- Las líneas del Hierro son las del Acero (un solo HUD; el grosor dice ancla u objeto).
+
+## S-HI-04 — Atraer objetos a la mano (R34, R35, R37)
+- A ≤ 1,5 m de la mano, el objeto deja la física y un controlador lo lleva al punto de mano (0,5 m delante,
+  cadera derecha) a ≤ 8 m/s en el último metro; captura con animación sin transición y sonido propio.
+- Tope de velocidad por masa: moneda ≤ 25 m/s, arma ≤ 18 m/s, lingote de 6 kg ≤ 14 m/s; tope de duración
+  0,8 s (si no llega, se acelera).
+- Nunca atraviesa al jugador: con la mano ocupada o con más de 8 kg, se detiene a 1,2 m delante y cae
+  (ruido, S-AC-14).
+- Trayectoria visible con curva leve de 10–15° hacia la mano; el sonido sale del objeto.
+- Lo atraído que golpea a un guardia en el trayecto lo aturde 1 s y hace ruido de impacto.
+- Las monedas sueltas se recogen al llegar (recuperar no es una mecánica de sigilo).
+- Lo que el mundo presenta como objeto pequeño debe ser un cuerpo rígido; si es estático, es un ancla.
+
+## S-HI-05 — Hierro sobre guardias, por pieza (P11, S-AC-12 R6)
+- Entrada: apuntar (clic derecho mantenido) + E sobre la pieza (E-3, S-AC-09).
+- Nunca se arrastra al guardia entero. Detalle por pieza y masa: S-AC-12 R6.
+- Tirar de un guardia o de su pieza genera ruido de 6–8 m alrededor de él.
+
+## S-HI-06 — Contrapartida de posarse (P05, R03)
+- Un guardia en búsqueda (alerta ≥ 0,5) mira el posadero más cercano a ≤ 15 m cada 8–12 s.
+- Un posadero iluminado se ve desde abajo; uno apagado no (S-AC-11).
+- El tirón no hace ruido, pero se ve: un guardia que mira el trayecto te ve.
+- Trampas en los posaderos: con la progresión.
+
+## S-HI-07 — Gasto y entradas del Hierro
+- Encendido en la rueda: 0,2 u/s y muestra la vista. Tirar: 1,0 u/s más 0,5 u por pulsación.
+  Valores de partida; se equilibran con el Acero en `05_CONTROLES.md`.
+- E = travesía (elección asistida, S-AC-02). Clic derecho mantenido + E = acción sobre la pieza apuntada.
+  El clic derecho deja de ser `iron_pull`.
 
 ## S-AC-07 — Combate con Acero (P11)
 Monedas con daño por zona (S-AC-10) y empujones a piezas según masa y sorpresa (S-AC-12). Abrir la guardia
-de un escudo y atraer enemigos por pieza son del Hierro de acción (clic der.). El metal que atraviesa un
+de un escudo y atraer piezas de enemigos es del Hierro de acción (apuntar + E, S-HI-05). El metal que atraviesa un
 cuerpo no responde.
 
 ## S-AC-08 — Tacto
@@ -170,6 +222,12 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
   de una casa, skaa armado): solo la bolsa de monedas a la cintura o la espada. Sin metal (cazanieblas,
   obligador): ninguna diana, e invisibles a la vista del Acero. Los clavos nunca son diana. Aplastar, solo
   sobre la familia con mucho metal. Ver `01_ACERO.md`, anexo C.
+- R6 (Hierro, 2026-12-09, `02_HIERRO.md` §6): arma de mano, casco o bolsa de un guardia desprevenido salen
+  solos y llegan a tu mano (S-HI-04); el guardia queda desarmado y en sospecha, sin aturdir. Alerta: la pieza
+  pesa lo que el guardia. Igual o más pesado que 60 kg → nada («PESADO» tachado); tú tampoco te mueves
+  (pendiente del director: la carga canónica hacia él). Más ligero → tambaleo de 0,8–1,2 m hacia ti y 1,0 s
+  sin actuar, nunca arrastre al mantener; cae 2,5 s solo si choca o pierde el apoyo (R4); distancia final
+  ≥ 2,5 m. El metal dentro del cuerpo nunca es diana.
 - Desbloqueable: «Empujón firme» (piezas solas aunque esté alerta).
 
 ## S-AC-13 — Tapas de alcantarilla y densidad de metal
@@ -200,5 +258,5 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 | S-AC-07 | Parcial: empujar la armadura derriba (guardia de 70 kg, una sola pieza). Pendiente: S-AC-10 y S-AC-12. |
 | S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa y zumbido mientras actúa. La capa procedural se **eliminó** (director, 2026-12-09). |
 | S-AC-09 a S-AC-14 | Pendiente. |
-| S-HI-01 | Cubierto por la llegada de Pass 22 y la física; sin código nuevo. |
+| S-HI-01 a S-HI-07 | Pendiente (revisados el 2026-12-09, `02_HIERRO.md`). Hoy: tirón radial a 26 m/s sin frenada, sin péndulo; llegada por Pass 22; objetos ligeros sin captura; guardias arrastrados hasta 0,6 m. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.

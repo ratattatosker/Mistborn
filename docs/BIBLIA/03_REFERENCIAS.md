@@ -1,4 +1,4 @@
-# Referencias (R01–R34)
+# Referencias (R01–R39)
 
 Formato: **qué hace bien → regla que tomamos → qué evitar**. Las fuentes son
 entrevistas, charlas GDC, reseñas y guías; se indica cuando la regla viene solo de
@@ -39,6 +39,8 @@ menos divertido.
 convierte altura en velocidad; impulso del gancho; cruzar la ciudad sin tocar suelo;
 el picado también es ataque.
 → P02, P11. **Picado de Hierro** (tirar de un metal bajo y por delante) para ganar velocidad.
+Gárgolas: verbo central del Predator, «a little bit overpowered» (blog sobre Asylum); Knight pone minas en
+ellas cuando te buscan. → S-HI-02, S-HI-06.
 [Game Informer](https://gameinformer.com/games/batman_arkham_city/b/ps3/archive/2011/06/09/batman-39-s-new-moves-make-traveling-around-arkham-city-a-breeze) ·
 [Prima (Knight)](https://primagames.com/eguides/batman-arkham-knight-eguide/waynetech-arsenal/standard-movement) ·
 [PC Gamer](https://www.pcgamer.com/why-movement-is-so-important-in-superhero-games)
@@ -61,7 +63,8 @@ el objetivo elegido se pierda a mitad de movimiento. [AV Club](https://www.avclu
 **R05 — Dishonored 2: Far Reach (Arkane), primera persona.** Tirón físico (no teletransporte)
 que **conserva el impulso**; atrae objetos y enemigos. Crítica: rebotas contra
 paredes al apuntar a cornisas pequeñas. Contraste: Blink (Dishonored 1) = precisión.
-→ Hierro = Far Reach; añadir «aterrizaje suave» en cornisas para evitar el rebote.
+→ Hierro = Far Reach; añadir «aterrizaje suave» en cornisas para evitar el rebote. → S-HI-01 (llegada con
+frenada) y S-HI-05.
 Dishonored también enseña: la primera persona da precisión en cornisas; considerar una
 **cámara de apuntado cercana** (sobre el hombro) solo al mantener el foco.
 [Game Informer](https://gameinformer.com/b/features/archive/2016/05/09/breaking-down-the-new-and-enhanced-powers-of-dishonored-2.aspx) ·
@@ -259,5 +262,23 @@ ejército se pone casco en tres niveles visibles; modo reflejo; lo no letal da m
 (casco), adaptación futura. [Steam](https://steamcommunity.com/app/287700/discussions/0/2595630410174549993) ·
 [Gamer Guides](https://www.gamerguides.com/metal-gear-solid-v-the-phantom-pain/guide/the-basics-6/gameplay-9/dynamic-difficulty)
 **R34 — Half-Life 2 (Valve).** Tope duro de masa en el código (`physcannon_maxmass` 250; 35 a mano): un
-umbral claro se aprende antes que una curva. → S-AC-12.
+umbral claro se aprende antes que una curva. → S-AC-12. Radio de captura y punto de sostén delante del jugador
+(24 + 2·radio u, tope 1000 u/s; se suelta si se desvía > 12 u). → S-HI-04.
 [Código de Valve](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/server/hl2/weapon_physcannon.cpp)
+**R35 — God of War (2018, Santa Monica).** El hacha que vuelve sigue una curva visible con tope de 1,5 s;
+meneo de 0,1 s al empezar; captura con «0 tween time»; tres vibraciones (recuperar, vuelo, captura); golpea lo
+que hay en el camino. → S-HI-04. [Game Developer](https://gamedeveloper.com/design/recalling-the-leviathan-axe)
+**R36 — Sekiro (FromSoftware).** Gancho a puntos marcados: círculo que se pone verde al alcance; la mayoría te
+deja encima y algunos te lanzan hacia delante; engancharte agachado te saca del sigilo al aterrizar. →
+S-HI-01, S-HI-02, S-HI-03. [Activision](https://support.activision.com/sekiro/articles/using-the-shinobi-prosthetic-in-sekiro-shadows-die-twice) ·
+[Fextralife](https://sekiroshadowsdietwice.wiki.fextralife.com/Grappling+Hook)
+**R37 — Control (Remedy).** Se apunta en la dirección general del objeto hasta que aparece un resalte; el
+objeto atraído flota junto a la mano hasta lanzarlo. → S-HI-04.
+[Game Informer](https://www.gameinformer.com/index.php/2019/03/11/how-controls-gameplay-differs-from-past-remedy-games)
+**R38 — Marvel's Spider-Man (Insomniac), GDC 2019.** Física con trampas para que el jugador vaya recto;
+«no tener línea era mejor que tener una mala». ✗ Evitar el columpio en un juego de sigilo; sí conservar la
+velocidad que trae el jugador. → S-HI-01, S-HI-03.
+[GDC](https://media.gdcvault.com/gdc2019/presentations/Sheahan_Doug_ConcreteJungleGym.pdf)
+**R39 — Attack on Titan (Omega Force).** Primero ignoraron la física y «no funcionó»; añadieron una curva a
+una base lineal. → S-HI-01 (la línea pura sin inercia se siente mal).
+[Inverse](https://www.inverse.com/article/20887-attack-on-titan-video-game-interview-controls)
