@@ -200,6 +200,8 @@ Se elige suelo frente a aire. Si la prueba muestra que el jugador quiere el Foco
 
 ## Decisiones para el director
 
+> **Respondidas el 2026-12-09:** 1 deslizador «Bruma con Estaño» de 0 a 1 que elige el jugador (por defecto 0,07); 2 blanco cálido; 3 sí; 4 suelo = escuchar, aire = Foco. Las métricas siguen pendientes.
+
 1. **Bruma con Estaño:** ¿se mantiene ×0,07 en la base (tu decisión) o se invierte (×0,35 en la base, canon; ×0,07 como opción)?
 2. **Color de las personas:** ¿blanco cálido para las personas y el azul solo para el metal, o se mantiene el azul #008CFF?
 3. **Siluetas:** ¿se aprueba el reparto: a la vista con Estaño (≤ 60 m) y a través de paredes solo al escuchar (≤ 25 m, quien hace ruido, máximo 4)?
@@ -214,11 +216,14 @@ Se elige suelo frente a aire. Si la prueba muestra que el jugador quiere el Foco
 
 **CAMBIAR** S-ES-01 a S-ES-04 y **NUEVO** S-ES-05 y S-ES-06:
 ```markdown
-- **S-ES-01 — Ver en la bruma.** Con Estaño la bruma se aclara (×0,07 por decisión del director; el canon
-  dice que sigue ahí: pendiente de la decisión 1 de `03_ESTANO.md`) y la noche se ve (exposición ×1,6).
-  Las personas a la vista, hasta 60 m, llevan un contorno con un 18 % de tinte; **nunca a través de
-  paredes** sin escuchar. Lectura de la ciudad para planear rutas (P06).
-- **S-ES-02 — Escuchar (como TLOU2, R25).** Con Estaño ardiendo, **Ctrl mantenido en el suelo** escucha
+- **S-ES-01 — Ver en la bruma.** Con Estaño la bruma se aclara y la noche se ve (exposición ×1,6). **Cuánta
+  bruma queda lo elige el jugador:** deslizador «Bruma con Estaño» de 0 a 1 en Opciones (multiplica la
+  densidad de la bruma mientras arde; 0 = sin bruma, 1 = igual que sin Estaño; por defecto 0,07, la
+  decisión anterior del director; el canon dice que la bruma sigue ahí, ≈ 0,35). Sustituye al ajuste de
+  accesibilidad ×0,35. Las personas a la vista, hasta 60 m, llevan un contorno **blanco cálido (#F2E6C8)**
+  con un 18 % de tinte; **nunca a través de paredes** sin escuchar; el azul queda solo para el metal.
+  Lectura de la ciudad para planear rutas (P06). Aprobado por el director el 2026-12-09.
+- **S-ES-02 — Escuchar (como TLOU2, R25; aprobado por el director el 2026-12-09).** Con Estaño ardiendo, **Ctrl mantenido en el suelo** escucha
   (en el aire, Ctrl es el Foco de travesía). Escuchando: movimiento ×0,45, sin correr; se corta al atacar,
   recibir daño o ser descubierto. A través de paredes aparece solo **quien ha hecho ruido** en los últimos
   2,5 s a ≤ 25 m (opción 10–30 m), máximo 4; al soltar quedan 4 s como eco. Huellas de sonido en la

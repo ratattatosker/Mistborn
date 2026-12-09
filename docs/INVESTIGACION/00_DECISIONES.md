@@ -161,6 +161,15 @@ Referentes acordados para Acero (y base para los demás):
   a tu mano; el guardia queda desarmado y en sospecha, sin aturdir. Al guardia ligero no se le arrastra.
 - Detalle: `docs/INVESTIGACION/02_HIERRO.md` y S-HI-01 a S-HI-07 de la biblia.
 
+## Ronda del 2026-12-09, noche: Estaño (manda sobre todo lo anterior)
+- **Bruma con Estaño:** deslizador de 0 a 1 en Opciones; lo elige el jugador (0 = sin bruma, 1 = igual que
+  sin Estaño; por defecto 0,07). Sustituye al ajuste de accesibilidad ×0,35.
+- **Siluetas aprobadas:** encendido, contorno solo de lo que se ve, hasta 60 m; a través de paredes solo
+  escuchando: quien hizo ruido, a ≤ 25 m, máximo 4.
+- **Color de las personas:** blanco cálido (#F2E6C8); el azul queda para el metal.
+- **Ctrl con Estaño:** en el suelo escucha; en el aire es el Foco de travesía. F deja de escuchar.
+- Detalle: `docs/INVESTIGACION/03_ESTANO.md` y S-ES-01 a S-ES-06 de la biblia.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
