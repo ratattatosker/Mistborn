@@ -42,6 +42,8 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
 - **Q-B16** Derribos limpios ≥ 85 %: ningún guardia pasa a alerta en los 10 s siguientes (S-PE-05).
 - **Q-B17** Al menos el 60 % de las alertas acaban en huida y no en pelea (S-PE-04).
   Las dos, aprobadas por el director el 2026-12-09.
+- **Q-B18** Primer uso correcto ≥ 80 %: en el tutorial, el primer intento de cada verbo hace lo que pedía la instrucción (S-UI-07).
+  Q-A11 (reasignación al 100 %) y Q-B18, aprobadas por el director el 2026-12-09.
 
 ## Medidas del vídeo de 2026-12-07 (punto de partida)
 Aire sin decisión ≈ 19 %; pantalla negra ≈ 5 %; instrucciones simultáneas hasta 3;

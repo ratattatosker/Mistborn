@@ -36,11 +36,12 @@ Todos los números son iniciales.
   hombros a 3,5 m/s, sin correr ni saltar. Coger 0,6 s, soltar 0,3 s. Lanzar (Peltre) hasta 5 m, ruido 8 m.
   Escondites: contenedores (2 cuerpos), oscuridad total, canal, tejados fuera de patrulla. Detección del cuerpo con
   la regla de luz y cono del jugador quieto. Cuerpo encontrado: búsqueda 45 s en 20 m; si es muerto, alarma
-  (S-AC-10). Tecla del cuerpo: F (propuesta para `05_CONTROLES.md`).
+  (S-AC-10). Tecla del cuerpo: F (S-UI-07). Contraataque: R (S-UI-07).
 - **S-PE-06 — Frascos: bolsa común de cargas (R41).** 4 cargas al empezar, máximo 12; reparto solo en los refugios.
   3 ranuras activas: Peltre (fija) y 2 a elegir. Frasco de Peltre = Estus: cura el 40 % de la vida al terminar de
   beber (1,1 s, movimiento ×0,35) y +30 u de Peltre. Los demás: +50 u de su metal. Mejoras por cargas (raro) y por
-  potencia (común). Frascos sueltos en la ciudad: +1 carga. Sustituye al frasco único de +45 a todos.
+  potencia (común). Frascos sueltos en la ciudad: +1 carga. Se beben desde la rueda: frasco marcado + R o clic izq. (como Red Dead
+  Redemption 2; decisión del director, 2026-12-09); no hay tecla de beber. Sustituye al frasco único de +45 a todos.
 
 ## Estaño — sentidos
 Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.

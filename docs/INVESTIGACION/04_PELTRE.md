@@ -218,7 +218,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 - **Aterrizajes.** El equilibrio del Peltre reduce el ruido del aterrizaje al 60 %, una licencia apoyada en el canon del equilibrio. Es el único beneficio de sigilo que el Peltre da por sí mismo.
 - **Entradas** (propuesta para `05_CONTROLES.md`):
   - **R deja de encender y apagar** el Peltre: pasa a la rueda.
-  - **F (libre desde el Estaño) es la tecla del cuerpo:** derribar, coger o soltar un cuerpo y contraatacar dentro de la ventana. Como la tecla de interactuar de Assassin's Creed.
+  - **F (libre desde el Estaño) es la tecla del cuerpo:** derribar, coger o soltar un cuerpo. Como la tecla de interactuar de Assassin's Creed. **Superado por `05_CONTROLES.md`:** el contraataque va en R y los frascos se beben en la rueda.
   - **Clic izquierdo sin apuntar** a ≤ 2,5 m de un enemigo que te ha visto = golpe. Lejos de un enemigo sigue sin hacer nada (E-3).
   - **Lanzar un cuerpo:** apuntar (clic derecho) + F.
 

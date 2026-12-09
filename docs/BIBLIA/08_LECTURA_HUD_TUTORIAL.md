@@ -21,21 +21,20 @@ Pilares: P06, P10. Problemas: V11–V14.
 - **S-UI-07 — Esquema de teclado y ratón (R44).** Una tecla tiene como mucho dos significados, separados por un
   contexto excluyente y visible (apuntando o no; aire o suelo; icono de contraataque o no; pulsar o mantener),
   nunca por el metal elegido. Mapa: WASD moverse; Espacio saltar (mantener en el aire = Empujar abajo; ×2 =
-  moneda); Shift correr; C agacharse; Q/E empujar/atraer (apuntando: la pieza); clic der. mantener = apuntar,
-  pulsar con icono = contraataque; clic izq. apuntando = moneda, sin apuntar = golpe si un enemigo que te ha visto
+  moneda); Shift correr; C agacharse; Q/E empujar/atraer (apuntando: la pieza); clic der. mantener = apuntar;
+  R = contraataque (solo con icono sobre el enemigo); clic izq. apuntando = moneda, sin apuntar = golpe si un enemigo que te ha visto
   está a ≤ 2,5 m; Ctrl en el aire = Foco de travesía, en el suelo con Estaño = escuchar, nunca aviva; F = cuerpo
-  (derribar, coger, soltar; apuntando = lanzar); Tab mantener = rueda (enciende y apaga cada metal); 1–3 beben la
-  ranura de frasco, G = ranura 1; X soltar objetivo / cancelar lanzamiento; botón central fijar; rueda del ratón
-  ciclar; laterales = alias de Q y E. Libres: V (preajuste «moneda en tecla propia»), R, Z (moneda en una
-  pulsación), 4–0.
+  (derribar, coger, soltar; apuntando = lanzar); Tab mantener = rueda de metales y frascos (metal marcado + soltar =
+  encender o apagar; frasco marcado + R o clic izq. = beber, como Red Dead Redemption 2); X soltar objetivo / cancelar lanzamiento; botón central fijar; rueda del ratón
+  ciclar; laterales = alias de Q y E. Libres: V (preajuste «moneda en tecla propia»), G, Z (moneda en una
+  pulsación), 1–0.
 - **S-UI-08 — Reasignar y accesibilidad (R42, R43).** Todas las acciones del jugador se reasignan, en teclado y en
   mando, con tecla principal y alternativa; se guarda en `user://controles.cfg` con tipos simples (nunca
   `get_var(true)`). Los avisos leen el `InputMap` en vivo y muestran el icono del último dispositivo. «Mantener o
   alternar» por verbo: correr, agacharse (alternar por defecto), apuntar, Foco, escuchar, rueda. Z = moneda en una
   pulsación; ventana de doble pulsación 0,3–0,8 s; ventana de contraataque ×1,0–×2,0; sensibilidad ×0,25–×4 por
   separado normal y apuntando; invertir Y por dispositivo.
-- **S-UI-09 — Mando.** RT/LT empujar/atraer (analógicos; se mantienen a la vez). LB mantener = apuntar, pulsar con
-  icono = contraataque. RB: en el aire Foco de travesía, en el suelo con Estaño escuchar; apuntando = moneda.
-  A saltar; B agacharse (apuntando: cancelar); X cuerpo; Y golpe; L3 correr; R3 fijar. Cruceta arriba mantener =
-  rueda (stick der. elige); izq./der. ciclar ranura de frasco; abajo beber. Zona muerta 0,2 en sticks y 0,1 en
+- **S-UI-09 — Mando (propuesta; el director lo decide al probarlo con un mando).** RT/LT empujar/atraer (analógicos; se mantienen a la vez). LB mantener = apuntar. RB: en el aire Foco de travesía, en el suelo con Estaño escuchar; apuntando = moneda.
+  A saltar; B agacharse (apuntando: cancelar); X cuerpo; Y golpe y, con icono, contraataque; L3 correr; R3 fijar. Cruceta arriba mantener =
+  rueda (stick der. elige; frasco marcado + X = beber). Zona muerta 0,2 en sticks y 0,1 en
   gatillos.

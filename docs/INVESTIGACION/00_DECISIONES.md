@@ -181,11 +181,22 @@ Referentes acordados para Acero (y base para los demás):
 - **Frascos:** bolsa común de cargas (4 al empezar, máximo 12) repartida en los refugios, con 3 ranuras activas
   (Peltre fija y 2 a elegir). Sustituye al frasco único de +45 a todos los metales.
 
+## Ronda del 2026-12-09, noche: Controles (manda sobre todo lo anterior)
+
+- **Contraataque en R**, solo cuando hay icono sobre el enemigo. El clic derecho solo apunta.
+- **Golpe:** clic izquierdo sin apuntar con un enemigo que te ha visto a ≤ 2,5 m; lejos no hace nada.
+- **Frascos en la rueda**, al estilo de Red Dead Redemption 2 y GTA VI: se marca el frasco en la rueda y se pulsa
+  R (o clic izquierdo). No hay teclas 1–3 ni G para beber.
+- **Mando:** el mapa propuesto no se aprueba todavía; se decide al probarlo con un mando.
+- **F = la tecla del cuerpo:** derribar a un guardia desprevenido, coger o soltar un cuerpo y, apuntando, lanzarlo.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
 - Hierro: llegadas silenciosas **≥ 90 %** y captura **≥ 95 %** (aceptadas el 2026-12-09).
 - Estaño: escucha dosificada **10–30 %**, guardias localizados **≥ 70 %** y silueta **≥ 16 px** a 60 m y 720p (aceptadas el 2026-12-09).
+- Controles: reasignación **al 100 %** y primer uso correcto **≥ 80 %** (aceptadas el 2026-12-09). Rechazada:
+  sin acordes obligatorios.
 - Peltre: derribos limpios **≥ 85 %** y huida **≥ 60 %** de las alertas (aceptadas el 2026-12-09). Rechazada:
   cuerpos hallados 20–50 %.
 - Cada documento de metal propone 2 o 3 métricas candidatas sacadas de lo que miden los referentes. El

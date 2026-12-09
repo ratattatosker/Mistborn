@@ -10,7 +10,7 @@ Hoy el juego tiene estos problemas de control:
 La propuesta, en cinco puntos:
 - **Pocas teclas con un solo dueño claro.** Q y E son el metal, el clic derecho apunta, F es el cuerpo, Ctrl es el Foco o la escucha, y Tab es la rueda.
 - **Toda tecla con dos significados los separa por un contexto excluyente que se ve en pantalla.** Por ejemplo, apuntando o sin apuntar; en el aire o en el suelo.
-- **El contraataque va en el clic derecho pulsado** cuando aparece el icono sobre el enemigo. Mantenerlo apunta. Es el patrón de Arkham.
+- **El contraataque va en R** (decisión del director) cuando aparece el icono sobre el enemigo. El clic derecho solo apunta.
 - **Mando:** RT empuja y LT atrae, LB apunta y RB es la moneda cuando apuntas.
 - **Opciones del estilo de TLOU2:** reasignación completa, mantener o alternar por verbo y una alternativa a la doble pulsación.
 
@@ -26,10 +26,10 @@ Coste estimado en la HD 620: ninguno en el renderizado. Lo que cuesta es trabajo
 |---|---|---|---|---|---|
 | Ctrl | Foco con Acero/Hierro; **aviva** cualquier otro metal | Contra «nada de avivar» | Foco de travesía en el aire; escuchar en el suelo con Estaño; nunca aviva | A | 0 |
 | Rueda (Tab) | Solo elige el metal de foco; tiempo ×0,40 | La rueda debe encender y apagar | Enciende y apaga cada metal; varios a la vez | A | 0 |
-| V y R | V: Vista o encender; R: Peltre | Sobran: todo se enciende en la rueda | Quedan libres | A | 0 |
+| V y R | V: Vista o encender; R: Peltre | Sobran: todo se enciende en la rueda | V libre; R = contraataque | A | 0 |
 | Clics | Izq. = empujar y elegir Acero; der. = atraer y elegir Hierro | E-3 | Der. mantener = apuntar; der. pulsar con icono = contraatacar; izq. apuntando = moneda | A | 0 |
 | F | Escuchar | Escuchar pasa a Ctrl | Tecla del cuerpo (derribar, coger, soltar) | A | 0 |
-| G | Frasco único | Bolsa con 3 ranuras | 1–3 beben la ranura; G = ranura 1 (Peltre) | B | 0 |
+| G | Frasco único | Bolsa con 3 ranuras | Se bebe en la rueda, como en Red Dead Redemption 2 (decisión del director) | B | 0 |
 | Espacio | Saltar; ×2 moneda; mantener en el aire = Empujar abajo | La doble pulsación es lo que XAG pide evitar | Se mantiene, con una tecla alternativa | B | 0 |
 | Mando | No existe | «Cada propuesta debe poder pasarse a mando» | Mapa completo (abajo) | B | Trabajo |
 | Reasignar | No existe; solo invertir Y | XAG 107 y GAG nivel básico | Reasignar todo, teclado y mando | A | Trabajo |
@@ -79,26 +79,29 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
 | Q | Empujar (travesía) | **Empujar la pieza apuntada** | E-3 |
 | E | Atraer (travesía) | **Atraer la pieza apuntada; desarmar** | E-3, S-HI-05 |
 | Clic izq. | **Golpe** si un enemigo que te ha visto está a ≤ 2,5 m; si no, nada | **Moneda** | E-3, S-PE-04 |
-| Clic der. | **Pulsar con icono = contraataque**; mantener = apuntar | — | E-3, S-PE-04 |
+| Clic der. | **Mantener = apuntar** | — | E-3 |
+| R | **Contraataque** (solo con icono sobre el enemigo) | — | S-PE-04 |
 | Ctrl (mantener) | **En el aire: Foco de travesía. En el suelo con Estaño: escuchar.** Nunca aviva | — | S-AC-02, S-ES-02 |
 | F | **Derribar** (guardia vivo desprevenido); **coger o soltar** (cuerpo) | **Lanzar el cuerpo cargado** | S-PE-05 |
-| Tab (mantener) | **Rueda: enciende y apaga cada metal**; tiempo ×0,40; soltar confirma | — | Rueda |
-| 1 / 2 / 3 | **Beber la ranura de frasco 1 / 2 / 3** | — | S-PE-06 |
-| G | **Beber la ranura 1 (Peltre)**: alias de 1 | — | S-PE-06 |
+| Tab (mantener) | **Rueda: metales y frascos**; tiempo ×0,40. Metal marcado + soltar = encender o apagar; frasco marcado + R o clic izq. = beber | — | Rueda, S-PE-06 |
 | X | Soltar el objetivo | **Cancelar el lanzamiento** | S-AC-09 |
 | Botón central | Fijar objetivo | Fijar pieza | — |
 | Rueda del ratón | Ciclar objetivo | Ciclar pieza | S-AC-09 |
 | Laterales del ratón | Alias de Q y E | Alias de Q y E | Arkham |
 | Esc | Opciones; cancela la rueda | — | — |
 
-**Quedan libres:** V, R, Z y 4–0.
+**Quedan libres:** V, G, Z y 1–0.
 - **Z** es la tecla alternativa a la doble pulsación de Espacio (frente 5).
 - **V** se propone para el preajuste «moneda en F». En ese preajuste, la moneda pasa a V mantenida, porque F es ya el cuerpo. Es decir: «moneda en F» se convierte en «moneda en una tecla propia», V por defecto.
 
-**Por qué el contraataque va en el clic derecho y no en F.**
-- **Una tecla nueva para pelear.** En Black Flag 2013 el contraataque comparte la tecla de interactuar («E: Interact / Counter» [V]). En nuestro esquema esa tecla sería F, la del cuerpo: junto a un guardia que te ataca puede haber un cuerpo que coger. Por eso F no puede llevarlo.
-- **Las dos opciones de Arkham.** El patrón de Arkham es una tecla para dos verbos: Arkham Knight, «Aim gadget (hold) / Counterattack (press)» [S], y el manual PC de Arkham Asylum para el clic derecho [V].
-- **No interfiere con apuntar.** Al pulsar, el contraataque gana solo si hay icono. Sin icono, la pulsación empieza a apuntar como siempre.
+**El contraataque va en R (decisión del director, 2026-12-09).** R queda libre al pasar el Peltre a la rueda. Una tecla propia separa pelear de apuntar: el clic derecho solo apunta. El aviso sigue siendo el icono sobre el enemigo; R sin icono no hace nada.
+
+**Qué es «la tecla del cuerpo» (F).** Es la tecla para todo lo que el jugador hace con el cuerpo de un guardia:
+- con un guardia vivo que no te ha visto, delante: **derribarlo** (estrangular o golpe seco);
+- con un guardia ya inconsciente o muerto en el suelo: **cogerlo o soltarlo**;
+- cargándolo y apuntando: **lanzarlo**.
+
+Es como la tecla de interactuar de Hitman o Assassin's Creed, pero solo para cuerpos (S-PE-05).
 
 **Prioridad.** A.
 
@@ -119,18 +122,19 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
 |---|---|---|
 | Stick izq. / der. | Moverse / cámara | Moverse / apuntar |
 | RT / LT (analógicos) | Empujar / atraer | Empujar / atraer la pieza |
-| LB | Mantener = apuntar; pulsar con icono = contraataque | — |
+| LB | Mantener = apuntar | — |
 | RB (mantener) | En el aire: Foco de travesía; en el suelo con Estaño: escuchar | **Moneda** |
 | A | Saltar; ×2 moneda; mantener en el aire = Empujar abajo | Saltar |
 | B | Agacharse | Cancelar el lanzamiento |
 | X | Cuerpo (derribar, coger, soltar) | Lanzar el cuerpo |
-| Y | Golpe (si un enemigo te ha visto a ≤ 2,5 m) | — |
+| Y | Golpe (si un enemigo te ha visto a ≤ 2,5 m); contraataque con icono | — |
 | L3 / R3 | Correr / fijar objetivo | — / fijar pieza |
 | Cruceta arriba (mantener) | Rueda de metales: se elige con el stick der.; tiempo ×0,40 | — |
-| Cruceta izq. / der. / abajo | Ciclar ranura de frasco / beber | — |
+| Rueda abierta | Frasco marcado + X = beber | — |
 | Menú / Vista | Opciones / mapa | — |
 
-- **Contraataque.** Va en LB, el mismo botón que apunta: es la regla del teclado (pulsar con icono = contraataque, mantener = apuntar). Y es golpear, como el clic izquierdo sin apuntar.
+- **Contraataque.** Va en Y, el botón de golpear, como en Arkham y Black Flag en mando [sin verificar]; con icono contraataca, sin icono golpea si hay un enemigo cerca.
+- **Estado.** El director no aprobó este mapa el 2026-12-09: se decide cuando se pruebe con un mando.
 - **Ciclar objetivo.** En mando, con el objetivo fijado, un toque del stick derecho cambia al siguiente objetivo en esa dirección [sin verificar como referente].
 
 **Prioridad.** B: después de reasignar. Es más barato que cualquier verbo nuevo.
@@ -210,11 +214,12 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
 
 ## Decisiones para el director
 
-1. **Contraataque.** ¿En el clic derecho pulsado cuando hay icono (Arkham), o en otra tecla propia (por ejemplo, R)?
-2. **Golpe cuerpo a cuerpo.** ¿Clic izquierdo sin apuntar cerca de un enemigo que te ha visto, o una tecla aparte?
-3. **Frascos.** ¿1, 2 y 3 beben cada ranura (y G sigue como alias de Peltre)?
-4. **Mando.** ¿Apruebas el mapa (RT/LT metal, LB apuntar y contraatacar, RB Foco/escuchar y moneda)?
-5. **Métricas.** ¿Cuáles de las tres candidatas (abajo) se aceptan?
+Respondidas el 2026-12-09 (registradas en `00_DECISIONES.md`):
+1. **Contraataque:** en R, solo con icono.
+2. **Golpe:** clic izquierdo sin apuntar con un enemigo que te ha visto a ≤ 2,5 m.
+3. **Frascos:** se beben en la rueda, al estilo de Red Dead Redemption 2 y GTA VI: se marca el frasco y se pulsa R (o clic izquierdo). No hay teclas 1–3 ni G.
+4. **Mando:** no aprobado; se decide al probarlo con un mando.
+5. **Métricas:** aceptadas «reasignación al 100 %» y «primer uso ≥ 80 %»; rechazada «sin acordes obligatorios».
 
 ## Cambios a la biblia, código a código
 
@@ -233,7 +238,7 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
 ## Tres métricas candidatas además de la fija
 
 **La fija: menos de 1 objetivo no deseado por minuto.** Para los controles cuentan como no deseados:
-- un contraataque o golpe que sale cuando se quería apuntar;
+- un golpe que sale cuando se quería apuntar;
 - un derribo cuando se quería coger un cuerpo;
 - un Foco cuando se quería escuchar.
 
@@ -263,4 +268,4 @@ Cada metal decidió sus teclas pensando en sí mismo; aquí se juntan. Las dos r
 - **Una tecla, como mucho dos significados, separados por algo que se ve.** Nunca por el metal elegido en la rueda.
 - **Todo se puede reasignar y todo lo que se mantiene se puede alternar.**
 
-Con eso, el contraataque cabe en el clic derecho como en Arkham, el cuerpo tiene su tecla como en Hitman y el mando sale casi solo: los gatillos son el Acero y el Hierro.
+Con eso, el contraataque tiene su tecla (R), el cuerpo la suya (F), los frascos viven en la rueda como en Red Dead Redemption 2 y el mando sale casi solo: los gatillos son el Acero y el Hierro.
