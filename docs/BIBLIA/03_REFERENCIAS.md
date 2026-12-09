@@ -1,4 +1,4 @@
-# Referencias (R01–R40)
+# Referencias (R01–R41)
 
 Formato: **qué hace bien → regla que tomamos → qué evitar**. Las fuentes son
 entrevistas, charlas GDC, reseñas y guías; se indica cuando la regla viene solo de
@@ -180,6 +180,9 @@ vuelven los tropiezos y el cansancio. *Guías y análisis.*
 [GameSpot](https://gamespot.com/articles/death-stranding-guide-tips-on-how-to-walk-in-the-w/1100-6471246/)
 **R21 — Batman Arkham (combate de flujo libre)** como base de combate cuerpo a cuerpo
 reactivo (convención conocida; sin fuente en esta sesión).
+Black Flag (2013): ventana de contraataque «absurdly long» (PC Gamer). Black Flag Resynced (2026): barra de defensa,
+parada perfecta, cadena «up to four», 6 tipos; el Bruto y el Capitán cortan la cadena; el enemigo se adapta
+(Ubisoft, 7-7-2026). → S-PE-04 (ventana corta, cadena de 2).
 **R22 — Hulk UD / Prototype** (R11): salto cargado, atravesar obstáculos, cuerpo que comunica poder.
 **R23 — Mirror's Edge**: rodar al aterrizar como habilidad en vez de daño automático
 (convención conocida; sin fuente en esta sesión).
@@ -247,7 +250,8 @@ y pasar desapercibido.
 **R30 — Hitman (IO): sigilo social** (paciencia, observar, mezclarse). [GameSpot](https://gamespot.com/articles/the-newfound-storytelling-potential-of-assassins-c/1100-6422714/)
 La moneda es la distracción estándar; un guardaespaldas la recogió y volvió a su puesto (Kotaku). En Blood
 Money, sin que te vean sostenerla, «muy rota» (PC Gamer). Hitman 3: incluso un cuerpo inconsciente provoca
-búsqueda (DBLTAP). → S-AC-14 (lanzamiento visto, recoger la moneda). Lanzar: mantener clic der. (arco
+búsqueda (DBLTAP). Hitman III: 2 cuerpos por contenedor; un cuerpo a la vista alerta a guardias, personal y civiles
+(→ S-PE-05). → S-AC-14 (lanzamiento visto, recoger la moneda). Lanzar: mantener clic der. (arco
 visible que se fija a la cabeza) + clic izq. (manual de Feral); en Mistborn el clic der. es del Hierro y
 «ver antes de lanzar» lo da el Foco. [Manual de Feral](https://www.feralinteractive.com/en/manuals/hitman/latest/linux/) ·
 [Kotaku](https://kotaku.com/hitman-s-deadliest-weapon-is-a-coin-1830384113) ·
@@ -293,3 +297,6 @@ velocidad que trae el jugador. → S-HI-01, S-HI-03.
 **R39 — Attack on Titan (Omega Force).** Primero ignoraron la física y «no funcionó»; añadieron una curva a
 una base lineal. → S-HI-01 (la línea pura sin inercia se siente mal).
 [Inverse](https://www.inverse.com/article/20887-attack-on-titan-video-game-interview-controls)
+**R41 — Estus de Dark Souls y Elden Ring (FromSoftware).** Frasco de curación con cargas que se rellenan en la
+hoguera: DS1 de 5 a 20; DS3 15 en total repartidas entre vida y Ceniza (maná) en Andre; Elden Ring hasta 14,
+repartidas en los lugares de gracia. → S-PE-06 (bolsa común de cargas; el de Peltre es el Estus).

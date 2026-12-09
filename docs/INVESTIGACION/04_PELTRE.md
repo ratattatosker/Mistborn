@@ -57,8 +57,8 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 
 **Canon.**
 - El arrastre de Peltre existe en el canon, pero Sanderson lo usa como recurso de guion para viajar (anotaciones de El Imperio Final, caps. 25 y 26).
-- La resaca posterior es pasajera («Pewter drag?… It'll pass»).
-- El canon tiene otro coste para el Peltre: el dolor vuelve de golpe cuando se agota (muestra de El Imperio Final, cap. 3).
+- La resaca posterior es pasajera («Pewter drag?… It'll pass», MB1 al 70 %).
+- El canon tiene otro coste para el Peltre: el dolor vuelve cuando se agota (El Imperio Final, cap. 3, ligado al fallo de la Suerte de Vin).
 
 **Brecha.** El director decidió «sin arrastre, sin consecuencias a priori». El código lo contradice y además castiga correr, que es lo normal en una ciudad.
 
@@ -78,13 +78,13 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 **Canon.**
 - No hay ningún derribo silencioso canónico, ni con Peltre ni sin él.
 - El Peltre da fuerza, velocidad, equilibrio, reflejos y dureza: Kelsier lo explica en El Imperio Final, y lo confirman El Pozo de la Ascensión, caps. 1 y 2, y El Héroe de las Eras, cap. 3.
-- Vin rompe un bastón de un puñetazo y maneja una espada de koloss de su altura.
+- Vin rompe un bastón de un puñetazo, maneja una espada de koloss de su altura y salta «thirteen feet» (unos 4 m; El Héroe de las Eras, cap. 3).
 - El silencio de Vin es oficio, no Alomancia.
 
 **Referentes.**
 - Todos los juegos cobran el derribo en **tiempo o ruido**, no en recurso. Arkham separa el derribo silencioso, lento, del golpe que noquea, rápido y ruidoso. Dishonored deja elegir entre estrangular y matar (sin verificar).
 - **Ghost of Tsushima** encadena asesinatos con una mejora (+2).
-- **Hitman:** un cuerpo a la vista alerta a guardias, personal y civiles.
+- **Hitman III:** un cuerpo a la vista alerta a guardias, personal y civiles.
 
 **Brecha.** El verbo de sigilo que el director pidió no existe.
 
@@ -110,7 +110,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 **Canon.** No hay ejemplo canónico de ocultar cuerpos. El Peltre aguanta pesos y da equilibrio: es licencia del juego.
 
 **Referentes.**
-- **Hitman:** 2 cuerpos por contenedor; un cuerpo a la vista alerta.
+- **Hitman III:** 2 cuerpos por contenedor; un cuerpo a la vista alerta.
 - **MGSV:** el desmayado acaba despertando.
 - **Splinter Cell:** el cuerpo se deja en la sombra.
 - **Mark of the Ninja:** el cuerpo se esconde en un armario.
@@ -146,7 +146,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 **Referentes.**
 - **Black Flag (2013).** Combate por contraataques con una ventana que PC Gamer llama «absurdamente larga». Las cadenas barren al grupo.
 - **Crítica de la saga.** Combate «demasiado fácil»: esperar el aviso y contraatacar.
-- **Black Flag Resynced (julio de 2026).**
+- **Black Flag Resynced (julio de 2026; Ubisoft, 7 de julio; PC Gamer, 9 de julio).**
   - Barra de defensa, parada perfecta y cadena de hasta 4.
   - 6 tipos de enemigo; brutos y capitanes cortan la cadena.
   - El enemigo aprende si repites golpes (Ubisoft).
@@ -183,7 +183,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 **Referentes** (Dark Souls 1 y 3, Elden Ring):
 - **Dark Souls 1:** de 5 a 20 cargas de Estus según la hoguera.
 - **Dark Souls 3:** 15 cargas repartidas entre el Estus de vida y el de Ceniza (maná).
-- **Elden Ring:** de 4 a 14 cargas repartidas en los lugares de gracia.
+- **Elden Ring:** hasta 14 cargas repartidas en los lugares de gracia (el número inicial no está verificado).
 - Las mejoras van por dos ejes: cargas y potencia.
 
 **Brecha.** El director decidió «cada metal su frasco» y «el de Peltre como el Estus». Si se aplica a los ocho metales, son ocho contadores en pantalla.
@@ -270,9 +270,9 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 
 **Nada de este informe lo ha jugado una persona.** Las medidas vienen de una sonda sin pantalla. No hay animaciones de derribo, de carga ni de combate, así que los tiempos son de diseño, no de pantalla.
 
-**Canon sin verificar** (detalle en `peltre_canon.md`): las cifras de fuerza («duplica o triplica», de la Coppermind, 403); Ham con bastón; las convalecencias de Vin; los «Pewterarm» de la era 2; el riesgo del aluminio y de los viales envenenados.
+**Canon sin verificar** (detalle en `peltre_canon.md`): el extracto de la era 2 de Reactor; las cifras de fuerza («duplica o triplica», de la Coppermind, 403); Ham con bastón; las convalecencias de Vin; los «Pewterarm» de la era 2; el riesgo del aluminio y de los viales envenenados.
 
-**Referentes sin verificar o sin cifras.** Ningún juego publica la ventana de contraataque de Assassin's Creed, la duración del estrangulamiento de Dishonored, la de los derribos de Arkham, la velocidad de arrastre de Hitman ni el tiempo de beber el Estus. Todos los números de los frentes 2 a 4 son de diseño.
+**Referentes sin verificar o sin cifras.** El «knockout smash» de Arkham (fandom, 403). Ningún juego publica la ventana de contraataque de Assassin's Creed, la duración del estrangulamiento de Dishonored, la de los derribos de Arkham, la velocidad de arrastre de Hitman ni el tiempo de beber el Estus. Todos los números de los frentes 2 a 4 son de diseño.
 
 **Webs que rechazaron el acceso automático** (no se intentaron esquivar): coppermind.net, wob.coppermind.net, 17thshard.com, fandom.com, primagames.com, trueachievements.com y konami.com. wob.17thshard.com no respondió.
 
