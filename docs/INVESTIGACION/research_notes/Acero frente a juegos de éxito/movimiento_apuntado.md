@@ -91,7 +91,7 @@ Spider-Man 2 la asistencia del balanceo es un deslizador de 10 niveles que viene
 - Spider-Man puede posarse y lanzarse desde puntos concretos: Game Informer menciona una mejora que lo
   lanza «más rápido y más lejos desde una posición posada» — [Game Informer](https://gameinformer.com/feature/spider-man/the-hero-we-need)
   [corregido: https://gameinformer.com/feature/spider-man/the-hero-we-need — la página no dice «montones de puntos concretos de edificios y señales»; solo menciona la mejora desde una posición posada]
-- Game Informer (avance de 2018): mantener L3 hace un picado de cabeza para ganar impulso; X en cualquier
+- Game Informer (reportaje de portada de 2018): mantener L3 hace un picado de cabeza para ganar impulso; X en cualquier
   momento del balanceo lanza un tirón (*zip*) que cambia la trayectoria rápido, útil para doblar esquinas;
   Ryan Smith: si estás demasiado por encima de los edificios, puedes lanzar una telaraña **hacia abajo**
   para no perder el ritmo — [Game Informer](https://gameinformer.com/feature/spider-man/the-hero-we-need)
