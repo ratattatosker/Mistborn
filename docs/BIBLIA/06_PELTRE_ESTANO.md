@@ -75,7 +75,7 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
 | Código | Estado |
 |---|---|
 | S-PE-01 | Hecho: salto cargado (C mantenida en el suelo con Peltre ardiendo, hasta ×1,45, cuesta fatiga). Carrera, aguante y equilibrio ya existían (Pass 19/20). Pendiente: cargar cuerpos y cajas. |
-| S-PE-02 | **Retirado por decisión del director (sin arrastre); el código aún lo tiene.** Antes: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
+| S-PE-02 | **Hecho el 2026-12-09:** sin avivar, sin arrastre, sin derrumbe y sin curación; gasto 0,3 u/s y +0,5 u/s al correr; agotarlo con la vida < 30 % frena ×0,8 durante 2 s. R ya no lo enciende (rueda). Antes: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
 | S-PE-03 | Hecho, rehecho el 2026-12-08 por decisión del director: **aterrizaje con moneda**. Espacio×2 cuya segunda pulsación cae en los últimos 0,35 s antes de un aterrizaje que dolería: la moneda corta la caída a 5 m/s y ese aterrizaje no hace daño, no gasta Peltre y no hace tropezar, con o sin Peltre. Una sola pulsación no suelta moneda. Círculo de tiempo sobre el anillo (blanco = ahora). La Z ya no hace nada. Sin voltereta. |
 | S-PE-04 | Pendiente (pasada de combate, junto con S-AC-07). Rehecho en `04_PELTRE.md`. |
 | S-PE-05 | Pendiente: derribos, cuerpos persistentes, carga y escondites (`04_PELTRE.md`). |

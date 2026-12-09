@@ -38,3 +38,9 @@ Pilares: P06, P10. Problemas: V11–V14.
   A saltar; B agacharse (apuntando: cancelar); X cuerpo; Y golpe y, con icono, contraataque; L3 correr; R3 fijar. Cruceta arriba mantener =
   rueda (stick der. elige; frasco marcado + X = beber). Zona muerta 0,2 en sticks y 0,1 en
   gatillos.
+
+Estado (2026-12-09, regresión 19/19): **hecho** de S-UI-07 — Ctrl nunca aviva; Ctrl en el suelo con Estaño escucha,
+si no es el Foco (el modo se fija al pulsar); la rueda enciende y apaga el metal marcado y Acero/Hierro encendidos
+son la Visión; V, R y F sin tecla por defecto. **Pendiente:** E-3 (apuntar con clic der., moneda con clic izq.),
+contraataque en R, golpe, tecla del cuerpo (F), frascos en la rueda, S-UI-08 (reasignar, mantener/alternar) y
+S-UI-09 (mando).
