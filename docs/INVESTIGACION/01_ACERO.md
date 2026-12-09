@@ -1203,3 +1203,123 @@ El único precedente verificado es Kelsier derribando a «armored guards» al pa
 - Equipo de los cazanieblas, armadura de la Guarnición, metal de los obligadores, dónde llevan los clavos los koloss y las fichas de enemigos del Cosmere RPG (Coppermind da 403; Demiplane solo muestra el título).
 - Qué piezas concretas (casco, coraza, hebilla) llevan los guardias de puerta: el canon solo dice «armored».
 - Que los guardias de Elend cambien el metal por madera: no aparece en ninguna fuente y probablemente no es canon.
+
+
+## Anexo D del 2026-12-09: el Foco que redirige y el «Foco de combate» en el clic derecho
+
+**Encargo.** El director propuso tres ideas, como sugerencias:
+1. Fusionar el apuntado con el Foco, y encender los metales eligiéndolos en la rueda en vez de con teclas.
+2. Un Foco en el que el jugador no vaya más rápido que el mundo, pero que lo «lance» al decidir: un sistema para redirigir la trayectoria.
+3. Un «Foco de combate» en el clic derecho: mantenerlo apunta, el clic izquierdo lanza la moneda y Q/E hacen su acción de combate sobre lo apuntado.
+
+Pidió opinión y contras. Este anexo los compara con los esquemas C y B' del primer anexo, con los mismos criterios.
+
+**Resumen.** Las tres ideas encajan y se refuerzan. Se proponen **dos Focos con una sola regla de tiempo**:
+- **Ctrl** es el Foco de travesía. Tú y el mundo vais igual de lentos; eliges ancla y, al soltar, sales en la nueva dirección conservando tu rapidez.
+- **El clic derecho mantenido** es el Foco de combate: cámara al hombro a 30°. El clic izquierdo lanza la moneda y Q/E actúan sobre la pieza apuntada. Solo ralentiza en el aire.
+
+Así desaparece el atajo de cruzar ante los guardias con el tiempo lento, y con él la necesidad de limitar el Foco a 6 s (anexo B). El esquema del clic derecho («E-3») separa los verbos por tecla, como C, sin añadir la tecla F. Su contra principal es que obliga a mantener una tecla mientras se pulsa otra.
+
+### D1. El Foco de hoy (medido en el código)
+
+- Al entrar en el Foco se cortan las fuerzas de Q/E activas, pero se conserva el impulso (`player_controller.gd:378-385`).
+- Mientras se mantiene Ctrl, el jugador elige un ancla con Q o E, y queda «preparada» aunque la retícula se mueva (`targeting_controller.gd:255-296`). Al soltar Ctrl se ejecuta.
+- Tras soltar en el aire hay 0,55 s de «asistencia al soltar» y un control en el aire ×1,8 (`player_controller.gd:175-176`, `:386-393`).
+- Mundo a ×0,05 y jugador a ×0,14: el jugador va 2,8 veces más rápido que el mundo.
+
+Así que media idea del director ya existe: elegir en tiempo lento y ejecutar al soltar. Lo que falta es que **la ejecución redirija** la trayectoria, y que el jugador no saque ventaja del tiempo lento.
+
+### D2. El Foco de travesía como redirección
+
+**Propuesta.**
+1. **Mismo tiempo para todos:** mientras se mantiene Ctrl, jugador y mundo van a ×0,05. El Foco sirve para pensar, no para moverse.
+2. **Elegir:** como hoy, Q o E sobre un ancla la prepara; se ve el anillo de destino (S-AC-02).
+3. **Soltar = redirigir:** la velocidad del jugador **gira hacia la dirección del empuje o del tirón conservando su rapidez**, y a eso se suma el golpe normal del ancla. Quien cae a 20 m/s y elige un ancla a un lado sale a 20 m/s hacia el otro lado, más el golpe. Es el «salir disparado» del director.
+4. **Sin ancla elegida:** al soltar no pasa nada; se conserva la velocidad.
+5. **En el suelo:** la redirección solo ocurre si el ancla elegida te levantaría. Un ancla lateral en el suelo no te lanza, para no delatar en sigilo.
+6. **Límite de tiempo: ya no hace falta.** Con el jugador igual de lento que el mundo, no hay atajo. Se puede añadir más tarde como recurso si el director quiere.
+
+**Referente.** El «Bash» de *Ori and the Blind Forest*:
+- «Hold the Y button to freeze the action and bring up a compass-like arrow. Direct the arrow with the analog stick, release, and jet forward» ([Xbox Wire, avance de 2014](https://news.xbox.com/en-us/2014/08/14/gamescom-ori-preview/), verificado; si el juego final para o solo ralentiza el tiempo, sin verificar).
+- Ori sale en una dirección y el objetivo en la contraria ([SDA Knowledge Base](https://kb.speeddemosarchive.com/Ori/Skills_and_Abilities), verificado). Es la misma física del Acero: empujar te lanza a ti y al objeto en sentidos opuestos.
+- En *Will of the Wisps* vuelve Bash y se añade «Launch: Launch yourself in any direction» ([PC Gamer](https://www.pcgamer.com/all-ori-and-the-will-of-the-wisps-abilities-best-skills-map/), verificado).
+
+**Contras.**
+- Conservar la rapidez puede encadenar velocidades altas. Hace falta un tope: por ejemplo, la velocidad máxima de vuelo que ya usa la cámara (32 m/s para el FOV, `camera_rig.gd:43`). El número se decide al probarlo.
+- Girar la velocidad de golpe puede marear si la cámara no lo acompaña. La cámara ya gira hacia la dirección del viaje en el aire (S-CAM-03); habría que comprobar que llega a tiempo.
+
+### D3. El «Foco de combate» en el clic derecho (E-3)
+
+**Cómo sería.**
+- **Mantener el clic derecho:** la cámara pasa al hombro con FOV de 30° (anexo B) y aparece la retícula de combate.
+- **Clic izquierdo, apuntando:** lanza una moneda al punto exacto bajo la retícula, con la etiqueta de zona («CABEZA · LETAL»).
+- **Q o E, apuntando:** empujar o atraer la pieza de metal apuntada (casco, arma, bolsa).
+- **Sin apuntar:** Q/E son travesía, como en E-2. El clic izquierdo no hace nada y la retícula dice «APUNTA · clic der.»: así lo letal nunca sale del gesto fácil.
+- **Tiempo:** el Foco de combate solo ralentiza en el aire (a ×0,05, igual que Ctrl). En el suelo, el tiempo es normal, como en *Hitman* y *TLOU2*, para no regalar ventaja en sigilo.
+
+**Comparación con los esquemas del primer anexo.**
+
+| Criterio | C: moneda en F | B': todo en el clic | **E-3: clic derecho apunta** |
+|---|---|---|---|
+| Error de verbo (moneda creyendo empujar) | No: tecla distinta | Posible si se alarga el toque | No: tecla distinta |
+| Error de puntería | Con el sistema de apuntado del anexo B | Igual | Igual (apuntar = anexo B) |
+| Lo letal pide el gesto deliberado | A medias: F lanza al soltar | Sí: mantener | **Sí: hay que apuntar** |
+| Teclas a la vez | Ninguna | Ninguna | **Clic der. + Q, o clic der. + clic izq.** |
+| Teclas nuevas | F | Ninguna | Ninguna |
+| Convención conocida | Poco común | Poco común | **Muy común** (Hitman, TLOU2: apuntar y disparar) |
+| Mando | Moneda en Y | RT con umbral | **LT apunta, RT moneda, RB/LB empujar/atraer** |
+| Hierro de acción en el clic derecho | Sí | Sí | **No: pasa a «apuntar + E»** |
+| Empujar sin apuntar | Sí | Sí | No (hay que apuntar) |
+
+**Contras de E-3.**
+1. **Acorde obligatorio.** Clic derecho + Q y clic derecho + clic izquierdo son dos entradas a la vez. Las pautas de Xbox piden evitarlo o ofrecer «alternar» ([XAG 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107), verificado). Con alternar vuelve el riesgo de olvidar el modo. Lo mitigan el zoom y el tiempo lento, pero no del todo (Sellen et al., primer anexo).
+2. **Q/E cambian de significado** al apuntar. Apuntando no se puede usar un ancla para salvarse en el aire; hay que soltar el clic derecho.
+3. **El Hierro de acción deja el clic derecho.** Atraer a un enemigo pasa a «apuntar + E». Es coherente, pero cambia lo que pedía `00_DECISIONES.md` (atraer con clic derecho).
+4. **No hay empujón rápido sin apuntar.** Contra un guardia cercano, apuntar añade unos 0,2 s (la transición de cámara de hoy es 0,18 s). En sigilo es aceptable; en combate puede notarse.
+5. **El empujón va en la mano izquierda.** Q se pulsa con el anular, el mismo dedo que A; empujar mientras se va a la izquierda es incómodo (inferencia, sin probar).
+
+**Recomendación: E-3, con tres condiciones.**
+- Apuntar se mantiene por defecto, con la opción «alternar».
+- Q/E apuntando solo actúan sobre piezas; si no hay pieza, «SIN METAL», nunca una travesía.
+- Hay un preajuste «moneda en F» (esquema C) para quien no quiera acordes.
+
+Gana a C porque no añade tecla, sigue la convención más conocida y deja lo letal detrás del gesto deliberado. Gana a B' porque no depende de un umbral de tiempo.
+
+### D4. Encender los metales desde la rueda
+
+**Hoy** (`allomancy_router.gd:4-17`): la rueda (Tab) solo cambia qué metal es el foco contextual y nunca apaga otros. V enciende o apaga el metal elegido (o es la Visión con Acero o Hierro), R enciende el Peltre y Ctrl aviva (avivar ya está quitado por el director). Se pueden quemar varios metales a la vez.
+
+**Propuesta.**
+- **Acero y Hierro** arden solos al usarlos (Q/E, clics); no necesitan encenderse.
+- **La rueda enciende o apaga** los demás metales (Estaño, Peltre y los futuros): elegir uno lo enciende sin apagar los otros, y elegirlo otra vez lo apaga.
+- Quedan libres V y R.
+
+**Contras.**
+- Encender o apagar obliga a abrir la rueda. Hoy la rueda ralentiza el tiempo, así que es aceptable, pero es más lento que una tecla.
+- La Visión del Acero (V) necesitaría otro sitio: con el Foco de combate, la Visión podría encenderse sola mientras se apunta, como el Foco de Horizon resalta piezas (anexo B). Lo cierra `05_CONTROLES.md`.
+- Hay que cuidar no perder el Estaño al usar Acero: el canon quema varios metales a la vez, y el sigilo lo necesita.
+
+### D5. Prioridad y coste en la HD 620
+
+- Foco de travesía como redirección: **A**. CPU ≈ 0 (girar un vector al soltar).
+- E-3 (clic derecho apunta): **A** si el director lo elige. Mismo coste que el anexo B; no añade nada a la GPU.
+- Encender metales en la rueda: **B**. Coste 0.
+
+### D6. Métricas candidatas
+
+1. **Redirecciones que acaban donde marcaba el anillo de destino ≥ 90 %**, medido por el punto de llegada frente al anillo previsto al soltar.
+2. **Clics izquierdos sin apuntar** (con E-3): menos de 1 por minuto tras la primera hora. Si hay más, el jugador espera que el clic haga algo.
+3. **Soltar el clic derecho para salvarse en el aire:** veces por minuto que el jugador suelta el apuntado y pulsa Q/E en ≤ 0,3 s. Mide el coste del contra 2.
+
+### D7. Cambios a la biblia (si el director aprueba)
+
+- **S-AC-02 / S-CAM-01:** el Foco de Ctrl iguala el tiempo de jugador y mundo y redirige la velocidad al soltar.
+- **S-AC-09:** E-3 sustituye a E-2 en la parte de acción: clic derecho mantenido apunta; apuntando, clic izq. = moneda y Q/E = pieza; sin apuntar, el clic izquierdo no hace nada.
+- **Rueda (Pass 20):** enciende y apaga los metales que se quedan encendidos.
+
+Hasta que el director decida, la biblia no cambia.
+
+### D8. Sin verificar
+
+- Nada de esto se ha jugado. El choque del anular y el mareo al girar la velocidad son inferencias.
+- El tope de velocidad tras redirigir no está decidido.
