@@ -90,7 +90,7 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
   en los últimos 3 m para acertar el ancla.
 - **Picado de Hierro:** es el Foco de travesía (S-AC-02) sobre un ancla baja y delante; sin regla propia.
 
-## S-HI-02 — Posaderos y colgaderos (P06, R03, R36)
+## S-HI-02 — Posaderos y colgaderos (P06, R03, R36; aprobado por el director el 2026-12-09)
 - **Posadero** (farola con caperuza, alero con remate, reja con travesaño, gárgola; plataforma ≥ 0,8 × 0,8 m):
   la llegada termina agachado y quieto encima (estado «posado»: silueta baja, pasos sin ruido). Se baja
   con Espacio o con otro tirón o empujón.
@@ -120,7 +120,7 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
 - Las monedas sueltas se recogen al llegar (recuperar no es una mecánica de sigilo).
 - Lo que el mundo presenta como objeto pequeño debe ser un cuerpo rígido; si es estático, es un ancla.
 
-## S-HI-05 — Hierro sobre guardias, por pieza (P11, S-AC-12 R6)
+## S-HI-05 — Hierro sobre guardias, por pieza (P11, S-AC-12 R6; desarme aprobado el 2026-12-09)
 - Entrada: apuntar (clic derecho mantenido) + E sobre la pieza (E-3, S-AC-09).
 - Nunca se arrastra al guardia entero. Detalle por pieza y masa: S-AC-12 R6.
 - Tirar de un guardia o de su pieza genera ruido de 6–8 m alrededor de él.
@@ -225,7 +225,7 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 - R6 (Hierro, 2026-12-09, `02_HIERRO.md` §6): arma de mano, casco o bolsa de un guardia desprevenido salen
   solos y llegan a tu mano (S-HI-04); el guardia queda desarmado y en sospecha, sin aturdir. Alerta: la pieza
   pesa lo que el guardia. Igual o más pesado que 60 kg → nada («PESADO» tachado); tú tampoco te mueves
-  (pendiente del director: la carga canónica hacia él). Más ligero → tambaleo de 0,8–1,2 m hacia ti y 1,0 s
+  (director, 2026-12-09: se descarta la carga canónica hacia él). Más ligero → tambaleo de 0,8–1,2 m hacia ti y 1,0 s
   sin actuar, nunca arrastre al mantener; cae 2,5 s solo si choca o pierde el apoyo (R4); distancia final
   ≥ 2,5 m. El metal dentro del cuerpo nunca es diana.
 - Desbloqueable: «Empujón firme» (piezas solas aunque esté alerta).

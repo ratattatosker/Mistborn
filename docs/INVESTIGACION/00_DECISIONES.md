@@ -152,9 +152,19 @@ Referentes acordados para Acero (y base para los demás):
 - **Metal de los guardias:** tres familias (mucho metal, poco metal, sin metal), anexo C de `01_ACERO.md`.
 - **Aplastar: aprobado, solo contra la familia con mucho metal** (coraza o casco).
 
+## Ronda del 2026-12-09, noche: Hierro (manda sobre todo lo anterior)
+- **Posadero y colgadero aprobados:** posadero = llegas agachado y quieto encima; colgadero = colgado de una
+  mano, sin gastar mientras cuelgas; Espacio sube si hay borde. El marcador muestra pie o mano.
+- **Guardia más pesado que tú (Hierro): no pasa nada**, como el Acero («PESADO» tachado). Se descarta la carga
+  canónica hacia él.
+- **Desarmar aprobado:** con el guardia desprevenido, apuntar + E sobre arma, casco o bolsa la arranca y llega
+  a tu mano; el guardia queda desarmado y en sospecha, sin aturdir. Al guardia ligero no se le arrastra.
+- Detalle: `docs/INVESTIGACION/02_HIERRO.md` y S-HI-01 a S-HI-07 de la biblia.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
+- Hierro: llegadas silenciosas **≥ 90 %** y captura **≥ 95 %** (aceptadas el 2026-12-09).
 - Cada documento de metal propone 2 o 3 métricas candidatas sacadas de lo que miden los referentes. El
   director elige.
 

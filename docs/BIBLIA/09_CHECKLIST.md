@@ -11,7 +11,6 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
 - **Q-A05** Nunca más de una instrucción de teclas en pantalla (S-UI-01).
 - **Q-A06** Ningún coste de recurso sin aviso previo (P08).
 - **Q-A07** Menos de 1 objetivo no deseado por minuto con Acero (registro de pulsaciones; definición en S-AC-02).
-- **Q-A08** Ninguna pulsación de Hierro sin efecto ni aviso: sin objetivo válido suena el rechazo (S-HI-03).
 
 ## Prioridad B
 - **Q-B01** El personaje ocupa < 12 % de la pantalla durante el vuelo (S-CAM-02).
@@ -23,7 +22,10 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
 - **Q-B07** Ningún clic de acción, incluido el empujón a un guardia, mueve al jugador (S-AC-09, S-AC-12 R3).
 - **Q-B08** Distracciones limpias ≥ 80 %: tras una moneda de distracción, el guardia que la oye va al punto de
   impacto en ≤ 3 s sin sospechar del jugador (S-AC-14; aprobada por el director el 2026-12-09).
-- **Q-B09** Lo atraído nunca atraviesa al jugador y no supera su tope por masa (S-HI-04).
+- **Q-B09** Llegadas silenciosas ≥ 90 %: tirones a un posadero que llegan a ≤ 4 m/s sin ruido de golpe (S-HI-01;
+  aprobada por el director el 2026-12-09).
+- **Q-B10** Captura ≥ 95 %: lo atraído llega a la mano y nunca atraviesa al jugador, sin superar su tope por masa
+  (S-HI-04; aprobada por el director el 2026-12-09).
 
 ## Medidas del vídeo de 2026-12-07 (punto de partida)
 Aire sin decisión ≈ 19 %; pantalla negra ≈ 5 %; instrucciones simultáneas hasta 3;

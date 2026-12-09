@@ -301,6 +301,8 @@ El canon verificado dice lo contrario. Cuando el Matón sujeta al Lanzamonedas, 
 
 ## Decisiones para el director
 
+> **Respondidas el 2026-12-09:** 1 sí (posadero y colgadero); 2 «no pasa nada»; 3 sí (desarmar sin aturdir); 4 llegadas silenciosas ≥ 90 % y captura ≥ 95 %.
+
 1. **Posadero y colgadero.** ¿Se aprueban los dos estados de llegada, con colgar libre (sin gastar uso)?
 2. **Tirar de un guardia más pesado.** ¿«No pasa nada» (como el Acero) o la carga canónica hacia él («Vin was instead Pulled toward it»: te lleva a sus pies, sin derribarlo)?
 3. **Desarmar.** ¿Se aprueba que el arma arrancada a un guardia desprevenido llegue a tu mano y lo deje desarmado y en sospecha (sin aturdirlo)?
@@ -331,7 +333,7 @@ El canon verificado dice lo contrario. Cuando el Matón sujeta al Lanzamonedas, 
   en los últimos 3 m para acertar el ancla.
 - **Picado de Hierro:** es el Foco de travesía (S-AC-02) sobre un ancla baja y delante; sin regla propia.
 
-## S-HI-02 — Posaderos y colgaderos (P06, R03, R36)
+## S-HI-02 — Posaderos y colgaderos (P06, R03, R36; aprobado por el director el 2026-12-09)
 - **Posadero** (farola con caperuza, alero con remate, reja con travesaño, gárgola; plataforma ≥ 0,8 × 0,8 m):
   la llegada termina agachado y quieto encima (estado «posado»: silueta baja, pasos sin ruido). Se baja
   con Espacio o con otro tirón o empujón.
@@ -361,7 +363,7 @@ El canon verificado dice lo contrario. Cuando el Matón sujeta al Lanzamonedas, 
 - Las monedas sueltas se recogen al llegar (recuperar no es una mecánica de sigilo).
 - Lo que el mundo presenta como objeto pequeño debe ser un cuerpo rígido; si es estático, es un ancla.
 
-## S-HI-05 — Hierro sobre guardias, por pieza (P11, S-AC-12 R6)
+## S-HI-05 — Hierro sobre guardias, por pieza (P11, S-AC-12 R6; desarme aprobado el 2026-12-09)
 - Entrada: apuntar (clic derecho mantenido) + E sobre la pieza (E-3, S-AC-09).
 - Nunca se arrastra al guardia entero. Detalle por pieza y masa: S-AC-12 R6.
 - Tirar de un guardia o de su pieza genera ruido de 6–8 m alrededor de él.
@@ -390,7 +392,7 @@ El canon verificado dice lo contrario. Cuando el Matón sujeta al Lanzamonedas, 
 - R6 (Hierro, 2026-12-09, `02_HIERRO.md` §6): arma de mano, casco o bolsa de un guardia desprevenido salen
   solos y llegan a tu mano (S-HI-04); el guardia queda desarmado y en sospecha, sin aturdir. Alerta: la pieza
   pesa lo que el guardia. Igual o más pesado que 60 kg → nada («PESADO» tachado); tú tampoco te mueves
-  (pendiente del director: la carga canónica hacia él). Más ligero → tambaleo de 0,8–1,2 m hacia ti y 1,0 s
+  (director, 2026-12-09: se descarta la carga canónica hacia él). Más ligero → tambaleo de 0,8–1,2 m hacia ti y 1,0 s
   sin actuar, nunca arrastre al mantener; cae 2,5 s solo si choca o pierde el apoyo (R4); distancia final
   ≥ 2,5 m. El metal dentro del cuerpo nunca es diana.
 ```
@@ -428,10 +430,12 @@ una base lineal. → S-HI-01 (la línea pura sin inercia se siente mal).
 
 ### 09_CHECKLIST.md
 
-**NUEVO** Q-A08 al final de la prioridad A y Q-B09 al final de la prioridad B:
+**NUEVO** Q-B09 y Q-B10 al final de la prioridad B (métricas aprobadas por el director el 2026-12-09; «pulsaciones mudas» no se aceptó como métrica y queda solo como regla de S-HI-03):
 ```markdown
-- **Q-A08** Ninguna pulsación de Hierro sin efecto ni aviso: sin objetivo válido suena el rechazo (S-HI-03).
-- **Q-B09** Lo atraído nunca atraviesa al jugador y no supera su tope por masa (S-HI-04).
+- **Q-B09** Llegadas silenciosas ≥ 90 %: tirones a un posadero que llegan a ≤ 4 m/s sin ruido de golpe (S-HI-01;
+  aprobada por el director el 2026-12-09).
+- **Q-B10** Captura ≥ 95 %: lo atraído llega a la mano y nunca atraviesa al jugador, sin superar su tope por masa
+  (S-HI-04; aprobada por el director el 2026-12-09).
 ```
 
 ## Tres métricas candidatas además de la fija
