@@ -20,6 +20,8 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
 - **Q-B05** Encadenar 4 anclas seguidas conserva ≥ 80 % de la velocidad (P03).
 - **Q-B06** El anillo de ruido de la moneda coincide (±1 m) con el radio al que la oye un guardia de oído medio (S-AC-14).
 - **Q-B07** Ningún clic de acción, incluido el empujón a un guardia, mueve al jugador (S-AC-09, S-AC-12 R3).
+- **Q-B08** Distracciones limpias ≥ 80 %: tras una moneda de distracción, el guardia que la oye va al punto de
+  impacto en ≤ 3 s sin sospechar del jugador (S-AC-14; aprobada por el director el 2026-12-09).
 
 ## Medidas del vídeo de 2026-12-07 (punto de partida)
 Aire sin decisión ≈ 19 %; pantalla negra ≈ 5 %; instrucciones simultáneas hasta 3;

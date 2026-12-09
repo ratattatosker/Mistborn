@@ -28,7 +28,8 @@ Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están 
   del empuje previsto (colores de S-CAM-06, alfa 0,35). Sin candidato: «SIN METAL» en gris.
 - Mantener fija el objetivo hasta soltar. Rueda entre los 3 mejores (caduca a 3 s). Con el Foco, la retícula
   gana siempre.
-- Opciones (solo travesía): «Apuntado del Acero: Asistido (por defecto) / Al soltar / Retícula».
+- Opciones (solo travesía): «Apuntado del Acero: Asistido (por defecto) / Al soltar / Retícula» (aprobado por
+  el director el 2026-12-09).
 - Objetivo no deseado: empuje corregido o cancelado en ≤ 1 s, empuje a > 60° de la intención al pulsar, o
   impacto en algo distinto de lo marcado. Se registra cada pulsación (candidatos y puntuaciones).
 
@@ -64,7 +65,7 @@ trayectoria completo (supone 0,6 s de empuje). En la acción: etiqueta de result
 | Tapa o placa debajo | Q por intención | Subida silenciosa, sin gastar moneda |
 | Trípode | Q mantenida ≥ 0,25 s con metal debajo y 2 alrededor | Subida recta |
 | Disparo | Clic izq. (acción) | Moneda (S-AC-10) |
-| Aplastar (opcional) | Clic izq. sobre un guardia debajo | S-AC-12 R5 |
+| Aplastar (aplazado) | Clic izq. sobre un guardia debajo | S-AC-12 R5 |
 Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objetivo válido (P06).
 
 ## S-HI-01 — Hierro como tirón con impulso (R05)
@@ -87,7 +88,8 @@ Moneda lanzada: gesto de lanzar al aire y empujar (0,08 s), zumbido, impacto por
 carne, cristal), latigazo de cabeza si salta el casco. «PESADO»: golpe sordo que solo oye el jugador. Sin
 ragdolls: reacciones animadas (casco 0,3 s, desarme 0,4 s, trastabillar 0,6 s, muerte 1,2 s).
 
-## S-AC-09 — Entradas del Acero: travesía y acción (esquema E-2, pendiente de que lo apruebe el director)
+## S-AC-09 — Entradas del Acero: travesía y acción (esquema E-2, aprobado por el director el 2026-12-09)
+Condición del director: cada interacción que en el canon es de Acero debe sentirse como Acero.
 - **Travesía** (`steel_push`: Q, botón lateral 1; mando RB): solo metales que te moverían a ti: anclas
   (perfil ANCHOR) y monedas, tapas u objetos bajo los pies (cono de 35°, ≤ 22 m) o bloqueados en la
   dirección del empuje. Nunca personas ni cristales. Selección por intención (S-AC-02).
@@ -107,8 +109,7 @@ ragdolls: reacciones animadas (casco 0,3 s, desarme 0,4 s, trastabillar 0,6 s, m
   más lenta sobre el objetivo.
 - Opciones: preajuste «Travesía en los clics», que intercambia los dos pares (las listas van con la
   acción, no con la tecla). El HUD enseña siempre la tecla remapeada.
-- Alternativa E-1 (si el director mantiene Shift + clic): acción `perfil_alto` en Shift, distinta de
-  `sprint`; Shift solo cambia los clics; Shift + clic izq. = acción; clic izq. sin Shift y Q = travesía.
+- E-1 (Shift + clic) queda descartada (director, 2026-12-09).
 
 ## S-AC-10 — Moneda lanzada
 - Línea recta a 60 m/s, alcance 35 m (más lejos: «LEJOS», no sale). Imán de 0,03 de pantalla a cabezas y
@@ -141,7 +142,7 @@ ragdolls: reacciones animadas (casco 0,3 s, desarme 0,4 s, trastabillar 0,6 s, m
   más pesado → nada, avisado antes con «PESADO» tachado.
 - R3: un empujón a un guardia nunca mueve al jugador; un guardia ligero con pared a ≤ 2 m cae derribado 2,5 s.
 - R4: guardia ligero a ≤ 1,5 m de un borde con caída > 4 m se cae (> 8 m: muere).
-- R5 (opcional): Aplastar. En el aire, clic izq. sobre un guardia debajo (≤ 10 m, ≤ 45° de la vertical):
+- R5 (**aplazado** por el director el 2026-12-09, hasta resolver cómo se distingue empujar de lanzar moneda): Aplastar. En el aire, clic izq. sobre un guardia debajo (≤ 10 m, ≤ 45° de la vertical):
   él derribado 2,5 s con grito; tú no recibes golpe (los clics no mueven al jugador, S-AC-09). Si se quiere
   el golpe canónico de +12 m/s hacia arriba, es la única excepción a esa regla, con etiqueta «APLASTAR».
 - Tabla completa por tipo y pieza: `docs/INVESTIGACION/01_ACERO.md`, §4.
