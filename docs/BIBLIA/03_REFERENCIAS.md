@@ -1,4 +1,4 @@
-# Referencias (R01–R41)
+# Referencias (R01–R44)
 
 Formato: **qué hace bien → regla que tomamos → qué evitar**. Las fuentes son
 entrevistas, charlas GDC, reseñas y guías; se indica cuando la regla viene solo de
@@ -300,3 +300,16 @@ una base lineal. → S-HI-01 (la línea pura sin inercia se siente mal).
 **R41 — Estus de Dark Souls y Elden Ring (FromSoftware).** Frasco de curación con cargas que se rellenan en la
 hoguera: DS1 de 5 a 20; DS3 15 en total repartidas entre vida y Ceniza (maná) en Andre; Elden Ring hasta 14,
 repartidas en los lugares de gracia. → S-PE-06 (bolsa común de cargas; el de Peltre es el Estus).
+**R42 — Xbox Accessibility Guidelines 107 y Game Accessibility Guidelines.** XAG 107: «remap all of the controls
+within the game itself», también Esc; los avisos muestran la tecla nueva; evitar mantener mucho, pulsar dos
+botones a la vez y pulsaciones rápidas; sensibilidad «a range of at least ± 50% of the default». GAG: reasignar es
+nivel básico; ofrecer alternar en vez de mantener es intermedio («toggle is marginally slower»). → S-UI-08.
+[XAG 107](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/107) ·
+[GAG](https://gameaccessibilityguidelines.com/)
+**R43 — The Last of Us Part II: opciones de controles (Naughty Dog).** Más de 60 opciones; reasignación total;
+mantener o alternar por verbo (apuntar, escuchar, correr); «every rapid press into a hold»; cámara lenta «While
+Aiming / Toggle». → S-UI-08.
+**R44 — Batman: Arkham Asylum, manual PC (Rocksteady).** El clic derecho es contraataque, derribo silencioso o
+preparar gadget según el contexto, y el contraataque se marca con un icono sobre el enemigo; batarang: «Tap Q to
+quickly throw... or hold the RMB to aim it and press the LMB to throw»; los botones laterales duplican F y Q.
+→ S-UI-07 (una tecla, dos significados separados por algo que se ve; contraataque en el clic derecho pulsado).

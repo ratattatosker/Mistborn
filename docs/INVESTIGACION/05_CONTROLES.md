@@ -48,7 +48,7 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
 **Referentes.**
 - **Assassin's Creed** es el ejemplo de lo que falla. Kotaku (2015): «Tell him to climb a wall, and he'll leap to a nearby lamppost» [V]. La tecla elige sola entre varios objetivos cercanos.
 - **Arkham Asylum** pone tres verbos en el clic derecho: contraataque, derribo silencioso y preparar un gadget. Funciona porque los contextos se excluyen (te atacan; estás detrás sin ser visto; ninguno de los dos) y el contraataque tiene un icono sobre el enemigo (manual PC) [V].
-- **Dishonored 2** separa pulsar de mantener en la misma tecla: «LEFT CTRL: Block/Choke (hold)» [V].
+- **Dishonored 2** separa pulsar de mantener en la misma tecla: «Block/Choke (hold) – LEFT CTRL» [V].
 - **Hitman** pone en teclas distintas los verbos que coinciden junto a un cuerpo [V].
 
 **Brecha.** Hoy los contextos que cambian una tecla no se ven: el metal elegido está en la rueda, no en la mano.
@@ -152,7 +152,7 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
   - «Restaurar por defecto» vuelve a `MistbornInputSetup.ensure_defaults()`.
 - **Conflictos.** Si una tecla ya está en uso, se avisa y se ofrece intercambiarlas. Se permiten las parejas que el esquema ya comparte por contexto, como clic derecho apuntar/contraatacar.
 - **Avisos en pantalla.** Leen el `InputMap` en vivo y muestran el icono del último dispositivo usado: teclado o mando, según el tipo del último `InputEvent`. Nunca se guarda el icono en caché (pauta de Steam Input) [V].
-- **Zona muerta.** Por acción en mando, con `action_set_deadzone`; la de Godot por defecto es 0,5 [V]. Propuesta: 0,2 en los sticks y 0,1 en los gatillos.
+- **Zona muerta.** Por acción en mando, con `action_set_deadzone`. Godot usa 0,5 en las acciones del editor y 0,2 en las creadas por código con `add_action`, como las nuestras [V]. Propuesta: 0,2 en los sticks y 0,1 en los gatillos.
 
 **Prioridad.** A. Es el punto de partida de todo lo demás. Coste estimado: 100–200 líneas más la pantalla de controles.
 
@@ -161,7 +161,7 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
 **Referentes.**
 - **XAG 107** pide evitar mantener mucho rato, pulsar dos botones a la vez y las pulsaciones rápidas [V].
 - **Game Accessibility Guidelines** pide ofrecer alternar en lugar de mantener (nivel intermedio) y avisa de que «toggle is marginally slower» [V].
-- **TLOU2** da la opción «mantener o alternar» por verbo (apuntar, escuchar, correr) y convierte «every rapid press into a hold» [V].
+- **TLOU2** da la opción «mantener o alternar» por verbo (apuntar, escuchar, correr; en escuchar y correr, alternar es «Briefly hold») y convierte «every rapid press into a hold» [V].
 
 **Propuesta.**
 - **«Mantener o alternar» por verbo:**
@@ -181,7 +181,7 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
   - **Z = moneda** en una sola pulsación, en el mismo momento (salto, freno, aterrizaje).
   - Ventana de doble pulsación ajustable de 0,3 a 0,8 s (hoy 0,42 s).
 - **Ventana de contraataque.** Multiplicador de ×1,0 a ×2,0 en Opciones. Es la licencia de accesibilidad que da TLOU2 a los momentos rápidos.
-- **Sensibilidad.** Ratón y sticks de ×0,25 a ×4, por separado en la cámara normal y apuntando. XAG pide «by at least 50%» [V]. Se invierte Y por separado en ratón y en mando.
+- **Sensibilidad.** Ratón y sticks de ×0,25 a ×4, por separado en la cámara normal y apuntando. XAG pide «a range of at least ± 50% of the default» por cada entrada analógica (docs.xbox.com) [V]. Se invierte Y por separado en ratón y en mando.
 
 **Prioridad.** A (mantener o alternar, sensibilidad) y B (Z, ventanas).
 
@@ -253,7 +253,7 @@ Se mide con el registro por pulsación.
 - los mapas de mando concretos de AC IV, Arkham Knight, Horizon, Dishonored 2, Spider-Man y Tsushima;
 - la tecla de cargar cuerpo en Dishonored y MGSV;
 - si la rueda de AC IV ralentiza el tiempo;
-- la fila de Arkham Knight «Aim gadget (hold) / Counterattack (press)», que es un resumen de buscador.
+- la fila de Arkham Knight «Aim gadget (hold) / Counterattack (press)»: la etiqueta existe en Gamepressure, pero la tecla es una imagen. El contraataque en el clic derecho se apoya en el manual de Arkham Asylum, que sí está verificado.
 
 **Webs que rechazaron el acceso automático** (no se intentaron esquivar): Prima, StrategyWiki, PCGamingWiki, GameStar, GameSpot, Konami y el soporte de Insomniac.
 

@@ -1,3 +1,5 @@
+> **Nota de verificación (2026-12-09).** Corregido por `controles_verificacion.md`, que manda sobre este texto: la página de XAG en learn.microsoft.com es un archivo; la viva (docs.xbox.com) pide sensibilidad «a range of at least ± 50% of the default» por entrada analógica; la zona muerta 0,5 de Godot es la de las acciones del editor, mientras que `InputMap.add_action()` por código usa 0,2; en TLOU2 el alternar de escuchar y correr es «Briefly hold»; la nota de Dishonored 2 no prueba que la rueda ralentice el juego.
+
 # Controles de mando, reasignación y accesibilidad — Mistborn (Godot 4.7)
 
 Fecha: 2026-12-09. Solo investigación. Convención:

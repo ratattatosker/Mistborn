@@ -18,7 +18,7 @@ Pilares: P06, P10. Problemas: V11–V14.
 
 ## Controles (informe: `docs/INVESTIGACION/05_CONTROLES.md`, manda sobre este bloque)
 
-- **S-UI-07 — Esquema de teclado y ratón.** Una tecla tiene como mucho dos significados, separados por un
+- **S-UI-07 — Esquema de teclado y ratón (R44).** Una tecla tiene como mucho dos significados, separados por un
   contexto excluyente y visible (apuntando o no; aire o suelo; icono de contraataque o no; pulsar o mantener),
   nunca por el metal elegido. Mapa: WASD moverse; Espacio saltar (mantener en el aire = Empujar abajo; ×2 =
   moneda); Shift correr; C agacharse; Q/E empujar/atraer (apuntando: la pieza); clic der. mantener = apuntar,

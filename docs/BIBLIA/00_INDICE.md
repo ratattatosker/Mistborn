@@ -11,7 +11,7 @@ Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 | Código | Qué es | Dónde |
 |---|---|---|
 | **P01–P12** | Pilares: reglas de diseño que todo sistema debe cumplir | `02_PILARES.md` |
-| **R01–R41** | Referencias: juegos que hacen bien (o mal) algo que queremos | `03_REFERENCIAS.md` |
+| **R01–R44** | Referencias: juegos que hacen bien (o mal) algo que queremos | `03_REFERENCIAS.md` |
 | **S-AC / S-HI** | Especificación de Acero y Hierro | `04_ACERO_HIERRO.md` |
 | **S-CAM** | Especificación de cámara | `05_CAMARA.md` |
 | **S-PE / S-ES** | Peltre y Estaño | `06_PELTRE_ESTANO.md` |

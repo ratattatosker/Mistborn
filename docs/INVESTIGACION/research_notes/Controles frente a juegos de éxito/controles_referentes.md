@@ -1,3 +1,5 @@
+> **Nota de verificación (2026-12-09).** Corregido por `controles_verificacion.md`, que manda sobre este texto: las citas de Dishonored 2 en la fuente van en el orden «Block/Choke (hold) – LEFT CTRL», «Quick-access Wheel (hold) – MOUSE 3»; la nota de parche de Dishonored 2 solo dice que la rueda debía ralentizar el gasto de Bend Time, no que ralentice el juego; Arkham Knight «Aim gadget (hold) / Counterattack (press)» sigue sin verificar (la tecla es una imagen).
+
 # Controles de teclado y ratón en juegos de referencia (investigación 2026-12-09)
 
 Leyenda:
