@@ -37,6 +37,9 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
   Las tres, aprobadas por el director el 2026-12-09.
 - **Q-B15** Un estrangulamiento con Peltre sobre un guardia desprevenido a ≤ 2 m termina en ≤ 1,2 s y ningún guardia
   sin línea de visión pasa a alerta (S-PE-05).
+- **Q-B16** Derribos limpios ≥ 85 %: ningún guardia pasa a alerta en los 10 s siguientes (S-PE-05).
+- **Q-B17** Al menos el 60 % de las alertas acaban en huida y no en pelea (S-PE-04).
+  Las dos, aprobadas por el director el 2026-12-09.
 
 ## Medidas del vídeo de 2026-12-07 (punto de partida)
 Aire sin decisión ≈ 19 %; pantalla negra ≈ 5 %; instrucciones simultáneas hasta 3;

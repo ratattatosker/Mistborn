@@ -240,8 +240,7 @@ Respondidas el 2026-12-09 (registradas en `00_DECISIONES.md`):
 3. **Matar con las manos:** no; los derribos solo dejan inconsciente.
 4. **Frascos:** bolsa común con 3 ranuras activas, aprobada.
 
-Pendiente:
-5. **Métricas.** ¿Cuáles de las tres candidatas (abajo) se aceptan?
+5. **Métricas:** aceptadas «derribos limpios ≥ 85 %» y «huida ≥ 60 %»; rechazada «cuerpos hallados 20–50 %».
 
 ## Cambios a la biblia, código a código
 
