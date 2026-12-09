@@ -1149,3 +1149,57 @@ Todo es estimación: nada se ha ejecutado en el i3-7100U. Las dos sondas se midi
 - Ningún juego comercial publica el FOV, el offset ni la transición de su cámara de apuntado: los 30° y 2,2 m son propuesta propia.
 - El −25 % de Apex y la charla de Insomniac (solo se leyó el resumen) no se verificaron en esta ronda.
 - Que la cámara lenta ilimitada permita cruzar ante los guardias es una inferencia de las escalas de tiempo, no una medida jugando.
+
+
+## Anexo C del 2026-12-09: qué metal llevan los guardias, según el canon
+
+**Encargo.** El director mantiene «Aplastar» aplazado hasta saber cuánto metal llevan los guardias y dónde. Las piezas por guardia del anexo B también lo necesitan. Notas completas: `research_notes/Acero frente a juegos de éxito/canon_metal_guardias.md`, con su verificación en `canon_metal_guardias_verificacion.md`.
+
+**Resumen.** El canon de la Era 1 describe poco equipo concreto, pero deja una regla clara: **quien se prepara contra alománticos no lleva metal**. El escuadrón de asesinos de WoA cap. 2 lleva un escudo de madera, bastones, una porra, una daga de cristal y las monedas en una bolsa a la cintura. Los Inquisidores pelean con hachas y cuchillos de obsidiana. Los soldados corrientes sí llevan metal: armadura, espadas y arcos. Para el juego, esto da tres familias de enemigos: con mucho metal, con poco metal (solo la bolsa) y sin metal.
+
+### C1. Lo verificado por tipo
+
+| Tipo | Metal verificado | Lo que no se pudo verificar | Fuente |
+|---|---|---|---|
+| Guardias de puerta de Luthadel (TFE) | «armored guards»: llevan armadura, sin detalle de piezas | Casco, coraza, hebilla, lanza o espada | Goodreads TFE p. 3, verificado |
+| Soldados de casas nobles (TFE) | Espadas: Vin saca una de la vaina de un soldado caído. Arqueros con arcos | Armadura y casco | Goodreads TFE p. 4, verificado en la investigación |
+| Escuadrón de alománticos (WoA cap. 2) | Solo la **bolsa de monedas a la cintura**. Sin metal: escudo de madera (Atraedor), bastón y porra (Violento), daga de cristal, varillas de madera para hacer ruido (Humo) | — | [WoA cap. 2](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-two), ver nota de método |
+| Cazanieblas | Existen y son «harder… than regular soldiers, but weaker than Allomancers» | Que no lleven metal y que sus escudos sean de madera: Coppermind (403). La anotación de TFE cap. 5 da escudos a «those soldiers», sin nombrarlos | Anotaciones de TFE cap. 5 y HoA cap. 60 |
+| Obligadores | Ninguno: túnica gris y tatuajes | Anillos, insignias o bolsas | [Prólogo TFE](https://www.brandonsanderson.com/blogs/blog/mistborn-prologue) |
+| Inquisidores (HoA) | Coraza ajustada («form-fitting breastplate») y placa sobre el clavo de la espalda. Clavos en los ojos. Armas de obsidiana: «a pair of obsidian axes» | — | [HoA cap. 3](https://www.brandonsanderson.com/blogs/blog/mistborn-3-chapter-three), ver nota de método |
+| Koloss (HoA) | Espadas enormes a la espalda, «so blunt they were almost clubs». Cuatro clavos | Dónde llevan los clavos; si llevan armadura | HoA cap. 1 y 3, ver nota de método |
+| Skaa armados (HoA cap. 1) | Espadas; ropa remendada y «bits of leather». El Hierro arranca una espada de la mano | — | [HoA cap. 1](https://www.brandonsanderson.com/blogs/blog/mistborn-3-chapter-one), ver nota de método |
+
+Reglas ya verificadas que se aplican:
+- **El metal clavado no se empuja:** «Metal in your body—even if only a bit of it is in your body—can't be Pushed or Pulled» (Goodreads TFE p. 2, verificado). Los clavos del Inquisidor y de los koloss no son diana; la coraza y la placa del Inquisidor sí lo son, porque no están clavadas (inferencia).
+- **Llevar metal delata:** quien lo lleva deja «telltale moving lines of blue» (WoA cap. 1, verificado). Un enemigo sin metal no aparece en la vista del Acero.
+
+**Nota de método.** En la ronda de verificación, brandonsanderson.com respondió con una página de comprobación anti-bots, que cuenta como 403. Esas páginas se habían leído completas durante la investigación. En la verificación se leyeron con WebFetch, que devuelve un resumen, así que sus citas no se cotejaron con el texto completo. Goodreads se leyó entero.
+
+### C2. Propuesta: tres familias de enemigos por metal
+
+| Familia | Tipos | Piezas de metal (dianas) | Sin diana |
+|---|---|---|---|
+| **Con mucho metal** | Guardia de puerta, guardia de casa noble, Inquisidor | Casco, coraza, arma de mano, hebilla y bolsa | Clavos (Inquisidor) |
+| **Con poco metal** | Alomántico de una casa (escuadrón de WoA), skaa armado | Bolsa de monedas a la cintura; la espada del skaa | Escudo de madera, bastón, daga de cristal |
+| **Sin metal** | Cazanieblas (sin verificar), obligador | Ninguna | Todo |
+
+Esta tabla **sustituye la lista de piezas** de la tabla de §4, no sus masas ni sus reglas. Consecuencias:
+- **Bolsa de monedas, pieza nueva con respaldo directo** (WoA cap. 2): con Hierro, el guardia la pierde y las monedas caen; con Acero, la bolsa tira de su cintura y lo desequilibra («thrown off balance»). Sirve para robar munición y para desequilibrar sin matar.
+- **Los enemigos sin metal no se ven con la vista del Acero.** Da tensión de sigilo y obliga a usar el Estaño. Contra ellos, el canon sugiere usar el metal propio o el del entorno (anotación de TFE cap. 5, en la que Kelsier necesita «that ingot»).
+- **Escudo de madera:** para las monedas y no se puede empujar.
+
+### C3. Lo que cambia para «Aplastar»
+
+El único precedente verificado es Kelsier derribando a «armored guards» al pasar por encima (TFE). Si el director lo aprueba, Aplastar solo funciona sobre la **familia con mucho metal** (coraza o casco puestos). Sobre la familia con poco metal, empujar la bolsa desde arriba solo desequilibra. Sobre la familia sin metal, no hay nada que empujar. Es inferencia de diseño, no canon. La decisión sigue siendo del director.
+
+### C4. Cambios a la biblia
+
+- **S-AC-12:** añadir las tres familias por metal, la bolsa de monedas como pieza y «sin metal = invisible a la vista del Acero». Pendiente del director.
+- **S-AC-12 R5 (Aplastar):** si se aprueba, solo sobre la familia con mucho metal.
+
+### C5. Sin verificar
+
+- Equipo de los cazanieblas, armadura de la Guarnición, metal de los obligadores, dónde llevan los clavos los koloss y las fichas de enemigos del Cosmere RPG (Coppermind da 403; Demiplane solo muestra el título).
+- Qué piezas concretas (casco, coraza, hebilla) llevan los guardias de puerta: el canon solo dice «armored».
+- Que los guardias de Elend cambien el metal por madera: no aparece en ninguna fuente y probablemente no es canon.

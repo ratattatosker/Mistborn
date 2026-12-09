@@ -132,7 +132,8 @@ Referentes acordados para Acero (y base para los demás):
   elegir qué hacer, una ayuda que lo «lance» en la nueva trayectoria: el Foco es un sistema para redirigirla.
 - **«Foco de combate» en el clic derecho:** mantener el clic derecho apunta; el clic izquierdo lanza la
   moneda; Q y E hacen su acción de combate sobre lo apuntado. Pidió los contras.
-- Siguiente paso pedido: revisar en el canon qué metal llevan los guardias y dónde.
+- Siguiente paso pedido: revisar en el canon qué metal llevan los guardias y dónde. Hecho el 2026-12-09
+  (anexo C de `01_ACERO.md`); falta la decisión del director.
 
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**

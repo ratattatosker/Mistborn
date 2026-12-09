@@ -155,6 +155,11 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
   él derribado 2,5 s con grito; tú no recibes golpe (los clics no mueven al jugador, S-AC-09). Si se quiere
   el golpe canónico de +12 m/s hacia arriba, es la única excepción a esa regla, con etiqueta «APLASTAR».
 - Tabla completa por tipo y pieza: `docs/INVESTIGACION/01_ACERO.md`, §4.
+- **Propuesta pendiente del director (2026-12-09, canon):** tres familias por metal. Con mucho metal (guardia
+  de puerta, de casa noble, Inquisidor): casco, coraza, arma, hebilla y bolsa. Con poco metal (alomántico
+  de una casa, skaa armado): solo la bolsa de monedas a la cintura o la espada. Sin metal (cazanieblas,
+  obligador): ninguna diana, e invisibles a la vista del Acero. Los clavos nunca son diana. Si se aprueba
+  Aplastar, solo sobre la familia con mucho metal. Ver `01_ACERO.md`, anexo C.
 - Desbloqueable: «Empujón firme» (piezas solas aunque esté alerta).
 
 ## S-AC-13 — Tapas de alcantarilla y densidad de metal
