@@ -1016,3 +1016,136 @@ La métrica fija (< 1 objetivo no deseado por minuto) sigue igual; el registro d
 - Sin verificar por 403 o páginas incompletas: cómo elige objeto Control; el acorde para lanzar el sable en Jedi: Survivor; los botones de Ghost of Tsushima; que Human Revolution use tocar/mantener como Mankind Divided; si la moneda de Hitman deja inconsciente.
 - No se encontró texto verificado de la lección de TFE en la que Vin aprende a distinguir líneas, ni ninguna escena de empujar un casco o una hebilla concretos.
 - La tecla F depende de lo que pida el informe de Peltre.
+
+
+## Anexo B del 2026-12-09: cómo implementar un sistema de apuntado
+
+**Encargo.** El director no elige todavía entre la moneda en F (esquema C) y todo en el clic (B'). Pide analizar cómo implementar un sistema de apuntado que permita elegir con precisión la pieza que se empuja o el punto donde impacta la moneda. Mantiene el daño por zona y deja Aplastar aplazado. Este anexo es análisis: no se ha tocado el código del juego.
+
+**Resumen.** El juego ya tiene medio sistema de apuntado: el **Foco (Ctrl)** acerca la cámara al hombro y ralentiza el mundo. Le faltan cuatro cosas:
+1. Un zoom de verdad: hoy solo quita 7° de FOV.
+2. Piezas de metal separadas en el guardia: hoy es un solo punto.
+3. Un rayo de cámara que diga qué hay exactamente bajo la retícula (casco, cara, porra).
+4. Una vista previa del resultado antes de soltar.
+
+Con un FOV de 30° al apuntar, el casco a 20 m pasa de 3,6 a 8,5 px de radio a 720p. El sistema de apuntado resuelve el error de **puntería** (cara en vez de casco). Separar los verbos (anexo anterior) resuelve el error de **verbo** (moneda creyendo empujar). Se necesitan los dos, y el apuntado sirve tanto con C como con B'.
+
+### B1. Lo que hay hoy (medido en el código)
+
+- **Foco = Ctrl mantenido**, solo con Acero o Hierro elegidos (`allomantic_focus_controller.gd`). Mundo a ×0,05 y jugador a ×0,14 (`world_time_controller.gd:21`, `player_controller.gd:171`). Transición de 0,14 s. **Sin límite ni coste.** No hay opción de alternar.
+- **Cámara con Foco** (`camera_rig.gd:96-100`, `:302-366`): distancia 3,3 m (4,2 sin Foco), hombro 0,9 m, +0,12 m de altura y −7° de FOV (60° → 53°), con una transición de 0,18 s. La sensibilidad del ratón no cambia (`mouse_sensitivity` 0,08, `:13`).
+- **Selección de la acción** (`targeting_controller.gd:1124-1162`): cada metal es **un punto** (`targetable.gd:297`). Gana el punto más cercano al centro en pantalla dentro de un imán de 0,07 de la altura (`:53`); solo se lanza un rayo de línea de visión por candidato, y de forma perezosa. **No hay ningún rayo que diga qué superficie hay bajo la retícula**, así que hoy el juego no distingue casco, cara o pared.
+- **Guardia:** una cápsula de colisión (capa 8, `guard.gd:705`) y un único metal, `ArmourMetal`, a 1,25 m de altura (`guard.gd`, `_dress`). El casco (esfera de 0,14 m), la porra (0,7 × 0,06 m) y el farol son mallas sin diana propia. El modelo tiene enganches por hueso (`humanoid_rig.gd:128`, `get_bone_attachment`).
+
+**Tamaño del casco en pantalla según la cámara** (radio en px; 1080p / 720p; geometría de cámara):
+
+| Cámara | 10 m | 20 m | 35 m |
+|---|---|---|---|
+| Hoy, sin Foco (4,2 m, 60°) | 9 / 6 | 5 / 3,6 | 3 / 2 |
+| Foco de hoy (3,3 m, 53°) | 11 / 8 | 6,5 / 4 | 4 / 2,6 |
+| Apuntar a 40° (2,2 m) | 17 / 11 | 9 / 6 | 6 / 4 |
+| **Apuntar a 30° (2,2 m)** | **23 / 15** | **13 / 8,5** | **8 / 5** |
+| Apuntar a 25° (2,2 m) | 28 / 19 | 15 / 10 | 9 / 6 |
+
+Por debajo de unos 4 px el ratón empieza a fallar (cita secundaria, anexo anterior). El Foco de hoy apenas mejora; a 30° el casco supera los 8 px hasta 20 m en el equipo objetivo.
+
+**Sondas de coste** (en este contenedor, CPU Xeon; el i3-7100U será más lento, estimado entre 2 y 3 veces):
+- Un rayo de cámara contra 40 guardias con 6 cajas cada uno: **1,6 µs por rayo**.
+- Mover 240 cajas de zona (40 guardias × 6) cada fotograma de física: **134 µs**, solo en asignar posiciones. Es demasiado para algo que solo importa en el guardia apuntado, así que las zonas no deben existir en todos los guardias.
+
+### B2. Lo que hacen los referentes
+
+Notas completas: `research_notes/Acero frente a juegos de éxito/apuntado_referentes.md`.
+- **Elegir pieza.** En TLOU2, «Lock-On Aim» apunta al centro del cuerpo y el stick derecho lo pasa a cabeza o piernas ([Naughty Dog](https://www.naughtydog.com/blog/THE_LAST_OF_US_PART_II_ACCESSIBILITY_FEATURES_DETAILED), verificado). En Horizon, el Foco resalta las piezas desmontables ([Digital Trends](https://www.digitaltrends.com/gaming/horizon-zero-dawn-beginners-guide/), verificado); en Forbidden West, la ayuda al apuntado solo sigue a un enemigo con el Foco activo ([Can I Play That](https://caniplaythat.com/2022/03/31/horizon-forbidden-west-review/), verificado; con el Foco activo Aloy no puede sacar el arma). En RDR2, los rangos 4 y 5 de Dead Eye resaltan los puntos letales y los críticos ([Shacknews](https://www.shacknews.com/article/114815/how-to-upgrade-dead-eye-in-red-dead-redemption-2), verificado). En Fallout 4, el porcentaje por parte cambia en vivo durante la cámara lenta (GamesRadar, verificado).
+- **Ralentizar al apuntar.** Hay dos familias:
+  - Como recurso: Horizon (Concentración: Concentración+ suma 6 s hasta 12 s, así que la base serían unos 6 s; se deduce, no se dice; fextralife, verificado), Ghost of Tsushima, BotW (gasta resistencia) y Dead Eye.
+  - Como accesibilidad, sin coste: TLOU2 con ralentización al apuntar o alternada ([PlayStation](https://www.playstation.com/en-us/games/the-last-of-us-part-ii/accessibility/), verificado); Ratchet & Clank: Rift Apart con velocidad al 70, 50 o 30 % (asignada a un botón de atajo; [Sony](https://sonyinteractive.com/en/news/blog/inside-the-accessibility-features-of-ratchet-clank-rift-apart/), verificado).
+  - En sigilo, Mark of the Ninja para el tiempo al usar objetos.
+- **Vista previa antes de soltar.** El patrón común es una retícula con estado más la consecuencia: arco, círculo de ruido o porcentaje. TLOU2 trae «Arc-Throw Lock-On» ([PlayStation](https://www.playstation.com/en-us/games/the-last-of-us-part-ii/accessibility/), verificado). Mark of the Ninja enseña el círculo de ruido mientras se apunta. En Hitman 2 los objetos lanzados se curvan hacia el blanco ([PC Gamer](https://www.pcgamer.com/hitman-2-homing-briefcase/), verificado; el autor se basa en vídeos de jugadores).
+- **Ayuda al apuntado.** Fricción y magnetismo de retícula son **solo para mando** en Destiny y Halo ([wiki de Destiny](https://d2.destinygamewiki.com/wiki/Aim_Assistance), verificado; wiki comunitaria). Con ratón se ayuda al resultado, no a la retícula. No hay radios ni grados publicados; el único número oficial encontrado es el −25 % de Apex con mando en salas de PC (sin verificar en esta ronda).
+- **Accesibilidad.** XAG 107 pide sensibilidad ajustable en al menos ±50 % ([XAG 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107), verificado), poder ralentizar el juego y cancelar antes de completar la acción.
+- **No publicados:** ningún juego comercial publica el FOV, el offset ni la transición de su cámara de apuntado. Los números de abajo son propuesta, no copia.
+
+### B3. Propuesta: Apuntar con el Foco, en seis piezas
+
+**1. Cámara (camera_rig.gd).**
+- Con el Foco, **FOV absoluto de 30°** (no «−7°»), distancia **2,2 m**, hombro 0,9 m (el de hoy). Transición: los 0,18 s actuales.
+- **Sensibilidad proporcional al zoom:** multiplicar por tan(15°)/tan(30°) ≈ 0,46 mientras dura el Foco, para que un mismo gesto mueva lo mismo en pantalla. Un ajuste aparte, «Sensibilidad al apuntar», de 50 a 150 % (XAG 107).
+- **Cambiar de hombro** con una tecla: hoy no existe. Se decide en `05_CONTROLES.md`.
+- Opción **«Apuntar: mantener / alternar»**. Con alternar, el zoom y la cámara lenta dejan claro el modo (el aviso visual ayuda, aunque menos que mantener: Sellen et al., anexo anterior).
+
+**2. Piezas de metal reales en el guardia (guard.gd).**
+- `ArmourMetal` se parte en una diana por pieza: casco (socket `neck`), porra (`hand_r`), hebilla (`hips`) y farol (`hips`). Cada una es hija de la malla que ya se crea con `rig.add_prop`, así que sigue la animación sin coste extra.
+- Cada pieza tiene su masa, su perfil y su **radio de imán en metros**: casco 0,18 m, porra 0,12 m, hebilla 0,08 m, farol 0,12 m.
+- Qué piezas lleva cada tipo de guardia **no está decidido**: el director lo deja para la revisión del canon (cuánto metal llevan y dónde). Esta estructura sirve para cualquier lista.
+
+**3. Un rayo bajo la retícula (targeting_controller.gd).**
+- **Un solo rayo** de cámara por fotograma, solo mientras se apunta (Foco o tecla de moneda). Choca con el mundo y con los cuerpos de los guardias (capa 8).
+- Si choca con un guardia, se crean **en ese momento** sus 6 zonas (cabeza, casco, torso, brazos, piernas y porra) como formas sencillas sobre sus huesos, y el rayo se repite solo contra ellas. Se borran cuando el guardia deja de estar bajo la retícula. Coste: unos 6 µs en vez de los 134 µs de tenerlas siempre en los 40 guardias (medido en Xeon).
+- Las zonas sirven para dos cosas: decir qué pieza se empuja y decidir el daño de la moneda (S-AC-10, daño por zona, decisión del director).
+
+**4. Regla de selección al apuntar.**
+- **Empujar (clic izquierdo):**
+  1. El rayo toca una pieza de metal: esa pieza.
+  2. Si no, la pieza más cercana con su imán **en metros** (proyectado a píxeles con la distancia y el FOV).
+  3. Si tampoco, «SIN METAL».
+  
+  Histéresis: la pieza marcada se mantiene mientras siga dentro de 1,5 veces su imán.
+- **Moneda:** va **exactamente al punto del rayo**, sin imán y sin curva (a diferencia de Hitman 2), porque decide el daño. La etiqueta dice la zona y el resultado: «CABEZA · LETAL», «TORSO · HIERE», «CASCO · RUIDO», «FAROL · ROMPE».
+- **Sin apuntar** (clic rápido): se queda la selección de hoy, pero con el imán en metros. Así deja de abarcar 1,15 m a 10 m.
+
+**5. Fijar y ciclar pieza (opción de accesibilidad).**
+- Inspirado en el «Lock-On Aim» de TLOU2 y en el VATS de Fallout. Con el Foco, el botón central fija al guardia bajo la retícula y la rueda recorre sus piezas (casco, porra, hebilla, farol), y con la tecla de moneda mantenida sus zonas.
+- La retícula salta al centro de la pieza elegida. Así nadie necesita precisión de píxel: es la red de seguridad para quien no puede apuntar fino.
+- Usa las entradas que ya existen para fijar y ciclar (`target_lock`, `target_cycle_*`).
+
+**6. Vista previa y feedback.**
+- La pieza elegida se resalta con `material_overlay`, igual que las siluetas del Estaño (`humanoid_rig.gd`, `set_tin_overlay`), y su línea azul se engrosa: es el «aislar una línea» del canon.
+- Moneda: arco de 32 puntos hasta el impacto, anillo de ruido (S-AC-14) y etiqueta. X cancela.
+
+### B4. La cámara lenta del Foco en un juego de sigilo
+
+Hoy el Foco es ilimitado: el mundo va a ×0,05 y el jugador a ×0,14, así que el jugador se mueve **2,8 veces más rápido que los guardias** mientras mantiene Ctrl. Eso sirve para apuntar, pero también para cruzar por delante de un guardia sin que reaccione: un atajo que rompe el sigilo. Hay dos salidas, y la elige el director:
+- **Recurso (recomendado):** la cámara lenta dura como mucho **6 s seguidos** (la base deducida de Horizon) y se recarga sin apuntar. Al agotarse, el zoom sigue y el tiempo vuelve a ×1. Es independiente de las reservas de metal, que llegan más tarde.
+- **Accesibilidad:** una opción «Ralentizar al apuntar: sin límite» (TLOU2, Rift Apart), desactivada por defecto.
+- Alternativa más simple: mientras dure el Foco, el jugador va a ×0,05 como el mundo, así que nada se gana corriendo. Se apunta igual, pero ya no sirve para cruzar.
+
+### B5. Mando (a probar; lo cierra `05_CONTROLES.md`)
+
+Apuntar con LT mantenido (como TLOU2 y Horizon), salvo que LT quede para el Hierro de acción; esa colisión la resuelve el informe de controles. Con mando sí hay fricción (la retícula se frena un 30 % sobre una pieza) y magnetismo hacia el centro de la pieza, como Destiny y Halo. Con ratón, ninguno de los dos.
+
+### B6. Prioridad y coste en la HD 620
+
+| Pieza | Prioridad | GPU | CPU (estimado en i3-7100U) |
+|---|---|---|---|
+| Cámara a 30° y sensibilidad proporcional | A | 0 | 0 |
+| Piezas de metal por guardia | A | 0 (mallas ya existen) | ≈ igual que hoy; 4 dianas en vez de 1 por guardia |
+| Rayo bajo la retícula y zonas bajo demanda | A | 0 | < 0,02 ms mientras se apunta |
+| Imán en metros con histéresis | A | 0 | ≈ 0 |
+| Vista previa (resaltado, arco, etiqueta) | A | 1–2 llamadas de dibujo | < 0,05 ms |
+| Límite de 6 s de cámara lenta | A (sigilo) | 0 | 0 |
+| Fijar y ciclar pieza | B | 0 | ≈ 0 |
+| Mantener/alternar, sensibilidad al apuntar, cambio de hombro | B | 0 | 0 |
+| Fricción y magnetismo con mando | B | 0 | ≈ 0 |
+
+Todo es estimación: nada se ha ejecutado en el i3-7100U. Las dos sondas se midieron en el contenedor.
+
+### B7. Métricas candidatas
+
+1. **Pieza equivocada ≤ 2 %** de los empujes apuntados: el impacto en una pieza distinta de la resaltada al pulsar. Sale del registro por pulsación.
+2. **Tiempo hasta apuntar ≤ 1,5 s** de mediana, desde que se pulsa Ctrl hasta el clic, a 20 m. Si es mayor, el zoom o la sensibilidad no ayudan.
+3. **Uso de la cámara lenta para moverse:** metros recorridos con el Foco activo por minuto. Si sube, el Foco se está usando para cruzar y no para apuntar.
+
+### B8. Cambios a la biblia
+
+- **S-AC-02:** añadir «Apuntar (Foco): FOV 30°, 2,2 m, sensibilidad × 0,46, cámara lenta de 6 s como máximo; opción mantener/alternar». Pendiente del director.
+- **S-AC-09:** acción con imán en metros por pieza y rayo bajo la retícula; la moneda va al punto exacto. Pendiente del director.
+- **S-AC-12:** cada guardia lleva dianas por pieza; la lista de piezas por tipo de guardia espera la revisión del canon.
+- **S-CAM-01:** el Foco pasa de «−7°» a un FOV absoluto de 30°.
+
+### B9. Sin verificar
+
+- Nada se ha jugado. Los tamaños en píxeles son geometría de cámara. Las sondas de coste se midieron en un Xeon, no en el i3-7100U.
+- Ningún juego comercial publica el FOV, el offset ni la transición de su cámara de apuntado: los 30° y 2,2 m son propuesta propia.
+- El −25 % de Apex y la charla de Insomniac (solo se leyó el resumen) no se verificaron en esta ronda.
+- Que la cámara lenta ilimitada permita cruzar ante los guardias es una inferencia de las escalas de tiempo, no una medida jugando.

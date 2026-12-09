@@ -30,6 +30,10 @@ Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están 
   gana siempre.
 - Opciones (solo travesía): «Apuntado del Acero: Asistido (por defecto) / Al soltar / Retícula» (aprobado por
   el director el 2026-12-09).
+- **Propuesta pendiente del director (2026-12-09): Apuntar con el Foco.** FOV absoluto de 30°, cámara a 2,2 m,
+  sensibilidad × 0,46, rayo bajo la retícula con zonas del guardia creadas bajo demanda, imán en metros por
+  pieza, moneda al punto exacto con etiqueta de zona, cámara lenta de 6 s como máximo; opción mantener o
+  alternar y opción «fijar y ciclar pieza». Ver `docs/INVESTIGACION/01_ACERO.md`, anexo B.
 - Objetivo no deseado: empuje corregido o cancelado en ≤ 1 s, empuje a > 60° de la intención al pulsar, o
   impacto en algo distinto de lo marcado. Se registra cada pulsación (candidatos y puntuaciones).
 

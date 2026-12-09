@@ -123,6 +123,7 @@ Referentes acordados para Acero (y base para los demás):
   - **Daño por zona: se mantiene.** El canon no separa moneda de señal y puñado de combate; los libros dicen
     «puñado» por epicidad.
   - **Aplastar sigue aplazado.** Antes hay que revisar en el canon cuánto metal llevan los guardias y dónde.
+  - Análisis del sistema de apuntado: hecho el 2026-12-09 (anexo B de `01_ACERO.md`); falta la decisión del director.
 
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
