@@ -57,6 +57,10 @@ var sees_player := false
 var alarms_raised := 0
 var strikes_landed := 0
 var stuns := 0
+var kills := 0
+## Coin zones, metres above the feet (the helmet starts at the neck).
+const HEAD_MIN_HEIGHT := 1.48
+const LEGS_MAX_HEIGHT := 0.85
 ## Audit 2026-12-08 (S-AC-07): Steel on the guard's armour throws him, Iron drags him to
 ## you. He weighs less than the player, so he is the one who moves (S-AC-01); pinned
 ## against a wall he is the heavy side and you move instead. Past KNOCKDOWN_SPEED he goes
@@ -181,12 +185,15 @@ func reset_to_post() -> void:
 	_push_velocity = Vector3.ZERO
 	_watchful_left = 0.0
 	_target_index = 0
+	rig.rotation.x = 0.0
+	if _enabled:
+		collision_layer = 8
 	_set_state(&"patrol")
 
 # ----------------------------------------------------------------- hearing
 
 func on_sound_perceived(perception: Dictionary) -> void:
-	if not _enabled or state == &"stunned":
+	if not _enabled or state == &"stunned" or state == &"dead":
 		return
 	var src: Object = instance_from_id(int(perception["source_id"])) if int(perception["source_id"]) >= 0 else null
 	var kind: StringName = perception["kind"]
@@ -221,12 +228,19 @@ func on_sound_perceived(perception: Dictionary) -> void:
 		_set_state(&"suspicious")
 		_hold_left = 2.5
 
-## A coin flying into the guard: knocked down, then very alert.
-func receive_coin_hit(speed: float, direction: Vector3) -> void:
-	if not _enabled:
+## A coin flying into the guard. Damage by zone (director, S-AC-09): the head kills; the
+## torso knocks him down; the legs only stagger him. Then he is very alert and shouts.
+func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vector3.INF) -> void:
+	if not _enabled or state == &"dead":
+		return
+	var zone := coin_hit_zone(hit_point)
+	if zone == &"head":
+		_die()
 		return
 	stuns += 1
 	_stun_left = clampf(speed * 0.08, 1.2, 3.0)
+	if zone == &"legs":
+		_stun_left = minf(_stun_left, 1.0)
 	_strike_t = -1.0
 	velocity = Vector3(direction.x, 0.0, direction.z).normalized() * minf(speed * 0.12, 4.0)
 	awareness = maxf(awareness, 0.85)
@@ -234,10 +248,37 @@ func receive_coin_hit(speed: float, direction: Vector3) -> void:
 	_set_state(&"stunned")
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 
+## Which part of the guard a point on him is: &"head", &"torso" or &"legs" (torso when unknown).
+func coin_hit_zone(hit_point: Vector3) -> StringName:
+	if not hit_point.is_finite():
+		return &"torso"
+	var height := hit_point.y - global_position.y
+	if height >= HEAD_MIN_HEIGHT:
+		return &"head"
+	if height < LEGS_MAX_HEIGHT:
+		return &"legs"
+	return &"torso"
+
+## Killed by a coin: he falls where he stands and stays there (bodies: S-PE-05).
+func _die() -> void:
+	kills += 1
+	_stun_left = 0.0
+	_strike_t = -1.0
+	velocity = Vector3.ZERO
+	_push_velocity = Vector3.ZERO
+	sees_player = false
+	_set_state(&"dead")
+	rig.rotation.x = -PI * 0.5
+	collision_layer = 0
+	_indicator.visible = false
+
+func is_dead() -> bool:
+	return state == &"dead"
+
 ## Steel or Iron acting on the armour (called by its Targetable every physics frame the
 ## force runs). `force` is in newtons along `direction`.
 func receive_allomantic_force(direction: Vector3, force: float, delta: float) -> void:
-	if not _enabled or delta <= 0.0:
+	if not _enabled or delta <= 0.0 or state == &"dead":
 		return
 	_push_velocity += direction * (force / GUARD_MASS) * delta
 	if _push_velocity.length() > MAX_THROW_SPEED:
@@ -274,7 +315,7 @@ func _physics_body(real_delta: float) -> void:
 	if _settings_left <= 0.0:
 		_settings_left = 0.5
 		_apply_enabled_setting()
-	if not _enabled:
+	if not _enabled or state == &"dead":
 		return
 	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
 	# bigger steps; their bodies are not drawn that far away anyway.

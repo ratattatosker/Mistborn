@@ -32,6 +32,9 @@ var _font: Font
 
 var _sight_amount := 0.0
 var _focus_amount := 0.0
+const AIM_ZONE_LABELS := {&"head": "CABEZA · LETAL", &"torso": "TORSO · DERRIBA", &"legs": "PIERNAS · TAMBALEA"}
+var _aim_label := ""
+var _aim_label_left := 0.0
 var _ripple_t := 1.0
 var _was_focus := false
 var _hint_left := 9.0
@@ -146,8 +149,9 @@ func _build_help() -> void:
 		"",
 		"BÁSICO",
 		"WASD  mover · Shift  correr · Espacio  saltar · C  agacharse",
-		"Q / clic izq.  ACERO: empuja el metal que te lleva hacia donde vas",
-		"E / clic der.  HIERRO: tira del metal que marca la retícula",
+		"Q  ACERO: empuja el metal que te lleva hacia donde vas",
+		"E  HIERRO: tira del metal que marca la retícula",
+		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (cabeza: letal)",
 		"Espacio mantenido en el aire  empuja el metal de debajo (subir, frenar)",
 		"Espacio×2  salto con moneda · cayendo: frena · justo al tocar suelo: sin daño",
 		"Tab mantenido  rueda: marca un metal y suelta para quemarlo o apagarlo (Acero/Hierro = Visión)",
@@ -286,6 +290,8 @@ func _draw_overlay(canvas: Control) -> void:
 
 	_draw_blocked_reticle_metal(canvas, size, entries, dt)
 	_draw_reticle(canvas, center, any_on_screen)
+	if _focus != null and _focus.is_combat_aiming():
+		_draw_aim_label(canvas, center, dt)
 	_draw_status(canvas, size, steel_on, iron_on)
 	if _focus_amount > 0.01:
 		_draw_focus_banner(canvas, size)
@@ -439,6 +445,20 @@ func _draw_reticle(canvas: Control, center: Vector2, has_target: bool) -> void:
 	for i in range(4):
 		var start := TAU * (float(i) / 4.0) + 0.35
 		canvas.draw_arc(center, radius, start, start + 0.85, 8, Color(c, c.a * 0.75), 1.4, true)
+
+## E-3: what the coin will do before you let it go ("CABEZA · LETAL"). Ray at 10 Hz.
+func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
+	_aim_label_left -= dt
+	if _aim_label_left <= 0.0:
+		_aim_label_left = 0.1
+		var hit := _focus.get_aim_hit()
+		var zone := StringName(hit.get("zone", &""))
+		_aim_label = AIM_ZONE_LABELS.get(zone, "MONEDA · RUIDO" if not hit.is_empty() else "")
+	if _aim_label == "":
+		return
+	var lethal := _aim_label.ends_with("LETAL")
+	var col := Color(1.0, 0.32, 0.25, 0.95) if lethal else Color(COL_INK, 0.9)
+	canvas.draw_string(_font, center + Vector2(14.0, 22.0), _aim_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
 
 func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float, idle_label: String = "Q · E") -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * 6.0)

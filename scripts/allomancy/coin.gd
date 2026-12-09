@@ -9,6 +9,8 @@ const STEEL_SPECIAL_DROP_GRAVITY_SCALE: float = 3.0
 const SHOT_LINGER_SECONDS: float = 0.6
 ## What a shot can hit: world geometry (1) and people/guards (8).
 const SHOT_COLLISION_MASK: int = 1 | 8
+## E-3: speed an aimed coin hits with (a guard is knocked down at 60 m/s: 3 s).
+const AIMED_SHOT_SPEED: float = 60.0
 
 @export_category("Coin")
 @export var coin_radius: float = 0.16
@@ -287,6 +289,34 @@ func begin_steel_special_shot(origin: Vector3, direction: Vector3, max_distance:
 	_settle_on_hit(hit, dir * 60.0, true)
 	return true
 
+## E-3 aimed coin (S-AC-09): cast from `origin` toward the aimed point and put the coin
+## where it hits, this frame. Unlike Space×2 it is not a Steel target: it is a signal or
+## a hit (damage by zone). Hits people (layer 8) and the world. False = nothing in range.
+func begin_aimed_shot(origin: Vector3, direction: Vector3, max_distance: float) -> bool:
+	begin_steel_special_drop(0.0, direction)
+	_projectile_active = false
+	_shot = true
+	var world := get_world_3d()
+	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD
+	if world == null:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * maxf(max_distance, 0.1))
+	query.collision_mask = SHOT_COLLISION_MASK | 2
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	var exclude_ids: Array[RID] = [get_rid()]
+	if _player_ref != null and is_instance_valid(_player_ref):
+		exclude_ids.append(_player_ref.get_rid())
+	query.exclude = exclude_ids
+	var hit := world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	_steel_special_response_pending = false
+	global_position = hit["position"]
+	_settle_on_hit(hit, dir * AIMED_SHOT_SPEED, true)
+	finish_steel_special_interaction()
+	return true
+
 func _process_projectile_collision(delta: float) -> void:
 	if not _projectile_active:
 		return
@@ -347,7 +377,7 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 	if bus != null:
 		bus.call("emit_sound", global_position, clampf(6.0 + impact_speed * 0.35, 8.0, 20.0), &"coin", self)
 	if collider_variant is CharacterBody3D and (collider_variant as Node).has_method("receive_coin_hit"):
-		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized())
+		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized(), hit_position if hit_position is Vector3 else global_position)
 	if collider_variant is MistbornTargetable:
 		var collider: MistbornTargetable = collider_variant
 		if collider.has_method("receive_coin_hit"):

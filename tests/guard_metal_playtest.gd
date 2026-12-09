@@ -45,6 +45,8 @@ func _run() -> void:
 	await _test_iron_drags_guard()
 	await _test_pinned_guard_moves_you()
 	await _test_reticle_aim_without_lock()
+	await _test_aimed_coin_zones()
+	await _test_coin_needs_aim()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -134,6 +136,70 @@ func _test_reticle_aim_without_lock() -> void:
 	_expect(guard.allomantic_knockdowns > 0, "GM5_reticle_on_the_armour_and_Q_throws_him_without_a_lock", {"pitch": pitch, "knockdowns": guard.allomantic_knockdowns, "state": String(guard.get_state())})
 	await _clear()
 
+## E-3 (S-AC-09): right click held aims (FOV 30°); left click puts a coin on the exact
+## point under the crosshair. Damage by zone: head kills, torso knocks down.
+func _test_aimed_coin_zones() -> void:
+	var focus := _player.get_node("Focus") as MistbornAllomanticFocusController
+	var traversal := _player.get_node("Traversal") as MistbornTraversalController
+	var cam := _targeting.get_camera()
+	var results := {}
+	for zone in [&"head", &"torso"]:
+		var guard := await _guard(BASE + Vector3(30, 0.1, -8))
+		await _reset(BASE + Vector3(30, 0.1, 0))
+		# Hold him still on his post: the head is only ~0.5 m wide.
+		guard.set_physics_process(false)
+		Input.action_press("combat_aim")
+		await _wait(0.6)
+		var height := 1.62 if zone == &"head" else 1.15
+		var seen := await _aim_at(guard, height)
+		var thrown0 := traversal.aimed_coins_thrown
+		Input.action_press("coin_throw")
+		await _wait(0.1)
+		Input.action_release("coin_throw")
+		await _wait(0.2)
+		results[zone] = {"seen": String(seen), "state": String(guard.get_state()), "kills": guard.kills, "stuns": guard.stuns, "thrown": traversal.aimed_coins_thrown - thrown0, "fov": cam.fov, "aiming": focus.is_combat_aiming()}
+		Input.action_release("combat_aim")
+		await _clear()
+	var head: Dictionary = results[&"head"]
+	var torso: Dictionary = results[&"torso"]
+	_expect(float(head["fov"]) < 36.0 and bool(head["aiming"]), "GM6_right_click_aims_with_a_narrow_lens", head)
+	_expect(String(head["seen"]) == "head" and String(head["state"]) == "dead" and int(head["kills"]) == 1 and int(head["thrown"]) == 1, "GM7_coin_on_the_head_kills", head)
+	_expect(String(torso["seen"]) == "torso" and String(torso["state"]) == "stunned" and int(torso["kills"]) == 0 and int(torso["thrown"]) == 1, "GM8_coin_on_the_torso_knocks_down_without_killing", torso)
+
+func _test_coin_needs_aim() -> void:
+	var guard := await _guard(BASE + Vector3(60, 0.1, -8))
+	await _reset(BASE + Vector3(60, 0.1, 0))
+	var traversal := _player.get_node("Traversal") as MistbornTraversalController
+	var thrown0 := traversal.aimed_coins_thrown
+	Input.action_press("coin_throw")
+	await _wait(0.1)
+	Input.action_release("coin_throw")
+	await _wait(0.2)
+	var no_steel: bool = not bool(_player.get_node("Steel").call("is_active"))
+	_expect(traversal.aimed_coins_thrown == thrown0 and guard.get_state() != &"dead" and no_steel, "GM9_left_click_without_aiming_throws_no_coin_and_does_not_push", {"thrown": traversal.aimed_coins_thrown - thrown0, "state": String(guard.get_state())})
+	await _clear()
+
+## Moves `guard` onto the camera's line and pitches the camera to `height` on him.
+## Returns the zone the crosshair ends on.
+func _aim_at(guard: MistbornGuard, height: float) -> StringName:
+	var focus := _player.get_node("Focus") as MistbornAllomanticFocusController
+	var cam := _targeting.get_camera()
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	var forward := -cam.global_transform.basis.z
+	forward.y = 0.0
+	var spot := cam.global_position + forward.normalized() * 9.0
+	guard.global_position = Vector3(spot.x, guard.global_position.y, spot.z)
+	var zone := &""
+	for i in range(4):
+		# He shifts a little on his post: keep him on the line before each correction.
+		guard.global_position = Vector3(cam.global_position.x + (spot.x - cam.global_position.x), guard.global_position.y, spot.z)
+		var to := guard.global_position + Vector3.UP * height - cam.global_position
+		var pitch := rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
+		rig.set_playtest_look(0.0, pitch)
+		await _wait(0.2)
+		zone = StringName(focus.get_aim_hit().get("zone", &""))
+	return zone
+
 # ------------------------------------------------------------------ helpers
 
 func _guard(position: Vector3) -> MistbornGuard:
@@ -169,7 +235,7 @@ func _unlock() -> void:
 	_targeting.call("_set_target", null)
 
 func _release_all() -> void:
-	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight"]:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight", "combat_aim", "coin_throw"]:
 		Input.action_release(action)
 
 func _reset(position: Vector3) -> void:

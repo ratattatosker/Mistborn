@@ -405,12 +405,13 @@ func _test_flight_air_control() -> void:
 # ------------------------------------------------------------------ aim
 
 func _test_mouse_bindings() -> void:
-	var steel_lmb := _has_mouse(&"steel_push", MOUSE_BUTTON_LEFT)
-	var iron_rmb := _has_mouse(&"iron_pull", MOUSE_BUTTON_RIGHT)
+	# E-3 (director 2026-12-09): clicks are no longer Steel/Iron. Right = aim, left = coin.
+	var steel_lmb := not _has_mouse(&"steel_push", MOUSE_BUTTON_LEFT) and _has_mouse(&"coin_throw", MOUSE_BUTTON_LEFT)
+	var iron_rmb := not _has_mouse(&"iron_pull", MOUSE_BUTTON_RIGHT) and _has_mouse(&"combat_aim", MOUSE_BUTTON_RIGHT)
 	var keys_kept := _has_key(&"steel_push", KEY_Q) and _has_key(&"iron_pull", KEY_E)
 	var side_kept := _has_mouse(&"steel_push", MOUSE_BUTTON_XBUTTON1) and _has_mouse(&"iron_pull", MOUSE_BUTTON_XBUTTON2)
 	var no_f2 := not InputMap.has_action("toggle_aim_mode")
-	_expect(steel_lmb and iron_rmb and keys_kept and side_kept and no_f2, "T1_left_click_steel_right_click_iron_Q_E_kept_no_F2", {"lmb": steel_lmb, "rmb": iron_rmb, "keys": keys_kept, "side": side_kept, "no_f2": no_f2})
+	_expect(steel_lmb and iron_rmb and keys_kept and side_kept and no_f2, "T1_clicks_are_aim_and_coin_Q_E_kept_no_F2", {"lmb": steel_lmb, "rmb": iron_rmb, "keys": keys_kept, "side": side_kept, "no_f2": no_f2})
 
 func _test_click_that_grabs_mouse_does_not_push() -> void:
 	await _clear_anchors()
@@ -423,7 +424,7 @@ func _test_click_that_grabs_mouse_does_not_push() -> void:
 	Input.parse_input_event(press)
 	await get_tree().process_frame
 	await get_tree().physics_frame
-	var steel_down := Input.is_action_pressed("steel_push")
+	var steel_down := Input.is_action_pressed("steel_push") or Input.is_action_pressed("coin_throw")
 	var captured := bool(rig.get("_mouse_capture"))
 	var active := _steel.is_active()
 	var release := InputEventMouseButton.new()

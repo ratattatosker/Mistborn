@@ -20,14 +20,15 @@ static func ensure_defaults() -> void:
 	_add_key_action("toggle_renderer", KEY_F8)
 	_add_key_action("release_mouse", KEY_ESCAPE)
 
-	# Q/E son las entradas directas de Steel/Iron. Pass 22: también clic izquierdo
-	# (Acero) y clic derecho (Hierro); los botones laterales se mantienen.
+	# Q/E son las entradas directas de Steel/Iron (los botones laterales se mantienen).
+	# E-3 (S-UI-07): los clics ya no son Acero/Hierro. Clic derecho mantenido = apuntar
+	# (Foco de combate); apuntando, clic izquierdo = moneda.
 	_replace_mouse_action("steel_push", MOUSE_BUTTON_XBUTTON1)
 	_replace_mouse_action("iron_pull", MOUSE_BUTTON_XBUTTON2)
 	_add_key_action("steel_push", KEY_Q)
 	_add_key_action("iron_pull", KEY_E)
-	_add_key_action("steel_push", KEY_NONE, MOUSE_BUTTON_LEFT)
-	_add_key_action("iron_pull", KEY_NONE, MOUSE_BUTTON_RIGHT)
+	_replace_mouse_action("combat_aim", MOUSE_BUTTON_RIGHT)
+	_replace_mouse_action("coin_throw", MOUSE_BUTTON_LEFT)
 
 
 	_add_key_action("target_lock", KEY_NONE, MOUSE_BUTTON_MIDDLE)

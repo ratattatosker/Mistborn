@@ -98,6 +98,11 @@ extends Node3D
 @export_range(1.4, 4.5, 0.05) var bible_focus_distance: float = 3.3
 @export_range(0.0, 1.5, 0.05) var bible_focus_shoulder: float = 0.9
 @export_range(0.0, 0.6, 0.02) var bible_focus_height_bonus: float = 0.12
+## E-3 Foco de combate (right click held, S-CAM-01): close over the shoulder, narrow lens,
+## slower mouse in proportion (×0.46 ≈ tan 15° / tan 30°) so the aim feels the same.
+@export_range(15.0, 60.0, 1.0) var aim_fov: float = 30.0
+@export_range(1.2, 4.0, 0.05) var aim_distance: float = 2.2
+@export_range(0.2, 1.0, 0.01) var aim_sensitivity_scale: float = 0.46
 
 ## S-AC-08: largest shake offset (m) at full trauma; scaled by speed_effects_scale.
 @export_range(0.0, 0.2, 0.005) var shake_max_offset: float = 0.06
@@ -128,6 +133,7 @@ var _power_kick_target := 0.0
 var _power_kick := 0.0
 var _current_shoulder := 0.55
 var _focus_blend := 0.0
+var _aim_blend := 0.0
 var _follow_y := 1.55
 
 func _ready() -> void:
@@ -184,17 +190,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		var motion := event as InputEventMouseMotion
 		_look_idle_left = 0.18
 		_mouse_idle_time = 0.0
-		_yaw -= deg_to_rad(motion.relative.x * mouse_sensitivity)
+		var sensitivity := mouse_sensitivity * (aim_sensitivity_scale if _is_combat_aiming() else 1.0)
+		_yaw -= deg_to_rad(motion.relative.x * sensitivity)
 		var pitch_sign := -1.0 if invert_y else 1.0
-		_pitch -= deg_to_rad(motion.relative.y * mouse_sensitivity) * pitch_sign
+		_pitch -= deg_to_rad(motion.relative.y * sensitivity) * pitch_sign
 		_pitch = clampf(_pitch, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 		return
 
 	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		if not _mouse_capture or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			# Pass 22: left/right click are Steel/Iron. The click that grabs the mouse back
-			# must not also fire a power, so release the action it just pressed.
-			for power in [&"steel_push", &"iron_pull"]:
+			# The click that grabs the mouse back must not also aim or throw a coin
+			# (E-3: right = aim, left = coin), so release the action it just pressed.
+			for power in [&"steel_push", &"iron_pull", &"combat_aim", &"coin_throw"]:
 				if InputMap.has_action(power) and event.is_action(power):
 					Input.action_release(power)
 		_capture_mouse()
@@ -303,6 +310,9 @@ func _process(delta: float) -> void:
 	_focus_blend = move_toward(_focus_blend, 1.0 if focus_now else 0.0, delta / 0.18)
 	var focus_ease := _focus_blend * _focus_blend * (3.0 - 2.0 * _focus_blend)
 	target_fov -= focus_fov_zoom * focus_ease
+	_aim_blend = move_toward(_aim_blend, 1.0 if _is_combat_aiming() else 0.0, delta / 0.15)
+	var aim_ease := _aim_blend * _aim_blend * (3.0 - 2.0 * _aim_blend)
+	target_fov = lerpf(target_fov, aim_fov, aim_ease)
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-fov_smoothing * delta))
 
 	# ---- Vertical framing (small and slow) ------------------------------------------
@@ -356,6 +366,10 @@ func _process(delta: float) -> void:
 		var full_distance := base_distance + distance_bonus
 		distance_bonus = lerpf(full_distance, bible_focus_distance, focus_ease) - base_distance
 		desired_shoulder = lerpf(desired_shoulder, bible_focus_shoulder, focus_ease)
+	if aim_ease > 0.0:
+		var full_aim_distance := base_distance + distance_bonus
+		distance_bonus = lerpf(full_aim_distance, aim_distance, aim_ease) - base_distance
+		desired_shoulder = lerpf(desired_shoulder, bible_focus_shoulder, aim_ease)
 	_current_shoulder = lerpf(_current_shoulder, desired_shoulder, 1.0 - exp(-3.0 * delta))
 	var desired_distance := _solve_camera_distance(base_distance + distance_bonus, _current_shoulder)
 	# Pull in fast when something blocks the camera; ease back out slowly.
@@ -364,6 +378,8 @@ func _process(delta: float) -> void:
 	var shoulder_scale := clampf(_current_distance / maxf(base_distance, 0.01), 0.35, 1.0)
 	if bible and focus_ease > 0.0:
 		shoulder_scale = lerpf(shoulder_scale, 1.0, focus_ease)
+	if aim_ease > 0.0:
+		shoulder_scale = lerpf(shoulder_scale, 1.0, aim_ease)
 	_camera.position = Vector3(_current_shoulder * shoulder_scale, 0.0, _current_distance)
 	# S-AC-08 shake: smooth pseudo-noise offset in the lens plane, decays in real time.
 	_shake_trauma = maxf(_shake_trauma - shake_decay * delta, 0.0)
@@ -388,6 +404,12 @@ func _is_focus_active() -> bool:
 		return false
 	var focus := _player.get_node_or_null("Focus")
 	return focus != null and focus.has_method("is_active") and bool(focus.call("is_active"))
+
+func _is_combat_aiming() -> bool:
+	if _player == null:
+		return false
+	var focus := _player.get_node_or_null("Focus")
+	return focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming"))
 
 func _solve_camera_distance(desired_distance: float = -1.0, shoulder: float = 0.0) -> float:
 	if desired_distance <= 0.0:

@@ -4,11 +4,18 @@ extends Node
 ## Hold-to-focus input. Slows registered world actors while player, camera and UI
 ## continue at normal time. Player handling assistance is owned by PlayerController.
 @export var input_action: StringName = &"allomantic_focus"
+## E-3 (S-AC-09): right click held = Foco de combate (aim). Same time rule as the
+## travel Focus, but it only slows the world in the air. Left click while aiming = coin.
+@export var combat_action: StringName = &"combat_aim"
+@export var coin_action: StringName = &"coin_throw"
+## How far the crosshair looks for what it is on (the coin flies at most this far too).
+@export var aim_range: float = 60.0
 
 var _player: CharacterBody3D
 var _world_time: MistbornWorldTimeController
 var _physics_ticks := 0
 var _last_input_down := false
+var _aiming := false
 
 func _ready() -> void:
 	_player = get_parent() as CharacterBody3D
@@ -26,10 +33,17 @@ func physics_step(_delta: float) -> void:
 	if router != null and not bool(router.call("ctrl_means_focus")):
 		held = false
 	_last_input_down = held
+	_aiming = Input.is_action_pressed(combat_action)
+	if router != null and (bool(router.call("is_wheel_open")) or bool(router.call("is_action_blocked", combat_action))):
+		_aiming = false
+	if _aiming and Input.is_action_just_pressed(coin_action):
+		if router == null or not bool(router.call("is_action_blocked", coin_action)):
+			throw_aimed_coin()
+	var aim_slows := _aiming and _player != null and not _player.is_on_floor()
 	var player_scale := 1.0
 	if _player != null and bool(_player.get("focus_bullet_time_enabled")):
 		player_scale = float(_player.get("focus_player_time_scale"))
-	_world_time.set_focus_active(_last_input_down, player_scale)
+	_world_time.set_focus_active(_last_input_down or aim_slows, player_scale)
 
 func _get_router() -> Node:
 	return _player.get_node_or_null("Allomancy") if _player != null else null
@@ -37,10 +51,50 @@ func _get_router() -> Node:
 func is_active() -> bool:
 	return _last_input_down
 
+## Foco de combate: right click held (and not cancelled by the wheel).
+func is_combat_aiming() -> bool:
+	return _aiming
+
+## What the crosshair is on: {position, collider, zone} or empty. One ray, only on demand.
+func get_aim_hit() -> Dictionary:
+	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D if _player != null else null
+	if camera == null or not camera.is_inside_tree():
+		return {}
+	var from := camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * aim_range)
+	query.collision_mask = 1 | 2 | 8
+	query.collide_with_areas = false
+	query.exclude = [_player.get_rid()]
+	var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return {}
+	var collider: Object = hit.get("collider")
+	var zone := &""
+	if collider != null and collider.has_method("coin_hit_zone"):
+		zone = collider.call("coin_hit_zone", hit["position"])
+	return {"position": hit["position"], "collider": collider, "zone": zone}
+
+## Left click while aiming: a coin to the exact point under the crosshair.
+func throw_aimed_coin() -> bool:
+	var traversal := _player.get_node_or_null("Traversal") if _player != null else null
+	if traversal == null:
+		return false
+	var hit := get_aim_hit()
+	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
+	var aim_point: Vector3
+	if not hit.is_empty():
+		aim_point = hit["position"]
+	elif camera != null:
+		aim_point = camera.global_position - camera.global_basis.z * aim_range
+	else:
+		return false
+	return traversal.call("throw_aimed_coin", aim_point) != null
+
 func get_debug_state() -> Dictionary:
 	var state: Dictionary = _world_time.get_debug_state() if _world_time != null and is_instance_valid(_world_time) else {}
 	state["input_action"] = String(input_action)
 	state["input_down"] = _last_input_down
+	state["combat_aiming"] = _aiming
 	state["player_physics_ticks"] = _physics_ticks
 	state["player_time_scale"] = 1.0
 	state["camera_time_scale"] = 1.0

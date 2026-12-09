@@ -23,6 +23,7 @@ var _targeting: MistbornTargetingController
 var _steel: MistbornSteelController
 var _iron: MistbornIronController
 var _coin_count: int = 0
+var aimed_coins_thrown: int = 0
 var _state: String = "GROUND"
 
 func _ready() -> void:
@@ -98,6 +99,43 @@ func spawn_steel_coin_interaction_coin(throw_direction: Vector3 = Vector3.DOWN) 
 		return null
 	steel_coin_interaction_started.emit(coin)
 	return coin
+
+## E-3 (S-AC-09): left click while aiming. The coin leaves the Allomancer's hand toward
+## `aim_point` (what the crosshair is on) and lands at the first thing in the way. A shot
+## that hits nothing in range is not spent.
+func throw_aimed_coin(aim_point: Vector3) -> MistbornCoin:
+	if _player == null or not try_spend_coin_for_steel_interaction():
+		return null
+	var scene_root: Node = _player.get_parent()
+	var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
+	var coin: MistbornCoin = null
+	if scene_root != null:
+		coin = pool.acquire(scene_root) if pool != null else MistbornCoin.new()
+	if coin == null:
+		_refund_coin()
+		return null
+	if coin.get_parent() != scene_root:
+		if coin.get_parent() == null:
+			scene_root.add_child(coin)
+		else:
+			coin.reparent(scene_root, true)
+	coin.name = "AimedCoin"
+	var origin := _player.get_allomantic_origin()
+	coin.global_position = origin
+	if not coin.begin_aimed_shot(origin, aim_point - origin, steel_coin_shot_range):
+		_refund_coin()
+		if pool != null:
+			pool.reclaim(coin)
+		else:
+			coin.queue_free()
+		return null
+	aimed_coins_thrown += 1
+	return coin
+
+func _refund_coin() -> void:
+	if not infinite_test_coins:
+		_coin_count += 1
+		coin_inventory_changed.emit(_coin_count)
 
 func try_spend_coin_for_steel_interaction() -> bool:
 	if infinite_test_coins:
