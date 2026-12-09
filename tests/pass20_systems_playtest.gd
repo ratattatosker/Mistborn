@@ -541,20 +541,16 @@ func _test_tin_silhouettes() -> void:
 	far.queue_free()
 
 func _test_tin_flare_pain() -> void:
+	# Director 2026-12-09: no drag at all, and Ctrl with Tin never flares it.
 	await _reset(BASE + Vector3(0, 0.1, 0), true)
-	_pewter.set("_strain", 10.0)
 	_metals.set_burning(&"pewter", false)
-	await _frames(2)
-	var dragging_speed := _pewter.get_speed_multiplier()
 	_metals.set_burning(&"tin", true)
-	_router.select_metal(&"tin")
 	Input.action_press("allomantic_focus")
 	await _wait(0.2)
-	var suppressed_speed := _pewter.get_speed_multiplier()
+	var tin_flaring := _metals.is_flaring(&"tin")
 	Input.action_release("allomantic_focus")
 	_metals.set_burning(&"tin", false)
-	# Director 2026-12-08: no flaring Tin, so no pain relief from it.
-	_expect(dragging_speed < 0.9 and is_equal_approx(suppressed_speed, dragging_speed) and _pewter.is_dragging(), "TIN06_tin_cannot_flare_so_pewter_drag_stays", {"drag": dragging_speed, "with_tin_ctrl": suppressed_speed})
+	_expect(not tin_flaring and not _pewter.is_dragging() and is_equal_approx(_pewter.get_speed_multiplier(), 1.0), "TIN06_no_tin_flare_and_no_drag", {"tin_flaring": tin_flaring})
 	_pewter.rest()
 	_router.select_metal(&"steel")
 
