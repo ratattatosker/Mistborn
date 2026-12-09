@@ -16,6 +16,8 @@ Pilares: P07, P08, P09, P11. Referencias: R11, R20, R21, R22, R23.
   = daño.
 - **S-PE-04 — Combate.** Golpes que derriban, agarres, romper puertas/cajas; base de
   combate reactivo tipo flujo libre (R21) con contraataques.
+  Golpe en picado (traído de S-AC-06): ataque en el aire sobre un enemigo; Peltre + caída = derribo
+  (R03, R11). Lo revisa el informe de Peltre.
 
 ## Estaño — sentidos
 Pilares: P06, P09. Referencias: R17, R24, R25, R26.

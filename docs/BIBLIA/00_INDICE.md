@@ -1,7 +1,8 @@
 # BIBLIA DE DISEÑO — MISTBORN
 
 Documento rector del juego. Si una decisión contradice esta biblia, gana la biblia
-(salvo que el director la cambie aquí primero). Se escribe desde cero: **no hereda
+(salvo que el director la cambie aquí primero, o que la contradiga la investigación de
+`docs/INVESTIGACION/`, fila INV). Se escribe desde cero: **no hereda
 nada de la implementación actual**. Lo único innegociable es Mistborn (la Era 1 de
 Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 
@@ -10,7 +11,7 @@ Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 | Código | Qué es | Dónde |
 |---|---|---|
 | **P01–P12** | Pilares: reglas de diseño que todo sistema debe cumplir | `02_PILARES.md` |
-| **R01–R30** | Referencias: juegos que hacen bien (o mal) algo que queremos | `03_REFERENCIAS.md` |
+| **R01–R34** | Referencias: juegos que hacen bien (o mal) algo que queremos | `03_REFERENCIAS.md` |
 | **S-AC / S-HI** | Especificación de Acero y Hierro | `04_ACERO_HIERRO.md` |
 | **S-CAM** | Especificación de cámara | `05_CAMARA.md` |
 | **S-PE / S-ES** | Peltre y Estaño | `06_PELTRE_ESTANO.md` |
@@ -19,6 +20,7 @@ Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 | **V-xx** | Problemas detectados en vídeo de juego | `01_ANALISIS_VIDEO_2026-12-07.md` |
 | **Q-xx** | Checklist de validación de cada build | `09_CHECKLIST.md` |
 | **S-ART** | Arte conceptual de referencia (Souls & Forge) y propuestas: modelo único, aterrizaje con moneda | `10_ARTE_CONCEPTUAL.md` |
+| **INV** | Investigación por metal y controles. Manda sobre esta biblia donde difiera, hasta que se integre aquí | `docs/INVESTIGACION/` |
 
 ## Cómo se usa
 
