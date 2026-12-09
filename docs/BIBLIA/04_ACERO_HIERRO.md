@@ -147,7 +147,7 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 - R3: un empujón a un guardia nunca mueve al jugador; un guardia ligero con pared a ≤ 2 m cae derribado 2,5 s.
 - R4: guardia ligero a ≤ 1,5 m de un borde con caída > 4 m se cae (> 8 m: muere).
 - R5 (**aplazado** por el director el 2026-12-09, hasta resolver cómo se distingue empujar de lanzar moneda; con la
-  propuesta del anexo de `01_ACERO.md` ya no hay ambigüedad y el director puede decidir): Aplastar. En el aire, clic izq. sobre un guardia debajo (≤ 10 m, ≤ 45° de la vertical):
+  director lo mantiene aplazado hasta revisar en el canon cuánto metal llevan los guardias y dónde): Aplastar. En el aire, clic izq. sobre un guardia debajo (≤ 10 m, ≤ 45° de la vertical):
   él derribado 2,5 s con grito; tú no recibes golpe (los clics no mueven al jugador, S-AC-09). Si se quiere
   el golpe canónico de +12 m/s hacia arriba, es la única excepción a esa regla, con etiqueta «APLASTAR».
 - Tabla completa por tipo y pieza: `docs/INVESTIGACION/01_ACERO.md`, §4.

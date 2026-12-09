@@ -117,8 +117,12 @@ Referentes acordados para Acero (y base para los demás):
 - **Capa de bruma: eliminada por completo** del personaje y de la figura de reserva (código y biblia).
   Queda pendiente cómo distinguir al jugador de un NPC sin ella.
 - **Empujar frente a lanzar moneda con E-2** es una cuestión de **Acero**: se resuelve como anexo de
-  `01_ACERO.md` antes de empezar Hierro. Hecho el 2026-12-09 (anexo); **falta la decisión del director**:
-  esquema C (moneda en F) recomendado, B' (tocar empuja, mantener apunta moneda) como alternativa.
+  `01_ACERO.md` antes de empezar Hierro. Hecho el 2026-12-09 (anexo). Respuesta del director:
+  - No elige todavía entre C (moneda en F) y B' (todo en el clic): pide **analizar cómo implementar un
+    sistema de apuntado**.
+  - **Daño por zona: se mantiene.** El canon no separa moneda de señal y puñado de combate; los libros dicen
+    «puñado» por epicidad.
+  - **Aplastar sigue aplazado.** Antes hay que revisar en el canon cuánto metal llevan los guardias y dónde.
 
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**

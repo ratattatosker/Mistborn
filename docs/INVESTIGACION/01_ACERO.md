@@ -924,7 +924,7 @@ Consecuencias:
 
 ### A2. Lo que hace el canon: dos gestos, los dos de Acero
 
-- **Lanzar moneda son dos tiempos.** Vin «flipped the coin into the air, then mentally grabbed its line and—burning steel—Pushed on the coin» (WoA cap. 1, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-one), verificado en la investigación; en la ronda de verificación la página dio 403). La moneda no estaba en el mundo: la pone la mano. En combate, el gesto es un puñado: «throwing up a handful of coins and Pushing them» (WoA cap. 3, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-three), verificado). Una sola moneda es la señal: «her coin—which she had Pushed out into the square as a signal» (WoA cap. 1, verificado).
+- **Lanzar moneda son dos tiempos.** Vin «flipped the coin into the air, then mentally grabbed its line and—burning steel—Pushed on the coin» (WoA cap. 1, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-one), verificado en la investigación; en la ronda de verificación la página dio 403). La moneda no estaba en el mundo: la pone la mano. En combate, el gesto es un puñado: «throwing up a handful of coins and Pushing them» (WoA cap. 3, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-three), verificado). Una sola moneda es la señal: «her coin—which she had Pushed out into the square as a signal» (WoA cap. 1, verificado). Según el director, esto no separa dos usos: los libros dicen «puñado» por epicidad.
 - **Empujar una pieza es un tiempo y es mental.** Hay una línea por cada metal, con grosor «proportionate to the size of the metal pieces» (WoA cap. 1, verificado en la investigación; en la ronda de verificación la página dio 403). Con muchas líneas, lo normal es aislar una: «Blue lines were a jumbled mess, but she didn't need to isolate the coins to Push them all away» (WoA cap. 2, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-two), verificado en la investigación; en la ronda de verificación la página dio 403). Empujar el metal que alguien lleva **mueve a la persona entera**: la bolsa de Vin la desequilibra y los brazaletes de Sazed lo estampan contra la pared (WoA, verificado en las notas de esta ronda).
 - **El juego de rol oficial los separa igual.** En el Cosmere RPG, «Propel» y «Shoot Coin» son dos efectos de la misma acción, elegidos antes: «Choose one of the following effects» ([Demiplane](https://app.demiplane.com/nexus/cosmererpg/powers/steel-allomancy), verificado).
 - **Lo que el canon no dice:** qué pieza gana en un guardia con casco, hebilla y porra. No hay ninguna escena verificada de empujar un casco o una hebilla concretos. Es decisión de diseño.
@@ -979,11 +979,11 @@ Se descartan A, B y E porque dejan el verbo letal en el gesto fácil de hacer si
 
 **Lámparas.** Romper una lámpara pasa a la moneda (F), como la vidriera del salón del trono en TFE («glass weakened by coins»). El clic izquierdo sobre el farol de una farola sigue diciendo «ANCLA · Q».
 
-**Aplastar deja de estar bloqueado.** Con C, un clic izquierdo sobre un guardia que está debajo solo puede empujar su metal: nunca saldrá una moneda. La ambigüedad que lo aplazó desaparece y el director puede decidir R5 de S-AC-12 sin esperar más.
+**Aplastar deja de estar bloqueado.** Con C, un clic izquierdo sobre un guardia que está debajo solo puede empujar su metal: nunca saldrá una moneda. La ambigüedad que lo aplazó desaparece y el director puede decidir R5 de S-AC-12 sin esperar más. **El director lo mantiene aplazado** hasta revisar en el canon cuánto metal llevan los guardias y dónde.
 
 **Alternativa de un solo botón (B', en Opciones).** Tocar el clic izquierdo = empujar; mantenerlo ≥ 0,35 s (ajustable entre 0,25 y 0,6 s; Unity usa 0,2 s para tocar y 0,4 s para mantener, verificado en su API `InputSettings`) = apuntar la moneda con el arco; soltar = lanzar; X cancela. Soltar antes de tiempo solo produce un empuje. Requisitos: umbral ajustable y opción C siempre disponible.
 
-**Variante que decide el director (no recomendada ni descartada).** El canon separa la moneda de señal (una) del puñado de combate. Se podría hacer que un toque de F lance una moneda que no mata (ruido, lámpara, aturdir) y que mantener F prepare un puñado letal. Sería el patrón de Deus Ex (lo letal con el gesto deliberado), pero **contradice** la decisión «el daño depende de dónde impacta». Solo se aplica si el director la cambia.
+**Variante descartada (director, 2026-12-09).** Se planteó que una moneda no matara y solo el puñado sí. El director la descarta: el canon no separa moneda y puñado (los libros hablan de puñados por epicidad) y **se mantiene el daño por zona**.
 
 **Mando (a probar, lo cierra `05_CONTROLES.md`).** RT = empujar (acción) y LT = Hierro de acción, como en S-AC-09. Los bumpers ya son de la travesía, así que la moneda iría en Y/triángulo (mantener = arco, soltar = lanzar, B = cancelar).
 
@@ -1008,7 +1008,7 @@ La métrica fija (< 1 objetivo no deseado por minuto) sigue igual; el registro d
 - **S-AC-09, acción:** «clic izq. = solo metal que se movería; sin metal = vacío («SIN METAL»), nunca moneda; moneda en F (mantener = arco y etiqueta, soltar = lanzar, X = cancelar); imán a cabezas retirado». Queda **pendiente del director**: hasta que lo apruebe, la biblia lo marca como propuesta.
 - **S-AC-10 (moneda lanzada):** la entrada pasa a F; animación en dos tiempos (tirar al aire y empujar la línea).
 - **S-AC-11 (lámparas):** se rompen con la moneda (F).
-- **S-AC-12 R5 (Aplastar):** ya no está bloqueado por la ambigüedad; lo decide el director.
+- **S-AC-12 R5 (Aplastar):** sigue aplazado (director, 2026-12-09) hasta revisar en el canon cuánto metal llevan los guardias y dónde.
 
 ### A9. Sin verificar
 
