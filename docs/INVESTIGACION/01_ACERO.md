@@ -278,6 +278,8 @@ Por barrio, la Fortaleza Venture no tiene ancla visible en el 42,5 % de sus call
 
 ### 9. Controles: una lista de objetivos por entrada
 
+> **Revisión del 2026-12-09:** el director aprobó E-2. La regla «el metal se empuja; la carne recibe moneda» de esta sección queda en revisión: ver el **anexo** al final («Empujar o lanzar moneda con el clic izquierdo»).
+
 **Hoy.**
 - Acero: clic izquierdo, Q y botón lateral 1, todos en la misma acción `steel_push`. Hierro: clic derecho, E y botón lateral 2, en `iron_pull`. Correr: Shift (`input_setup.gd:10`, `:23-30`).
 - Medido: Shift + clic izquierdo dispara `steel_push` y Shift + clic derecho, `iron_pull`.
@@ -896,3 +898,121 @@ Ningún referente publicó cifras de tasa de objetivo equivocado, radios de ruid
 El hallazgo que cambia el enfoque es que **el problema del Acero no es la física sino la intención**. El modelo de golpes ya es canónico («jolting, blunt») y el bot lo valida. Lo que falla es que un mismo clic quiere moverte, empujar a un guardia y, pronto, disparar, y el sistema adivina. Separar la intención por entradas, con Q para moverse y el clic para actuar, elimina de raíz la mayor fuente de objetivos no deseados en un juego de sigilo, sin acordes y sin quitarle Shift a correr. Enseñar el destino, y no el metal, convierte el 94 % de elecciones fuera de pantalla en algo legible sin quitar la asistencia. El segundo hallazgo es que el canon ya resuelve el dilema de masa del director mejor de lo esperado. Si la coraza pesa, si lo sujetado pesa lo que su dueño y si solo la sorpresa suelta las piezas pequeñas, el Acero contra soldados se vuelve **un verbo de sigilo por naturaleza**. El guardia atento es una pared; el desprevenido pierde el casco o la porra. Y el fallo nunca lanza al jugador por los aires.
 
 Hay tres cosas que hacer antes de seguir. La primera, una sesión de juego grabada con el registro por pulsación, que dé la cifra real de la métrica fija. La segunda, una medida del tiempo de fotograma en la HD 620 antes y después de las tapas y del anillo de ruido. La tercera, que el director decida tres cosas: E-2 o E-1 para los controles, si acepta los 60 kg con su tabla de masas y si quiere «Aplastar», la única excepción a su regla de «más pesado = nada».
+
+
+## Anexo del 2026-12-09: empujar o lanzar moneda con el clic izquierdo
+
+**Encargo.** El director aprobó E-2 con una condición: el jugador debe sentir que usa Acero en cada interacción que en el canon es de Acero. Aplazó «Aplastar» hasta resolver una pregunta: con un solo clic, ¿cómo se distingue **empujar** una pieza de metal de **lanzar una moneda**? Este anexo responde a esa pregunta y sustituye, si el director lo aprueba, la regla «el metal se empuja; la carne o el cristal recibe moneda» de §9 y de S-AC-09.
+
+**Resumen.** La regla por superficie no aguanta la distancia de juego. A 20 m, un casco mide unos 5 px de radio en pantalla, y un desliz de esos pocos píxeles convierte «quitarle el casco» en «moneda a la cara»: muerte, cadáver y alarma. Ningún referente con muertes por error decide el verbo por el material apuntado. Por eso se propone **separar los dos verbos**: el clic izquierdo solo empuja metal y la moneda va en su propia tecla (F), con trayectoria visible mientras se mantiene. Los dos gestos son de Acero, como en el canon: empujar es agarrar una línea que ya existe; lanzar moneda es tirarla al aire y empujar su línea.
+
+### A1. Lo medido: el imán de la retícula no separa casco, cara y porra
+
+Cálculo con la cámara del juego: FOV vertical 60° (`camera_rig.gd:38`), cámara a 4,2 m detrás del jugador (`camera_rig.gd:26`), casco de 0,14 m de radio y porra de 0,7 × 0,06 m (`scripts/ai/guard.gd`, `_dress`), imán de la acción de 0,07 de la altura de pantalla (`targeting_controller.gd:53`, normalizado por el lado corto en `:545`). Es geometría de cámara, no una captura con sonda.
+
+| Guardia a | Radio del casco (1080p / 720p) | Ancho de la porra (1080p / 720p) | Lo que abarca el imán de 0,07 |
+|---|---|---|---|
+| 5 m | 14 px / 9 px | 6 px / 4 px | 0,74 m |
+| 10 m | 9 px / 6 px | 4 px / 3 px | 1,15 m |
+| 20 m | 5 px / 4 px | 2 px / 1,5 px | 1,96 m |
+| 35 m | 3 px / 2 px | 1,4 px / 1 px | 3,17 m |
+
+Consecuencias:
+- Desde 10 m, el imán abarca casco, cara, coraza y porra a la vez. La regla por superficie depende entonces del píxel exacto del rayo, no del imán.
+- A 20 m o más, casco y cara están a 4–5 px. Por debajo de unos 4 px, el rendimiento al apuntar con ratón empeora (Chapuis y Dragicevic, citados por Browning; no se leyeron los datos originales). En el equipo objetivo, que probablemente juegue a 720p, todo mide dos tercios.
+- Hoy el guardia tiene **un solo** punto de metal, a 1,25 m de altura (`guard.gd`, `ArmourMetal`). Las piezas separadas de S-AC-12 aún no existen, así que esto no se puede medir jugando: es la geometría que tendrán.
+
+### A2. Lo que hace el canon: dos gestos, los dos de Acero
+
+- **Lanzar moneda son dos tiempos.** Vin «flipped the coin into the air, then mentally grabbed its line and—burning steel—Pushed on the coin» (WoA cap. 1, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-one), verificado en la investigación; en la ronda de verificación la página dio 403). La moneda no estaba en el mundo: la pone la mano. En combate, el gesto es un puñado: «throwing up a handful of coins and Pushing them» (WoA cap. 3, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-three), verificado). Una sola moneda es la señal: «her coin—which she had Pushed out into the square as a signal» (WoA cap. 1, verificado).
+- **Empujar una pieza es un tiempo y es mental.** Hay una línea por cada metal, con grosor «proportionate to the size of the metal pieces» (WoA cap. 1, verificado en la investigación; en la ronda de verificación la página dio 403). Con muchas líneas, lo normal es aislar una: «Blue lines were a jumbled mess, but she didn't need to isolate the coins to Push them all away» (WoA cap. 2, [brandonsanderson.com](https://www.brandonsanderson.com/blogs/blog/mistborn-2-chapter-two), verificado en la investigación; en la ronda de verificación la página dio 403). Empujar el metal que alguien lleva **mueve a la persona entera**: la bolsa de Vin la desequilibra y los brazaletes de Sazed lo estampan contra la pared (WoA, verificado en las notas de esta ronda).
+- **El juego de rol oficial los separa igual.** En el Cosmere RPG, «Propel» y «Shoot Coin» son dos efectos de la misma acción, elegidos antes: «Choose one of the following effects» ([Demiplane](https://app.demiplane.com/nexus/cosmererpg/powers/steel-allomancy), verificado).
+- **Lo que el canon no dice:** qué pieza gana en un guardia con casco, hebilla y porra. No hay ninguna escena verificada de empujar un casco o una hebilla concretos. Es decisión de diseño.
+
+Para el control: **empujar** es «resaltar una línea que ya existe y agarrarla»; **lanzar moneda** es «sacar una moneda, tirarla delante y empujar su línea». Separarlos en dos entradas respeta el canon. Una moneda que sale sola porque no había metal bajo la retícula, no.
+
+### A3. Lo que hacen los referentes: el verbo letal no depende de dónde apuntas
+
+Se revisaron 21 juegos. Notas completas: `research_notes/Acero frente a juegos de éxito/empujar_o_moneda_referentes.md`.
+- **Ninguno con muertes por error usa una sola tecla cuyo efecto cambie según el material del blanco.** O separan el verbo, o hacen elegir la munición antes del clic:
+  - Half-Life 2: golpe en el clic izquierdo y agarre en el derecho.
+  - Psychonauts 2: PSI-Blast y Telequinesis en ranuras propias.
+  - Desperados III: la moneda de Cooper es una habilidad y el cuchillo otra (verificado).
+  - Shadow Tactics: la piedra y el shuriken de Hayato, igual.
+  - Dishonored: dardo somnífero o virote, elegidos antes del disparo.
+  - Thief 2014: el tipo de flecha se elige con el número.
+  - Hitman 2: cortante mata y contundente deja inconsciente (verificado).
+  - Splinter Cell: Blacklist tiene una acción «Toggle knock down/stab» (verificado).
+- **Sin objetivo válido, no pasa nada.** En Half-Life 2, el clic izquierdo sin objeto llama a `DryFire()`, que suena a vacío (código de Valve, verificado). Control hace lo contrario: arranca hormigón para no fallar nunca. En un juego de acción vale; en uno de sigilo convertiría un fallo en un proyectil.
+- **Lo letal pide el gesto más deliberado.** En Deus Ex: Mankind Divided, tocar deja inconsciente y mantener mata (controles de PS4, verificado). En Thief 2014, el clic izquierdo saca el arco, mantener y soltar dispara y el derecho lo guarda; los objetos lanzables tienen «cancelar» (manual oficial de PC, verificado).
+- **La selección contextual falla justo donde se teme.** En Dishonored 2, un jugador quería traer una runa con Alcance y el poder le llevaba a él; otro usuario le aconsejó fijarse en el círculo del tamaño del objeto, que ya existía (foro de Steam, verificado). En Psychonauts 2, la búsqueda de la Telequinesis agarraba sin querer al Clon y Double Fine le bajó mucho la prioridad (verificado).
+- **Diseño de entradas.** Norman distingue el error de modo (moneda creyendo empujar) del error de descripción (cara en vez de casco); piden remedios distintos. Separar verbos quita el primero; la vista previa reduce el segundo. Un modo que el usuario mantiene (un pedal pisado) provoca menos errores que uno enclavado, y el aviso visual ayuda menos (Sellen, Kurtenbach y Buxton, 1992, [PDF](https://research.autodesk.com/app/uploads/2023/03/the-prevention-of-mode.pdf_recnGhCKDmVQoUNXq.pdf), verificado; se probó con un pedal, no con una tecla). Notas: `empujar_o_moneda_entradas.md`.
+
+### A4. Seis esquemas comparados
+
+| Esquema | Cómo funciona | Error que queda | Riesgo de moneda no deseada | Latencia | Teclas nuevas |
+|---|---|---|---|---|---|
+| A. Por superficie (el de §9) | Metal bajo la retícula = empujar; carne, cristal o superficie = moneda | Píxel equivocado → moneda | **Alto** a ≥ 15 m | 0 | 0 |
+| B. Tocar = moneda, mantener = empujar | Un botón con umbral | Soltar pronto → moneda | **Alto** | Empujar espera al umbral | 0 |
+| B'. Tocar = empujar, mantener = apuntar moneda y soltar | Un botón con umbral; X cancela | Sostener de más entra en apuntar | Medio-bajo | Empujar +0,1–0,2 s | 0 |
+| **C. Moneda en su tecla (F)** | Clic izq. solo empuja metal; F lanza moneda | Puntería de la moneda | **Bajo** | 0 | 1 |
+| D. El Foco cambia el clic | Sin Ctrl = moneda, con Ctrl = empujar | Ctrl en alternar = modo olvidado | Bajo con mantener, medio-alto con alternar | 0 | 0 |
+| E. Clic = moneda; empujar solo con Foco | El verbo por defecto es el letal | Clic por costumbre = moneda | **Alto** | 0 | 0 |
+
+Se descartan A, B y E porque dejan el verbo letal en el gesto fácil de hacer sin querer. D obliga a mantener Ctrl para no caer en un modo, y la accesibilidad exige ofrecer alternar ([XAG 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107), verificado; también pide poder cancelar antes de completar la acción). B' es la mejor opción de un solo botón y queda como alternativa en Opciones.
+
+### A5. Propuesta: el clic empuja, la moneda tiene su tecla (esquema C)
+
+**Clic izquierdo = empujar (`steel_act`).**
+- Solo ve metal que se movería: piezas de un guardia (casco, porra, hebilla, farol), objetos sueltos y metal de lámparas que no sea ancla. Nunca lanza una moneda.
+- Antes de pulsar, la **línea azul** de la pieza elegida se engrosa y la retícula dice el resultado: «QUITA CASCO», «DESARMA», «DERRIBA», «PESADO». Es el «aislar una línea» del canon.
+- Imán amplio (0,07) y prioridad a la pieza más cercana al centro, porque ya no puede producir una muerte por error.
+- Sin metal válido: **vacío**. Suena como un empuje que no encuentra nada, la retícula dice «SIN METAL» y no se gasta nada (Half-Life 2).
+- Respuesta en el cuerpo de quien lleva la pieza: se tambalea, la suelta o cae (canon: «a sudden pressure… thrown off balance»).
+
+**F = moneda (`coin_throw`, remapeable).**
+- **Al pulsar F** se ve el arco de la moneda hasta el punto de impacto, con su anillo de ruido (S-AC-14) y la etiqueta de resultado: «RUIDO», «ROMPE» (lámpara), «HIERE», «LETAL». **Al soltar** se lanza. **X cancela** mientras se mantiene. Un toque rápido lanza al centro de la retícula, así que el gesto rápido sigue existiendo; la latencia es la de soltar (unos 0,1–0,2 s), aceptable para un verbo que no es de reflejos.
+- Animación canónica: la mano saca la moneda, la tira delante, la línea azul aparece del pecho a la moneda y el empuje la dispara (WoA cap. 1). Así la moneda se siente Acero y no una honda.
+- La moneda usa su propia búsqueda: **sin imán hacia cabezas**. Hoy S-AC-09 prevé un imán de 0,03 a cabezas y cristales; se queda solo para cristales. Si se mata, es porque el jugador apuntó a la cabeza.
+- El daño por zona (decisión del director, S-AC-10) se mantiene. La etiqueta «LETAL» antes de soltar es la defensa contra el error de descripción.
+- F está libre porque escuchar pasa a Ctrl con el Estaño (decisión del director). Si el informe de Peltre necesita F para cargar cuerpos, la moneda pasaría a otra tecla cercana; lo cierra `05_CONTROLES.md`.
+
+**Lámparas.** Romper una lámpara pasa a la moneda (F), como la vidriera del salón del trono en TFE («glass weakened by coins»). El clic izquierdo sobre el farol de una farola sigue diciendo «ANCLA · Q».
+
+**Aplastar deja de estar bloqueado.** Con C, un clic izquierdo sobre un guardia que está debajo solo puede empujar su metal: nunca saldrá una moneda. La ambigüedad que lo aplazó desaparece y el director puede decidir R5 de S-AC-12 sin esperar más.
+
+**Alternativa de un solo botón (B', en Opciones).** Tocar el clic izquierdo = empujar; mantenerlo ≥ 0,35 s (ajustable entre 0,25 y 0,6 s; Unity usa 0,2 s para tocar y 0,4 s para mantener, verificado en su API `InputSettings`) = apuntar la moneda con el arco; soltar = lanzar; X cancela. Soltar antes de tiempo solo produce un empuje. Requisitos: umbral ajustable y opción C siempre disponible.
+
+**Variante que decide el director (no recomendada ni descartada).** El canon separa la moneda de señal (una) del puñado de combate. Se podría hacer que un toque de F lance una moneda que no mata (ruido, lámpara, aturdir) y que mantener F prepare un puñado letal. Sería el patrón de Deus Ex (lo letal con el gesto deliberado), pero **contradice** la decisión «el daño depende de dónde impacta». Solo se aplica si el director la cambia.
+
+**Mando (a probar, lo cierra `05_CONTROLES.md`).** RT = empujar (acción) y LT = Hierro de acción, como en S-AC-09. Los bumpers ya son de la travesía, así que la moneda iría en Y/triángulo (mantener = arco, soltar = lanzar, B = cancelar).
+
+### A6. Prioridad y coste en la HD 620
+
+- Clic izquierdo solo metal, vacío y etiquetas: **A**. Es un filtro más en la lista de la acción; CPU igual o menor que la regla por superficie.
+- Tecla F con arco, anillo y etiqueta: **A**. Arco de unos 32 puntos en una malla de líneas (1 llamada de dibujo) y un rayo por fotograma solo mientras se mantiene F: estimado < 0,05 ms.
+- Animación de lanzar y línea azul a la moneda: **B**.
+- Alternativa B' en Opciones: **B**. Variante «puñado letal»: solo si el director la pide.
+- Todo es estimación: no se ha ejecutado en el i3-7100U.
+
+### A7. Métricas candidatas
+
+1. **Monedas letales no deseadas: 0 por hora.** Una muerte con moneda cuya etiqueta antes de soltar no decía «LETAL», o que se canceló y se relanzó en ≤ 1 s hacia otro punto. Es el error grave que motiva este anexo.
+2. **Vacíos por minuto ≤ 2.** Clics izquierdos sin metal válido. Mide la molestia de la regla «sin metal = nada» y avisa si el resaltado de líneas no se entiende.
+3. **Cancelaciones de moneda entre el 5 % y el 25 %.** Monedas con F mantenida y cancelada con X. Por debajo del 5 %, quizá nadie mira el arco; por encima del 25 %, la etiqueta o el arco confunden.
+
+La métrica fija (< 1 objetivo no deseado por minuto) sigue igual; el registro debe separar «verbo equivocado» de «objetivo equivocado».
+
+### A8. Cambios a la biblia
+
+- **S-AC-09, acción:** «clic izq. = solo metal que se movería; sin metal = vacío («SIN METAL»), nunca moneda; moneda en F (mantener = arco y etiqueta, soltar = lanzar, X = cancelar); imán a cabezas retirado». Queda **pendiente del director**: hasta que lo apruebe, la biblia lo marca como propuesta.
+- **S-AC-10 (moneda lanzada):** la entrada pasa a F; animación en dos tiempos (tirar al aire y empujar la línea).
+- **S-AC-11 (lámparas):** se rompen con la moneda (F).
+- **S-AC-12 R5 (Aplastar):** ya no está bloqueado por la ambigüedad; lo decide el director.
+
+### A9. Sin verificar
+
+- Nada de esto se ha jugado. El tamaño en píxeles es geometría de cámara, no una captura, y el umbral de ~4 px viene de una cita secundaria.
+- Sin verificar por 403 o páginas incompletas: cómo elige objeto Control; el acorde para lanzar el sable en Jedi: Survivor; los botones de Ghost of Tsushima; que Human Revolution use tocar/mantener como Mankind Divided; si la moneda de Hitman deja inconsciente.
+- No se encontró texto verificado de la lección de TFE en la que Vin aprende a distinguir líneas, ni ninguna escena de empujar un casco o una hebilla concretos.
+- La tecla F depende de lo que pida el informe de Peltre.

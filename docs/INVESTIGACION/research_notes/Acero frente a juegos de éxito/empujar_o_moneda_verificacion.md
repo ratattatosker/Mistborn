@@ -1,0 +1,20 @@
+# Verificación de fuentes (2026-12-09)
+
+Método: curl con el proxy (TLS activo), página completa descargada y convertida a texto; búsqueda web solo para localizar el PDF de Sellen et al.
+
+| N.º | Veredicto | Cita literal (≤ 25 palabras) | Nota |
+|---|---|---|---|
+| 1 | confirmado | `if( !bValid ) { DryFire(); return; }` … `void CWeaponPhysCannon::DryFire( void ) { SendWeaponAnim( ACT_VM_PRIMARYATTACK ); WeaponSound( EMPTY );` | DryFire también se llama si el objeto no admite punt, es carne, NPC no permitido o está fuera de rango. Además de EMPTY lanza animación y vibración (RUMBLE_PISTOL). |
+| 2 | matizado | "The intent here is to drastically deprioritize targeting the Clone if anything else is nearby. This fixed an issue with constantly trying to grab the clone" | Los pesos y el Clon son de la búsqueda de TK. El artículo muestra búsquedas para Psi Blast, TK, lanzamiento y Melee ("For other use cases like the charged Psi Blast aim mode…"), pero no dice «cada poder». Pesos: Screen Box 1, World Space Radius 3, Line of Sight 0. |
+| 3 | matizado | "You'll get a rapidly spinning targeting circle that is the size of the object you're pulling." | Hilo de foro con usuarios, no habla un desarrollador. Un usuario cuenta que lo arrastraba hacia la runa. La respuesta es un consejo («you have to target the object»), no un cambio del juego: el círculo ya existía como feedback. |
+| 4 | confirmado | "Takedown (Non Lethal) Circle (Press)" / "Takedown (Lethal) Circle (Hold)" | Página de controles de PlayStation 4. |
+| 5 | confirmado | "Hit an enemy with it or throw that item - sharp items are deadly, blunt items will only knock an enemy out." | Vale para golpear y para lanzar. |
+| 6 | matizado | "Take out Bow - Left Click"; "Fire Bow - Hold left click and release"; "Put away Bow - Right click" | En el arco, clic derecho «guarda» el arco; no pone «cancelar». «Cancel» aparece solo para objetos lanzables: "Cancel throwable items - Right Click". |
+| 7 | confirmado | "The fake coin is used primarily to distract opponents"; "Cooper can throw a knife to kill enemies from a distance" | Habilidades separadas: Knife, Throw Knife y Fake Coin. Matiz: el cuchillo cuerpo a cuerpo tiene alternativa no letal (puños, tecla Y). |
+| 8 | confirmado | "Toggle knock down/stab" | Aparece en la lista de controles de PC (Blacklist). |
+| 9 | confirmado (otra página) | "The default tap time is 0.2 seconds." / "The default hold time is 0.4 seconds." | La página Interactions (@1.11) solo nombra InputSettings.defaultTapTime/defaultHoldTime, sin cifras. Las cifras están en la API de InputSettings: docs.unity3d.com/Packages/com.unity.inputsystem@1.11/api/UnityEngine.InputSystem.InputSettings.html |
+| 10 | no se pudo leer | — | HTTP 403, página «Verifying your connection...» (comprobación anti-bot). No se intentó esquivarla. |
+| 11 | no se pudo leer | — | HTTP 403, la misma comprobación anti-bot. |
+| 12 | confirmado | "Choose one of the following effects:"; "Shoot Coin. If the object is smaller than you, you can Steelpush it up to 20 feet per Investiture spent" | Texto sacado de los datos que trae la página (Next.js). Propel: "Either you or the object, whichever is smaller, is Steelpushed up to 20 feet per Investiture spent". |
+| 13 | matizado | "we argue that user-maintained mode states prevent mode errors more effectively than system-maintained mode states." | PDF completo en research.autodesk.com (HCI 7(2):141-164). Se probó un pedal no enclavado frente a uno enclavado y al teclado ('i'/escape); no se probó ninguna «tecla mantenida». El feedback visual también redujo errores, aunque menos: "kinesthetic was more effective than visual feedback". |
+| 14 | confirmado (con matiz) | "A mechanism is available to cancel the action before completion." / "Avoid introducing mechanics where a player is required to press two buttons simultaneously" | Activar al soltar se describe para UI y puntero: "Activation occurs on the up event". Si no se puede evitar, pide ofrecer una alternativa. |
