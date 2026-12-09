@@ -3,7 +3,9 @@
 Pilares: P05, P06. Referencias: R01, R04, R18, R19. Problemas: V06–V10.
 
 - **S-CAM-01 — Tercera persona como base**, con cámara de apuntado sobre el hombro solo
-  mientras se mantiene el foco (precisión estilo primera persona de Dishonored, R05).
+  mientras se mantiene el foco (precisión estilo primera persona de Dishonored, R05). Desde el 2026-12-09
+  (director): el Foco de combate (clic der.) usa FOV absoluto de 30° y 2,2 m; el Foco de travesía (Ctrl)
+  conserva la cámara de travesía (S-AC-02).
 - **S-CAM-02 — Encuadre.** Personaje en el tercio inferior izquierdo/derecho, nunca más
   del 12 % del área de pantalla. Distancia base 4,5 m; 7–9 m a alta velocidad.
 - **S-CAM-03 — Mirar hacia la trayectoria.** La cámara se orienta suavemente hacia el

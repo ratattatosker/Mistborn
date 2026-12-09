@@ -137,6 +137,21 @@ Referentes acordados para Acero (y base para los demás):
 - Siguiente paso pedido: revisar en el canon qué metal llevan los guardias y dónde. Hecho el 2026-12-09
   (anexo C de `01_ACERO.md`); falta la decisión del director.
 
+## Ronda del 2026-12-09, tarde (manda sobre todo lo anterior)
+- **Foco de travesía (Ctrl):** jugador y mundo igual de lentos (×0,05); al soltar con un ancla elegida, la
+  velocidad gira hacia el nuevo empuje conservando la rapidez, más el golpe del ancla. Sin límite de tiempo.
+- **E-3 aprobado con condiciones:** clic derecho mantenido = Foco de combate (apuntar, FOV 30°). Apuntando,
+  clic izquierdo = moneda y Q/E = empujar o atraer la pieza apuntada. Sin apuntar, el clic izquierdo no hace
+  nada. Opción «alternar» y preajuste «moneda en F». Atraer enemigos pasa a «apuntar + E» (sustituye a
+  «Shift + clic derecho» del apartado Hierro).
+- **Metales en la rueda (todos se alternan):**
+  - Cualquier metal se enciende o se apaga desde la rueda, y pueden arder todos a la vez: lo elige el jugador.
+  - Encender Acero o Hierro activa su vista (las líneas azules) y consume poco; usarlos (empujar, tirar)
+    consume algo más.
+  - Los demás metales también se encienden y apagan en la rueda. Desaparecen las teclas de encender y apagar.
+- **Metal de los guardias:** tres familias (mucho metal, poco metal, sin metal), anexo C de `01_ACERO.md`.
+- **Aplastar: aprobado, solo contra la familia con mucho metal** (coraza o casco).
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).

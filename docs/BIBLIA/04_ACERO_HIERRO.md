@@ -30,10 +30,15 @@ Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están 
   gana siempre.
 - Opciones (solo travesía): «Apuntado del Acero: Asistido (por defecto) / Al soltar / Retícula» (aprobado por
   el director el 2026-12-09).
-- **Propuesta pendiente del director (2026-12-09): Apuntar con el Foco.** FOV absoluto de 30°, cámara a 2,2 m,
-  sensibilidad × 0,46, rayo bajo la retícula con zonas del guardia creadas bajo demanda, imán en metros por
-  pieza, moneda al punto exacto con etiqueta de zona, cámara lenta de 6 s como máximo; opción mantener o
-  alternar y opción «fijar y ciclar pieza». Ver `docs/INVESTIGACION/01_ACERO.md`, anexo B.
+- **Dos Focos con una regla de tiempo (aprobado por el director el 2026-12-09; `01_ACERO.md`, anexos B y D):**
+  - **Foco de travesía (Ctrl mantenido):** jugador y mundo a ×0,05 (el jugador ya no va más rápido). Q/E
+    preparan un ancla; al soltar Ctrl, la velocidad gira hacia el empuje o el tirón conservando su rapidez,
+    más el golpe del ancla (como el Bash de Ori), con un tope que se fija al probar. Sin ancla, no pasa nada.
+    En el suelo solo redirige si el ancla te levanta. Sin límite de tiempo.
+  - **Foco de combate (clic der. mantenido; opción alternar):** cámara al hombro, FOV absoluto de 30°, 2,2 m,
+    sensibilidad × 0,46 (ajustable 50–150 %). Rayo bajo la retícula con zonas del guardia creadas bajo
+    demanda; imán en metros por pieza con histéresis; moneda al punto exacto con etiqueta de zona. Solo
+    ralentiza en el aire (×0,05). Opción «fijar y ciclar pieza» (botón central y rueda).
 - Objetivo no deseado: empuje corregido o cancelado en ≤ 1 s, empuje a > 60° de la intención al pulsar, o
   impacto en algo distinto de lo marcado. Se registra cada pulsación (candidatos y puntuaciones).
 
@@ -94,10 +99,15 @@ ragdolls: reacciones animadas (casco 0,3 s, desarme 0,4 s, trastabillar 0,6 s, m
 
 ## S-AC-09 — Entradas del Acero: travesía y acción (esquema E-2, aprobado por el director el 2026-12-09)
 Condición del director: cada interacción que en el canon es de Acero debe sentirse como Acero.
-- **Propuesta pendiente del director (2026-12-09):** el clic izq. solo empuja metal (sin metal: «SIN METAL»,
-  nada, nunca moneda) y la moneda va en **F** (mantener = arco y etiqueta, soltar = lanzar, X = cancelar;
-  sin imán a cabezas). Motivo: a ≥ 20 m casco y cara están a 4–5 px. Si se aprueba, sustituye a la regla
-  «metal = empujón; carne, cristal o superficie = moneda» de abajo. Ver `docs/INVESTIGACION/01_ACERO.md`, anexo.
+- **E-3, aprobado por el director el 2026-12-09 (manda sobre la parte de acción de abajo):**
+  - Sin apuntar: Q/E = travesía; el clic izq. no hace nada y la retícula dice «APUNTA · clic der.».
+  - Apuntando (clic der. mantenido, Foco de combate): **clic izq. = moneda** al punto exacto, con etiqueta de
+    zona (daño por zona, S-AC-10); **Q/E = empujar o atraer la pieza apuntada**. Si no hay pieza: «SIN METAL»,
+    nunca travesía.
+  - Apuntar se mantiene por defecto; opción «alternar». Preajuste «moneda en F» (el clic izq. empuja siempre;
+    F mantenida = arco, soltar = lanzar, X = cancelar) para quien no quiera acordes.
+  - La regla «metal = empujón; carne, cristal o superficie = moneda» de abajo queda **retirada**.
+  - Mando (a probar): LT apunta, RT moneda, RB/LB empujar y atraer.
 - **Travesía** (`steel_push`: Q, botón lateral 1; mando RB): solo metales que te moverían a ti: anclas
   (perfil ANCHOR) y monedas, tapas u objetos bajo los pies (cono de 35°, ≤ 22 m) o bloqueados en la
   dirección del empuje. Nunca personas ni cristales. Selección por intención (S-AC-02).
@@ -150,16 +160,16 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
   más pesado → nada, avisado antes con «PESADO» tachado.
 - R3: un empujón a un guardia nunca mueve al jugador; un guardia ligero con pared a ≤ 2 m cae derribado 2,5 s.
 - R4: guardia ligero a ≤ 1,5 m de un borde con caída > 4 m se cae (> 8 m: muere).
-- R5 (**aplazado** por el director el 2026-12-09, hasta resolver cómo se distingue empujar de lanzar moneda; el
-  director lo mantiene aplazado hasta revisar en el canon cuánto metal llevan los guardias y dónde): Aplastar. En el aire, clic izq. sobre un guardia debajo (≤ 10 m, ≤ 45° de la vertical):
+- R5 (**aprobado por el director el 2026-12-09, solo contra la familia con mucho metal**): Aplastar. En el aire,
+  apuntando, Q sobre la coraza o el casco de un guardia debajo (≤ 10 m, ≤ 45° de la vertical):
   él derribado 2,5 s con grito; tú no recibes golpe (los clics no mueven al jugador, S-AC-09). Si se quiere
   el golpe canónico de +12 m/s hacia arriba, es la única excepción a esa regla, con etiqueta «APLASTAR».
 - Tabla completa por tipo y pieza: `docs/INVESTIGACION/01_ACERO.md`, §4.
-- **Propuesta pendiente del director (2026-12-09, canon):** tres familias por metal. Con mucho metal (guardia
+- **Aprobado por el director (2026-12-09, canon):** tres familias por metal. Con mucho metal (guardia
   de puerta, de casa noble, Inquisidor): casco, coraza, arma, hebilla y bolsa. Con poco metal (alomántico
   de una casa, skaa armado): solo la bolsa de monedas a la cintura o la espada. Sin metal (cazanieblas,
-  obligador): ninguna diana, e invisibles a la vista del Acero. Los clavos nunca son diana. Si se aprueba
-  Aplastar, solo sobre la familia con mucho metal. Ver `01_ACERO.md`, anexo C.
+  obligador): ninguna diana, e invisibles a la vista del Acero. Los clavos nunca son diana. Aplastar, solo
+  sobre la familia con mucho metal. Ver `01_ACERO.md`, anexo C.
 - Desbloqueable: «Empujón firme» (piezas solas aunque esté alerta).
 
 ## S-AC-13 — Tapas de alcantarilla y densidad de metal
