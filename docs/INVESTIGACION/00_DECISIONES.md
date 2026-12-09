@@ -125,6 +125,15 @@ Referentes acordados para Acero (y base para los demás):
   - **Aplastar sigue aplazado.** Antes hay que revisar en el canon cuánto metal llevan los guardias y dónde.
   - Análisis del sistema de apuntado: hecho el 2026-12-09 (anexo B de `01_ACERO.md`); falta la decisión del director.
 
+## Ideas del director en estudio (2026-12-09, sugerencias; no son decisiones)
+- **Apuntado fusionado con el Foco**, y **sin teclas para encender y apagar metales**: un metal se activa al
+  elegirlo en la rueda.
+- **Foco mal planteado:** el jugador no debe ir más rápido que el mundo durante el Foco. En su lugar, al
+  elegir qué hacer, una ayuda que lo «lance» en la nueva trayectoria: el Foco es un sistema para redirigirla.
+- **«Foco de combate» en el clic derecho:** mantener el clic derecho apunta; el clic izquierdo lanza la
+  moneda; Q y E hacen su acción de combate sobre lo apuntado. Pidió los contras.
+- Siguiente paso pedido: revisar en el canon qué metal llevan los guardias y dónde.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
