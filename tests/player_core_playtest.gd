@@ -449,7 +449,7 @@ func _test_focus_ctrl_and_sight_v_bindings() -> Dictionary:
 			sight_has_v = sight_has_v or key_event.physical_keycode == KEY_V or key_event.keycode == KEY_V
 			sight_has_ctrl = sight_has_ctrl or key_event.physical_keycode == KEY_CTRL or key_event.keycode == KEY_CTRL
 	# Director 2026-12-09 (S-UI-07): Sight follows burning Steel/Iron in the wheel, so
-	# the Sight action exists but has no default key; V, R and F are free.
+	# the Sight action exists but has no default key; V and F are free (R = contraataque).
 	var passed := focus_has_ctrl and not sight_has_v and not focus_has_f and not sight_has_ctrl and not InputMap.has_action("burn_pewter")
 	return _result("FOCUS_CTRL_HOLD_AND_NO_V_R_F_DEFAULTS", passed, "Focus must bind Ctrl; Sight has no default key; no burn_pewter; F/Ctrl conflicts absent.", {
 		"focus_ctrl": focus_has_ctrl, "sight_v_absent": not sight_has_v,

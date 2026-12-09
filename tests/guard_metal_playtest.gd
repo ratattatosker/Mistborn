@@ -47,6 +47,8 @@ func _run() -> void:
 	await _test_reticle_aim_without_lock()
 	await _test_aimed_coin_zones()
 	await _test_coin_needs_aim()
+	await _test_punch()
+	await _test_counter()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -179,6 +181,79 @@ func _test_coin_needs_aim() -> void:
 	_expect(traversal.aimed_coins_thrown == thrown0 and guard.get_state() != &"dead" and no_steel, "GM9_left_click_without_aiming_throws_no_coin_and_does_not_push", {"thrown": traversal.aimed_coins_thrown - thrown0, "state": String(guard.get_state())})
 	await _clear()
 
+## S-PE-04: left click without aiming = golpe on a guard who has seen you (≤ 2.5 m).
+## Hands never kill: three golpes in a row (two with Pewter) knock him out.
+func _test_punch() -> void:
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	metals.set_burning(&"pewter", false)
+	# Calm guard: the click does nothing.
+	var calm := await _guard(BASE + Vector3(-60, 0.1, -1.8))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	calm.set_physics_process(false)
+	await _click()
+	var calm_ok := calm.punches_taken == 0
+	await _clear()
+	var guard := await _guard(BASE + Vector3(-60, 0.1, -1.8))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	guard.set_physics_process(false)
+	guard.call("_enter_combat", _player)
+	var states: Array[String] = []
+	for i in range(3):
+		await _click()
+		await _wait(0.4)
+		states.append(String(guard.get_state()))
+	_expect(calm_ok and states[0] == "combat" and states[2] == "unconscious" and guard.kills == 0 and guard.knockouts == 1, "GM10_three_golpes_knock_out_a_hostile_guard_and_none_on_a_calm_one", {"calm_ok": calm_ok, "states": states, "kills": guard.kills})
+	await _clear()
+	guard = await _guard(BASE + Vector3(-60, 0.1, -1.8))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	guard.set_physics_process(false)
+	guard.call("_enter_combat", _player)
+	metals.set_burning(&"pewter", true)
+	await _click()
+	await _wait(0.4)
+	await _click()
+	await _wait(0.2)
+	metals.set_burning(&"pewter", false)
+	_expect(guard.get_state() == &"unconscious", "GM11_with_pewter_two_golpes_are_enough", {"state": String(guard.get_state())})
+	await _clear()
+
+## S-PE-04: R counters inside the window before the hit (0.20 s; 0.30 s with Pewter).
+## Without Pewter it disarms him; with Pewter it knocks him out. Too early does nothing.
+func _test_counter() -> void:
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	var results := {}
+	for case in ["early", "no_pewter", "pewter"]:
+		var guard := await _guard(BASE + Vector3(-90, 0.1, -1.6))
+		await _reset(BASE + Vector3(-90, 0.1, 0))
+		guard.set_physics_process(false)
+		guard.call("_enter_combat", _player)
+		metals.set_burning(&"pewter", case == "pewter")
+		# Seconds left before his swing lands.
+		var left := 0.45 if case == "early" else 0.15
+		guard.set("_strike_t", 0.7 - left / guard.strike_windup * 0.7)
+		var icon := (guard.get_node("Awareness") as Label3D)
+		guard.call("_update_indicator")
+		var icon_on := icon.visible and icon.text == "R"
+		Input.action_press("counter")
+		await _wait(0.05)
+		Input.action_release("counter")
+		await _wait(0.1)
+		results[case] = {"state": String(guard.get_state()), "disarmed": guard.disarmed, "counters": guard.counters_taken, "icon": icon_on}
+		metals.set_burning(&"pewter", false)
+		await _clear()
+	var early: Dictionary = results["early"]
+	var plain: Dictionary = results["no_pewter"]
+	var pew: Dictionary = results["pewter"]
+	_expect(bool(early["icon"]) and int(early["counters"]) == 0 and not bool(early["disarmed"]), "GM12_icon_shows_and_R_too_early_does_nothing", early)
+	_expect(bool(plain["disarmed"]) and String(plain["state"]) == "combat", "GM13_counter_without_pewter_disarms", plain)
+	_expect(String(pew["state"]) == "unconscious", "GM14_counter_with_pewter_knocks_out", pew)
+
+func _click() -> void:
+	Input.action_press("coin_throw")
+	await _wait(0.05)
+	Input.action_release("coin_throw")
+	await _wait(0.05)
+
 ## Moves `guard` onto the camera's line and pitches the camera to `height` on him.
 ## Returns the zone the crosshair ends on.
 func _aim_at(guard: MistbornGuard, height: float) -> StringName:
@@ -235,7 +310,7 @@ func _unlock() -> void:
 	_targeting.call("_set_target", null)
 
 func _release_all() -> void:
-	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight", "combat_aim", "coin_throw"]:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight", "combat_aim", "coin_throw", "counter"]:
 		Input.action_release(action)
 
 func _reset(position: Vector3) -> void:

@@ -11,6 +11,7 @@ const ROUTER = preload("res://scripts/metals/allomancy_router.gd")
 const FLASK = preload("res://scripts/metals/flask_controller.gd")
 const TIN = preload("res://scripts/metals/tin_controller.gd")
 const LISTENING = preload("res://scripts/perception/listening_controller.gd")
+const MELEE = preload("res://scripts/player/melee_controller.gd")
 
 signal movement_state_changed(state: String)
 @export_category("Ground Movement")
@@ -281,6 +282,7 @@ func _build_body_systems() -> void:
 	_tin = _ensure_child("Tin", TIN) as MistbornTinController
 	_tin.setup(_metals)
 	_listening = _ensure_child("Listening", LISTENING) as MistbornListeningController
+	_ensure_child("Melee", MELEE)
 
 func _ensure_child(child_name: String, script: GDScript) -> Node:
 	var node := get_node_or_null(child_name)

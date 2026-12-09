@@ -58,6 +58,15 @@ var alarms_raised := 0
 var strikes_landed := 0
 var stuns := 0
 var kills := 0
+var knockouts := 0
+var punches_taken := 0
+var counters_taken := 0
+## Countered without Pewter: no cudgel, no more swings.
+var disarmed := false
+var _club: Node3D
+var _stagger_left := 0.0
+var _punch_chain := 0
+var _last_punch_ms := -100000
 ## Coin zones, metres above the feet (the helmet starts at the neck).
 const HEAD_MIN_HEIGHT := 1.48
 const LEGS_MAX_HEIGHT := 0.85
@@ -142,7 +151,8 @@ func _dress() -> void:
 	club.bottom_radius = 0.025
 	club.height = 0.7
 	club.radial_segments = 6
-	rig.add_prop(&"hand_r", club, Vector3(0, -0.32, -0.25), Color(0.28, 0.20, 0.13)).rotation.x = -PI * 0.5
+	_club = rig.add_prop(&"hand_r", club, Vector3(0, -0.32, -0.25), Color(0.28, 0.20, 0.13))
+	_club.rotation.x = -PI * 0.5
 	var lantern := BoxMesh.new()
 	lantern.size = Vector3(0.1, 0.14, 0.1)
 	rig.add_prop(&"hips", lantern, Vector3(-0.2, -0.05, -0.08), Color(1.0, 0.62, 0.25), 2.2)
@@ -186,6 +196,11 @@ func reset_to_post() -> void:
 	_watchful_left = 0.0
 	_target_index = 0
 	rig.rotation.x = 0.0
+	disarmed = false
+	_stagger_left = 0.0
+	_punch_chain = 0
+	if _club != null:
+		_club.visible = true
 	if _enabled:
 		collision_layer = 8
 	_set_state(&"patrol")
@@ -193,7 +208,7 @@ func reset_to_post() -> void:
 # ----------------------------------------------------------------- hearing
 
 func on_sound_perceived(perception: Dictionary) -> void:
-	if not _enabled or state == &"stunned" or state == &"dead":
+	if not _enabled or state == &"stunned" or is_down():
 		return
 	var src: Object = instance_from_id(int(perception["source_id"])) if int(perception["source_id"]) >= 0 else null
 	var kind: StringName = perception["kind"]
@@ -231,7 +246,7 @@ func on_sound_perceived(perception: Dictionary) -> void:
 ## A coin flying into the guard. Damage by zone (director, S-AC-09): the head kills; the
 ## torso knocks him down; the legs only stagger him. Then he is very alert and shouts.
 func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vector3.INF) -> void:
-	if not _enabled or state == &"dead":
+	if not _enabled or is_down():
 		return
 	var zone := coin_hit_zone(hit_point)
 	if zone == &"head":
@@ -262,12 +277,21 @@ func coin_hit_zone(hit_point: Vector3) -> StringName:
 ## Killed by a coin: he falls where he stands and stays there (bodies: S-PE-05).
 func _die() -> void:
 	kills += 1
+	_fall(&"dead")
+
+## Knocked out by hand (S-PE-04/05): down for the night; hands never kill.
+func _knock_out() -> void:
+	knockouts += 1
+	_fall(&"unconscious")
+
+func _fall(down_state: StringName) -> void:
 	_stun_left = 0.0
+	_stagger_left = 0.0
 	_strike_t = -1.0
 	velocity = Vector3.ZERO
 	_push_velocity = Vector3.ZERO
 	sees_player = false
-	_set_state(&"dead")
+	_set_state(down_state)
 	rig.rotation.x = -PI * 0.5
 	collision_layer = 0
 	_indicator.visible = false
@@ -275,10 +299,69 @@ func _die() -> void:
 func is_dead() -> bool:
 	return state == &"dead"
 
+## Dead or unconscious: lying on the ground, out of the fight.
+func is_down() -> bool:
+	return state == &"dead" or state == &"unconscious"
+
+## Has seen you and is fighting you (the golpe only works on these).
+func is_hostile() -> bool:
+	return _enabled and state == &"combat"
+
+## Seconds until his current swing lands; INF when he is not winding up. The icon shows
+## over his head for the whole wind-up (≈0.55 s); R counters inside the last part.
+func strike_time_to_hit() -> float:
+	if not _enabled or state != &"combat" or _strike_t < 0.0 or _strike_t >= 0.7 or has_meta("_swung"):
+		return INF
+	return (0.7 - _strike_t) / 0.7 * strike_windup
+
+## A golpe (left click, S-PE-04): cancels his swing and staggers him. `needed` golpes in a
+## row (each within `chain_seconds` of the last) knock him out.
+func receive_punch(from: Vector3, needed: int, chain_seconds: float) -> void:
+	if not _enabled or is_down():
+		return
+	punches_taken += 1
+	_cancel_swing()
+	var now := Time.get_ticks_msec()
+	if now - _last_punch_ms > int(chain_seconds * 1000.0):
+		_punch_chain = 0
+	_last_punch_ms = now
+	_punch_chain += 1
+	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
+	if _punch_chain >= needed:
+		_knock_out()
+		return
+	_stagger_left = 0.5
+	var away := global_position - from
+	away.y = 0.0
+	if away.length_squared() > 0.0001:
+		velocity = away.normalized() * 2.0
+
+## A counter (R in the window, S-PE-04): with Pewter he is knocked out; without, disarmed.
+func receive_counter(with_pewter: bool) -> void:
+	if not _enabled or is_down():
+		return
+	counters_taken += 1
+	_cancel_swing()
+	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
+	if with_pewter:
+		_knock_out()
+		return
+	disarmed = true
+	if _club != null:
+		_club.visible = false
+	_stagger_left = 0.8
+
+func _cancel_swing() -> void:
+	_strike_t = -1.0
+	rig.strike_phase = 0.0
+	_strike_cool = maxf(_strike_cool, strike_cooldown)
+	if has_meta("_swung"):
+		remove_meta("_swung")
+
 ## Steel or Iron acting on the armour (called by its Targetable every physics frame the
 ## force runs). `force` is in newtons along `direction`.
 func receive_allomantic_force(direction: Vector3, force: float, delta: float) -> void:
-	if not _enabled or delta <= 0.0 or state == &"dead":
+	if not _enabled or delta <= 0.0 or is_down():
 		return
 	_push_velocity += direction * (force / GUARD_MASS) * delta
 	if _push_velocity.length() > MAX_THROW_SPEED:
@@ -315,7 +398,7 @@ func _physics_body(real_delta: float) -> void:
 	if _settings_left <= 0.0:
 		_settings_left = 0.5
 		_apply_enabled_setting()
-	if not _enabled or state == &"dead":
+	if not _enabled or is_down():
 		return
 	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
 	# bigger steps; their bodies are not drawn that far away anyway.
@@ -444,6 +527,11 @@ func _combat_step(delta: float) -> StringName:
 		last_known = player.global_position
 	else:
 		_unseen_for += delta
+	if _stagger_left > 0.0:
+		_stagger_left -= delta
+		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+		return &"stagger"
 	# Wind-up in progress: commit to it (this is the window to dodge).
 	if _strike_t >= 0.0:
 		_strike_t += delta / strike_windup * 0.7 if _strike_t < 0.7 else delta / 0.18 * 0.3
@@ -461,7 +549,7 @@ func _combat_step(delta: float) -> StringName:
 	var to := player.global_position - global_position
 	var flat := Vector2(to.x, to.z).length()
 	var above := to.y
-	if sees_player and flat <= strike_range and absf(above) < 1.3 and _strike_cool <= 0.0:
+	if sees_player and not disarmed and flat <= strike_range and absf(above) < 1.3 and _strike_cool <= 0.0:
 		_strike_t = 0.0
 		rig.strike_phase = 0.0
 		return &"strike"
@@ -749,7 +837,13 @@ func _apply_enabled_setting() -> void:
 		_indicator.visible = false
 
 func _update_indicator() -> void:
-	if state == &"combat":
+	if strike_time_to_hit() < INF:
+		# Counter icon (S-PE-04): R, brighter once the swing is about to land.
+		_indicator.text = "R"
+		var hot := strike_time_to_hit() <= 0.30
+		_indicator.modulate = Color(1.0, 0.9, 0.3) if hot else Color(1.0, 0.6, 0.2)
+		_indicator.visible = true
+	elif state == &"combat":
 		_indicator.text = "!"
 		_indicator.modulate = Color(1.0, 0.22, 0.15)
 		_indicator.visible = true

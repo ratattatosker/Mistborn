@@ -29,6 +29,8 @@ static func ensure_defaults() -> void:
 	_add_key_action("iron_pull", KEY_E)
 	_replace_mouse_action("combat_aim", MOUSE_BUTTON_RIGHT)
 	_replace_mouse_action("coin_throw", MOUSE_BUTTON_LEFT)
+	# S-PE-04: R = contraataque (only with the icon over a guard's swing).
+	_replace_key_action("counter", KEY_R)
 
 
 	_add_key_action("target_lock", KEY_NONE, MOUSE_BUTTON_MIDDLE)

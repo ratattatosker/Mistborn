@@ -36,7 +36,7 @@ const WHEEL_ORDER: Array[StringName] = [&"steel", &"iron", &"tin", &"pewter", &"
 const HELD_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump", &"sprint", &"crouch",
 	&"steel_push", &"iron_pull", &"allomantic_focus", &"target_sight", &"metal_wheel",
-	&"listen", &"drink_flask", &"combat_aim", &"coin_throw",
+	&"listen", &"drink_flask", &"combat_aim", &"coin_throw", &"counter",
 ]
 
 @export_range(0.30, 0.70, 0.01) var wheel_time_scale: float = 0.40

@@ -152,6 +152,7 @@ func _build_help() -> void:
 		"Q  ACERO: empuja el metal que te lleva hacia donde vas",
 		"E  HIERRO: tira del metal que marca la retícula",
 		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (cabeza: letal)",
+		"Clic izq. sin apuntar  golpe (guardia que te ha visto, cerca) · R con el icono  contraataque",
 		"Espacio mantenido en el aire  empuja el metal de debajo (subir, frenar)",
 		"Espacio×2  salto con moneda · cayendo: frena · justo al tocar suelo: sin daño",
 		"Tab mantenido  rueda: marca un metal y suelta para quemarlo o apagarlo (Acero/Hierro = Visión)",
