@@ -19,9 +19,8 @@ func physics_step(_delta: float) -> void:
 		_world_time = get_tree().get_first_node_in_group("mistborn_world_time_controller") as MistbornWorldTimeController
 	if _world_time == null:
 		return
-	# Pass 20: Ctrl is contextual. It means Focus only while Steel/Iron is the
-	# selected metal (the router owns that decision); otherwise Ctrl flares the
-	# selected metal and Focus stays off.
+	# Ctrl is contextual (director 2026-12-09): on the ground with Tin burning it
+	# listens; everywhere else it is Focus. It never flares (the router decides).
 	var router := _get_router()
 	var held := Input.is_action_pressed(input_action)
 	if router != null and not bool(router.call("ctrl_means_focus")):

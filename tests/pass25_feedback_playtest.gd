@@ -235,9 +235,8 @@ func _test_tin() -> void:
 	var off_overlay := tin.is_revealing(person)
 	_metals.set_amount(&"tin", 100.0)
 	router.select_metal(&"tin")
-	Input.action_press("target_sight")
+	router.toggle_selected()
 	await get_tree().physics_frame
-	Input.action_release("target_sight")
 	await _wait(0.4)
 	var burning := _metals.is_burning(&"tin") and not _metals.is_flaring(&"tin")
 	# The person is in plain view (no wall): marked anyway, and the shader draws an

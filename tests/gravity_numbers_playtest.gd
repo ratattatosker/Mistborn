@@ -161,9 +161,8 @@ func _test_tin_burning_clears_mist_and_ctrl_adds_nothing() -> void:
 	var router := _player.get_router()
 	_metals.set_amount(&"tin", 100.0)
 	router.select_metal(&"tin")
-	Input.action_press("target_sight")
+	router.toggle_selected()
 	await get_tree().physics_frame
-	Input.action_release("target_sight")
 	await _wait(0.3)
 	var burn := tin.get_mist_density_scale()
 	Input.action_press("allomantic_focus")

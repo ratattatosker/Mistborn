@@ -20,7 +20,7 @@ const METAL_ORDER: Array[StringName] = [&"steel", &"iron", &"pewter", &"tin", &"
 const DEFAULTS := {
 	&"steel": {"capacity": 100.0, "burn_rate": 0.0, "flare_rate": 0.0, "infinite": true, "implemented": true},
 	&"iron": {"capacity": 100.0, "burn_rate": 0.0, "flare_rate": 0.0, "infinite": true, "implemented": true},
-	&"pewter": {"capacity": 100.0, "burn_rate": 1.0, "flare_rate": 6.0, "infinite": false, "implemented": true},
+	&"pewter": {"capacity": 100.0, "burn_rate": 0.3, "flare_rate": 0.3, "infinite": false, "implemented": true},
 	&"tin": {"capacity": 100.0, "burn_rate": 0.4, "flare_rate": 2.4, "infinite": false, "implemented": true},
 	&"zinc": {"capacity": 100.0, "burn_rate": 0.8, "flare_rate": 3.0, "infinite": false, "implemented": false},
 	&"brass": {"capacity": 100.0, "burn_rate": 0.8, "flare_rate": 3.0, "infinite": false, "implemented": false},
@@ -86,10 +86,11 @@ func set_burning(metal: StringName, value: bool) -> bool:
 func toggle_burning(metal: StringName) -> bool:
 	return set_burning(metal, not is_burning(metal))
 
-func set_flare(metal: StringName, value: bool) -> void:
+## Director: no metal is ever flared ("nada de avivar ningún metal"). Kept as an
+## API so old callers compile; it always leaves the flag off.
+func set_flare(metal: StringName, _value: bool) -> void:
 	if _metals.has(metal):
-		# Director 2026-12-08: Tin is not flared; burning it already gives the flare's senses.
-		_metals[metal]["flaring"] = value and bool(_metals[metal]["burning"]) and metal != &"tin"
+		_metals[metal]["flaring"] = false
 
 func add_metal(metal: StringName, amount: float) -> void:
 	if not _metals.has(metal):

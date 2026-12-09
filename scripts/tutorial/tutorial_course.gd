@@ -439,11 +439,11 @@ func _define_stations() -> void:
 			"id": "sight", "title": "VISIÓN",
 			"checkpoint": Vector3(0, 0.25, -195.0), "yaw": 0.0,
 			"goal": AABB(Vector3(-20, 17.5, -233), Vector3(40, 6, 8)),
-			"prompt": "Sube a la muralla. ¿No ves el metal? {V} VISIÓN: cada metal cercano, una línea azul.",
-			"hint": "Con {V} activa, sigue las líneas azules: hay un poste de hierro arriba, a la derecha. Apártate del muro hasta verlo y tira de él con {E}.",
+			"prompt": "Sube a la muralla. ¿No ves el metal? Mantén {Tab}, marca ACERO y suelta: VISIÓN.",
+			"hint": "Con la Visión activa, sigue las líneas azules: hay un poste de hierro arriba, a la derecha. Apártate del muro hasta verlo y tira de él con {E}.",
 			"hint_delay": 14.0,
 			"mentor": "Si no lo ves, quema más fuerte.",
-			"done": "La Visión enseña el metal aunque no lo veas. {V} la apaga.",
+			"done": "La Visión enseña el metal aunque no lo veas. Apagar el Acero en la rueda la apaga.",
 		},
 	]
 	gauntlet_start = Vector3(RUN_X, 18.25, -228.0)

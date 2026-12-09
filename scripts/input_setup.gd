@@ -31,17 +31,28 @@ static func ensure_defaults() -> void:
 
 
 	_add_key_action("target_lock", KEY_NONE, MOUSE_BUTTON_MIDDLE)
-	# Allomantic Sight remains a toggle, moved to V so Ctrl can be held for Focus.
-	_replace_key_action("target_sight", KEY_V)
+	# Director 2026-12-09 (S-UI-07): Sight follows burning Steel/Iron in the wheel;
+	# V is free. The action stays, unbound, for players who want a key for it.
+	_clear_action("target_sight")
 	_add_key_action("target_cycle_next", KEY_NONE, MOUSE_BUTTON_WHEEL_UP)
 	_add_key_action("target_cycle_previous", KEY_NONE, MOUSE_BUTTON_WHEEL_DOWN)
 	_add_key_action("target_clear", KEY_X)
-	_add_key_action("burn_pewter", KEY_R)
+	# R no longer burns Pewter (the wheel does); it is the counter key (S-UI-07).
+	if InputMap.has_action("burn_pewter"):
+		InputMap.erase_action("burn_pewter")
 	# Pass 20
 	_add_key_action("metal_wheel", KEY_TAB)
-	_add_key_action("listen", KEY_F)
+	# Listening is Ctrl on the ground with Tin burning (S-ES-02); F is free for the
+	# body key. The action stays, unbound, for rebinding and scripted tests.
+	_clear_action("listen")
 	_add_key_action("drink_flask", KEY_G)
 	_add_key_action("toggle_ambience", KEY_F10)
+
+static func _clear_action(action_name: StringName) -> void:
+	if not InputMap.has_action(action_name):
+		InputMap.add_action(action_name, 0.2)
+	else:
+		InputMap.action_erase_events(action_name)
 
 static func _replace_key_action(action_name: StringName, physical_key: Key) -> void:
 	if not InputMap.has_action(action_name):

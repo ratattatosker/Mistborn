@@ -3,6 +3,9 @@ extends Node
 ## Pass 19 — Pewter, metal reserves, fall damage and ledges, in the real engine.
 ## Pass 20 contract update: flaring is Ctrl with Pewter selected (Shift no longer
 ## flares by default) and loose vials restore one flask charge.
+## 2026-12-09 contract update (director, 04_PELTRE.md): no flaring, no pewter
+## drag, burn 0.3 u/s plus 0.5 u/s while sprinting; running dry below 30 % health
+## slows you for 2 s.
 ## Pass 25 contract update (beta feedback): 2.0 m jump under 15 m/s² gravity, safe
 ## landings up to 19/40/60 m/s and 4 HP per m/s over it, so the drops are higher.
 ##   godot --headless --path . res://tests/pass19_pewter_playtest.tscn
@@ -55,7 +58,7 @@ func _run() -> void:
 	await _test_speeds()
 	await _test_consumption()
 	await _test_runs_out()
-	await _test_pewter_drag()
+	await _test_no_pewter_drag()
 	await _test_fall_damage()
 	await _test_lethal_fall_collapse()
 	await _test_ledges()
@@ -87,10 +90,10 @@ func _jump_apex(burn: bool, flare: bool) -> float:
 func _test_jump_heights() -> void:
 	var plain := await _jump_apex(false, false)
 	var burning := await _jump_apex(true, false)
-	var flaring := await _jump_apex(true, true)
+	var ctrl_held := await _jump_apex(true, true)
 	_expect(plain > 1.8 and plain < 2.3, "jump_plain", {"h": plain})
 	_expect(burning > plain * 1.8, "jump_pewter_higher", {"plain": plain, "pewter": burning})
-	_expect(flaring > burning * 1.25, "jump_flare_highest", {"pewter": burning, "flare": flaring})
+	_expect(absf(ctrl_held - burning) < 0.35 and not _pewter.is_flaring(), "ctrl_never_flares_pewter", {"pewter": burning, "ctrl": ctrl_held})
 
 func _sprint_speed(burn: bool, sprint: bool, flare: bool = false) -> float:
 	await _reset(BASE + Vector3(-30, 0.1, 30), burn)
@@ -108,9 +111,9 @@ func _test_speeds() -> void:
 	var walk := await _sprint_speed(false, false)
 	var walk_p := await _sprint_speed(true, false)
 	var sprint := await _sprint_speed(false, true)
-	var flare := await _sprint_speed(true, true, true)
+	var sprint_p := await _sprint_speed(true, true)
 	_expect(walk_p > walk * 1.2, "walk_pewter_faster", {"walk": walk, "pewter": walk_p})
-	_expect(flare > 13.0 and flare > sprint * 1.7, "flare_sprint_fast", {"sprint": sprint, "flare": flare})
+	_expect(sprint_p > 10.0 and sprint_p > sprint * 1.4, "pewter_sprint_fast", {"sprint": sprint, "pewter": sprint_p})
 
 func _test_consumption() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0), true)
@@ -118,13 +121,13 @@ func _test_consumption() -> void:
 	await _wait(2.0)
 	var burned := 100.0 - _metals.get_amount(&"pewter")
 	_metals.set_amount(&"pewter", 100.0)
-	_flare(true)
 	Input.action_press("move_forward")
+	Input.action_press("sprint")
 	await _wait(2.0)
-	var flared := 100.0 - _metals.get_amount(&"pewter")
+	var sprinted := 100.0 - _metals.get_amount(&"pewter")
 	_release_all()
-	_expect(burned > 1.5 and burned < 2.6, "burn_rate_1_per_s", {"burned_2s": burned})
-	_expect(flared > burned * 4.0, "flare_burns_faster", {"flared_2s": flared})
+	_expect(burned > 0.4 and burned < 0.9, "burn_rate_0_3_per_s", {"burned_2s": burned})
+	_expect(sprinted > burned * 2.0 and sprinted < 2.2, "sprint_costs_0_5_more", {"sprinted_2s": sprinted})
 
 func _test_runs_out() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0), true)
@@ -133,27 +136,29 @@ func _test_runs_out() -> void:
 	_expect(not _pewter.is_burning() and _metals.get_amount(&"pewter") == 0.0, "stops_when_empty", {"amount": _metals.get_amount(&"pewter")})
 	_metals.set_amount(&"pewter", 100.0)
 
-func _test_pewter_drag() -> void:
+func _test_no_pewter_drag() -> void:
 	await _reset(BASE + Vector3(20, 0.1, -20), true)
 	_metals.set_amount(&"pewter", 100.0)
-	_flare(true)
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
 	await _wait(5.0)
-	Input.action_release("sprint")
-	_flare(false)
 	_metals.set_burning(&"pewter", false)
-	await _wait(2.0)
-	var dragging := _pewter.is_dragging()
+	await _wait(1.0)
 	var v := Vector3(_player.velocity.x, 0, _player.velocity.z).length()
+	var dragging := _pewter.is_dragging()
 	_release_all()
-	_expect(dragging and _pewter.get_drag_left() > 4.0, "drag_after_long_flare", {"drag_left": _pewter.get_drag_left()})
-	# Pass 20: a short (5 s) flare gives a MILD drag; severity scales with effort
-	# (see pass20 drag_severity_scales_with_effort).
-	_expect(v < _player.walk_speed * 0.86, "drag_slows_you", {"speed": v})
-	_metals.set_burning(&"pewter", true)
-	await _wait(0.1)
-	_expect(not _pewter.is_dragging(), "burning_again_lifts_drag", {})
+	_expect(not dragging and v >= _player.sprint_speed * 0.95, "no_drag_after_long_run", {"speed": v, "dragging": dragging})
+	# Running dry while badly hurt: the pain comes back for 2 s (S-PE-02).
+	await _reset(BASE + Vector3(20, 0.1, -20), true)
+	_vitals.health = _vitals.max_health * 0.2
+	_metals.set_amount(&"pewter", 0.05)
+	await _wait(0.5)
+	var hurt := _pewter.is_dragging()
+	await _wait(2.0)
+	var over := not _pewter.is_dragging()
+	_vitals.health = _vitals.max_health
+	_metals.set_amount(&"pewter", 100.0)
+	_expect(hurt and over, "running_dry_hurt_slows_for_2s", {"hurt": hurt, "over": over})
 
 func _drop(height: float, burn: bool) -> float:
 	await _reset(BASE + Vector3(-20, height, -20), burn)

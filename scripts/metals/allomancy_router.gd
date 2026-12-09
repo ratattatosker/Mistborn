@@ -7,14 +7,14 @@ class_name MistbornAllomancyRouter
 ## the contextual focus. It never turns other burns off (several metals can burn
 ## at once) and never touches Steel/Iron's direct keys (Q/E).
 ##
-## Controls (see docs/PASS_20_RUEDA_PELTRE_ESTANO_BRUMA_ESCUCHA.md):
-##   Tab (hold)  open the wheel · move the mouse · release = confirm, Esc = cancel
-##   V           Steel/Iron selected → Allomantic Sight (as before)
-##               any other metal     → burn / stop burning it (toggle)
-##   Ctrl (hold) Steel/Iron selected → Allomantic Focus (as before)
-##               any other metal     → flare it while held
-##   Q / E       Steel / Iron, always; using them makes Steel/Iron the focus
-##               (option), so Ctrl is Focus again in flight.
+## Controls (director 2026-12-09, docs/INVESTIGACION/05_CONTROLES.md, bible S-UI-07):
+##   Tab (hold)  open the wheel · move the mouse · release = burn / stop burning
+##               the hovered metal (several can burn at once), Esc = cancel.
+##               Steel/Iron: burning them is what shows the Sight.
+##   Ctrl (hold) on the ground with Tin burning → listen; otherwise → Allomantic
+##               Focus. Decided on the press, kept while held. Never flares.
+##   V           Sight toggle only if the player binds it (no default key).
+##   Q / E       Steel / Iron, always.
 ##
 ## Lifecycle: every way out of the wheel (release, Esc, focus loss, death,
 ## reset, leaving the tree) goes through one idempotent `_close_wheel()`, which
@@ -36,7 +36,7 @@ const WHEEL_ORDER: Array[StringName] = [&"steel", &"iron", &"tin", &"pewter", &"
 const HELD_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump", &"sprint", &"crouch",
 	&"steel_push", &"iron_pull", &"allomantic_focus", &"target_sight", &"metal_wheel",
-	&"listen", &"drink_flask", &"burn_pewter",
+	&"listen", &"drink_flask",
 ]
 
 @export_range(0.30, 0.70, 0.01) var wheel_time_scale: float = 0.40
@@ -54,6 +54,8 @@ var _player: CharacterBody3D
 var _metals: MistbornMetalReserves
 var _world_time: MistbornWorldTimeController
 var _ctrl_held := false
+var _ctrl_latched := false
+var _ctrl_listen := false
 var wheel_open_count := 0
 
 func _ready() -> void:
@@ -71,13 +73,25 @@ func get_metal_name(metal: StringName) -> String:
 func is_steel_iron(metal: StringName) -> bool:
 	return metal == &"steel" or metal == &"iron"
 
-## True while Ctrl should mean Allomantic Focus.
+## True while Ctrl should mean Allomantic Focus (everything but listening).
 func ctrl_means_focus() -> bool:
-	return is_steel_iron(selected_metal)
+	return not ctrl_means_listen()
 
-## True while V should mean Allomantic Sight.
+## True while Ctrl should mean listening: on the ground with Tin burning. The
+## mode is latched on the press so landing or taking off mid-hold never swaps it.
+func ctrl_means_listen() -> bool:
+	if Input.is_action_pressed("allomantic_focus") and _ctrl_latched:
+		return _ctrl_listen
+	return _ctrl_listen_now()
+
+func _ctrl_listen_now() -> bool:
+	if _metals == null or not _metals.is_burning(&"tin"):
+		return false
+	return _player != null and _player.is_on_floor()
+
+## V only ever means Sight now (and has no default key).
 func v_means_sight() -> bool:
-	return is_steel_iron(selected_metal)
+	return true
 
 func is_wheel_open() -> bool:
 	return _wheel_open
@@ -105,12 +119,6 @@ func select_metal(metal: StringName, from_wheel: bool = false) -> void:
 		return
 	var changed := metal != selected_metal
 	selected_metal = metal
-	if from_wheel and is_steel_iron(metal):
-		# DEC-013: choosing Steel/Iron in the wheel makes sure Sight is ON
-		# (idempotent; never toggles it off).
-		var targeting := _player.get_node_or_null("Targeting") if _player != null else null
-		if targeting != null and targeting.has_method("set_sight_toggled"):
-			targeting.call("set_sight_toggled", true)
 	if changed:
 		selection_changed.emit(metal)
 
@@ -127,7 +135,7 @@ func open_wheel() -> void:
 	wheel_open_count += 1
 	_hover = &""
 	_actions_held_at_open.clear()
-	for action in [&"steel_push", &"iron_pull", &"allomantic_focus", &"target_sight", &"listen", &"drink_flask", &"burn_pewter"]:
+	for action in [&"steel_push", &"iron_pull", &"allomantic_focus", &"target_sight", &"listen", &"drink_flask"]:
 		_actions_held_at_open[action] = Input.is_action_pressed(action)
 	_prev_mouse_mode = Input.mouse_mode
 	var rig := _camera_rig()
@@ -150,6 +158,7 @@ func confirm_wheel() -> void:
 	_close_wheel(choice != &"")
 	if choice != &"":
 		select_metal(choice, true)
+		_toggle_selected()
 
 ## Closes without committing (Esc, focus loss, death, reset, teardown).
 func cancel_wheel() -> void:
@@ -234,14 +243,21 @@ func _process(delta: float) -> void:
 		cancel_wheel()
 	if _wheel_open:
 		return
-	# Contextual V: burn toggle for every metal except Steel/Iron (Sight).
-	if Input.is_action_just_pressed("target_sight") and not v_means_sight():
-		_toggle_selected()
+	if Input.is_action_just_pressed("allomantic_focus"):
+		_ctrl_listen = _ctrl_listen_now()
+		_ctrl_latched = true
+	elif not Input.is_action_pressed("allomantic_focus"):
+		_ctrl_latched = false
 	if power_keys_select_steel_iron:
 		if Input.is_action_just_pressed("steel_push"):
 			select_metal(&"steel")
 		elif Input.is_action_just_pressed("iron_pull"):
 			select_metal(&"iron")
+
+## Burns or stops burning the selected metal (the wheel's verb). For Steel and
+## Iron, burning is what shows the Sight: it follows the burn of either one.
+func toggle_selected() -> void:
+	_toggle_selected()
 
 func _toggle_selected() -> void:
 	if _metals == null:
@@ -253,27 +269,22 @@ func _toggle_selected() -> void:
 	var now := _metals.toggle_burning(selected_metal)
 	if not was and not now:
 		notice.emit("Sin %s" % get_metal_name(selected_metal).to_lower())
+	if is_steel_iron(selected_metal):
+		_sync_sight()
+
+func _sync_sight() -> void:
+	var targeting := _player.get_node_or_null("Targeting") if _player != null else null
+	if targeting != null and targeting.has_method("set_sight_toggled"):
+		targeting.call("set_sight_toggled", _metals.is_burning(&"steel") or _metals.is_burning(&"iron"))
 
 func _physics_process(_delta: float) -> void:
 	if _metals == null or get_tree().paused:
 		return
-	# Flare: Ctrl held on a non Steel/Iron selection. Only the selected metal
-	# flares; every other burn keeps going untouched.
+	# Director: nothing is ever flared. Ctrl is Focus or listening, never a flare.
 	_ctrl_held = Input.is_action_pressed("allomantic_focus") and not is_action_blocked(&"allomantic_focus")
-	for metal in MistbornMetalReserves.METAL_ORDER:
-		if is_steel_iron(metal):
-			continue
-		var flare := _ctrl_held and metal == selected_metal and not ctrl_means_focus()
-		if metal == &"pewter" and _pewter_flare_on_sprint():
-			flare = flare or (Input.is_action_pressed("sprint") and _player != null and bool(_player.call("has_move_input")))
-		_metals.set_flare(metal, flare)
 
 func is_ctrl_flaring() -> bool:
-	return _ctrl_held and not ctrl_means_focus()
-
-func _pewter_flare_on_sprint() -> bool:
-	var settings := get_node_or_null("/root/GameSettings")
-	return settings != null and bool(settings.get_value("pewter_flare_on_sprint"))
+	return false
 
 # -------------------------------------------------------- safety / teardown
 

@@ -186,17 +186,17 @@ func _brake_until_landed(timeout: float, ground_y: float) -> void:
 	Input.action_release("jump")
 
 func _play_sight() -> void:
-	Input.action_press("target_sight")
+	_player.get_router().select_metal(&"steel")
+	_player.get_router().toggle_selected()
 	await _wait(0.1)
-	Input.action_release("target_sight")
 	await _walk_to(Vector3(13.0, 0, -209.0), 10.0)
 	await _aim_at(Vector3(15.5, 18.8, -225.4))
 	Input.action_press("iron_pull")
 	await _until(func() -> bool: return _player.is_on_floor() and _player.global_position.y > 17.5, 5.0)
 	Input.action_release("iron_pull")
-	Input.action_press("target_sight")
+	_player.get_router().select_metal(&"steel")
+	_player.get_router().toggle_selected()
 	await _wait(0.1)
-	Input.action_release("target_sight")
 
 func _play_run() -> void:
 	await _until(func() -> bool: return _director.phase == MistbornTutorialDirector.Phase.RUN_READY, 4.0)

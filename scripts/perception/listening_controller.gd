@@ -113,6 +113,9 @@ func get_trace_position(node: Node) -> Vector3:
 func physics_step(delta: float) -> void:
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null
 	var held := Input.is_action_pressed("listen")
+	# S-ES-02 (director 2026-12-09): Ctrl on the ground with Tin burning listens.
+	if not held and router != null and Input.is_action_pressed("allomantic_focus") and bool(router.call("ctrl_means_listen")):
+		held = not bool(router.call("is_action_blocked", &"allomantic_focus"))
 	if held and router != null and bool(router.call("is_action_blocked", &"listen")):
 		held = false
 	if held != _listening:

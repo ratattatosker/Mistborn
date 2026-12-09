@@ -8,9 +8,10 @@ extends "res://tests/bible_steel_iron_playtest.gd"
 ##  T2 S-PE-03-B the same with Pewter burning: no damage and no Pewter spent.
 ##  T3 S-PE-03-B a single press at the right moment is no parry (no coin), and Space×2
 ##     far too early is only a coin brake, not a parry.
-##  T4 S-PE-01 Pewter + C held on the ground charges a higher jump (and adds strain);
-##     without Pewter, C + Space is an ordinary jump.
-##  T5 S-PE-02 drag lowers the stumble threshold: an ordinary landing trips you.
+##  T4 S-PE-01 Pewter + C held on the ground charges a higher jump; without Pewter,
+##     C + Space is an ordinary jump.
+##  T5 S-PE-02 (director 2026-12-09: no drag) after a long Pewter effort, turning it
+##     off leaves no drag and an ordinary landing does not trip you.
 ##  T6 S-ES-03 flaring Tin into a lamp's glare whites you out; merely burning does not.
 ##  T7 S-ES-03/04 a loud sound close by deafens: flaring from farther than burning;
 ##     quiet or far sounds and your own landing do not; a short immunity follows.
@@ -164,34 +165,24 @@ func _test_charged_jump() -> void:
 	var charged: Dictionary = await _jump_peak(0.9, true)
 	var no_pewter: Dictionary = await _jump_peak(0.9, false)
 	var ratio := float(charged["height"]) / maxf(float(plain["height"]), 0.01)
-	_expect(float(charged["charge"]) > 0.99 and ratio > 1.8 and float(charged["strain_added"]) > 0.5 and float(no_pewter["multiplier"]) == 1.0,
-		"T4_pewter_and_held_C_charge_a_higher_jump_that_costs_effort",
+	_expect(float(charged["charge"]) > 0.99 and ratio > 1.8 and float(no_pewter["multiplier"]) == 1.0,
+		"T4_pewter_and_held_C_charge_a_higher_jump",
 		{"plain": plain, "charged": charged, "no_pewter": no_pewter, "height_ratio": ratio})
 
 func _test_drag_stumbles() -> void:
-	# A plain 2.5 m drop does not stumble...
-	await _reset(BIBLE_BASE + Vector3(-20, 2.5, -20), 0.0, -10.0)
-	await _wait_landed(4.0)
-	var fresh_stumble := _vitals.is_stumbling()
-	var impact := _vitals.last_impact_speed
-	# ...but after a long Pewter effort, the same drop trips you.
+	# A long Pewter effort, then Pewter off: no drag, and a plain 2.5 m drop does not trip you.
+	_metals.set_amount(&"pewter", 100.0)
 	_metals.set_burning(&"pewter", true)
-	await get_tree().physics_frame
-	_pewter.set("_strain", 20.0)
+	await _wait(1.0)
 	_metals.set_burning(&"pewter", false)
 	await get_tree().physics_frame
-	await get_tree().physics_frame
 	var dragging := _pewter.is_dragging()
-	var threshold := _vitals.get_stumble_threshold()
-	_player.global_position = BIBLE_BASE + Vector3(-20, 2.5, -20)
-	_player.velocity = Vector3.ZERO
-	await get_tree().physics_frame
+	await _reset(BIBLE_BASE + Vector3(-20, 2.5, -20), 0.0, -10.0)
 	var count := _vitals.drag_stumble_count
 	await _wait_landed(4.0)
-	var tired_stumble := _vitals.drag_stumble_count > count
-	_expect(not fresh_stumble and dragging and threshold < _vitals.stumble_impact_speed and tired_stumble,
-		"T5_pewter_drag_makes_an_ordinary_landing_trip_you",
-		{"impact": impact, "threshold_in_drag": threshold, "dragging": dragging, "fresh_stumble": fresh_stumble, "tired_stumble": tired_stumble})
+	var stumbled := _vitals.is_stumbling() or _vitals.drag_stumble_count > count
+	_expect(not dragging and not stumbled, "T5_no_pewter_drag_and_no_tired_stumble",
+		{"dragging": dragging, "stumbled": stumbled, "impact": _vitals.last_impact_speed})
 	_pewter.rest()
 	_vitals.cancel_stumble()
 

@@ -135,7 +135,7 @@ func _on_draw() -> void:
 	var y := size.y - 34.0
 	# Selected metal and what the contextual keys do with it.
 	var sel := router.selected_metal
-	var keys := "V Visión · Ctrl Foco" if router.is_steel_iron(sel) else ("V quemar" if sel == &"tin" else "V quemar · Ctrl avivar")
+	var keys := "Tab: quemar o apagar" + (" · Ctrl Foco" if router.is_steel_iron(sel) else (" · Ctrl en el suelo: escuchar" if sel == &"tin" else ""))
 	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
 	y -= 18.0
 	# Flasks.
@@ -165,9 +165,6 @@ func _on_draw() -> void:
 		_draw.draw_string(font, Vector2(x, y - 6.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(col, alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45 * alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0 * frac, 6.0), Color(col, alpha))
-		if metal == &"pewter" and _player.bible_controls and metals.is_burning(&"pewter"):
-			var label_w := font.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-			_draw_fatigue(font, Vector2(x + label_w + 10.0, y - 6.0), x + 230.0, pewter)
 		y -= 26.0
 	# Health (only when hurt).
 	if vitals.get_health_fraction() < 0.999 or vitals.is_critical():
@@ -183,31 +180,6 @@ func _on_draw() -> void:
 		_draw.draw_string_outline(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.8 * a))
 		_draw.draw_string(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(INK, a))
 
-
-## Bible S-PE-02: accumulated effort while Pewter burns, so the drag is seen coming.
-## Drawn on the Pewter label line, right of the label: "fatiga [12 s]" and a small bar
-## with ticks where the drag starts (drag_threshold) and where running dry hurts.
-func _draw_fatigue(font: Font, origin: Vector2, right: float, pewter: MistbornPewterController) -> void:
-	var strain := pewter.get_strain()
-	var full := maxf(pewter.drag_strain_for_max_severity, 1.0)
-	var col := MUTED
-	if strain >= pewter.crash_strain_threshold:
-		col = HEALTH_COL
-	elif strain >= pewter.drag_threshold:
-		col = FLARE_COL
-	var text := "fatiga"
-	if strain >= pewter.drag_threshold:
-		text += " %d s" % int(round(minf(strain * pewter.drag_seconds_per_strain, pewter.drag_max_seconds)))
-	_draw.draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(col, 0.9))
-	var bx := origin.x + font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 5.0
-	var w := maxf(right - bx, 20.0)
-	var by := origin.y - 4.0
-	var frac := clampf(strain / full, 0.0, 1.0)
-	_draw.draw_rect(Rect2(bx, by, w, 3.0), Color(0, 0, 0, 0.5))
-	_draw.draw_rect(Rect2(bx, by, w * frac, 3.0), col)
-	for tick in [pewter.drag_threshold, pewter.crash_strain_threshold]:
-		var tx := bx + w * clampf(float(tick) / full, 0.0, 1.0)
-		_draw.draw_line(Vector2(tx, by - 2.0), Vector2(tx, by + 5.0), Color(INK, 0.6), 1.0)
 
 ## Bible S-PE-01: the charged Pewter jump fills an arc under the reticle.
 func _draw_jump_charge(font: Font, size: Vector2) -> void:

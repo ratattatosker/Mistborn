@@ -372,7 +372,7 @@ func physics_step(delta: float) -> void:
 	if health < max_health:
 		var rate := _pewter.get_heal_rate() if _pewter != null else 0.0
 		# Flaring tin dulls the pain: pewter healing starts at once.
-		var delay := 0.0 if _tin_suppresses_pain() else (_pewter.heal_delay_after_damage if _pewter != null else 1.0)
+		var delay := 0.0 if _tin_suppresses_pain() else 1.0
 		if rate > 0.0 and _since_damage >= delay and _metals != null:
 			var want := minf(rate * delta, max_health - health)
 			var cost := want * _pewter.pewter_per_health

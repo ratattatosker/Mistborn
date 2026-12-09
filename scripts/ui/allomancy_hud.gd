@@ -150,15 +150,15 @@ func _build_help() -> void:
 		"E / clic der.  HIERRO: tira del metal que marca la retícula",
 		"Espacio mantenido en el aire  empuja el metal de debajo (subir, frenar)",
 		"Espacio×2  salto con moneda · cayendo: frena · justo al tocar suelo: sin daño",
-		"R  Peltre · G  beber frasco / descansar en refugio · Tab  rueda de metales",
-		"V  Visión (líneas azules) o quemar · Ctrl  Foco (tiempo bala) o avivar",
+		"Tab mantenido  rueda: marca un metal y suelta para quemarlo o apagarlo (Acero/Hierro = Visión)",
+		"G  beber frasco / descansar en refugio · Ctrl  Foco (en el aire) · con Estaño en el suelo: escuchar",
 		"",
 		"AVANZADO",
 		"Q mantenido sobre metal bajo tus pies  flotar · Espacio sube · C baja",
 		"Retícula quieta sobre un metal pesado  «Q · ESTE»: empujas ese (frenar, invertir)",
 		"Q + E a la vez  empuja uno y tira de otro · rueda del ratón  cambia de metal · botón central  lo fija",
 		"Contra una pared en el aire  te agarras · Espacio salta · C te suelta",
-		"Peltre ardiendo: C mantenida y Espacio  salto cargado · F mantenida  escuchar",
+		"Peltre ardiendo: C mantenida y Espacio  salto cargado",
 		"TÚ te mueves tú · METAL se mueve él · LEJOS / TAPADO no se puede · círculo: dónde caes",
 		"",
 		"SISTEMA",
@@ -474,7 +474,7 @@ func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool)
 	var entries := [
 		["Q", "ACERO" + _line_suffix(), steel_on],
 		["E", "HIERRO", iron_on],
-		["V", "VISIÓN", sight_on],
+		["TAB", "VISIÓN", sight_on],
 		["CTRL", "FOCO", focus_on],
 	]
 	var x := origin.x
