@@ -1,0 +1,779 @@
+# Convertir el Acero en herramienta de sigilo
+
+El Acero de hoy es un buen motor de vuelo que no sirve para esconderse. Elige el metal por intención y el **94 % de sus elecciones queda fuera de pantalla**. La moneda vuelve sola a la bolsa a los 0,6 s, así que las 100 monedas no se gastan nunca. No existe lanzar una moneda, ni el daño, ni romper una lámpara. Y como el guardia pesa 70 kg y el jugador 75 kg, cualquier empujón lo lanza hasta 21 m y lo pone en alerta; con una pared detrás, el que sale despedido 10–15 m es el jugador. La propuesta parte el Acero en dos perfiles con **Shift como modificador de intención**, al estilo del perfil alto de Assassin's Creed. Sin Shift, el clic izquierdo solo mueve al jugador sobre anclas, con un apuntado híbrido que enseña el destino antes de pulsar. Con Shift, actúa sobre enemigos y lámparas con precisión de retícula y una sola regla: **el metal se empuja; la carne recibe moneda**. La protagonista pasa a pesar **60 kg**: así la coraza hace al soldado «más pesado», y la regla del director (no pasa nada) se lee a simple vista. Contra guardias, el Acero se juega por piezas (casco, arma) cuando están desprevenidos, como en el canon. Las monedas pasan a ser finitas de verdad y matan según la zona. Rompen lámparas que un guardia vuelve a encender con menos radio, y su ruido se dibuja con su radio real. Unas **350 tapas de alcantarilla** dan subidas silenciosas fuera de la luz. **Q + E a la vez se retira.** El coste estimado de todo el paquete de prioridad A en la HD 620 es inferior a 0,5 ms por fotograma, pero ninguna cifra de este informe la ha jugado una persona ni se ha medido en el equipo objetivo.
+
+> **Precedencia.** Manda `docs/INVESTIGACION/00_DECISIONES.md`; después, `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` para la física del Acero; después, la biblia. Los datos del juego se midieron en la rama `ccr-8d420d96-i8bmmu` («Pass 25 + alomancia dinámica»), en Godot 4.7.2 sin pantalla (headless). `00_DECISIONES.md` nombra como base la rama `ccr-ad371ab5-exuw6g`: conviene comprobar que el Acero no cambia entre las dos. Las rutas de código son relativas a la raíz del repositorio. Los números propuestos son **iniciales**: se ajustan al jugar.
+
+## El Acero actual mueve bien y no deja jugar en silencio
+
+El inventario del código y las sondas muestran un sistema pensado para cruzar la ciudad, no para cazar. El modo de elección es `steel_aim_policy = INTENT` (`scripts/allomancy/targeting_controller.gd:29-30`). Ordena los metales con una fórmula multiplicativa: smoothstep(alineación)² × alcance × (1 + 0,15 × peso de perfil) (`scripts/allomancy/allomantic_aim_model.gd:192-209`). **La ponderación 40/30/20/10 que la biblia da por «Hecha» en S-AC-02 no existe en el código.** El empuje es el modelo de golpes de `MOVIMIENTO_DINAMICO`: golpe de 15 m/s × alcance, empuje del 70 % que se agota a los 0,8 s y gravedad completa. Las medidas del bot dicen que funciona: el empuje mantenido sube de 8,7 m (un toque) a 25,8 m (0,8 s) sobre una placa a los pies, y el bot hace el recorrido del tutorial en 17,9 s.
+
+Lo que falta es todo lo que pide el director para sigilo y combate. No hay acción de lanzar moneda (`scripts/input_setup.gd:4-44`). Un impacto de moneda solo aturde 1,2–3 s; no recibe el punto de impacto ni toca la vida, porque los guardias no la tienen (`scripts/ai/guard.gd:225-235`). No existen los cadáveres ni la alarma por cadáver. Nada rompe una lámpara: `_lamp_positions` no cambia después de construir la ciudad (`scripts/city/luthadel_district.gd:77`). Cada guardia tiene **una sola** diana metálica; el casco y la porra son decorado (`scripts/ai/guard.gd:145-161`). Y Shift + clic izquierdo ya dispara `steel_push`, porque los eventos se registran sin modificadores (`scripts/input_setup.gd:55-93`, medido con `InputMap.event_is_action`).
+
+| Tema | Hoy (medido) | Brecha principal | Propuesta | Prioridad | Coste HD 620 (estimado) |
+|---|---|---|---|---|---|
+| Apuntado | 94 % de elecciones fuera de pantalla; 50 % de acierto con la retícula en una pulsación rápida | Se enseña el metal, no el resultado; no hay umbral; no hay categorías | Modo híbrido M-B + perfiles | A | < 0,15 ms |
+| Física | Golpes de 15/21/15 m/s; jugador 75 kg; guardia 70 kg | Con una pared detrás, el empujón a un guardia te lanza 10–15 m | Jugador 60 kg; golpe sobre el guardia; nunca te mueve | A | 0 |
+| Monedas | 100 en el código, pero vuelven a los 0,6 s; sin lanzamiento ni daño | Economía falsa; sin arma | Shift + clic: moneda con daño por zona; las monedas se quedan en el mundo | A | ≤ 0,1 ms |
+| Guardias por pieza | 1 pieza; 0,1 s no hace nada; Hierro arrastra el cuerpo hasta 0,6 m | Falta la regla «más pesado = nada»; no hay sorpresa | Tabla de masas y piezas; sorpresa | A/B | ≤ 0,05 ms |
+| Lámparas | 8 luces que siguen a las lámparas cercanas; no se rompen | Sin oscuridad provocada | Romper, investigar, reencender con 6 m | A/B | ≈ 0 (mismas 8 luces) |
+| Sigilo | Empujar delata (alerta ≥ 0,9); cada moneda suena a 20 m | Ningún verbo de sigilo | Distracción con anillo visible, lanzamiento visto, recoger la moneda | A/B | ≤ 0,1 ms |
+| Densidad y tapas | 0 % de calles con metal en el cono bajo los pies; 0 tapas | No hay subida silenciosa | ≈350 tapas fuera de la luz | A/B | < 0,05 ms |
+| Presentación | Sin sonido ni animación de lanzar; ficha F1 desfasada | Nada para la moneda como arma | Retícula de moneda, etiqueta de resultado, sonidos por superficie | A/B | ≈ 0 |
+| Controles | Shift + clic = Acero de siempre | Choque de entradas | Acciones `perfil_alto` y `sprint` separadas; Shift solo cambia los clics | A | 0 |
+
+## Nueve frentes del Acero, del apuntado a los controles
+
+Cada apartado sigue el mismo orden: **Hoy** (medido, con archivo:línea) · **Referentes y canon** (con su estado de verificación) · **Brecha** · **Propuesta** (con números iniciales) · **Prioridad y coste**. Prioridad A = antes de cualquier contenido nuevo; B = siguiente pase; C = con la progresión. El coste es siempre una **estimación sin medir** para el i3-7100U + HD 620 a ~720p y 60 FPS (presupuesto de 16,7 ms). Se mide con el medidor F9 (`scripts/ui/fps_meter.gd`) en el equipo real.
+
+### 1. Apuntado: el jugador debe ver adónde irá, no solo qué metal se usa
+
+**Hoy.** La elección de Acero sigue este orden (`targeting_controller.gd:1623-1682`):
+1. Metal fijado con el botón central o elegido con la rueda, a ≤ 35 m.
+2. Metal **ligero** bajo la retícula (radio ≤ 0,07 del lado menor de pantalla, unos 50 px a 720p).
+3. Metal pesado con «Q · ESTE»: la retícula quieta 0,10 s sobre él; solo vale en una pulsación nueva (`targeting_controller.gd:31-40`, `:1409-1484`).
+4. Ranking por intención; se descartan los metales a más de 60° de la intención (`intent_min_alignment = 0,5`).
+5. Histéresis: el nuevo tiene que ser un 25 % mejor que el anterior.
+6. En el aire, un metal en un cono de 35° bajo los pies a ≤ 22 m.
+
+La intención es el rumbo WASD relativo a la cámara, con una elevación fija de 25° (50° sin WASD) más 0,3 × la inclinación de la cámara, limitada a ±15° (`allomantic_aim_model.gd:152-178`).
+
+La sonda de elección recorrió 60 puntos de la ciudad con 4 rumbos, dos inclinaciones y con y sin W: 840 configuraciones. En el 64 % no hay objetivo. Cuando lo hay, **el 94 % está fuera de pantalla, y el 90 % detrás de la cámara**. Solo en el 2 % hay un metal bajo la retícula. En esos casos la elección coincide con él en 14/15 (93 %) si la retícula lleva 0,22 s quieta, en **7/14 (50 %) en una pulsación rápida de 0,04 s**, y en 14/44 (32 %) con un radio de 0,12. El ángulo entre el empuje y la cámara tiene una mediana de 19° y un p90 de 52°. El HUD pinta un rombo con «Q», «Q · ESTE», «SUELTA Q» o «Q · E», más «TÚ»/«METAL»; si el metal está fuera de pantalla, una flecha en el borde (`scripts/ui/allomancy_hud.gd:298-337`, `:405-429`). El arco de trayectoria solo sale con el Foco.
+
+**Referentes y canon.** El mejor modelo está documentado en las diapositivas de Insomniac. En Spider-Man, la dirección del stick es solo «un punto de partida». El sistema la convierte en un ancla ideal y puntúa los candidatos con una **suma ponderada de cuatro términos**. Además descarta los puntos que desviarían demasiado: «no tener cuerda era mejor que tener una mala». Sus trampas a favor del jugador tenían que ser invisibles, o los jugadores reaccionaban mal ([GDC 2019, PDF](https://media.gdcvault.com/gdc2019/presentations/Sheahan_Doug_ConcreteJungleGym.pdf), verificado). En Spider-Man 2 esa asistencia es un deslizador de 10 niveles que **empieza al máximo** y se baja como reto ([GamesRadar](https://www.gamesradar.com/marvels-spider-man-2-has-adjustable-swing-assist-as-well-as-fall-damage-so-you-can-really-put-peter-and-miles-through-their-paces), verificado). Assassin's Creed Unity demuestra que la intención también funciona en sigilo: el jugador no apunta; dice «arriba» (RT + A) o «abajo» (RT + B) y el sistema elige ([Inquisitr](https://www.inquisitr.com/how-assassins-creed-unity-improves-parkour-for-ps4-xbox-one-and-pc/), verificado). Los juegos de sigilo **enseñan el destino antes de usarlo**. En Sekiro, el marcador es gris lejos y verde al alcance ([Activision](https://support.activision.com/sekiro/articles/using-the-shinobi-prosthetic-in-sekiro-shadows-die-twice), verificado; el estado «tachado» solo lo da Twinfinite, sin verificar: 403). En Dishonored se mantiene el clic derecho para ver el icono de Blink y se suelta para ejecutar ([manual de Steam](https://store.steampowered.com/manual/205100), verificado).
+
+El contraejemplo es Gravity Rush 2. Allí es «absurdamente fácil perder la fijación y salir disparado al vacío», y el apuntado «poco fiable» convierte cada encuentro en un desastre ([AV Club](https://www.avclub.com/gravity-rush-2-is-enthralling-beautiful-and-freque), verificado). Hay un sistema publicado de autoapuntado con histéresis explícita: elige en una franja estrecha de pantalla y solo suelta el objetivo al entrar en una franja ancha ([Game Developer](https://gamedeveloper.com/design/how-to-create-a-fair-auto-aiming-system-in-a-robot-shooter-), verificado). Attack on Titan 3 añade un modo de precisión que **casi para el tiempo** para apuntar a una parte ([RPG Site](https://www.rpgsite.net/preview/21460-attack-on-titan-3-revamps-its-combat-controls-with-focus-mode), verificado). Es el papel que ya hace el Foco. Entre los juegos fan, *Worldhopper* solo deja ciclar entre metales visibles en cámara, y su autor reconoce que la cámara de apuntado y el teclado «no tienen sentido» ([itch.io](https://jsevilla.itch.io/worldhopper-a-mistborn-gameplay-prototype), verificado).
+
+**Brecha.** La intención es correcta en principio, porque el metal que sirve para avanzar suele estar detrás o debajo; ningún gancho de referencia tiene ese problema. Pero falla la mitad «intención visible» de P04. El jugador ve un rombo, casi siempre fuera de pantalla, y **no ve adónde le llevará el empuje**. En una pulsación rápida, la retícula pierde la mitad de las veces. No hay umbral de «mejor nada». Y no hay categorías: un guardia ligero bajo la retícula gana a la intención (regla 2) y recibe el empujón aunque el jugador quisiera moverse.
+
+**Cuatro modos candidatos para que elija el director.**
+
+| Modo | Cómo funciona | A favor | En contra | Referente |
+|---|---|---|---|---|
+| **M-A Intención pura (hoy)** | El sistema elige por WASD y cámara; la retícula solo gana con Q · ESTE | Fluido; elige metales detrás y debajo; sin apuntar | 94 % fuera de pantalla; 50 % de fallo con la retícula en pulsación rápida; el jugador no ve el resultado | Spider-Man (balanceo), AC Unity |
+| **M-B Híbrido «elige, enseña y deja corregir» (recomendado)** | M-A + anillo de destino antes de pulsar + umbral de «mejor nada» + Q · ESTE más rápido + rueda + Foco = retícula pura | Asistido por defecto; el jugador ve el resultado; se corrige sin cambiar de modo | Más que ajustar; hay que enseñar el anillo | Spider-Man (puntos marcados + descarte), Sekiro, Dishonored, AoT |
+| **M-C Retícula pura** | Se empuja lo que hay bajo la mira | Previsible; control total | El metal que te lleva adelante está detrás: hay que mirar atrás o abajo, y eso rompe P01. En la sonda, el 64 % de las configuraciones ya no tiene objetivo | Titanfall 2, Ghostrunner, Just Cause |
+| **M-D Apuntar al mantener, empujar al soltar** | Q mantenida apunta con la retícula y soltar empuja (ya existe como «Acero al soltar», `steel_controller.gd:133-145`) | Ver antes de comprometerse; bueno para accesibilidad (XAG 107 acepta activar al soltar) | 0,15–0,3 s más de latencia; rompe el encadenado en el aire con Q mantenida | Dishonored (Blink) |
+
+**Recomendación: M-B por defecto**, con M-D y M-C en Opciones («Apuntado del Acero: Asistido / Al soltar / Retícula»). Es la síntesis que ningún juego tiene entera: el sistema elige como Spider-Man y Unity, y enseña su elección antes de usarla como Sekiro y Dishonored. Parámetros iniciales de M-B:
+1. **Categorías por perfil (S-AC-09).** Sin Shift, solo cuentan los metales que te mueven a ti (anclas y monedas contra el suelo); **los enemigos y los cristales de lámpara quedan fuera de la lista**. Con Shift, solo cuentan enemigos, lámparas y superficies, y manda la retícula.
+2. **Se enseña el resultado.** Anillo de destino del empuje previsto (los colores de S-CAM-06), con alfa 0,35. Se ve siempre que hay candidato, se recalcula cada 0,06 s (igual que la predicción actual) y supone 0,6 s de empuje, como `traversal_preview.gd`. El arco completo sigue reservado al Foco.
+3. **Umbral de «mejor nada».** `intent_min_alignment` pasa de 0,5 (60°) a 0,707 (45°). Nuevo `steel_min_utility = 0,25` (la utilidad máxima es 1,15). Sin candidato, el HUD pinta «SIN METAL» en gris junto a la retícula y Q no hace nada.
+4. **Q · ESTE más rápido.** `steel_explicit_dwell` pasa de 0,10 s a 0,05 s, con el radio de 0,07.
+5. **Se conservan** la histéresis del 25 %, el objetivo fijo mientras se mantiene Q, la rueda entre los 3 mejores con caducidad de 3 s y el botón central.
+6. **Con el Foco, la retícula gana siempre** (modo precisión, como AoT3), con la cámara al hombro que ya existe (S-CAM-01).
+7. **Registro por pulsación** para la métrica fija: hora, perfil, los 6 mejores candidatos con su puntuación, el elegido, el marcado en el HUD, la cámara, WASD y el resultado. Es la práctica de Insomniac con su historial de balanceos.
+
+**Prioridad y coste.** Puntos 1–5 y 7: A; el selector de Opciones: B. Coste: la simulación del anillo (unos 30 pasos cada 0,06 s) cuesta menos de 0,05 ms de CPU. Un anillo plano sin sombreado cuesta unos 0,05–0,1 ms de GPU a 720p. Nada está medido.
+
+### 2. Física y tacto: el modelo de golpes se queda, la masa del jugador cambia
+
+**Hoy.** Fuerza base de 1450 N × `HERO_STRENGTH 2,60` × `range_factor`. Jugador de 75 kg. Tope blando de velocidad de 26 a 34 m/s (`scripts/allomancy/allomantic_force_model.gd:19-30`, `:80-91`; `scripts/player/player_controller.gd:36`). `range_factor(d) = clamp(1 − 0,58·(d/35)^0,85, 0,42, 1)`, que vale 0,80 a 10 m y 0,42 a 35 m, y de 35 a 42 m baja a 0 con smoothstep (`allomantic_force_model.gd:70-78`). Los golpes son de 15 m/s × alcance (Q), 21 (salto con moneda) y 15 (rebote). El cambio de un golpe tiene un tope de 30 m/s. La gravedad es de 15 m/s² y la del vuelo, ×1,0 (`steel_controller.gd:55-78`, `player_controller.gd:678-698`).
+
+Quién se mueve se decide con un modelo binario. Si la masa del metal, más lo que lo bloquea en un rayo de 2 m, es ≥ que la del jugador, te mueves tú; si no, el metal (`allomantic_force_model.gd:32-53`, `scripts/allomancy/targetable.gd:422-521`). Medidas del bot: Q en el aire con un ancla 2 m detrás da 17,4 / 21,9 / 26,9 / 27,6 m/s a los 0,1 / 0,25 / 0,5 / 1 s. El salto con moneda sube 7,55 m con un toque y tiene un techo de 19,2 m. Andando con rebotes encadenados, 9 rebotes en 10 s y 63,7 m sin tocar el suelo. Q + E a la vez está permitido, cada uno al 60 % (`player_controller.gd:164-167`). La flotación (nivel 0, solo con trípode), el trípode y el haz existen (`steel_controller.gd:27-98`). Hay una discrepancia menor: la elección mide la distancia desde los pies (`targeting_controller.gd:1107-1113`) y la fuerza, desde el pecho (+0,87 m) (`steel_controller.gd:1097-1108`).
+
+**Referentes y canon.** El canon respalda el modelo de golpes. Para Sanderson, los empujes son «jolting, blunt things that had far more power than subtlety» ([HoA, cap. 3](https://www.brandonsanderson.com/blogs/blog/mistborn-3-chapter-three), verificado). La lección de Kelsier es literalmente el rebote: «fall a bit, then Push to slow yourself. Let go and fall some more, then Push again» ([TFE, subrayados de Goodreads, p. 2](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=2), verificado). La regla de quién se mueve también es canon literal: «If you're a lot heavier than your anchor, it will fly away from you… if the object is heavier than you are—or if it runs into something that is—you'll be Pushed away… If your weights are similar, then you'll both move» (misma fuente, verificado).
+
+En cambio, **ningún texto de la Era 1 dice que la fuerza caiga poco a poco con la distancia**. La frase «en los libros cae gradualmente» de R13 es el comentario de un jugador del juego fan de MightyJor, que se queja de un vuelo «jittery» cuando el empuje se corta en seco ([itch.io](https://mightyjor.itch.io/mistborn-fan-game/comments), verificado). Lo único canónico es que un empuje «llega a su límite» (Era 2: [*The Alloy of Law*](https://reactormag.com/the-alloy-of-law-excerpt/), verificado). La versión jugable oficial más limpia es la del Cosmere RPG: «Either you or the object, whichever is smaller… If you propel an object into another sufficiently large object or surface… you're propelled the remainder of the distance» ([Demiplane](https://app.demiplane.com/nexus/cosmererpg/powers/steel-allomancy), verificado).
+
+**Brecha.** Para moverse (prioridad 3), la física sirve y es canónica. Los problemas son de sigilo y combate:
+- Con un guardia de 70 kg y una pared a ≤ 2 m, el bloqueo suma la masa de la pared y **el jugador sale lanzado 14,7 m** (hueco de 0,5 m) u 11,3 m (hueco de 1,5 m). Es el peor «objetivo no deseado» posible en una misión de sigilo.
+- Los guardias reciben fuerza sostenida: un toque de 0,1 s no les hace nada a ninguna distancia, y el efecto llega con 0,4 s de retraso.
+- El texto de la biblia sigue hablando de fuerzas continuas y de «Empujar abajo» con Espacio mantenido, que hoy está apagado (`implicit_push_below = false`, `player_controller.gd:158`).
+
+**Propuesta.** Se conservan sin tocar los números del modelo de golpes de `MOVIMIENTO_DINAMICO` hasta que alguien juegue. Cambios:
+1. **Masa de la protagonista: 60 kg** (`gameplay_mass = 60`). `HERO_STRENGTH` pasa a **2,08** (2,60 × 60/75) para que la aceleración del jugador no cambie: 50,3 m/s² a 0 m. Los golpes son velocidades y no dependen de la masa.
+2. **Golpe sobre el guardia** en vez de fuerza sostenida. Al pulsar, un guardia más ligero que tú recibe `guard_kick_speed = 10 m/s × range_factor`. Se mantiene el derribo a ≥ 5 m/s (hasta unos 29 m) y la velocidad máxima de 16 m/s. Mantener no añade nada: así se evita el arrastre del cuerpo que critica el director.
+3. **Un empujón a un guardia nunca mueve al jugador** (S-AC-12, regla R3).
+4. **Q + E a la vez se apaga** (`allow_simultaneous_push_pull = false`; ver la sección de decisiones delegadas).
+5. La validación de la elección mide desde el **pecho**, como la fuerza.
+6. Se conserva la caída suave de 35 a 42 m, justificada por la sensación de juego y no por el canon.
+7. La flotación se queda en el nivel 0 y se anota como desbloqueable.
+
+**Prioridad y coste.** Puntos 1–4: A; punto 5: B; punto 7: C. Coste: 0, porque son cambios de parámetros. Cambian estas pruebas: GM2–GM4 de `tests/guard_metal_playtest` (hoy esperan 7,24 m y «pared → tú 10,3 m») y las de `bible_steel_iron_playtest` que usan la masa.
+
+### 3. Monedas: un arma que mata por zona y un recurso que se gasta de verdad
+
+**Hoy.** `infinite_test_coins = false` y `starting_coin_count = 100` (`scripts/allomancy/traversal_controller.gd:9-11`). Pero la moneda del Espacio×2 desaparece y **vuelve a la bolsa** (`scripts/allomancy/coin.gd:173-219`). Medido: 100 → 99 → 100 en unos 0,6 s; tras 10 saltos con moneda, la bolsa sigue en 100. No hay acción para lanzar. Un impacto en un guardia lo aturde `clamp(v·0,08, 1,2, 3,0)` s, le sube la alerta a ≥ 0,85 y le hace gritar (18 m) (`guard.gd:225-235`). Al asentarse, la moneda suena con un radio de `clamp(6 + 0,35·v, 8, 20)` m. El disparo usa v = 60 m/s, así que **cada moneda se oye a 20 m** (`coin.gd:344-348`). El pool tiene 6 monedas.
+
+**Referentes y canon.** En canon las monedas son el arma y el ancla estándar, y matan. Vin lanza un puñado que va «tearing through the guard's flesh and dropping him» y luego tira de las monedas para recuperarlas ([TFE, Goodreads p. 2](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=2), verificado). Elend hace el gesto que debe copiar la animación: «threw a handful of coins into the air in front of him. He Pushed on the coins», y también «flipped a coin into the air». Contra los koloss, las monedas solo hieren ([HoA, cap. 3](https://www.brandonsanderson.com/blogs/blog/mistborn-3-chapter-three), verificado). El autor reconoce el problema de sigilo: las monedas son «cheap, abundant, and effective… However, they're also noisy», y envolverlas en tela «makes a ton of sense» ([anotación de HoA, cap. 27](https://www.brandonsanderson.com/blogs/blog/annotation-mistborn-3-chapter-twenty-seven), verificado). Las monedas que se sueltan para saltar se quedan en la calle: un mendigo recoge la de Kelsier ([TFE, Goodreads p. 3](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=3), verificado).
+
+Los juegos de sigilo coinciden en «cabeza = eliminación instantánea». En AC1 «un solo impacto certero bastaba para matar» ([Access the Animus](https://assassinscreedwiki.accesstheanimus.com/wiki/Throwing_Knife), verificado). En Mirage, el cuchillo a la cabeza mata al instante a corta distancia, con un alcance de 18 m ([GameRiv](https://gameriv.com/assassins-creed-mirage-throwing-knife-guide/), verificado). En Shadows, un tiro al cuerpo no mata, y el soporte de Ubisoft lo llama intencionado ([Steam](https://steamcommunity.com/app/3159330/discussions/1/800059664762977372), verificado). Los cascos cambian el resultado. En MGSV el dardo rebota en el casco y solo la cara lo admite ([Steam](https://steamcommunity.com/app/287700/discussions/0/2595630410174549993), verificado). Si abusas de los tiros a la cabeza, el ejército se pone casco, en tres niveles visibles ([Gamer Guides](https://www.gamerguides.com/metal-gear-solid-v-the-phantom-pain/guide/the-basics-6/gameplay-9/dynamic-difficulty), verificado). Lo de los Veteranos con casco de Dishonored 2 sigue sin verificar (Prima: 403). Como referencia numérica, CS:GO usa cabeza ×4, estómago ×1,25, pecho ×1 y piernas ×0,75 ([GamersDecide](https://www.gamersdecide.com/articles/csgo-weapons-damage-chart), verificado). En inFAMOUS Second Son, disparar a las piernas da Karma Bueno ([GamerGuides](https://www.gamerguides.com/infamous-second-son/guide/extras/trophies/trophy-guide-part-2), verificado). En TLOU2, el ladrillo lanzado a un enemigo lo aturde unos segundos y lo deja a un golpe ([Kotaku](https://kotaku.com/tlou-last-of-us-2-no-return-roguelike-build-unlock-1851173824/9), verificado).
+
+**Brecha.** No existen ni el arma ni el recurso. Además, el radio de ruido depende de la velocidad, así que cualquier moneda suena igual de fuerte: no se puede planear una distracción ni subir en silencio.
+
+**Propuesta (S-AC-10).**
+- **Lanzamiento.** **Shift + clic izquierdo**, en perfil alto, lanza **una moneda** en línea recta, sin gravedad mientras dura el empuje, a 60 m/s y con un alcance de 35 m. Más allá, el HUD dice «LEJOS» y no se lanza. La moneda sale a los ≤ 0,08 s de pulsar (animación del gesto de Elend).
+- **Impacto.** Un rayo por fotograma de física a lo largo de la trayectoria contra las zonas de impacto del guardia: cabeza, torso, brazo armado, brazo libre y piernas, más las piezas metálicas.
+- **Daño.**
+  - Vida del guardia humano: 100. Daño base: 40 a ≤ 15 m, que baja en línea recta a 30 a 35 m.
+  - **Cabeza descubierta ×4: muerte.** Sin grito; solo el ruido del cuerpo al caer (6 m).
+  - **Casco: no hay daño.** El casco sale volando y el guardia queda aturdido 2,0 s. Una segunda moneda en la cabeza ya descubierta mata.
+  - Torso sin coraza ×1: trastabilla 0,6 s y grita.
+  - Torso con coraza o escudo ×0: la moneda rebota con un clang. La coraza lo hace trastabillar 0,3 s; el escudo, nada.
+  - Brazo ×0,5. En la mano armada, además, suelta el arma.
+  - Pierna ×0,75, y cae al suelo 1,5 s.
+- **Cadáver.** El muerto se queda en el sitio. Un guardia que lo ve (cono de visión, ≤ 20 m con luz y ≤ 8 m a oscuras, con línea de visión) **da la alarma**: el grito real de 42 m que ya existe (`guard.gd:658-666`).
+- **Economía.**
+  - Cada moneda lanzada o soltada con Espacio×2 **descuenta 1 en el momento**, con «−1» en el contador (P08).
+  - Ninguna moneda vuelve sola. Se recupera al pisarla (radio de 0,82 m, ya existe), al tocarla o al tirar de ella con Hierro.
+  - La moneda del Espacio×2 deja de estar congelada a los 0,6 s y queda suelta donde cayó.
+  - Tope de **64 monedas sueltas en el mundo**. Por encima, la más antigua se pierde. Es un atajo para el pool en la HD 620; se revisa si los jugadores lo notan.
+  - Cada guardia lleva 5 monedas, que suelta al caer muerto o inconsciente (B).
+- **Ruido por superficie.** Sustituye la fórmula por velocidad para las monedas del jugador: piedra o teja 12 m, metal 18 m, madera, tela o carne 6 m, cristal 15 m, moneda del Espacio×2 10 m. El gesto de lanzar se oye a 3 m. **Monedas envueltas en tela** (desbloqueable, C, canon de HoA): ×0,4.
+- **Puñado** (desbloqueable, C). Shift + clic izquierdo mantenido 0,3 s lanza 5 monedas en un abanico de 8°, con ruido ×1,5.
+
+**Prioridad y coste.** Lanzamiento, zonas, cadáver, alarma y economía: A. Monedas en los guardias y tabla de ruido: B. Puñado, tela y cascos adaptativos: C. Coste estimado: un rayo por fotograma por moneda en vuelo (< 0,01 ms); 5 formas de impacto por guardia unidas a los huesos, para 8 guardias (≤ 0,05 ms); 64 monedas sueltas dormidas, dibujadas con MultiMesh en una llamada (< 0,05 ms). **Sin ragdolls**: la muerte es una animación.
+
+### 4. Guardias: la coraza pesa; las piezas pequeñas solo salen por sorpresa
+
+**Hoy.** `GUARD_MASS = 70`, frente a un jugador de 75 kg (`guard.gd:64`). Una sola diana: «Armadura del guardia», a 1,25 m de altura (`guard.gd:145-161`). Al pasar de 5 m/s, el guardia cae derribado 2 s, su alerta sube a ≥ 0,9 y grita (18 m) (`guard.gd:239-260`). Con Q fijada, 0,1 s no hace nada a ninguna distancia. Con 0,4 s a 4 m lo lanza 7,25 m; con 1 s, 20,7 m. Hierro arrastra al guardia **hasta 0,6 m de tus pies**. La memoria del proyecto recoge la queja del director: «tirar de un guardia arrastra todo el cuerpo demasiado». Solo hay un tipo de guardia, sin escudos ni masas variables; hay 8 en `luthadel.tscn`.
+
+**Referentes y canon.** El canon decide casi toda la tabla:
+- Quien sujeta el metal suma su peso: «the sword—or, more accurately, the koloss holding it—weighed so much that Elend wouldn't be able to [use] Allomancy to Push it out of the creature's hands».
+- La excepción es la **sorpresa**: «Her Pull wrenched a sword from the hands of a surprised koloss».
+- Tirar de un enemigo pesado lo desequilibra y le hace soltar el arma (las tres cosas, [HoA, cap. 3](https://www.brandonsanderson.com/blogs/blog/mistborn-3-chapter-three), verificado).
+- La adaptación oficial lo convierte en regla: lo que se lleva o se sujeta usa el **tamaño combinado** ([Cosmere RPG](https://app.demiplane.com/nexus/cosmererpg/powers/steel-allomancy), verificado).
+- Kelsier derriba a un guardia con armadura pasando por encima: «crumpled to the ground… smashed down by Kelsier's Allomantic weight» ([TFE, Goodreads p. 3](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=3), verificado).
+- El metal clavado en el cuerpo no se empuja: «Metal in your body—even if only a bit of it is in your body—can't be Pushed or Pulled» ([Goodreads p. 2](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=2), verificado). El autor matiza que en realidad es «mucho más difícil» y solo lo logran seres como el Lord Legislador ([anotación de TFE, cap. 38](https://www.brandonsanderson.com/blogs/blog/annotation-mistborn-chapter-thirty-eight-part-three), verificado).
+- Los guardias de las puertas llevan armadura (verificado). Que los Matanieblas no lleven nada de metal lo dice la Coppermind, que no se pudo leer. El autor confirma que existen, que llevan escudos y que los creó «harder… than regular soldiers, but weaker than Allomancers» ([anotación de HoA, cap. 60](https://www.brandonsanderson.com/blogs/blog/annotation-mistborn-3-chapter-sixty), verificado).
+
+En los juegos, el resultado depende de una **clase de resistencia visible** y no de una masa continua. En Fallen Order, el Purge Trooper de martillo «por su complexión robusta» resiste la Fuerza ([Android Central](https://www.androidcentral.com/guide-all-imperial-enemies-star-wars-jedi-fallen-order), verificado). Cerca de un borde, un empujón basta para sacar a cualquiera del combate ([TechRadar](https://www.techradar.com/how-to/star-wars-jedi-fallen-order-five-tips-to-becoming-the-ultimate-jedi-master), verificado). Una mejora, Unrelenting Pull, vence la resistencia ([mp1st](https://mp1st.com/news/star-wars-jedi-survivor-complete-force-abilities-stances-and-skill-trees-revealed), verificado). Control solo deja lanzar enemigos pesados si están debilitados ([Gamepressure](https://www.gamepressure.com/control/character-development/z0c607), verificado). Half-Life 2 fija un tope duro en el código, `physcannon_maxmass = 250`, y el jugador a mano solo coge hasta 35 ([código de Valve](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/server/hl2/weapon_physcannon.cpp), verificado): un umbral claro se aprende antes que una curva. El riesgo opuesto, una Fuerza «tímida», sale de una reseña sin verificar (G2A: 403). Aun así avisa de que el enemigo pesado necesita otra respuesta útil: sus piezas y el entorno.
+
+**Brecha.** No existe la regla «más pesado = nada». No existe la sorpresa. El jugador sale lanzado contra las paredes. Solo hay una pieza. Y el empujón tarda en notarse.
+
+**Propuesta (S-AC-12).** Reglas, con la protagonista a 60 kg:
+- **R1. Masa efectiva de una pieza.** Si el guardia la lleva puesta o la sujeta, la pieza pesa lo que el guardia (canon). Excepción por **sorpresa**: el guardia tiene una alerta < 0,5 y no te ha visto en los últimos 3 s. Entonces el **casco, el arma de mano y el farol** cuentan solos (2–4 kg). La coraza y el escudo cuentan siempre con el guardia.
+- **R2. Comparación.**
+  - Si la masa efectiva es menor que 60 kg, golpe de 10 m/s × alcance (derribo a ≥ 5 m/s).
+  - Si es igual o mayor, **no pasa nada** (decisión del director). El HUD lo avisa antes de pulsar con «PESADO» tachado. Si se pulsa, solo el jugador oye un golpe sordo, y el guardia no reacciona. La frase «no puedo con él» llegará más adelante.
+- **R3.** Un empujón a un guardia **nunca mueve al jugador**. Si un guardia más ligero tiene una pared a ≤ 2 m, choca contra ella y cae derribado 2,5 s.
+- **R4. Bordes.** Un guardia más ligero empujado a ≤ 1,5 m de un borde con más de 4 m de caída se cae. Si la caída pasa de 8 m, muere y deja cadáver.
+- **R5. Aplastar** (opcional, C; lo decide el director porque matiza su regla). En el aire, Shift + clic izquierdo sobre la coraza o el casco de un guardia que está debajo (≤ 10 m, ≤ 45° de la vertical). Tú recibes un golpe de 12 m/s hacia arriba; él cae derribado 2,5 s y grita. Es la escena de Kelsier en la puerta norte. No es silencioso, así que no pisa los derribos silenciosos del Peltre.
+- **R6.** El Hierro (Shift + clic derecho) usa la misma tabla de masas y **nunca arrastra un cuerpo entero**. Lo detalla el informe de Hierro.
+
+| Tipo (masa de juego) | Metal | Cuerpo (coraza o hebilla) | Casco | Arma de mano | Escudo | Moneda | Fuente del tipo |
+|---|---|---|---|---|---|---|---|
+| **Vigía** (55 kg; tejados y puertas, sin coraza) | Hebilla y brazales, ballesta o porra de hierro, farol | Más ligero: golpe y derribo; en un borde, cae | — | Sorprendido: sale volando; alerta: cuenta el cuerpo (55 < 60), golpe | — | Tabla de zonas, sin coraza | Diseño (canon: los skaa pasan hambre; Vin era «scrawny») |
+| **Soldado de la Guarnición** (90 kg) | Coraza, casco, porra o lanza, farol | **Nada** («PESADO») | Sorprendido: sale y lo aturde 1,0 s; alerta: nada | Sorprendido: desarme (el arma cae a 6–10 m); alerta: nada | — | Casco: sale; torso: rebota | Canon: guardias de puerta con armadura (verificado) |
+| **Guardia pesado** (120 kg; casas nobles y puertas) | Coraza, casco, escudo de hierro, espada | Nada | Como el soldado | Como el soldado | Siempre nada; abrirlo es cosa del Hierro | El escudo bloquea (clang, 18 m) | Diseño |
+| **Matón de Peltre** (95 kg) | Coraza ligera, maza | Nada | — | Nunca la suelta (agarre de Peltre) | — | Recibe ×0,5 de daño | Canon: el Peltre da aguante, no peso (HoA, verificado) |
+| **Matanieblas** (70 kg) | Ninguno | Sin objetivo; no tiene líneas azules | — | Madera u obsidiana: sin objetivo | Madera: bloquea las monedas | Tabla de zonas | Sin metal: Coppermind, **sin verificar** |
+| **Obligador** (65 kg) | Ninguno (túnica gris) | Sin objetivo | — | — | — | Tabla de zonas; si ve un cadáver o a ti, da la alarma | Túnica: TFE cap. 1, verificado |
+| **Inquisidor** (jefe) | Clavos | Los clavos no son objetivo | — | Hachas | — | Detiene las monedas en el aire | Canon de TFE y HoA, verificado |
+
+Desbloqueable, para cuando haya progresión: **«Empujón firme»**, el equivalente de Unrelenting Pull. Las piezas cuentan solas aunque el guardia esté alerta.
+
+**Prioridad y coste.** R1–R3 con Vigía y Soldado, y las piezas casco y arma: A. R4, Guardia pesado, Matanieblas y Obligador: B. R5, Matón y desbloqueables: C. Coste estimado: 2–3 dianas más por guardia (unas 24 en la ciudad); el casco o el arma que salen volando son un cuerpo rígido que se duerme enseguida. Sin ragdolls: Respawn usó animación física con motores ([GDC 2020](https://www.gdcvault.com/play/1026848/Physical-Animation-in-Star-Wars), verificado), pero en la HD 620 conviene reutilizar las animaciones de derribo. Menos de 0,05 ms.
+
+### 5. Lámparas: oscuridad provocada que alguien viene a mirar y a reencender
+
+**Hoy.** La farola es un ancla fija con la diana a ~6,15 m (`luthadel_district.gd:998-1009`). La luz son 8 `OmniLight3D` de 12 m, sin sombras, que cada 0,25 s se colocan en las 2/4/6 lámparas más cercanas a la cámara, según el preset (`luthadel_district.gd:1454-1511`). Hay 1037 posiciones de luz. De noche, la visibilidad base del jugador es 0,38 y sube hasta 1,0 a menos de 10 m de una de las 2 lámparas más cercanas (`guard.gd:500-527`). No hay código para romperlas.
+
+**Referentes y canon.** Para Luthadel no hay fuente de la Era 1 sobre farolas de metal. Las farolas como anclas son canon de la **Era 2**: «a good anchor—lots of metal, firmly attached to the ground» ([*The Alloy of Law*](https://reactormag.com/the-alloy-of-law-excerpt/), verificado). Llevarlas a Luthadel es **canon doblegado** y la biblia debe decirlo.
+
+En los juegos, romper la luz es un evento que los guardias notan. En Mark of the Ninja, un dardo rompe la bombilla y el guardia «viene a investigar» ([PC Gamer, reseña](https://www.pcgamer.com/review/mark-of-the-ninja-review/), verificado). Además, el juego enseña el anillo de ruido de romper la luz **antes** de romperla ([Game Developer](https://www.gamedeveloper.com/design/-i-mark-of-the-ninja-i-s-five-stealth-design-rules), verificado). En Chaos Theory, los guardias detectan «luces disparadas o apagadas» y encienden bengalas para registrar la oscuridad ([Wikipedia](https://en.wikipedia.org/wiki/Tom_Clancy%27s_Splinter_Cell:_Chaos_Theory), verificado). En Thief 2014, «los enemigos pueden reaccionar» a las luces apagadas ([GamePressure](https://www.gamepressure.com/thief/the-basics-of-operating-in-shadows/zb5daa), verificado); que las vuelvan a encender solo lo dice Prima, **sin verificar** (403). El postmortem de Klei insiste en que la colocación de cada luz decide el encuentro ([Game Developer Magazine, febrero de 2013](https://media.gdcvault.com/GD_Mag_Archives/GDM_February_2013.pdf), verificado). El director de Chaos Theory avisa de que la iluminación moderna «cuesta mucho» de leer ([PC Gamer](https://www.pcgamer.com/games/sim/the-director-of-the-best-splinter-cell-game-reckons-that-modern-lighting-engines-are-making-stealth-games-so-much-harder-to-read/), verificado).
+
+**Brecha.** Total: la decisión del director («una moneda lanzada rompe las lámparas») no tiene ni código ni reacción.
+
+**Propuesta (S-AC-11).**
+- **Objetivo.** Diana nueva «cristal» en las 826 farolas y los 176 faroles de pared. Solo es objetivo en perfil alto. El poste sigue siendo ancla.
+- **Efecto.** Una moneda en el cristal apaga la lámpara: sale de `_lamp_positions` y de `get_nearest_lamps`, se apaga su emisivo y desaparece su bonus de visibilidad. Una ráfaga de 12 partículas de cristal y **ruido de cristal de 15 m**.
+- **Reacción.** Quien lo oye va a investigar la lámpara (tope de alerta 0,85, como hoy). Si un guardia veía al jugador al lanzar, investiga **la posición del jugador** (regla de lanzamiento visto, S-AC-14).
+- **Reencendido.** El primer guardia que llega pasa 6 s junto al poste y **cuelga su farol**. La lámpara vuelve con un radio de **6 m** en vez de 10 m para el resto de la noche, y ese guardia sigue sin farol. Si lo eliminan antes, la lámpara se queda apagada. Cada lámpara se reenciende una sola vez. Así se evita la oscuridad permanente tras un solo disparo (trampa T6) sin luces nuevas.
+- **Lectura.** Cada lámpara encendida pinta en el suelo un charco de luz nítido **del mismo radio que usa la regla de visibilidad** (10 m; 6 m si está reencendida).
+- **Adaptación** (C). Muchas lámparas rotas en una zona: los guardias salen con el farol encendido en la mano, como en MGSV. Hace falta limitar las luces dinámicas.
+
+**Prioridad y coste.** Romper, visibilidad e investigar: A. Reencendido, lanzamiento visto y charco de luz: B. Adaptación: C. Coste: **ninguna luz extra**, porque siguen siendo las mismas 8. Actualizar la lista (1037 entradas) una vez por rotura es despreciable. El charco de luz, como una malla plana sin sombreado en la propia lámpara, cuesta unos 0,05–0,1 ms. Como decal, 0,1–0,3 ms en la HD 620; las dos cifras son estimadas. No se comprobó qué renderer usa el proyecto ni si las lámparas son MultiMesh.
+
+### 6. Usos de sigilo: un ruido que se ve, límites que salen del mundo
+
+**Hoy.** Empujar a un guardia lo delata (alerta ≥ 0,9 y grito). Los guardias reaccionan al ruido de cualquier moneda, venga de donde venga, con un tope de 0,85: investigan, no combaten (`guard.gd:206-222`). Cada moneda suena a 20 m, también la del salto. No hay regla de lanzamiento visto ni anillo de ruido. Los guardias no trepan: si estás a más de 2,5 m, se quedan mirando.
+
+**Referentes y canon.** El canon trae un señuelo sonoro. Vin empuja un libro, oye cómo golpea una aguja y «The Inquisitor had fallen for her ruse» ([TFE, Goodreads p. 2](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=2), verificado). La capa de bruma «was too noisy to be worth wearing» ([anotación de HoA, cap. 27](https://www.brandonsanderson.com/blogs/blog/annotation-mistborn-3-chapter-twenty-seven), verificado). Las líneas azules solo marcan a quien lleva metal ([*The Alloy of Law*](https://reactormag.com/the-alloy-of-law-excerpt/), Era 2, verificado).
+
+Mark of the Ninja solo se entendió cuando el efecto de sonido coincidió «exactamente con el radio del ruido» ([Game Informer](https://www.gameinformer.com/b/features/archive/2012/10/15/afterwords-mark-of-the-ninja.aspx), verificado). En Hitman, la moneda es la distracción estándar, y un guardaespaldas «recogió mi moneda» y volvió a su puesto ([Kotaku](https://kotaku.com/hitman-s-deadliest-weapon-is-a-coin-1830384113), verificado). En Blood Money, la moneda «está muy rota» si nadie te ve sostenerla ([PC Gamer](https://www.pcgamer.com/uk/hitman-blood-money-speedrun-devolves-into-hilarity-with-the-help-of-a-magic-coin/), verificado). Que un NPC que **ve** el lanzamiento te grite a ti solo lo dice speedrun.com, sin verificar (403). Chaos Theory mide tu ruido frente al ruido ambiente ([Wikipedia](https://en.wikipedia.org/wiki/Tom_Clancy%27s_Splinter_Cell:_Chaos_Theory), verificado). Los Serafitas de TLOU2 propagan con silbidos la «alarma en eco al encontrar a uno de los suyos muerto» ([A Sound Effect](https://www.asoundeffect.com/the-last-of-us-part-ii-sound/), verificado). En Dishonored, la regla oficial fue «matar a menos del 20 % de los personajes mantiene el Caos bajo» ([PC Gamer, post oficial](https://www.pcgamer.com/dishonored-chaos-guide-stealth-no-detection-explanation/), verificado).
+
+**Brecha.** El Acero no tiene ni un verbo de sigilo. Su único ruido, el del salto con moneda, lo delata a 20 m. Y una distracción sin límites trivializaría a los guardias (trampa T1, el caso de Blood Money).
+
+**Propuesta (S-AC-14).** El equipo de sigilo del Acero queda así. Se excluye a propósito lo que es de otros metales: posarse (Hierro), derribo silencioso (Peltre) y escuchar (Estaño).
+1. **Distracción.** Shift + clic izquierdo sobre una superficie: ruido según la tabla de S-AC-10. Mientras se mantiene Shift, en el punto de impacto se pinta el **anillo previo**, con radio = radio del ruido × oído medio de un guardia. Al chocar, el anillo se expande durante 0,4 s.
+2. **Lanzamiento visto.** Si un guardia tiene línea de visión al jugador dentro de su cono y a ≤ 25 m en el momento de lanzar, el ruido se atribuye a **la posición del jugador**, no al impacto.
+3. **Recoge la moneda.** El guardia que llega al punto se guarda la moneda, que suelta al caer. Así la distracción no se repite sin coste.
+4. Romper lámparas (S-AC-11).
+5. Muerte silenciosa a la cabeza y aturdimiento por casco (S-AC-10).
+6. Desarme por sorpresa (S-AC-12).
+7. **Subida silenciosa con tapas** (S-AC-13), frente a la moneda del salto, que se oye a 10 m.
+8. Monedas envueltas en tela (C).
+9. Un cadáver con una moneda clavada indica de dónde vino el tiro (C; la fuente de TLOU2 está sin verificar). También la alarma que se propaga de guardia en guardia (C).
+
+**Prioridad y coste.** 1, 2, 4 y 5: A. 3, 6 y 7: B. 8 y 9: C. Coste: el anillo es una malla plana sin sombreado (0,05–0,1 ms de GPU, estimado); las comprobaciones de IA son despreciables.
+
+### 7. Densidad de metal: tapas para subir en silencio, puestas con intención
+
+**Hoy.** Hay 2344 anclas fijas en Luthadel: 826 farolas, 417 remates y 217 sombreretes, entre otras (`luthadel_district.gd:176-178`, sonda `probe_city`). De pie en la calle, se ven de media 2,5 anclas a < 35 m. El **15,7 %** de los puntos de calle no ve ninguna. En el **100 %** no hay metal en el cono de 35° bajo el pecho, y a 8 m de altura sigue sin haberlo en el **96,9 %**. Solo hay 102 anclas a ras de suelo y **ninguna tapa**. Los huecos mayores:
+1. 30 000 m² en el Barrio noble y la Fortaleza Venture (centro (142, −315)).
+2. 19 100 m² en el Barrio noble (centro (−266, −473)).
+3. 7000 m² en la Ciudad vieja (centro (154, 438)).
+4. Plaza del Mercado (centro (−76, 59)).
+5. Suburbio skaa (centro (−288, −39)).
+6. Fundiciones (centro (487, 53)).
+
+Por barrio, la Fortaleza Venture no tiene ancla visible en el 42,5 % de sus calles, y el Canal, en el 0 %.
+
+**Referentes y canon.** No hay fuente de la Era 1 sobre rejillas ni alcantarillas: las tapas son una **invención de diseño** legítima. Las herrerías de Luthadel sí son canon ([TFE, Goodreads p. 2](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=2), verificado) y justifican más metal suelto en las Fundiciones. Los juegos que mejor guían marcan los puntos. En Spider-Man, lo que admite *zip* lleva una mira blanca ([Screen Rant](https://screenrant.com/marvels-spider-man-web-slinging-basics-guide-upgrades/), verificado). El lanzacuerdas de Syndicate frustra porque el reseñista no entiende por qué llega a chimeneas lejanas y no a un tejado cercano ([PC Gamer](https://www.pcgamer.com/assassins-creed-syndicate-review/), verificado). La crítica de que en inFAMOUS Second Son la ciudad está menos cuidada porque el movimiento sirve en todas partes viene de TechRaptor, sin verificar (403).
+
+**Brecha.** No hay metal bajo los pies en la calle. Subir en vertical solo es posible con la moneda, que ahora hace ruido y cuesta.
+
+**Propuesta (S-AC-13).**
+- **La tapa.** Disco de hierro de 0,9 m, a ras de suelo, ancla fija (masa 10⁶, nunca se levanta), perfil ANCHOR. Empujarla no suena a moneda; solo el impulso, a 4 m.
+- **Colocación.**
+  - En los cruces de calle y cada 25–30 m en las calles largas.
+  - 2–4 en cada plaza.
+  - Al menos 1 por cada 30 × 30 m dentro de los 6 huecos medidos.
+  - **A ≥ 10 m de cualquier farola**, para despegar desde la sombra.
+  - A 12–20 m de cada puesto de guardia, fuera de su línea de visión directa.
+  - Se dejan sin tapas a propósito los patios y jardines de las mansiones: la ciudad tiene que guiar, no regalar.
+- **Objetivo medible** (repetir `probe_city`):
+  - Calles sin ancla visible: del 15,7 % a ≤ 5 %.
+  - Una tapa a ≤ 30 m en ≥ 95 % de los puntos de calle.
+  - Cono de 35° a +8 m: del 3,1 % a ≥ 20 % en las rutas marcadas.
+  - Estimación: **unas 350 tapas**.
+- **Lectura.** La tapa debe verse como tal; con el Acero ardiendo, su línea azul es gruesa porque su masa es grande (S-UI-02).
+
+**Prioridad y coste.** Tapas en los 6 huecos y junto al punto de salida: A. El resto de la ciudad: B. Coste: unas 350 dianas más (+15 % de candidatos; la puntuación es aritmética y solo los 6 mejores pagan rayo) y una MultiMesh en una llamada de dibujo. Menos de 0,05 ms.
+
+### 8. Presentación: la moneda necesita retícula, sonido y gesto propios
+
+**Hoy.**
+- HUD: rombo, TÚ/METAL, flecha en el borde, LEJOS/TAPADO y bolsa siempre visible (`allomancy_hud.gd:298-516`).
+- Líneas y Visión: hasta 10 hilos (`targeting_controller.gd:89-110`).
+- Arco con el Foco y anillo de aterrizaje (`scripts/allomancy/traversal_preview.gd:1-22`).
+- Tacto: clang con tono por masa (medido en B8: moneda 1,6, farola 1,23, pared 0,65), temblor, capa que se tensa y pausa de impacto de 0,06 s a ×0,15 (`scripts/allomancy/allomantic_feel.gd:146-181`).
+- Cámara: patada de FOV de hasta 1,25° (`scripts/player/camera_rig.gd:66-68`).
+- Pose de brazos con los clips Pistol_Aim según la altura del metal (`scripts/player/power_pose_modifier.gd:1-27`).
+- **No hay sonido ni animación de lanzar.**
+- La ficha F1 todavía dice «Espacio mantenido en el aire empuja el metal de debajo» y «avivar» (`allomancy_hud.gd:151`, `:154`).
+- Nada de esto se ha visto en pantalla: todo se ejecutó sin pantalla.
+
+**Referentes y canon.** En Hitman, el arco de lanzamiento «se fija» a la cabeza con un arma blanca ([manual de Feral](https://www.feralinteractive.com/en/manuals/hitman/latest/linux/), verificado). En Spider-Man Remastered para PC, un icono fijo dice si el balanceo está alternado ([Can I Play That](https://caniplaythat.com/2022/08/10/marvels-spider-man-remastered-accessibility-review-can-i-play-that/), verificado). En The Force Unleashed, los soldados agarrados «se retuercen… se protegen la cabeza o se agarran a objetos» ([PlayStation Blog](https://blog.playstation.com/2008/09/09/star-wars-the-force-unleashed-on-playstation-platforms-next-week/), verificado). El gesto canónico de la moneda es lanzarla al aire y empujar (HoA, verificado).
+
+**Propuesta.**
+- **HUD en perfil bajo.** Rombo y anillo de destino (S-AC-02); «SIN METAL» en gris; se borra la etiqueta «Q · E»; se corrige la ficha F1.
+- **HUD en perfil alto.**
+  - La retícula pasa a ser una moneda pequeña.
+  - Bajo el objetivo, una etiqueta de resultado de 1–2 palabras: «MATA», «CASCO FUERA», «DERRIBA», «DESARMA», «HIERE», «REBOTA», «ROMPE», «RUIDO», o «PESADO» tachado.
+  - El anillo de ruido en el punto de impacto.
+  - El contador «×97» junto a la retícula, siguiendo S-UI-04.
+  - Si correr está alternado, un icono fijo de perfil alto.
+- **Cámara.** Ningún cambio con Shift, para no estropear la lectura al correr. La precisión la da el Foco (cámara al hombro a 2,4 m y tiempo bala ×0,14, ya existen). La cámara no sigue a la moneda.
+- **Sonido.** Nuevos: el gesto de lanzar (lanzar al aire y zumbido; los guardias lo oyen a 3 m), impactos por superficie (piedra, metal, carne, cristal), casco que salta y golpe sordo de «PESADO», que solo oye el jugador. El volumen de cada impacto debe corresponder a su radio de juego. Ya existen `coin_clink`, `steel_anchor`, `impact` y `metal_off`.
+- **Animación.**
+  - Jugador: muñeca hacia arriba en 0,08 s y luego el brazo extendido con la pose que ya existe.
+  - Guardia: cabeza que da un latigazo (casco fuera, 0,3 s), mano hacia atrás (desarme, 0,4 s), trastabillar (0,6 s), el derribo que ya existe y la caída del muerto (1,2 s).
+  - Sin ragdolls. «PESADO» no tiene animación.
+
+**Prioridad y coste.** HUD de perfil alto, gesto de lanzar, sonidos de impacto y ficha F1: A. Anillo de destino pulido y reacciones del guardia: B. Coste: el HUD 2D, los sonidos y los clips nuevos sobre esqueletos que ya existen son despreciables (estimado).
+
+### 9. Controles: Shift dice la intención y solo cambia los clics
+
+**Hoy.**
+- Acero: clic izquierdo, Q y botón lateral 1. Hierro: clic derecho, E y botón lateral 2. Correr: Shift (`input_setup.gd:10`, `:23-30`).
+- Medido: Shift + clic izquierdo dispara `steel_push` y Shift + clic derecho, `iron_pull`.
+- Ctrl es el Foco con Acero o Hierro elegidos y avivar con otro metal (`scripts/metals/allomancy_router.gd:9-17`, `:257-269`).
+- Rueda: ciclo. Botón central: fijar. X: borrar. V: Visión. Espacio×2: moneda (ventana de 0,42 s).
+- No hay ninguna entrada de mando definida.
+
+**Referentes.**
+- **El modificador de perfil alto.** En AC1 iba en el clic derecho y cambiaba a la vez el verbo y el ruido: el asesinato vistoso «seguro que atrae a los guardias» ([GamePressure](https://gamepressure.com/assassinscreedpc/controls/z31198), verificado). En Odyssey, **Shift + clic izquierdo es el ataque fuerte** ([Shacknews](https://www.shacknews.com/article/107665/pc-controls-and-key-bindings-in-assassins-creed-odyssey), verificado). En Black Flag Resynced, Shift es a la vez esprintar y apuntar el cañón giratorio ([Shacknews](https://www.shacknews.com/article/149927/assassins-creed-black-flag-resynced-controls), verificado).
+- **Las quejas** son por mantener el modificador sin opción de alternar en el menú ([Quarter To Three](https://forum.quartertothree.com/t/assassins-creed-2-the-pc-edition/57941?page=3), verificado; [Steam AC IV](https://steamcommunity.com/app/242050/discussions/0/666827315642338195), verificado) y por la tecla que hace dos cosas y el juego elige la equivocada ([Shadow of War](https://steamcommunity.com/app/356190/discussions/0/3148556875508123001/), verificado).
+- **Jedi: Survivor**, el pariente más cercano. Empujar con RT o 2, atraer con LT o 3, y el Foco en Ctrl o RB ([EA ABLE](https://www.ea.com/able/resources/star-wars/star-wars-jedi-survivor/pc/controller), verificado).
+- **Accesibilidad.** Las pautas de Xbox piden evitar pulsaciones simultáneas obligatorias, ofrecer alternar en lo que se mantiene mucho (esprintar) y permitir remapeo completo por acción, con avisos que enseñen la tecla remapeada ([XAG 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107), verificado).
+
+**Propuesta (S-AC-09).**
+
+| Entrada | Sin Shift (perfil bajo) | Shift mantenido (perfil alto) | Mando (propuesta, a probar) |
+|---|---|---|---|
+| WASD | Andar | Correr | Stick izq.; L3 = correr |
+| Clic izq. | Acero sobre anclas (moverse) | **Metal: empujón directo. Carne, lámpara o superficie: moneda** | RT / LB + RT |
+| Clic der. | Hierro sobre anclas | Atraer enemigo por pieza (informe de Hierro) | LT / LB + LT |
+| Q, botón lateral 1 | Acero sobre anclas | **Igual** (Shift no les afecta: empujar mientras corres) | — |
+| Espacio×2 | Moneda bajo los pies | Igual | A ×2 |
+| Ctrl | Foco (mantener o alternar) | Nunca se combina con Shift | RB |
+| Rueda / botón central / X | Ciclo / fijar / borrar | — | Cruceta izq./der. / R3 |
+
+Reglas:
+1. **`perfil_alto` y `sprint` son acciones distintas**, con el mismo valor por defecto (Shift izquierdo) y remapeables por separado.
+2. Shift solo cambia los clics del ratón.
+3. En `input_setup.gd`, el evento de clic izquierdo de `steel_push` no debe dispararse con Shift (coincidencia exacta o leer `shift_pressed`). Se crea la acción `steel_offense` (Shift + clic izquierdo); `iron_offense` queda para el informe de Hierro.
+4. El perfil alto siempre se mantiene. Si el jugador elige correr alternado, `sprint` pasa por defecto a Bloq Mayús.
+5. El HUD enseña siempre la tecla remapeada.
+
+**Prioridad y coste.** 1–3: A; 4, 5 y mando: B. Coste: 0.
+
+## Tres decisiones delegadas: 60 kg, Q + E fuera, Shift como intención
+
+**Peso de la protagonista: 60 kg (decisión).** El canon pide una protagonista ligera. Vin tiene 16 años, se ve «scrawny» en el espejo ([TFE, Goodreads p. 2](https://www.goodreads.com/notes/123224254-mistborn/120010527-joshua-gamez?page=2), verificado) y pierde el duelo del *clip* contra Kelsier porque «her smaller size and weight put her at a disadvantage» ([Shire Post, producto con licencia](https://www.shirepost.com/products/era1-vins-clip), verificado). Ninguna fuente legible da su peso: los 50 kg de un perfil de fans y el «Kelsier pesa casi el doble» de la Coppermind están sin verificar (403).
+
+Se descartan las alternativas:
+- **75 kg** (hoy). El guardia de 70 kg sale volando con cada empujón. Es lo contrario de la regla del director y del canon, y alimenta el arrastre que el director critica.
+- **50 kg**. Obligaría a que los enemigos sin armadura pesaran menos de 50 kg para poder empujar a alguien.
+
+Con **60 kg**, el umbral cae justo en la coraza. **Quien lleva coraza pesa más que tú y no le pasa nada; quien no la lleva, sí**. Es una regla que se lee de un vistazo, como la complexión de los Purge Troopers o el tope de 250 de Half-Life 2. Así el Acero contra soldados queda en piezas, sorpresa, bordes y monedas: el sigilo primero. Se implementa con `gameplay_mass = 60` y `HERO_STRENGTH = 2,08`, para que el vuelo no cambie.
+
+**Q + E a la vez: sobra (decisión).** Hoy cada poder baja al 60 % mientras el otro sujeta metal (`steel_controller.gd:96-98`, `iron_controller.gd:255`). No se midió con números. El canon tiene un uso real: anclarse tirando de un metal fijo mientras se empuja. El Inquisidor «stabilized himself by Pulling on koloss weapons» ([HoA, cap. 3](https://www.brandonsanderson.com/blogs/blog/mistborn-3-chapter-three), verificado). Pero en el juego ese anclaje ya lo dan el suelo bajo los pies y la regla «un empujón a un guardia nunca te mueve».
+
+En sigilo y combate, Q + E no aporta ningún verbo que no exista ya. En cambio, duplica las ocasiones de objetivo no deseado, porque son dos objetivos a la vez. Además pide una pulsación simultánea, que las pautas de Xbox piden evitar ([XAG 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107), verificado). Cuando un referente lo tiene como verbo propio (el «wrenching pull» de Jedi: Survivor), en PC le da una tecla aparte, y que no se pueda remapear genera quejas ([Steam](https://steamcommunity.com/app/1774580/discussions/0/755052476150885916/), verificado).
+
+Se pone `allow_simultaneous_push_pull = false`: la última tecla pulsada manda, como ya ocurre sin la opción. Se borra la etiqueta «Q · E». Solo se recupera si aparece un verbo único, con tecla propia remapeable y acorde en mando.
+
+**Controles contextuales del Acero: Shift como modificador de intención (decisión).** Se compararon tres recetas:
+- **Mantener el clic derecho para apuntar y el izquierdo para lanzar**, como Hitman. Le quita el clic derecho al Hierro.
+- **Tecla directa para la moneda**, como los atajos 1-0 de Dishonored o Arkham. Funciona, pero el director pidió Shift + clic.
+- **Una tecla con prioridades ocultas.** Es la fuente principal de quejas.
+
+Gana el **perfil alto de Assassin's Creed**: el jugador declara la intención, y eso reduce los objetivos no deseados. Las reglas que lo hacen funcionar son tres. El modificador solo cambia los clics, así que Q y el botón lateral siguen empujando anclas mientras corres. Cada perfil tiene su propia categoría de objetivos y nunca la cruza. Y dentro del perfil alto hay una regla física, no una prioridad oculta: **metal = empujón; carne o cristal = moneda**. Además, empujar el casco y darle una moneda llevan casi al mismo resultado, así que equivocarse cuesta poco.
+
+## Cambios a la biblia, código a código
+
+Cada entrada dice **qué hacer** y el **texto exacto** que se pega. «AMPLIAR» añade el bloque al final del código; «CAMBIAR» sustituye el código entero (o la frase indicada); «BORRAR» lo quita; «NUEVO» lo crea.
+
+### 00_INDICE.md
+
+**CAMBIAR** la fila de referencias de la tabla de nomenclatura, y **NUEVO** una fila al final de la tabla:
+```markdown
+| **R01–R34** | Referencias: juegos que hacen bien (o mal) algo que queremos | `03_REFERENCIAS.md` |
+| **INV** | Investigación por metal y controles. Manda sobre esta biblia donde difiera, hasta que se integre aquí | `docs/INVESTIGACION/` |
+```
+
+### 02_PILARES.md
+
+**P01 — AMPLIAR:**
+```markdown
+**Ampliación (Acero, 2026-12-09).** En perfil bajo (sin Shift) el objetivo de Acero lo elige la intención
+(rumbo WASD relativo a la cámara, elevación fija), porque el metal que te lleva adelante suele estar detrás
+o debajo; la cámara solo corrige cuando la retícula está sobre un metal (Q · ESTE) o con el Foco. En perfil
+alto (Shift) manda la retícula. La dirección de la fuerza es siempre la línea centro–metal.
+```
+
+**P04 — AMPLIAR** (y BORRAR de la biblia cualquier ponderación fija 40/30/20/10):
+```markdown
+**Ampliación (2026-12-09).** (1) Mejor ningún objetivo que uno malo: si ningún metal pasa el umbral, Acero no
+hace nada y el HUD dice «SIN METAL» (R01). (2) Se enseña el resultado, no solo el metal: anillo de destino
+del empuje previsto antes de pulsar. (3) Cada perfil tiene su categoría de objetivos y nunca la cruza
+(S-AC-09). La fórmula vigente está en S-AC-02.
+```
+
+**P08 — AMPLIAR:**
+```markdown
+**Monedas (2026-12-09).** Se empieza con 100. Cada moneda lanzada o soltada con Espacio×2 se descuenta en el
+momento, con el contador visible («−1»). Ninguna vuelve sola a la bolsa: se recupera al pisarla, al tocarla
+o al tirar de ella con Hierro. Recuperarla no es una mecánica de sigilo.
+```
+
+**P09 — AMPLIAR** (la línea de Peltre sobre el arrastre queda anulada por `00_DECISIONES.md`; la corrige el informe de Peltre):
+```markdown
+Acero: moverse y herir con monedas ↔ las monedas hacen ruido y se quedan en el mundo (canon, HoA); contrapoder:
+corazas que pesan más que tú, cascos y escudos, Matanieblas sin metal, Inquisidores que paran monedas.
+```
+
+**P11 — CAMBIAR** el paréntesis de la regla por:
+```markdown
+(moneda bajo los pies = salto; moneda lanzada = disparo; empujar el casco o el arma de un guardia desprevenido
+= casco fuera o desarme; empujar a un guardia más ligero que tú = derribo; a uno más pesado, nada)
+```
+
+**P12 — CAMBIAR** el párrafo «Canon de control» por:
+```markdown
+**Canon de control:** Acero/Hierro empujan/tiran **en línea recta** de metal. Se mueve el más ligero; si el
+objeto choca con algo más pesado (suelo, muro), te mueves tú; con pesos parecidos, los dos (TFE). Lo que una
+persona lleva o sujeta pesa lo que ella, salvo que esté desprevenida (HoA). El metal clavado en un cuerpo no
+se puede empujar ni tirar (TFE; según el autor, solo seres como el Lord Legislador lo logran). La caída de
+la fuerza con la distancia es decisión de diseño, no canon. Las farolas como anclas son canon de la Era 2
+llevado a Luthadel (canon doblegado); las tapas de alcantarilla son invención de diseño. Zinc/Latón avivan o
+aplacan emociones; **no dan órdenes**.
+```
+
+### 04_ACERO_HIERRO.md
+
+**Cabecera — CAMBIAR** la línea de referencias:
+```markdown
+Pilares: P01, P02, P03, P04, P07, P08, P09, P11. Referencias: R01–R10, R13, R14, R30–R34.
+Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están integrados abajo).
+```
+
+**S-AC-01 — CAMBIAR:**
+```markdown
+## S-AC-01 — Física canónica, por golpes, sin volante de cámara
+- Fuerza en la línea pecho-del-alomántico ↔ metal. Acero aleja, Hierro acerca. La cámara solo selecciona.
+- Cada acción que te mueve es un **golpe**: Q pone tu velocidad en la línea del metal a 15 m/s × alcance,
+  anula lo que llevabas en contra, empuja después al 70 % hasta 0,25 s y se agota a 0,8 s. Tope de un golpe
+  30 m/s; velocidad total 34 m/s. Gravedad completa en vuelo (15 m/s²).
+- Alcance: 35 m para empezar, 42 m para mantener; `range_factor` = 1,0 a 0 m, 0,80 a 10 m, 0,42 a 35 m y
+  cae suave a 0 a 42 m (decisión de diseño: un corte seco se siente a tirones, R13).
+- Quién se mueve: si la masa del metal (más lo que lo bloquea a ≤ 2 m) ≥ la tuya, te mueves tú; si no, el
+  metal. **La protagonista pesa 60 kg** (`HERO_STRENGTH` 2,08 para conservar la aceleración).
+- **Guardias:** un empujón a un guardia nunca mueve al jugador (S-AC-12).
+- Subir = empujar algo que está debajo; nunca mirar al cielo.
+```
+
+**S-AC-02 — CAMBIAR:**
+```markdown
+## S-AC-02 — Selección de objetivo visible (P04): modo híbrido
+- Perfil bajo (sin Shift): solo metales que te mueven. Orden: fijado/rueda (≤ 35 m) → Q · ESTE (retícula
+  quieta 0,05 s sobre un metal pesado, radio 0,07) → ranking por intención: smoothstep(alineación)² ×
+  alcance × (1 + 0,15 × peso de perfil); se descartan los que se apartan > 45° de la intención y los de
+  utilidad < 0,25 → histéresis del 25 % → en el aire, metal en el cono de 35° bajo los pies (≤ 22 m).
+- Perfil alto (Shift): manda la retícula (S-AC-09, S-AC-10).
+- Antes de pulsar: rombo sobre el metal (flecha en el borde si está fuera de pantalla) + **anillo de destino**
+  del empuje previsto (colores de S-CAM-06, alfa 0,35). Sin candidato: «SIN METAL» en gris.
+- Mantener fija el objetivo hasta soltar. Rueda entre los 3 mejores (caduca a 3 s). Con el Foco, la retícula
+  gana siempre.
+- Opciones: «Apuntado del Acero: Asistido (por defecto) / Al soltar / Retícula».
+- Objetivo no deseado: empuje corregido o cancelado en ≤ 1 s, empuje a > 60° de la intención al pulsar, o
+  impacto en algo distinto de lo marcado. Se registra cada pulsación (candidatos y puntuaciones).
+```
+
+**S-AC-03 — CAMBIAR:**
+```markdown
+## S-AC-03 — Previsualización de resultado
+Siempre que hay candidato: línea azul fina al metal + anillo de destino (S-AC-02). Con el Foco: arco de
+trayectoria completo (supone 0,6 s de empuje). En perfil alto: etiqueta de resultado y anillo de ruido
+(S-AC-10, S-AC-14).
+```
+
+**S-AC-04 — CAMBIAR** (se BORRA «Empujar abajo» con Espacio mantenido):
+```markdown
+## S-AC-04 — Moneda bajo los pies (Espacio×2)
+- Segunda pulsación de Espacio en ≤ 0,42 s, solo en el aire. Una sola pulsación nunca suelta moneda.
+- Desde un salto: golpe de 21 m/s × alcance hacia arriba (+7 m/s horizontales con WASD). Más tarde en el
+  aire: rebote de 15 m/s conservando lo horizontal. En los 0,35 s antes de un aterrizaje que dolería:
+  aterrizaje con moneda (caída a 5 m/s, sin daño 1,5 s).
+- Mantener Espacio da un apoyo del 70 % del peso que se apaga en 1 s; soltar mientras subes duplica la gravedad.
+- La moneda sale del pecho hacia abajo (≤ 25° con WASD) hasta 35 m; si no toca nada, no se gasta.
+  **Cuesta 1 moneda, se queda en el mundo y suena a 10 m.**
+- Una tapa o placa debajo (cono de 35°, ≤ 22 m) la elige Q por intención: subida silenciosa y gratis.
+```
+
+**S-AC-05 — CAMBIAR:**
+```markdown
+## S-AC-05 — Monedas (recurso)
+- 100 al empezar, finitas. Contador «MONEDAS n» siempre visible; «−1» al gastar; junto a la retícula en
+  perfil alto.
+- Se gastan al lanzarlas (S-AC-10) o con Espacio×2 (S-AC-04). Se recuperan al pisarlas (0,82 m), al tocarlas
+  o al tirar de ellas con Hierro. Nunca vuelven solas.
+- Un guardia que va a investigar una moneda se la guarda; la suelta al caer. Cada guardia lleva 5 monedas.
+- Máximo 64 monedas sueltas en el mundo; por encima, la más antigua se pierde.
+```
+
+**S-AC-06 — CAMBIAR** (se BORRAN Empujón lateral y Freno de capa; Picado de Hierro pasa a S-HI y Golpe en picado a S-PE):
+```markdown
+## S-AC-06 — Verbos aéreos del Acero (P02)
+| Verbo | Entrada | Efecto |
+|---|---|---|
+| Cambiar ancla | Q mantenida (engancha al empezar a caer) o pulsación nueva | Golpe en la línea del nuevo metal |
+| Rebote con moneda | Espacio×2 en el aire | +15 m/s × alcance hacia arriba; 1 moneda; ruido 10 m |
+| Aterrizaje con moneda | Espacio×2 ≤ 0,35 s antes de un golpe que duele | Caída a 5 m/s, sin daño |
+| Tapa o placa debajo | Q por intención | Subida silenciosa, sin gastar moneda |
+| Trípode | Q mantenida ≥ 0,25 s con metal debajo y 2 alrededor | Subida recta |
+| Disparo | Shift + clic izq. | Moneda (S-AC-10) |
+| Aplastar (opcional) | Shift + clic izq. sobre un guardia debajo | S-AC-12 R5 |
+Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objetivo válido (P06).
+```
+
+**S-AC-07 — CAMBIAR:**
+```markdown
+## S-AC-07 — Combate con Acero (P11)
+Monedas con daño por zona (S-AC-10) y empujones a piezas según masa y sorpresa (S-AC-12). Abrir la guardia
+de un escudo y atraer enemigos por pieza son del Hierro (Shift + clic der.). El metal que atraviesa un
+cuerpo no responde.
+```
+
+**S-AC-08 — AMPLIAR:**
+```markdown
+Moneda lanzada: gesto de lanzar al aire y empujar (0,08 s), zumbido, impacto por superficie (piedra, metal,
+carne, cristal), latigazo de cabeza si salta el casco. «PESADO»: golpe sordo que solo oye el jugador. Sin
+ragdolls: reacciones animadas (casco 0,3 s, desarme 0,4 s, trastabillar 0,6 s, muerte 1,2 s).
+```
+
+**S-AC-09 — NUEVO:**
+```markdown
+## S-AC-09 — Perfiles del Acero y controles
+- Shift mantenido = **perfil alto** (acción `perfil_alto`, distinta de `sprint`, mismo valor por defecto,
+  ambas remapeables). Solo cambia los clics del ratón.
+- Perfil bajo: clic izq./Q/botón lateral 1 = Acero sobre metales que te mueven. Nunca enemigos ni cristales.
+- Perfil alto: clic izq. sobre **metal de un enemigo = empujón directo** (S-AC-12); sobre **carne, cristal
+  o superficie = moneda** (S-AC-10). Q y el botón lateral siguen en perfil bajo.
+- Ctrl = Foco (mantener o alternar); ningún verbo combina Shift y Ctrl. Q + E a la vez: desactivado.
+- Mando (a probar): RT Acero, LT Hierro, LB mantenido = perfil alto, A ×2 moneda, RB Foco, L3 correr.
+- Si correr se alterna, `sprint` pasa a Bloq Mayús y el perfil alto sigue en Shift mantenido.
+```
+
+**S-AC-10 — NUEVO:**
+```markdown
+## S-AC-10 — Moneda lanzada
+- Línea recta a 60 m/s, alcance 35 m (más lejos: «LEJOS», no sale). Imán de 0,03 de pantalla a cabezas y
+  cristales. Sale ≤ 0,08 s tras pulsar.
+- Vida del guardia humano 100; daño 40 (≤ 15 m) → 30 (35 m). Cabeza descubierta ×4 = muerte silenciosa
+  (ruido del cuerpo 6 m). Casco: salta, aturdido 2,0 s; otra moneda a la cabeza mata. Torso sin coraza ×1
+  (trastabilla 0,6 s y grita). Coraza o escudo ×0 (rebota; la coraza hace trastabillar 0,3 s). Brazo ×0,5
+  (mano armada: suelta el arma). Pierna ×0,75 y cae 1,5 s.
+- Cadáver: se queda; un guardia que lo ve (≤ 20 m con luz, ≤ 8 m a oscuras) da la alarma (42 m).
+- Ruido del impacto: piedra/teja 12 m, metal 18 m, madera/tela/carne 6 m, cristal 15 m; gesto 3 m.
+- Desbloqueables: puñado (mantener 0,3 s: 5 monedas, abanico 8°), monedas envueltas en tela (ruido ×0,4).
+```
+
+**S-AC-11 — NUEVO:**
+```markdown
+## S-AC-11 — Lámparas
+- El cristal de farolas y faroles de pared es objetivo de moneda (solo perfil alto); el poste sigue siendo ancla.
+- Roto: sin luz, sin emisivo, sin bonus de visibilidad; ruido de cristal 15 m.
+- Quien lo oye investiga la lámpara; si vio el lanzamiento, investiga al jugador.
+- El primer guardia que llega cuelga su farol en 6 s: la lámpara vuelve con 6 m de radio (antes 10) el resto
+  de la noche, una sola vez. Si lo eliminan antes, queda apagada.
+- Cada lámpara pinta en el suelo un charco de luz nítido del mismo radio que su regla de visibilidad.
+- Sin luces dinámicas nuevas: siguen siendo las 8 que siguen a las lámparas cercanas.
+```
+
+**S-AC-12 — NUEVO:**
+```markdown
+## S-AC-12 — Masa, piezas y tipos de enemigo
+- Protagonista 60 kg. Masa de juego: Vigía 55, Soldado de la Guarnición 90, Guardia pesado 120, Matón de
+  Peltre 95, Matanieblas 70 (sin metal), Obligador 65 (sin metal); Inquisidor: jefe, clavos no empujables.
+- R1: una pieza puesta o sujeta pesa lo que el guardia; si está desprevenido (alerta < 0,5 y sin verte en 3 s)
+  casco, arma de mano y farol cuentan solos. Coraza y escudo, siempre con el guardia.
+- R2: más ligero que 60 kg → golpe de 10 m/s × alcance (derribo ≥ 5 m/s, sin arrastre al mantener); igual o
+  más pesado → nada, avisado antes con «PESADO» tachado.
+- R3: un empujón a un guardia nunca mueve al jugador; un guardia ligero con pared a ≤ 2 m cae derribado 2,5 s.
+- R4: guardia ligero a ≤ 1,5 m de un borde con caída > 4 m se cae (> 8 m: muere).
+- R5 (opcional): Aplastar, en el aire, guardia debajo (≤ 10 m, ≤ 45° de la vertical): tú +12 m/s arriba,
+  él derribado 2,5 s con grito.
+- Tabla completa por tipo y pieza: `docs/INVESTIGACION/reports/Acero frente a juegos de éxito.md`, §4.
+- Desbloqueable: «Empujón firme» (piezas solas aunque esté alerta).
+```
+
+**S-AC-13 — NUEVO:**
+```markdown
+## S-AC-13 — Tapas de alcantarilla y densidad de metal
+- Tapa: disco de hierro de 0,9 m a ras de suelo, ancla fija que nunca se levanta. Empujarla no suena a
+  moneda (solo el impulso, 4 m).
+- Colocación: cruces, cada 25–30 m en calles largas, 2–4 por plaza, ≥ 1 por 30 × 30 m en los huecos medidos;
+  a ≥ 10 m de toda farola; a 12–20 m de los puestos, fuera de su vista. Sin tapas en jardines de mansiones.
+- Objetivo (sonda `probe_city`): calles sin ancla visible ≤ 5 % (hoy 15,7 %); tapa a ≤ 30 m en ≥ 95 % de la
+  calle; cono de 35° a +8 m ≥ 20 % en rutas marcadas (hoy 3,1 %). Estimación: ~350 tapas.
+```
+
+**S-AC-14 — NUEVO:**
+```markdown
+## S-AC-14 — Ruido y sigilo del Acero
+- Al apuntar con Shift, anillo de ruido en el punto de impacto con el radio real (ruido × oído medio); al
+  chocar, el anillo se expande 0,4 s.
+- Lanzamiento visto (guardia con línea de visión al jugador, en su cono, ≤ 25 m): el ruido se atribuye al
+  jugador, no al impacto.
+- El guardia que investiga recoge la moneda. La distracción es para guardias; atraer skaa será otra acción.
+- Fuera del Acero: posarse (Hierro), derribo silencioso (Peltre), escuchar (Estaño).
+```
+
+**Tabla de estado — CAMBIAR** estas filas:
+```markdown
+| S-AC-02 | Parcial: hay intención, rueda, LEJOS/TAPADO y objetivo fijo. La ponderación 40/30/20/10 nunca existió; faltan el anillo de destino, el umbral y los perfiles. |
+| S-AC-04 | Hecho con Espacio×2 (MOVIMIENTO_DINAMICO). Pendiente: la moneda cuesta y se queda en el mundo. |
+| S-AC-05 | Parcial: 100 monedas en el código, pero la del Espacio×2 vuelve a la bolsa a los 0,6 s. |
+| S-AC-07 | Parcial: empujar la armadura derriba (guardia de 70 kg, una sola pieza). Pendiente: S-AC-10 y S-AC-12. |
+| S-AC-09 a S-AC-14 | Pendiente. |
+```
+
+### 03_REFERENCIAS.md
+
+**R01 — AMPLIAR:**
+```markdown
+Algoritmo (diapositivas GDC 2019): la entrada da un ancla ideal; los candidatos se puntúan con una suma
+ponderada de cuatro términos; «no tener cuerda era mejor que tener una mala»; trampas invisibles (ancla sobre
+el borde); historial de depuración con entrada, cámara y velocidad. Spider-Man 2: deslizador de asistencia de
+10 niveles que empieza al máximo (GamesRadar). → S-AC-02 (umbral, anillo de destino, registro).
+[PDF GDC 2019](https://media.gdcvault.com/gdc2019/presentations/Sheahan_Doug_ConcreteJungleGym.pdf) ·
+[GamesRadar](https://www.gamesradar.com/marvels-spider-man-2-has-adjustable-swing-assist-as-well-as-fall-damage-so-you-can-really-put-peter-and-miles-through-their-paces)
+```
+
+**R02 — CAMBIAR** la línea de la regla:
+```markdown
+→ P02, P03. El tirón de Hierro en el aire es un tirachinas (la capa de bruma es solo visual: no planea).
+```
+
+**R04 — AMPLIAR:**
+```markdown
+Gravity Rush 2: «absurdamente fácil perder la fijación y salir disparado al vacío» (AV Club). ✗ Evitar que
+el objetivo elegido se pierda a mitad de movimiento. [AV Club](https://www.avclub.com/gravity-rush-2-is-enthralling-beautiful-and-freque)
+```
+
+**R05 — CAMBIAR** la primera frase de la regla y AMPLIAR:
+```markdown
+Blink: mantener el **clic derecho** muestra el icono; soltar ejecuta (manual oficial). Regla: ver el destino
+antes de comprometerse → modo «Al soltar» (S-AC-02). Caos de D1: matar a menos del 20 % de los personajes de
+una misión lo mantiene bajo (post oficial); D2 pesó distinto a cada personaje.
+[Manual](https://store.steampowered.com/manual/205100) ·
+[PC Gamer, Caos](https://www.pcgamer.com/dishonored-chaos-guide-stealth-no-detection-explanation/)
+```
+
+**R06 — AMPLIAR:**
+```markdown
+AoT2: fijar + el stick derecho cambia de parte; si algo se interpone, pierdes el cable (Player.One). AoT3:
+«Focus Mode» casi para el tiempo para apuntar a una parte (RPG Site) → el Foco como modo precisión.
+[Player.One](https://www.player.one/attack-titan-combat-guide-how-subjugate-titans-ease-553150) ·
+[RPG Site](https://www.rpgsite.net/preview/21460-attack-on-titan-3-revamps-its-combat-controls-with-focus-mode)
+```
+
+**R07 — AMPLIAR:**
+```markdown
+Lanzar no exige puntería de pistola (PC Gamer); los enemigos solo se lanzan debilitados y tras mejoras
+(Gamepressure) → clase resistente con puerta por estado. [PC Gamer](https://www.pcgamer.com/control-gameplay-telekinesis/) ·
+[Gamepressure](https://www.gamepressure.com/control/character-development/z0c607)
+```
+
+**R10 — CAMBIAR:**
+```markdown
+**R10 — Sekiro (FromSoftware).** Marcadores circulares en los puntos de gancho; el símbolo se vuelve verde
+al alcance (soporte oficial). El estado «tachado» y la dependencia de la cámara solo los dan guías, sin
+verificar. → P04. Estados del objetivo de Acero/Hierro.
+[Activision](https://support.activision.com/sekiro/articles/using-the-shinobi-prosthetic-in-sekiro-shadows-die-twice) ·
+[Fextralife](https://sekiroshadowsdietwice.wiki.fextralife.com/Grappling+Hook)
+```
+
+**R13 — CAMBIAR** la crítica y AMPLIAR:
+```markdown
+Crítica de jugadores del juego fan de **MightyJor** (no de *Children of Preservation*): el empuje se corta en
+seco al límite del alcance y el vuelo va a tirones. «En los libros cae gradualmente» es opinión de un
+jugador, no canon. → Caída suave por sensación de juego. Cosmere RPG (adaptación oficial): se mueve el más
+pequeño; si el objeto choca con una superficie grande, sales tú; lo que se lleva o se sujeta usa el tamaño
+combinado. [MightyJor](https://mightyjor.itch.io/mistborn-fan-game/comments) ·
+[Cosmere RPG](https://app.demiplane.com/nexus/cosmererpg/powers/steel-allomancy)
+```
+
+**R14–R16 — NUEVO** (sustituyen la línea «R14–R16 quedan libres…»):
+```markdown
+**R14 — Star Wars Jedi: Fallen Order / Survivor (Respawn).** El empujón depende de una clase de resistencia
+visible (Purge Trooper de martillo, «complexión robusta»); cerca de un borde decide el combate; Unrelenting
+Pull vence la resistencia; Foco en Ctrl/RB. → S-AC-12, S-AC-09.
+[Android Central](https://www.androidcentral.com/guide-all-imperial-enemies-star-wars-jedi-fallen-order) ·
+[TechRadar](https://www.techradar.com/how-to/star-wars-jedi-fallen-order-five-tips-to-becoming-the-ultimate-jedi-master) ·
+[mp1st](https://mp1st.com/news/star-wars-jedi-survivor-complete-force-abilities-stances-and-skill-trees-revealed) ·
+[EA ABLE](https://www.ea.com/able/resources/star-wars/star-wars-jedi-survivor/pc/controller)
+**R15 — inFAMOUS Second Son (Sucker Punch).** La zona de impacto codifica la moral: piernas = Karma Bueno.
+→ S-AC-10 (cabeza mata, pierna derriba). Crítica sin verificar: si el movimiento sirve en todas partes, la
+ciudad se cuida menos. [GamerGuides](https://www.gamerguides.com/infamous-second-son/guide/extras/trophies/trophy-guide-part-2)
+**R16 — Ghostrunner (One More Level).** Contraejemplo: gancho de precisión pura; «si fallas por unos pocos
+clics, el gancho no responde». ✗ No es el modelo del Acero.
+[Kakuchopurei](https://kakuchopurei.com/2020/10/ghostrunner-guide-how-to-be-the-best-cyberpunk-ninja-around)
+```
+
+**R24 — AMPLIAR:**
+```markdown
+Chaos Theory: los guardias notan luces disparadas o apagadas y encienden bengalas en la oscuridad; medidor
+de ruido frente al ruido ambiente; el director avisa de que la iluminación moderna se lee peor. → S-AC-11, S-AC-14.
+[Wikipedia](https://en.wikipedia.org/wiki/Tom_Clancy%27s_Splinter_Cell:_Chaos_Theory) ·
+[PC Gamer](https://www.pcgamer.com/games/sim/the-director-of-the-best-splinter-cell-game-reckons-that-modern-lighting-engines-are-making-stealth-games-so-much-harder-to-read/)
+```
+
+**R25 — AMPLIAR:**
+```markdown
+Ladrillo o botella: cerca distrae; lanzado al enemigo lo aturde unos segundos (Kotaku). Silbidos serafitas:
+alarma en eco al encontrar a uno de los suyos muerto (A Sound Effect). → S-AC-10, S-AC-14.
+[Kotaku](https://kotaku.com/tlou-last-of-us-2-no-return-roguelike-build-unlock-1851173824/9) ·
+[A Sound Effect](https://www.asoundeffect.com/the-last-of-us-part-ii-sound/)
+```
+
+**R26 — CAMBIAR:**
+```markdown
+**R26 — Thief (2014).** La sombra no basta: la luz cambia si alguien enciende o pasa con antorcha, y los
+enemigos reaccionan a las luces apagadas (GamePressure). Que los guardias reenciendan y la gema de luz de
+tres colores: sin verificar (Prima, wiki). → S-AC-11 (reencendido).
+[GamePressure](https://www.gamepressure.com/thief/the-basics-of-operating-in-shadows/zb5daa)
+```
+
+**R30 — AMPLIAR:**
+```markdown
+La moneda es la distracción estándar; un guardaespaldas la recogió y volvió a su puesto (Kotaku). En Blood
+Money, sin que te vean sostenerla, «muy rota» (PC Gamer). Hitman 3: incluso un cuerpo inconsciente provoca
+búsqueda (DBLTAP). → S-AC-14 (lanzamiento visto, recoger la moneda).
+[Kotaku](https://kotaku.com/hitman-s-deadliest-weapon-is-a-coin-1830384113) ·
+[PC Gamer](https://www.pcgamer.com/uk/hitman-blood-money-speedrun-devolves-into-hilarity-with-the-help-of-a-magic-coin/) ·
+[DBLTAP](https://dbltap.com/posts/hitman-3-silent-assassin-requirements-01exd43krjht)
+```
+
+**R31–R34 — NUEVO:**
+```markdown
+**R31 — Assassin's Creed (1, Unity, Odyssey): perfil alto.** Un modificador mantenido cambia el sentido de
+las teclas y el ruido (AC1); Unity separa arriba/abajo con RT + A / RT + B; Odyssey usa Shift + clic izq.
+para el ataque fuerte. ✗ Evitar mantener sin opción de alternar (AC2, AC IV). → S-AC-09.
+[GamePressure](https://gamepressure.com/assassinscreedpc/controls/z31198) ·
+[Inquisitr](https://www.inquisitr.com/how-assassins-creed-unity-improves-parkour-for-ps4-xbox-one-and-pc/) ·
+[Shacknews](https://www.shacknews.com/article/107665/pc-controls-and-key-bindings-in-assassins-creed-odyssey)
+**R32 — Mark of the Ninja (Klei).** Luz binaria; el anillo de sonido coincide exactamente con su alcance y se
+ve antes de romper una luz; un guardia va a investigar la luz rota; la colocación de cada luz decide el
+encuentro. → S-AC-11, S-AC-14.
+[Game Developer](https://www.gamedeveloper.com/design/-i-mark-of-the-ninja-i-s-five-stealth-design-rules) ·
+[Game Informer](https://www.gameinformer.com/b/features/archive/2012/10/15/afterwords-mark-of-the-ninja.aspx) ·
+[Postmortem](https://media.gdcvault.com/GD_Mag_Archives/GDM_February_2013.pdf)
+**R33 — Metal Gear Solid V (Kojima Productions).** El dardo rebota en el casco; si abusas de la cabeza, el
+ejército se pone casco en tres niveles visibles; modo reflejo; lo no letal da mejor puntuación. → S-AC-10
+(casco), adaptación futura. [Steam](https://steamcommunity.com/app/287700/discussions/0/2595630410174549993) ·
+[Gamer Guides](https://www.gamerguides.com/metal-gear-solid-v-the-phantom-pain/guide/the-basics-6/gameplay-9/dynamic-difficulty)
+**R34 — Half-Life 2 (Valve).** Tope duro de masa en el código (`physcannon_maxmass` 250; 35 a mano): un
+umbral claro se aprende antes que una curva. → S-AC-12.
+[Código de Valve](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/game/server/hl2/weapon_physcannon.cpp)
+```
+
+### 09_CHECKLIST.md
+
+**Q-A04 — AMPLIAR:** «…y el anillo de destino del empuje se ve antes de pulsar; en perfil alto, la etiqueta de resultado.»
+
+**NUEVO:**
+```markdown
+- **Q-A07** Menos de 1 objetivo no deseado por minuto con Acero (registro de pulsaciones; definición en S-AC-02).
+- **Q-B06** El anillo de ruido de la moneda coincide (±1 m) con el radio al que la oye un guardia de oído medio (S-AC-14).
+- **Q-B07** Ningún empujón a un guardia mueve al jugador (S-AC-12 R3).
+```
+
+**Sin cambios:** S-CAM-01 a 07 (el Foco ya da la cámara al hombro), S-UI-01 a 06 y S-HI-01, que es del informe de Hierro.
+
+## Tres métricas candidatas además de la fija
+
+**La fija: menos de 1 objetivo no deseado por minuto.** Se mide con el registro por pulsación de S-AC-02. Cuenta como no deseado:
+1. Un empuje que el jugador corrige o cancela en ≤ 1 s: suelta Q en < 0,3 s y vuelve a pulsar, pulsa E o invierte WASD.
+2. Un empuje cuya dirección real se aparta > 60° de la intención al pulsar.
+3. En perfil alto, un impacto en algo distinto de lo marcado en el HUD.
+4. Cualquier efecto sobre un guardia en perfil bajo; por diseño debe ser 0.
+
+Hoy no se sabe cuántas veces pulsa Acero un jugador por minuto: nadie lo ha jugado. Si fueran unas 20, cumplir la métrica exigiría **menos de un 5 % de error por pulsación**. Hoy, en los escenarios sintéticos, el error está entre el 7 % (retícula quieta) y el 50 % (pulsación rápida). Un bot puede dar una cota previa repitiendo `probe_choice` con M-B. La cifra que cuenta sale de partidas grabadas.
+
+**Candidata 1 — Distracciones limpias (sigilo).** Porcentaje de monedas de distracción tras las cuales un guardia que las oye va al **punto de impacto** en ≤ 3 s, sin pasar a sospecha hacia el jugador. Se miden solo los lanzamientos no vistos, con ≥ 1 guardia dentro del radio. Objetivo inicial: **≥ 80 %**. Además, la misma moneda no debe funcionar dos veces seguidas en el mismo sitio (regla de recogerla). Se mide con el registro de impactos y de estados de la IA, con bot y con personas. Sale de Hitman (la moneda como distracción, [Kotaku](https://kotaku.com/hitman-s-deadliest-weapon-is-a-coin-1830384113), verificado) y de la transparencia de Mark of the Ninja.
+
+**Candidata 2 — Parpadeo del marcador (apuntado).** Cambios del objetivo marcado por segundo **antes** de pulsar, con la cámara moviéndose a velocidad normal. Objetivo inicial: **≤ 0,5 por segundo**. Se mide registrando la predicción del HUD cada 0,06 s durante recorridos grabados o un bot con trayectorias de cámara reales. Sale de la histéresis por zonas del autoapuntado publicado en [Game Developer](https://gamedeveloper.com/design/how-to-create-a-fair-auto-aiming-system-in-a-robot-shooter-) (verificado) y de la pérdida de fijación criticada en Gravity Rush 2.
+
+**Candidata 3 — Muertes que acaban en alarma (equilibrio letal).** Porcentaje de muertes con moneda cuyo cadáver se encuentra y da la alarma en la misma noche. Banda objetivo: **30–60 %**. Por debajo, matar no tiene consecuencia; por encima, nunca compensa y el sigilo no «decide cuándo matar». Se mide en pruebas con personas: muertes, cadáveres encontrados y alarmas por noche. Sale del Caos de Dishonored, con su regla oficial del 20 % ([PC Gamer](https://www.pcgamer.com/dishonored-chaos-guide-stealth-no-detection-explanation/), verificado), y de Asesino Silencioso en Hitman 3 ([DBLTAP](https://dbltap.com/posts/hitman-3-silent-assassin-requirements-01exd43krjht), verificado).
+
+## Lo que sigue sin verificar y sin probar
+
+**Nada de este informe lo ha jugado una persona.** Las medidas del juego vienen de sondas sin pantalla y de un bot. El aspecto del HUD, las poses, los sonidos y la cámara no se han visto. Tampoco se sabe cuántas pulsaciones por minuto hace un jugador, así que la métrica fija solo tiene una aproximación por pulsación. **Los costes en la HD 620 son estimaciones**: no se ejecutó nada en el i3-7100U, no se comprobó el renderer ni si las lámparas son MultiMesh, y no se midió el tiempo de fotograma actual en ese equipo. No se midió Q + E con números. No hay entradas de mando definidas, así que todo el esquema de mando está sin probar. Tampoco se midió cómo oyen los guardias la moneda con la bruma y el ruido ambiental de la ciudad. Las sondas `probe_city.gd`, `probe_choice.gd` y `probe_guard_coin.gd` no están en el repositorio y hay que rehacerlas a partir de su descripción para comprobar las metas de S-AC-13 y de M-B. Las medidas se tomaron en la rama `ccr-8d420d96-i8bmmu`, no en la base `ccr-ad371ab5-exuw6g` que nombra el encargo. Cambiarán las pruebas GM2–GM4 de `guard_metal_playtest` y las que dependen de la masa o de que la moneda vuelva a la bolsa.
+
+**Webs que rechazaron el acceso automático** (403, reto anti-bots, 202 vacío o 404) y no se intentaron esquivar: coppermind.net, wob.coppermind.net, todo fandom.com, 17thshard.com, TV Tropes, RPGnet, writeups.org, primagames.com, gamespot.com, twinfinite.net, gameskinny.com, giantbomb.com, strategywiki.org, magicgameworld.com, destructoid.com, trustedreviews.com, stevivor.com, cyberpost.co, rpgcodex.net, backloggd.com, speedrun.com, store.epicgames.com, game8.co, developer.valvesoftware.com, steelministry.com y GitHub (salvo el código de Valve). Por eso siguen **sin verificar** estas afirmaciones, que el informe usa como apoyo secundario:
+- El estado «tachado» de Sekiro.
+- Los cascos de los Veteranos de Dishonored 2 y el casco que salta en Sniper Elite (apoyan «el casco salta»; el rebote del dardo en MGSV sí está verificado).
+- Que los guardias de Thief vuelvan a encender las luces (apoya el reencendido; que reaccionan a las luces apagadas sí está verificado).
+- La regla de Hitman 2 de que un lanzamiento visto no distrae.
+- Los 15 s de la bolsa de dinero de Unity.
+- El equipo exacto de los Matanieblas y de la Guarnición.
+- Los 50 kg de Vin y que Kelsier pese «casi el doble».
+- Un posible WoB sobre la caída de la fuerza con la distancia.
+- Las botas magnetizadas del Purge Trooper de The Force Unleashed.
+- El efecto de Howling Push sobre los enemigos grandes.
+- La reseña «Fuerza tímida» de G2A.
+- La crítica de TechRaptor a la ciudad de inFAMOUS Second Son.
+
+Ningún referente publicó cifras de tasa de objetivo equivocado, radios de ruido ni duraciones de aturdimiento. Todos los números de este informe son iniciales y salen de pruebas por hacer.
+
+## Conclusión
+
+El hallazgo que cambia el enfoque es que **el problema del Acero no es la física sino la intención**. El modelo de golpes ya es canónico («jolting, blunt») y el bot lo valida. Lo que falla es que un mismo clic quiere moverte, empujar a un guardia y, pronto, disparar, y el sistema adivina. Separar la intención con Shift elimina de raíz la mayor fuente de objetivos no deseados en un juego de sigilo. Enseñar el destino, y no el metal, convierte el 94 % de elecciones fuera de pantalla en algo legible sin quitar la asistencia. El segundo hallazgo es que el canon ya resuelve el dilema de masa del director mejor de lo esperado. Si la coraza pesa, si lo sujetado pesa lo que su dueño y si solo la sorpresa suelta las piezas pequeñas, el Acero contra soldados se vuelve **un verbo de sigilo por naturaleza**. El guardia atento es una pared; el desprevenido pierde el casco o la porra. Y el fallo nunca lanza al jugador por los aires.
+
+Hay tres cosas que hacer antes de seguir. La primera, una sesión de juego grabada con el registro por pulsación, que dé la cifra real de la métrica fija. La segunda, una medida del tiempo de fotograma en la HD 620 antes y después de las tapas y del anillo de ruido. La tercera, que el director decida dos cosas: si acepta los 60 kg con su tabla de masas y si quiere «Aplastar», la única excepción a su regla de «más pesado = nada».
