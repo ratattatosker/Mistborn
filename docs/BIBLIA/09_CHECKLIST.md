@@ -11,6 +11,8 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
 - **Q-A05** Nunca más de una instrucción de teclas en pantalla (S-UI-01).
 - **Q-A06** Ningún coste de recurso sin aviso previo (P08).
 - **Q-A07** Menos de 1 objetivo no deseado por minuto con Acero (registro de pulsaciones; definición en S-AC-02).
+- **Q-A08** Con Estaño y sin escuchar, nadie se ve a través de una pared; escuchando, como mucho 4 y solo quien hizo
+  ruido en los últimos 2,5 s (S-ES-01, S-ES-02).
 
 ## Prioridad B
 - **Q-B01** El personaje ocupa < 12 % de la pantalla durante el vuelo (S-CAM-02).
@@ -26,6 +28,8 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
   aprobada por el director el 2026-12-09).
 - **Q-B10** Captura ≥ 95 %: lo atraído llega a la mano y nunca atraviesa al jugador, sin superar su tope por masa
   (S-HI-04; aprobada por el director el 2026-12-09).
+- **Q-B11** Ctrl con Estaño escucha en el suelo y es el Foco en el aire; ningún Ctrl se suelta en < 0,3 s para repetirlo
+  porque hizo lo que no se quería (S-ES-02).
 
 ## Medidas del vídeo de 2026-12-07 (punto de partida)
 Aire sin decisión ≈ 19 %; pantalla negra ≈ 5 %; instrucciones simultáneas hasta 3;

@@ -60,12 +60,12 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 - **Canon:** ninguna de las fuentes leídas describe ver personas a través de un muro con Estaño. Lo verificado:
   - Aclara la bruma, que sigue ahí: «the mists less thick... Yet, they were still there» (El Pozo de la Ascensión, cap. 1).
   - Da ventaja de vista frente a los que no son alománticos.
-  - El oído distingue sonidos lejanos y su dirección, aunque «the mists distorted sounds» (El Imperio Final, Prólogo).
+  - Sin Estaño, «the mists distorted sounds»; con Estaño, Kelsier oye con «supernatural ears» y puede «judge the direction accurately» (El Imperio Final, Prólogo).
 - **TLOU2 y Part I:** el modo escucha es un modo que se mantiene pulsado y muestra a quien hace ruido. La escucha mejorada de accesibilidad barre de 10 a 30 m en 1–5 s, con un tono según la altura (PlayStation). En la dificultad Grounded el modo escucha se quita, y existe el modificador «Infinite Listen Mode Range» (Naughty Dog). Que haya un modificador para quitar el límite confirma que, por defecto, lo hay.
 - **AC Odyssey:** su Revelación llega a 30 m (Ubisoft).
-- **Arkham:** Rocksteady admitió que el modo detective era demasiado fuerte: «we're going to try not to do that mistake again» (Game Informer, 2010).
-- **Hitman:** del Instinto gratuito se dice que «makes the game much easier».
-- **Ghost of Tsushima:** la escucha enfocada ralentiza y muestra siluetas a través de estructuras. Ghost of Yōtei la quita.
+- **Arkham:** Rocksteady admitió que el modo detective era demasiado fuerte: «we're going to try not to do that mistake again», y quiso hacerlo «more like augmented reality next time» (Game Informer, 2010).
+- **Hitman 2 (2018):** una guía dice del Instinto gratuito que «makes the game much easier» (y a la vez recomienda usarlo siempre).
+- **Ghost of Tsushima:** la escucha enfocada ralentiza y muestra siluetas a través de estructuras, y Ghost of Yōtei la quita (sin verificar: la fuente dio 403 en la verificación).
 
 **Brecha.** 110 m a través de paredes no tiene base en el canon y supera con mucho cualquier alcance publicado. Además, convierte escuchar en un adorno: si ya ves a todos, no necesitas oírlos.
 
@@ -102,8 +102,8 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 - La investigación de referentes propone una tecla del Estaño con «pulsar = encender, mantener = escuchar». No sirve aquí: el director quitó las teclas de encender y apagar (todo va en la rueda).
 
 **Canon y referentes.**
-- **Canon (anotación de El Héroe de las Eras, cap. 26):** el Estaño ayuda a aislar una conversación en una sala llena y deja que la mente «filter out the mist». Concentrarse en oír es canon y no es avivar.
-- **Ghost of Tsushima:** la escucha enfocada ralentiza.
+- **Canon (anotación de El Héroe de las Eras, cap. 26):** el Estaño ayuda a aislar «solitary conversations» en una sala llena y deja que la mente «filter out the mist». Sale de quemar Estaño de forma normal, no de avivarlo: concentrarse en oír es canon y no es avivar.
+- **Ghost of Tsushima:** la escucha enfocada ralentiza (sin verificar).
 - **Syndicate, Mirage y Black Flag:** la visión se apaga al correr o pelear.
 
 **Propuesta.**
@@ -111,7 +111,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
   - La regla es física y se ve: el Foco existe para redirigir una trayectoria en el aire (Ronda tarde), y escuchar es quedarse quieto.
   - Si escuchas y saltas, la escucha se corta y Ctrl pasa a ser el Foco en cuanto dejas el suelo. Si aterrizas con Ctrl mantenido, el Foco se corta y no empieza a escuchar hasta volver a pulsar.
 - **Coste en movimiento.** Movimiento ×0,45 (como hoy), sin correr. Se corta al atacar, al recibir daño o al ser descubierto.
-- **Gasto.** Escuchar suma 0,6 u/s a los 0,4 u/s del Estaño encendido: 1,0 u/s en total, unos 100 s de escucha continua por frasco. No se muestra ningún temporizador: el temporizador del modo detective «felt bad and very un-Batman» (Kotaku).
+- **Gasto.** Escuchar suma 0,6 u/s a los 0,4 u/s del Estaño encendido: 1,0 u/s en total, unos 100 s de escucha continua por frasco. No se muestra ningún temporizador: Rocksteady probó uno en el modo detective y lo descartó (R17; la cita de Kotaku, «felt bad and very un-Batman», no se pudo releer en la verificación: 403).
 - **F queda libre** para `05_CONTROLES.md`.
 - **Accesibilidad:** escuchar en modo alternar. Se mantiene la escucha mejorada.
 
@@ -125,8 +125,9 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 
 **Canon y referentes.**
 - **Canon verificado (El Pozo de la Ascensión, cap. 2):** un Ahumador lleva **palos de ruido** a propósito contra Vin: «her tin-enhanced ears overreacting to the sudden sound», «Pain shot through her head».
-- Avivar amplifica también el dolor. Quemar de forma normal no tiene coste a largo plazo: Vin lo quema siempre de noche. El daño de Spook viene de avivar.
-- Los destellos que ciegan a un Tineye son consenso, pero no están verificados con cita.
+- Avivar amplifica también el dolor. Quemar de forma normal no tiene coste a largo plazo: Vin lo quema siempre de noche. El daño de Spook viene de avivar («serious damage to his body by ignoring the advice not to flare», anotación de El Héroe de las Eras, cap. 14).
+- En la misma escena, el Ahumador que oculta al grupo es el que lleva los palos de ruido. Al final lo mata el Vigilante desde un tejado, y Vin usa después los palos como porra.
+- Los destellos que ciegan a un Tineye no tienen cita directa. Lo más cercano: con Estaño, Kelsier ve «the dull firepit flaring to near-blinding brightness» (El Imperio Final, Prólogo). Apoya un deslumbramiento suave, no un aturdimiento.
 - **Splinter Cell:** las gafas ciegan con luz fuerte (sin verificar).
 - **Rainbow Six Siege:** ofrece opciones para suavizar destellos y pitidos (verificado).
 - **Rocksteady:** el riesgo debe estar en el mundo, no en un temporizador (R17).
@@ -171,7 +172,7 @@ Cada frente sigue el mismo orden: **Hoy · Canon y referentes · Brecha · Propu
 
 **Hoy.** El jugador no ve cuánto ruido hace. S-AC-14 dibuja el anillo de la moneda; los pasos, los aterrizajes y la caja rota no tienen anillo.
 
-**Referentes.** Mark of the Ninja dibuja con un anillo exactamente hasta dónde llega cada ruido, y su diseñador cuenta que el juego solo se entendió cuando el efecto coincidió con el radio (R32). Dishonored 2 dibuja los conos de visión con su visión (sin verificar).
+**Referentes.** Mark of the Ninja dibuja con un anillo hasta dónde llega cualquier ruido que un enemigo pueda oír, y su diseñador cuenta que el juego solo se entendió cuando el efecto coincidió con el radio (R32). Que la Visión Oscura de Dishonored 2 dibuje conos de visión está sin verificar.
 
 **Propuesta.**
 - Con el Estaño encendido, cada ruido del jugador (pasos, aterrizaje, golpe) dibuja un anillo en el suelo con su **radio real** para un oído medio. Es el mismo modelo que el bus de sonido.
@@ -211,15 +212,67 @@ Se elige suelo frente a aire. Si la prueba muestra que el jugador quiere el Foco
 
 ### 06_PELTRE_ESTANO.md
 
-**CAMBIAR** S-ES-01 a S-ES-04 y **NUEVO** S-ES-05 y S-ES-06 (texto aplicado en la biblia; se copia abajo).
+**CAMBIAR** S-ES-01 a S-ES-04 y **NUEVO** S-ES-05 y S-ES-06:
+```markdown
+- **S-ES-01 — Ver en la bruma.** Con Estaño la bruma se aclara (×0,07 por decisión del director; el canon
+  dice que sigue ahí: pendiente de la decisión 1 de `03_ESTANO.md`) y la noche se ve (exposición ×1,6).
+  Las personas a la vista, hasta 60 m, llevan un contorno con un 18 % de tinte; **nunca a través de
+  paredes** sin escuchar. Lectura de la ciudad para planear rutas (P06).
+- **S-ES-02 — Escuchar (como TLOU2, R25).** Con Estaño ardiendo, **Ctrl mantenido en el suelo** escucha
+  (en el aire, Ctrl es el Foco de travesía). Escuchando: movimiento ×0,45, sin correr; se corta al atacar,
+  recibir daño o ser descubierto. A través de paredes aparece solo **quien ha hecho ruido** en los últimos
+  2,5 s a ≤ 25 m (opción 10–30 m), máximo 4; al soltar quedan 4 s como eco. Huellas de sonido en la
+  posición estimada (con error), como hoy. Gasto: +0,6 u/s sobre los 0,4 u/s del Estaño encendido.
+  Accesibilidad: alternar y escucha mejorada (barrido de 1–5 s, tono por altura).
+- **S-ES-03 — Riesgo en el mundo, sin avivar (R17, R24).** Quemando: sonoridad ≥ 35 a ≤ sonoridad × 0,25
+  aturde 1 s. Escuchando: sonoridad ≥ 25 a ≤ sonoridad × 0,5 aturde 2 s. Una luz fuerte nueva a ≤ 8 m
+  que entra en pantalla deslumbra 0,8 s (exposición ×3 → ×1,6) sin quitar el control. Aturdido: sin
+  siluetas, oído ×0,2. Enemigos con campana o palos de ruido (canon: el Ahumador contra Vin), con la
+  progresión. Opciones: suavizar el destello y el pitido, o quitarlos.
+- **S-ES-04 — Avivar: retirado** (director: ningún metal se aviva). El nivel 2 del código se elimina.
+- **S-ES-05 — Tu propio ruido (R32).** Con Estaño encendido, cada ruido del jugador dibuja un anillo con su
+  radio real para un oído medio; los ruidos ajenos ≥ 25 que oyes, también (máx. 6 anillos).
+- **S-ES-06 — Detección (C).** Los enemigos con Bronce notan que quemas Estaño a ≤ 30 m (salvo Cobre) y
+  pasan a sospecha.
+```
+
+**CAMBIAR** en la tabla de estado la fila «S-ES-01 / S-ES-02 | Ya cubiertos…» por «S-ES-01 a S-ES-06 | Pendiente (revisados el 2026-12-09, `03_ESTANO.md`)…», y **BORRAR** la fila S-ES-04.
 
 ### 03_REFERENCIAS.md
 
-**AMPLIAR** R17 (cita de Hego y temporizador), R24 (Siege) y R25 (alcances de la escucha mejorada y Grounded). **NUEVO** R40 (Ghost of Tsushima y Yōtei) y R41 (Assassin's Creed, Visión de Águila).
+**CAMBIAR** el título «(R01–R39)» por «(R01–R40)».
+
+**AMPLIAR** R17, R24 y R25, y **NUEVO** R40 al final de la sección D:
+```markdown
+Hego (Game Informer, 2010): «[We'll] make it more like augmented reality next time». → S-ES-01, S-ES-02.
+
+Rainbow Six Siege: opciones de accesibilidad para suavizar destellos (destello oscuro) y el pitido. → S-ES-03.
+[Ubisoft](https://news.ubisoft.com/en-us/article/r2MFilRathMnz0nZ3zosN/rainbow-six-siege-accessibility-spotlight)
+
+Escucha mejorada de accesibilidad: barrido de 10–30 m en 1–5 s, tono según la altura, mantener o alternar
+(PlayStation). Grounded desactiva el modo escucha; modificador «Infinite Listen Mode Range» (Naughty Dog). → S-ES-02.
+[PlayStation](https://www.playstation.com/en-us/games/the-last-of-us-part-ii/accessibility/) ·
+[Naughty Dog](https://www.naughtydog.com/blog/the_last_of_us_part_ii_grounded_update)
+
+**R40 — Assassin's Creed: Visión de Águila (Ubisoft).** Unity: unos 8 s de efecto y 5 s de recarga; Black Flag:
+hasta 10 marcas que persisten; Syndicate y Mirage la apagan al correr o pelear; Odyssey (Revelación): 30 m.
+→ S-ES-02 (se corta al correr; lo marcado persiste; alcance corto).
+[Ubisoft](https://news.ubisoft.com/en-us/article/QY8tzBhcLR3IxPf59F5rr/the-evolution-of-assassins-creeds-eagle-vision)
+```
+
+### 00_INDICE.md
+
+**CAMBIAR** «R01–R39» por «R01–R40».
 
 ### 09_CHECKLIST.md
 
-**NUEVO** Q-A08 y Q-B11 (texto abajo).
+**NUEVO** Q-A08 al final de la prioridad A y Q-B11 al final de la prioridad B:
+```markdown
+- **Q-A08** Con Estaño y sin escuchar, nadie se ve a través de una pared; escuchando, como mucho 4 y solo quien hizo
+  ruido en los últimos 2,5 s (S-ES-01, S-ES-02).
+- **Q-B11** Ctrl con Estaño escucha en el suelo y es el Foco en el aire; ningún Ctrl se suelta en < 0,3 s para repetirlo
+  porque hizo lo que no se quería (S-ES-02).
+```
 
 ## Tres métricas candidatas además de la fija
 
@@ -244,6 +297,8 @@ Se elige suelo frente a aire. Si la prueba muestra que el jugador quiere el Foco
 - Las WoB del Arcanum: wob.17thshard.com no resuelve en esta sesión; coppermind.net y 17thshard.com dieron 403.
 
 **Referentes sin verificar:**
+- La cita de Kotaku sobre el temporizador del modo detective y la página de Ghost of Tsushima y Yōtei (403 en la verificación).
+- Que la escucha de The Witcher 3 amplíe su alcance con mejoras (no aparece en la página leída).
 - Los inhibidores y escáneres de Arkham Knight.
 - La barra del Instinto en Hitman Absolution.
 - La ceguera de las gafas en Splinter Cell.

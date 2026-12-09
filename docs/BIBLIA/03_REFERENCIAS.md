@@ -1,4 +1,4 @@
-# Referencias (R01–R39)
+# Referencias (R01–R40)
 
 Formato: **qué hace bien → regla que tomamos → qué evitar**. Las fuentes son
 entrevistas, charlas GDC, reseñas y guías; se indica cuando la regla viene solo de
@@ -192,11 +192,14 @@ más «realidad aumentada»; probaron un temporizador y se sentía mal.
 → P09: el Estaño debe tener riesgo **dentro del mundo** (luz, ruido), no un temporizador.
 [Game Informer](https://www.gameinformer.com/b/news/archive/2010/07/14/rocksteady-to-tone-down-x-ray-vision-in-arkham-asylum-2.aspx) ·
 [GameSpot](https://www.gamespot.com/news/6269025.html)
+Hego (Game Informer, 2010): «[We'll] make it more like augmented reality next time». → S-ES-01, S-ES-02.
 **R24 — Splinter Cell: visión nocturna.** Desde Pandora Tomorrow, las luces intensas
 ciegan al jugador un momento; en Blacklist los rayos afectan a las gafas. *Wiki.*
 → Estaño encendido + farol/destello/grito = aturdimiento sensorial (canónico).
 [Wiki](https://splintercell.fandom.com/wiki/Night_vision) ·
 [TV Tropes](https://tvtropes.org/pmwiki/pmwiki.php/Main/NightvisionGoggles)
+Rainbow Six Siege: opciones de accesibilidad para suavizar destellos (destello oscuro) y el pitido. → S-ES-03.
+[Ubisoft](https://news.ubisoft.com/en-us/article/r2MFilRathMnz0nZ3zosN/rainbow-six-siege-accessibility-spotlight)
 Chaos Theory: los guardias notan luces disparadas o apagadas y encienden bengalas en la oscuridad; medidor
 de ruido frente al ruido ambiente; el director avisa de que la iluminación moderna se lee peor. → S-AC-11, S-AC-14.
 [Wikipedia](https://en.wikipedia.org/wiki/Tom_Clancy%27s_Splinter_Cell:_Chaos_Theory) ·
@@ -206,10 +209,18 @@ Ladrillo o botella: cerca distrae; lanzado al enemigo lo aturde unos segundos (K
 alarma en eco al encontrar a uno de los suyos muerto (A Sound Effect). → S-AC-10, S-AC-14.
 [Kotaku](https://kotaku.com/tlou-last-of-us-2-no-return-roguelike-build-unlock-1851173824/9) ·
 [A Sound Effect](https://www.asoundeffect.com/the-last-of-us-part-ii-sound/)
+Escucha mejorada de accesibilidad: barrido de 10–30 m en 1–5 s, tono según la altura, mantener o alternar
+(PlayStation). Grounded desactiva el modo escucha; modificador «Infinite Listen Mode Range» (Naughty Dog). → S-ES-02.
+[PlayStation](https://www.playstation.com/en-us/games/the-last-of-us-part-ii/accessibility/) ·
+[Naughty Dog](https://www.naughtydog.com/blog/the_last_of_us_part_ii_grounded_update)
 **R26 — Thief (2014).** La sombra no basta: la luz cambia si alguien enciende o pasa con antorcha, y los
 enemigos reaccionan a las luces apagadas (GamePressure). Que los guardias reenciendan y la gema de luz de
 tres colores: sin verificar (Prima, wiki). → S-AC-11 (reencendido).
 [GamePressure](https://www.gamepressure.com/thief/the-basics-of-operating-in-shadows/zb5daa)
+**R40 — Assassin's Creed: Visión de Águila (Ubisoft).** Unity: unos 8 s de efecto y 5 s de recarga; Black Flag:
+hasta 10 marcas que persisten; Syndicate y Mirage la apagan al correr o pelear; Odyssey (Revelación): 30 m.
+→ S-ES-02 (se corta al correr; lo marcado persiste; alcance corto).
+[Ubisoft](https://news.ubisoft.com/en-us/article/QY8tzBhcLR3IxPf59F5rr/the-evolution-of-assassins-creeds-eagle-vision)
 
 ## E. Zinc / Latón (emociones)
 
