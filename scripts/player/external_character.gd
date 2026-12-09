@@ -94,9 +94,6 @@ var _heavy_landing_request := 0.0
 var _landing_hold := 0.0
 ## Bible P07: height (m) of the pivot the body leans around (about the hips).
 @export_range(0.3, 1.5, 0.05) var body_lean_pivot_height: float = 0.95
-## Bible P07: hang a procedural tasselled mistcloak from the chest (player only).
-@export var show_mistcloak_cape: bool = true
-var _cape: MistbornMistcloakCape
 
 enum VisualPhase { GROUND, JUMP_START, AIRBORNE, LANDING }
 
@@ -739,31 +736,11 @@ func _create_power_pose() -> void:
 	_power_pose.setup(_animation_player)
 	if not _power_pose.has_pose_clips():
 		print("POWER_POSE | no aim/spell clips found: arms stay on the body animation")
-	if show_mistcloak_cape:
-		var chest := get_bone_attachment(&"spine")
-		if chest != null:
-			_cape = MistbornMistcloakCape.new()
-			_cape.name = "Mistcloak"
-			_cape.setup(self, _find_player_body())
-			chest.add_child(_cape)
 	_leg_pose = MistbornPowerPoseModifier.new()
 	_leg_pose.name = "LegPose"
 	_leg_pose.bone_group = "legs"
 	_skeleton.add_child(_leg_pose)
 	_leg_pose.setup(_animation_player)
-
-func _find_player_body() -> CharacterBody3D:
-	var node: Node = get_parent()
-	while node != null:
-		if node is CharacterBody3D:
-			return node as CharacterBody3D
-		node = node.get_parent()
-	return null
-
-## S-AC-08: the cloak snaps taut for an instant when a metal is anchored.
-func snap_cape(strength: float = 1.0) -> void:
-	if _cape != null and is_instance_valid(_cape):
-		_cape.snap(strength)
 
 ## kind: &"steel", &"iron" or &"" · vertical: y of the unit direction to the metal.
 func set_power_pose(kind: StringName, vertical: float) -> void:
@@ -1168,8 +1145,6 @@ func set_time_scale(scale: float) -> void:
 	# Clip speed is re-applied every update with the time scale; this keeps a
 	# running clip in step between updates.
 	_animation_player.speed_scale = _clip_speed_base * _time_scale
-	if _cape != null and is_instance_valid(_cape):
-		_cape.set_time_scale(_time_scale)
 
 func get_character_instance() -> Node3D:
 	return _character_instance

@@ -53,7 +53,7 @@ líneas azules y la luz de los faroles, no una bruma rala en altura.
 ## P07 — El cuerpo cuenta la física
 **Regla.** Cada estado de fuerza tiene pose: empujar hacia abajo (brazos/ piernas hacia
 la moneda), tirar (brazo extendido al ancla), caída libre, frenado, aterrizaje con
-Peltre (rodilla al suelo, polvo). La capa (mistcloak) muestra velocidad y dirección.
+Peltre (rodilla al suelo, polvo). Sin capa de bruma: el director la quitó del juego el 2026-12-09.
 **Ref.** R01 (la animación es parte del tacto), R22 (Prototype/Hulk: el cuerpo comunica poder).
 
 ## P08 — Los recursos piden decisiones, no cobran impuestos

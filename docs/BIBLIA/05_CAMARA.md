@@ -12,7 +12,7 @@ Pilares: P05, P06. Referencias: R01, R04, R18, R19. Problemas: V06–V10.
   partida y lo que hay alrededor. El jugador puede tomar el control en cualquier momento;
   la autoorientación vuelve tras 1,5 s sin ratón.
 - **S-CAM-04 — Velocidad.** FOV 70° parado → 85–90° a velocidad máxima (curva suave);
-  partículas de bruma que pasan cerca (parallax), viento y capa como indicadores.
+  partículas de bruma que pasan cerca (parallax) y viento como indicadores (la capa se quitó el 2026-12-09).
   Nunca cambiar FOV de golpe.
 - **S-CAM-05 — Nunca negro.** Colisión de cámara con esfera + desvanecido de
   geometría que tapa; la bruma se calcula con densidad limitada cerca de la cámara.

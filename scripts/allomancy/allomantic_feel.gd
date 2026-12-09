@@ -157,9 +157,6 @@ func _on_power_used(target: MistbornTargetable, power: StringName) -> void:
 	var strength := clampf(FORCE_MODEL.range_factor(distance), 0.0, 1.0)
 	if _rig != null:
 		_rig.add_shake(shake_on_anchor * (0.4 + 0.6 * strength))
-	var visual := _player.get_node_or_null("Visual")
-	if visual != null and visual.has_method("snap_cape"):
-		visual.call("snap_cape", 0.6 + 0.4 * strength)
 	if hit_stop_enabled and _cooldown_left <= 0.0:
 		var authority := _world_time()
 		if authority != null:

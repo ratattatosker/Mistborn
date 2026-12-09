@@ -114,6 +114,10 @@ Referentes acordados para Acero (y base para los demás):
 - **Métrica extra de Acero aceptada:** distracciones limpias **≥ 80 %**. Rechazadas: parpadeo del
   marcador ≤ 0,5/s y muertes que acaban en alarma 30–60 %.
 - **Apuntado de travesía:** «Asistido» por defecto; «Al soltar» y «Retícula» como opciones del menú.
+- **Capa de bruma: eliminada por completo** del personaje y de la figura de reserva (código y biblia).
+  Queda pendiente cómo distinguir al jugador de un NPC sin ella.
+- **Empujar frente a lanzar moneda con E-2** es una cuestión de **Acero**: se resuelve como anexo de
+  `01_ACERO.md` antes de empezar Hierro.
 
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
@@ -126,7 +130,7 @@ Referentes acordados para Acero (y base para los demás):
 - Riesgo del Estaño.
 - Mejor opción de controles contextuales (incluido Shift + clic).
 - Si Q + E a la vez sirve.
-- Con E-2: cómo se distingue empujar de lanzar una moneda (de ello depende «Aplastar»).
+- Con E-2: cómo se distingue empujar de lanzar una moneda (de ello depende «Aplastar»). Va en Acero.
 
 ## Entregables
 `docs/INVESTIGACION/01_ACERO.md`, `02_HIERRO.md`, `03_ESTANO.md`, `04_PELTRE.md`, `05_CONTROLES.md`,

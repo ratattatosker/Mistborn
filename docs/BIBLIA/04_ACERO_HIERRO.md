@@ -82,7 +82,7 @@ cuerpo no responde.
 
 ## S-AC-08 — Tacto
 Pausa de impacto de 2–4 fotogramas al anclar; temblor ligero proporcional a la fuerza;
-sonido metálico con tono según la masa del ancla; la capa se tensa hacia atrás.
+sonido metálico con tono según la masa del ancla. (La capa que se tensaba se quitó el 2026-12-09.)
 Moneda lanzada: gesto de lanzar al aire y empujar (0,08 s), zumbido, impacto por superficie (piedra, metal,
 carne, cristal), latigazo de cabeza si salta el casco. «PESADO»: golpe sordo que solo oye el jugador. Sin
 ragdolls: reacciones animadas (casco 0,3 s, desarme 0,4 s, trastabillar 0,6 s, muerte 1,2 s).
@@ -173,7 +173,7 @@ ragdolls: reacciones animadas (casco 0,3 s, desarme 0,4 s, trastabillar 0,6 s, m
 | S-AC-05 | Parcial: 100 monedas en el código, pero la del Espacio×2 vuelve a la bolsa a los 0,6 s. |
 | S-AC-06 | Freno de capa **retirado** (director, 2026-12-08: la capa de bruma es solo visual). Agacharse va en C. Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
 | S-AC-07 | Parcial: empujar la armadura derriba (guardia de 70 kg, una sola pieza). Pendiente: S-AC-10 y S-AC-12. |
-| S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa, zumbido mientras actúa y capa procedural que se tensa al anclar. |
+| S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa y zumbido mientras actúa. La capa procedural se **eliminó** (director, 2026-12-09). |
 | S-AC-09 a S-AC-14 | Pendiente. |
 | S-HI-01 | Cubierto por la llegada de Pass 22 y la física; sin código nuevo. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.

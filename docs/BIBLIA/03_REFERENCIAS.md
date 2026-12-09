@@ -29,7 +29,7 @@ puntos; el balanceo tiene su propia entrada (Shift en PC, Can I Play That). → 
 **R02 — Just Cause 3 (Avalanche).** Gancho + paracaídas + traje aéreo con transición
 fluida; «tirachinas»; mantenerse en el aire indefinidamente; frenar se consideró
 menos divertido.
-→ P02, P03. El tirón de Hierro en el aire es un tirachinas (la capa de bruma es solo visual: no planea).
+→ P02, P03. El tirón de Hierro en el aire es un tirachinas (no hay capa de bruma: no se planea).
 [Red Bull](https://redbull.com/sg-en/just-cause-3-how-to-wingsuit-like-a-boss) ·
 [Stevivor](https://stevivor.com/features/interviews/interview-avalanche-studios-omar-shakir-on-just-cause-3) ·
 [GamesRadar](https://www.gamesradar.com/just-cause-3-grappling-hook-wingsuit-details-info) ·
