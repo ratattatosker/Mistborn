@@ -174,6 +174,7 @@ Referentes acordados para Acero (y base para los demás):
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
 - Hierro: llegadas silenciosas **≥ 90 %** y captura **≥ 95 %** (aceptadas el 2026-12-09).
+- Estaño: escucha dosificada **10–30 %**, guardias localizados **≥ 70 %** y silueta **≥ 16 px** a 60 m y 720p (aceptadas el 2026-12-09).
 - Cada documento de metal propone 2 o 3 métricas candidatas sacadas de lo que miden los referentes. El
   director elige.
 

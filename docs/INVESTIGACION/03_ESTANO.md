@@ -200,7 +200,7 @@ Se elige suelo frente a aire. Si la prueba muestra que el jugador quiere el Foco
 
 ## Decisiones para el director
 
-> **Respondidas el 2026-12-09:** 1 deslizador «Bruma con Estaño» de 0 a 1 que elige el jugador (por defecto 0,07); 2 blanco cálido; 3 sí; 4 suelo = escuchar, aire = Foco. Las métricas siguen pendientes.
+> **Respondidas el 2026-12-09:** 1 deslizador «Bruma con Estaño» de 0 a 1 que elige el jugador (por defecto 0,07); 2 blanco cálido; 3 sí; 4 suelo = escuchar, aire = Foco. Métricas: las tres aceptadas (Q-B12 a Q-B14 de la biblia).
 
 1. **Bruma con Estaño:** ¿se mantiene ×0,07 en la base (tu decisión) o se invierte (×0,35 en la base, canon; ×0,07 como opción)?
 2. **Color de las personas:** ¿blanco cálido para las personas y el azul solo para el metal, o se mantiene el azul #008CFF?

@@ -30,6 +30,10 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
   (S-HI-04; aprobada por el director el 2026-12-09).
 - **Q-B11** Ctrl con Estaño escucha en el suelo y es el Foco en el aire; ningún Ctrl se suelta en < 0,3 s para repetirlo
   porque hizo lo que no se quería (S-ES-02).
+- **Q-B12** Escucha dosificada: entre el 10 % y el 30 % del tiempo en zona vigilada se pasa escuchando (S-ES-02).
+- **Q-B13** Guardias localizados (en contorno o escucha) antes de que vean al jugador ≥ 70 % (S-ES-01, S-ES-02).
+- **Q-B14** Al alcance máximo del contorno (60 m) una persona mide ≥ 16 px de alto a 720p (S-ES-01).
+  Las tres, aprobadas por el director el 2026-12-09.
 
 ## Medidas del vídeo de 2026-12-07 (punto de partida)
 Aire sin decisión ≈ 19 %; pantalla negra ≈ 5 %; instrucciones simultáneas hasta 3;
