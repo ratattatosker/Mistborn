@@ -305,6 +305,7 @@ func _draw_overlay(canvas: Control) -> void:
 		_draw_aim_label(canvas, center, dt)
 	_draw_hover_state(canvas, size)
 	_draw_throw_ring(canvas, dt)
+	_draw_tin_sound_rings(canvas)
 	if _toast_left > 0.0 and _toast_text != "":
 		# Same quiet line as the metal HUD messages, just above them.
 		var a := clampf(_toast_left / 0.5, 0.0, 1.0)
@@ -483,6 +484,23 @@ func _guard_within(at: Vector3, r: float) -> bool:
 		if n.global_position.distance_to(at) <= r:
 			return true
 	return false
+
+## S-ES-05: with Tin lit, each recent noise of yours (and loud ones >= 25 near you) grows to its real radius in 0.6 s.
+func _draw_tin_sound_rings(canvas: Control) -> void:
+	var tin: MistbornTinController = _player.call("get_tin") if _player != null and _player.has_method("get_tin") else null
+	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
+	if tin == null or tin.get_level() <= 0 or bus == null:
+		return
+	var now := Time.get_ticks_msec()
+	for e: Dictionary in bus.get("recent"):
+		var t := float(now - int(e["t"])) / 600.0
+		if t >= 1.0:
+			continue
+		var at: Vector3 = e["pos"]
+		if not bool(e["own"]) and at.distance_to(_player.global_position) > 40.0:
+			continue
+		var col := COL_INK if bool(e["own"]) else COL_EMBER
+		_draw_ground_ring(canvas, at, float(e["radius"]) * t, Color(col, 0.7 * (1.0 - t)))
 
 ## After a throw, the noise ring grows from the impact for 0.4 s.
 func _draw_throw_ring(canvas: Control, dt: float) -> void:

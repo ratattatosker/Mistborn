@@ -75,8 +75,17 @@ func get_masking_at(p: Vector3) -> float:
 	return clampf(m, 0.0, 0.9)
 
 ## Emits an acoustic event. Returns how many listeners perceived it.
+## S-ES-05: last events the HUD may draw as rings (the player's own, or loud >= 25). Max 6.
+var recent: Array[Dictionary] = []
+
 func emit_sound(position: Vector3, loudness: float, kind: StringName, source: Node = null) -> int:
 	events_emitted += 1
+	var player := get_tree().get_first_node_in_group("mistborn_player")
+	var own := player != null and source != null and (source == player or player.is_ancestor_of(source))
+	if own or loudness >= 25.0:
+		recent.append({"pos": position, "radius": loudness, "own": own, "t": Time.get_ticks_msec()})
+		if recent.size() > 6:
+			recent.pop_front()
 	var heard := 0
 	var stale: Array = []
 	for listener in _listeners:

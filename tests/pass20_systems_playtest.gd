@@ -612,6 +612,13 @@ func _test_tin_silhouettes() -> void:
 	await _wait(4.2)
 	var back_to_outline := echo and near_part.material_overlay == _tin.get_silhouette_material()
 	_expect(heard_fill and quiet_far and back_to_outline, "TIN04b_listening_fills_only_who_was_heard", {"heard": heard_fill, "far": quiet_far, "after": back_to_outline})
+	# S-ES-05: your own noise and loud ones (>= 25) are kept for the HUD rings; quiet ones of others are not.
+	_bus.recent.clear()
+	_bus.emit_sound(_player.global_position, 6.0, &"step", _player)
+	_bus.emit_sound(near.global_position, 10.0, &"step", near)
+	_bus.emit_sound(near.global_position, 30.0, &"object", near)
+	var kinds := _bus.recent.map(func(e: Dictionary) -> String: return "own" if e["own"] else str(int(e["radius"])))
+	_expect(kinds == ["own", "30"], "TIN07_own_and_loud_noises_become_hud_rings", {"recent": kinds})
 	_metals.set_burning(&"tin", false)
 	await _wait(0.4)
 	var all_off := near_part.material_overlay == null and far_part.material_overlay == null
