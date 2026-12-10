@@ -52,6 +52,7 @@ func _run() -> void:
 	await _test_takedowns()
 	await _test_carry_body()
 	await _test_bodies_found()
+	await _test_light_weight_wake()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -257,7 +258,7 @@ func _test_takedowns() -> void:
 	var metals := _player.get_node("Metals") as MistbornMetalReserves
 	metals.set_burning(&"pewter", false)
 	var results := {}
-	for case in ["front", "strangle", "tap", "let_go"]:
+	for case in ["front", "alerted", "strangle", "tap", "let_go"]:
 		# Guard facing -Z (away from the player at +Z) unless "front".
 		# He would feel you standing 1.2 m behind him while the test waits: freeze him
 		# first, then step in.
@@ -267,14 +268,18 @@ func _test_takedowns() -> void:
 		await _reset(BASE + Vector3(45, 0.1, 0))
 		if case == "front":
 			guard.rotation.y = PI
+		if case == "alerted":
+			guard.call("_enter_combat", _player)
 		Input.action_press("body")
-		var hold := 3.3 if case == "strangle" else (0.05 if case == "tap" else (1.0 if case == "let_go" else 0.3))
+		var hold := 3.3 if case == "strangle" or case == "front" else (0.05 if case == "tap" else (1.0 if case == "let_go" else 0.3))
 		await _wait(hold)
 		Input.action_release("body")
 		await _wait(0.8)
 		results[case] = {"state": String(guard.get_state()), "kills": guard.kills}
 		await _clear()
-	_expect(String(results["front"]["state"]) != "unconscious" and String(results["front"]["state"]) != "held", "GM15_no_takedown_from_the_front", results["front"])
+	# Director 2026-12-10: any side while he has not detected you; never once he has.
+	_expect(String(results["front"]["state"]) == "unconscious", "GM15_takedown_from_the_front_if_he_has_not_detected_you", results["front"])
+	_expect(String(results["alerted"]["state"]) == "combat", "GM15b_no_takedown_once_he_has_detected_you", results["alerted"])
 	_expect(String(results["strangle"]["state"]) == "unconscious" and int(results["strangle"]["kills"]) == 0, "GM16_holding_F_behind_him_strangles_him_unconscious", results["strangle"])
 	_expect(String(results["tap"]["state"]) == "unconscious", "GM17_tapping_F_is_a_golpe_seco", results["tap"])
 	_expect(String(results["let_go"]["state"]) == "combat", "GM18_letting_go_mid_strangle_alerts_him", results["let_go"])
@@ -312,8 +317,8 @@ func _test_bodies_found() -> void:
 		await _reset(BASE + Vector3(10, 0.1, 30))
 		var body := await _guard(BASE + Vector3(10, 0.1, -4))
 		body.call("_die" if kind == "dead" else "_knock_out")
-		# Watcher 6 m behind the body, facing it (-Z).
-		var watcher := await _guard(BASE + Vector3(10, 0.1, 2))
+		# Watcher 3.5 m behind the body, facing it (-Z): close enough even in the dark.
+		var watcher := await _guard(BASE + Vector3(10, 0.1, -0.5))
 		await _wait(1.0 if kind == "dead" else 10.0)
 		results[kind] = {"found": watcher.bodies_found, "alarms": watcher.alarms_raised, "state": String(watcher.get_state()), "body": String(body.get_state()), "wakes": watcher.wakes_given}
 		await _clear()
@@ -321,6 +326,56 @@ func _test_bodies_found() -> void:
 	var ko: Dictionary = results["unconscious"]
 	_expect(int(dead["found"]) == 1 and int(dead["alarms"]) == 1 and String(dead["state"]) == "search", "GM20_dead_body_found_raises_the_alarm_and_a_search", dead)
 	_expect(int(ko["found"]) == 1 and int(ko["wakes"]) == 1 and String(ko["body"]) == "search", "GM21_unconscious_body_found_is_woken_up", ko)
+	# In the dark a body 12 m away is not seen (night: ≈ 5.6 m; day: ≈ 27 m).
+	await _reset(BASE + Vector3(10, 0.1, 30))
+	var far_body := await _guard(BASE + Vector3(10, 0.1, -14))
+	far_body.call("_die")
+	var far_watcher := await _guard(BASE + Vector3(10, 0.1, -2))
+	await _wait(1.0)
+	var night := preload("res://scripts/perception/light_exposure.gd").is_night(get_tree())
+	var ok := far_watcher.bodies_found == (0 if night else 1)
+	_expect(ok, "GM21b_a_body_in_the_dark_is_only_seen_up_close", {"night": night, "found": far_watcher.bodies_found, "light": far_body.get_light_exposure()})
+	await _clear()
+
+## Light model, body weight, canal and the woken guard's alarm (director 2026-12-10).
+func _test_light_weight_wake() -> void:
+	var light := preload("res://scripts/perception/light_exposure.gd")
+	var under := light.lamp_contribution(0.0, false)
+	var mid := light.lamp_contribution(5.5, false)
+	var edge := light.lamp_contribution(11.0, false)
+	var walled := light.lamp_contribution(0.0, true)
+	_expect(is_equal_approx(under, 0.7) and absf(mid - 0.175) < 0.001 and edge == 0.0 and absf(walled - 0.105) < 0.001, "GM22_lamp_light_falls_off_squared_and_walls_block_most_of_it", {"under": under, "mid": mid, "edge": edge, "walled": walled})
+	# Weight: a 95 kg body (cuirass) drags slower than a 70 kg one.
+	var body_ctl := _player.get_node("Body") as MistbornBodyController
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	metals.set_burning(&"pewter", false)
+	var speeds := {}
+	for mass in [70.0, 95.0]:
+		var guard := await _guard(BASE + Vector3(70, 0.1, -1.0))
+		await _reset(BASE + Vector3(70, 0.1, 0))
+		guard.body_mass = mass
+		guard.call("_knock_out")
+		await _tap(&"body")
+		await _wait(0.8)
+		speeds[mass] = body_ctl.get_hold_speed()
+		await _tap(&"body")
+		await _wait(0.5)
+		await _clear()
+	_expect(absf(float(speeds[70.0]) - 1.5) < 0.01 and float(speeds[95.0]) < 1.0, "GM23_heavier_bodies_drag_slower", {"70kg": speeds[70.0], "95kg": speeds[95.0]})
+	# The canal: a body put there sinks and is never found.
+	var district := load("res://scripts/city/luthadel_district.gd")
+	var canal_ok := bool(district.canal_contains_local(Vector3(0, -1.0, 200))) and not bool(district.canal_contains_local(Vector3(0, 0.0, 150))) and not bool(district.canal_contains_local(Vector3(0, 0.5, 200)))
+	_expect(canal_ok, "GM24_canal_water_is_a_hiding_place", {})
+	# Woken guard: shouts, and guards around stay watchful for 2 min.
+	await _reset(BASE + Vector3(10, 0.1, 30))
+	var sleeper := await _guard(BASE + Vector3(10, 0.1, -4))
+	var neighbour := await _guard(BASE + Vector3(25, 0.1, -4))
+	sleeper.call("_knock_out")
+	sleeper.call("wake_up")
+	await _wait(0.2)
+	var watchful := float(neighbour.get("_watchful_left"))
+	_expect(sleeper.alarms_raised == 1 and String(sleeper.get_state()) == "search" and watchful > 100.0, "GM25_woken_guard_shouts_and_the_area_stays_watchful", {"alarms": sleeper.alarms_raised, "state": String(sleeper.get_state()), "neighbour_watchful": watchful})
+	await _clear()
 
 func _tap(action: StringName) -> void:
 	Input.action_press(action)

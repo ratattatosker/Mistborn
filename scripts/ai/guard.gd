@@ -76,6 +76,18 @@ const WAKE_SECONDS := 5.0
 ## A dead body found: search this long, this wide.
 const BODY_SEARCH_SECONDS := 45.0
 const BODY_SEARCH_RADIUS := 20.0
+## Body sight: sight range × this × light × 0.6 (dark night ≈ 6 m, under a lamp ≈ 19 m).
+const BODY_SIGHT_SCALE := 1.2
+## Woken guard: shouts this far; guards in range stay watchful this long.
+const WAKE_ALARM_RADIUS := 25.0
+const WAKE_WATCHFUL_SECONDS := 120.0
+const LIGHT := preload("res://scripts/perception/light_exposure.gd")
+## Body weight (kg) for carrying (S-PE-05): 70 light, ≥ 90 with a cuirass.
+@export var body_mass: float = 70.0
+## Sunk in the canal: never found again.
+var sunk := false
+var _light_cache := -1.0
+var _light_cache_ms := -100000
 var _wake_target: Node3D
 var _wake_left := 0.0
 var _search_radius := 6.0
@@ -210,6 +222,9 @@ func reset_to_post() -> void:
 	rig.rotation.x = 0.0
 	disarmed = false
 	carried = false
+	sunk = false
+	visible = _enabled
+	_light_cache = -1.0
 	_wake_target = null
 	_search_radius = 6.0
 	if has_meta("found"):
@@ -324,7 +339,8 @@ func is_down() -> bool:
 func is_held() -> bool:
 	return state == &"held"
 
-## A derribo is possible: alive, standing, and he has not detected you.
+## A derribo is possible from any side (director 2026-12-10): alive, standing, and he has
+## not detected you (not in combat).
 func can_be_taken_down() -> bool:
 	return _enabled and not is_down() and state != &"held" and state != &"combat" and state != &"stunned"
 
@@ -346,7 +362,22 @@ func knock_out_by_takedown() -> void:
 	if state == &"held":
 		_knock_out()
 
-## Another guard woke him (S-PE-05): back on his feet, alert, searching.
+## Light on this body now (cached BODY_CACHE_SECONDS; it does not move unless carried).
+func get_light_exposure() -> float:
+	var now := Time.get_ticks_msec()
+	if _light_cache < 0.0 or now - _light_cache_ms > int(LIGHT.BODY_CACHE_SECONDS * 1000.0) or carried:
+		_light_cache = LIGHT.at(get_tree(), get_world_3d(), global_position + Vector3.UP * 0.3, [get_rid()])
+		_light_cache_ms = now
+	return _light_cache
+
+## Thrown or dropped into the canal: gone for the night.
+func sink() -> void:
+	sunk = true
+	visible = false
+	set_meta("found", true)
+
+## Another guard woke him (S-PE-05, director 2026-12-10): he knows he was attacked. He
+## shouts (25 m), guards around stay watchful for 2 min, and he searches like his waker.
 func wake_up() -> void:
 	if state != &"unconscious":
 		return
@@ -357,8 +388,13 @@ func wake_up() -> void:
 	if has_meta("found"):
 		remove_meta("found")
 	awareness = 0.6
-	_watchful_left = 30.0
-	_begin_search(global_position)
+	_emit(global_position + Vector3.UP * 1.6, WAKE_ALARM_RADIUS, &"alarm")
+	alarms_raised += 1
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var other := g as Node3D
+		if other != null and not bool(other.call("is_down")) and other.global_position.distance_to(global_position) <= WAKE_ALARM_RADIUS:
+			other.set("_watchful_left", maxf(float(other.get("_watchful_left")), WAKE_WATCHFUL_SECONDS))
+	_begin_body_search(global_position)
 
 ## Has seen you and is fighting you (the golpe only works on these).
 func is_hostile() -> bool:
@@ -671,8 +707,8 @@ func _sense(dt: float) -> void:
 		var flat := Vector3(to.x, 0.0, to.z)
 		var angle := rad_to_deg(Vector3(fwd.x, 0.0, fwd.z).angle_to(flat)) if flat.length() > 0.05 else 0.0
 		var cone := 1.0 if angle <= cone_sharp_deg else (0.33 if angle <= cone_peripheral_deg else 0.0)
-		if dist < 2.0:
-			cone = maxf(cone, 0.5)  # Someone brushing past is felt, not seen.
+		if dist < 2.0 and not (player.has_method("is_crouching") and bool(player.call("is_crouching"))):
+			cone = maxf(cone, 0.5)  # Someone brushing past is felt, not seen (not crouched).
 		if cone > 0.0 and (_line_of_sight(eye, target, player) or _line_of_sight(eye, target + Vector3.UP * 0.6, player)):
 			sees_player = true
 			var closeness := 1.0 - dist / reach
@@ -695,10 +731,8 @@ func _sense(dt: float) -> void:
 
 ## S-PE-05: a body on the ground is seen like a player standing still (cone, line of
 ## sight), but closer. Dead: alarm and a 45 s search 20 m wide. Unconscious: go and wake.
-## shortcut: no lamp-light term for bodies (only day/night range), add when lights are per-point.
 func _look_for_bodies(night: bool) -> void:
-	var reach := (sight_range_night if night else sight_range_dusk) * 0.6
-	reach = minf(reach, _mist_cap)
+	var sight := sight_range_night if night else sight_range_dusk
 	var eye := global_position + Vector3.UP * 1.65
 	var fwd := -global_transform.basis.z
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
@@ -707,6 +741,8 @@ func _look_for_bodies(night: bool) -> void:
 			continue
 		var at := body.global_position + Vector3.UP * 0.3
 		var to := at - eye
+		# A body lies still and low: seen like a crouched, still player in that light.
+		var reach := minf(sight * BODY_SIGHT_SCALE * float(body.call("get_light_exposure")) * 0.6, _mist_cap)
 		if to.length() > reach:
 			continue
 		var flat := Vector3(to.x, 0.0, to.z)
@@ -748,14 +784,8 @@ static func player_visibility(player: CharacterBody3D) -> float:
 	var mist := tree.get_first_node_in_group("mistborn_mist_volume")
 	if mist != null and mist.has_method("is_enabled") and bool(mist.call("is_enabled")):
 		night = true
-	var light := 0.38 if night else 1.0
-	var city := tree.get_first_node_in_group("mistborn_lamp_provider")
-	if night and city != null and city.has_method("get_nearest_lamps"):
-		var lamps: Array[Vector3] = city.call("get_nearest_lamps", player.global_position, 2)
-		for l in lamps:
-			var d := l.distance_to(player.global_position + Vector3.UP)
-			if d < 10.0:
-				light = maxf(light, 0.38 + 0.62 * (1.0 - d / 10.0))
+	# Detailed light (MistbornLightExposure): lamps with walls in the way, guard lanterns.
+	var light := LIGHT.at(tree, player.get_world_3d(), player.global_position + Vector3.UP, [player.get_rid()]) if night else 1.0
 	var v := light
 	if player.has_method("is_crouching") and bool(player.call("is_crouching")):
 		v *= 0.55

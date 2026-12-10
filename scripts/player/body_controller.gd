@@ -2,7 +2,7 @@ class_name MistbornBodyController
 extends Node
 
 ## The body key, F (S-PE-05, S-UI-07): everything the player does with a guard's body.
-## - Live guard who has not seen you, from behind: derribo. Tap F = golpe seco (0.6 s,
+## - Live guard who has not detected you, from any side (director 2026-12-10): derribo. Tap F = golpe seco (0.6 s,
 ##   loud); hold F = estrangular (3.0 s, 1.2 s with Pewter, almost silent). Letting go of F
 ##   mid-strangle, or any other guard seeing you within 15 m, cancels it and he is alerted.
 ## - With Pewter, falling onto a guard from ≥ 2.5 m above: derribo aéreo (0.8 s).
@@ -25,8 +25,11 @@ extends Node
 @export var pickup_range: float = 1.5
 @export var pickup_seconds: float = 0.6
 @export var drop_seconds: float = 0.3
+## Speeds for a 70 kg body. Heavier bodies are slower: drag × (70/m)^1.6 (a 90 kg body
+## with a cuirass drags at ≈ 1.0 m/s), carry × (70/m).
 @export var drag_speed: float = 1.5
 @export var carry_speed: float = 3.5
+@export var reference_mass: float = 70.0
 @export var throw_range: float = 5.0
 ## Noise radii (m), S-PE-05.
 @export var strangle_noise: float = 2.0
@@ -41,6 +44,7 @@ enum Phase { IDLE, TAKEDOWN, PICKUP, CARRY, DROP, THROW }
 var takedowns := 0
 var takedowns_cancelled := 0
 var bodies_moved := 0
+var bodies_sunk := 0
 
 var _player: CharacterBody3D
 var _phase := Phase.IDLE
@@ -110,7 +114,8 @@ func _is_aiming() -> bool:
 func _height_above(guard: Node3D) -> float:
 	return _player.global_position.y - guard.global_position.y
 
-## A live guard you can take down now (behind him, unseen; or below you with Pewter).
+## A live guard you can take down now (any side while he has not detected you; or below
+## you with Pewter).
 func _takedown_target() -> Node3D:
 	var pewter := _pewter_on()
 	var reach := takedown_range_pewter if pewter else takedown_range
@@ -125,12 +130,8 @@ func _takedown_target() -> Node3D:
 		if flat > reach or flat >= best_d:
 			continue
 		var aerial := pewter and not _player.is_on_floor() and to.y >= aerial_min_height
-		if not aerial:
-			if absf(to.y) > 1.0:
-				continue
-			var fwd := -guard.global_basis.z
-			if Vector2(fwd.x, fwd.z).dot(Vector2(to.x, to.z)) >= 0.0:
-				continue  # In front of him: he would see it coming.
+		if not aerial and absf(to.y) > 1.0:
+			continue
 		best = guard
 		best_d = flat
 	if best == null and pewter and not _player.is_on_floor():
@@ -256,7 +257,15 @@ func _step_carry(delta: float) -> void:
 func _put_down(at: Vector3) -> void:
 	if _body != null and is_instance_valid(_body):
 		_body.global_position = _ground_below(at)
+		_sink_if_in_water()
 	_release_body()
+
+## S-PE-05 hiding place: a body left in the canal sinks and is never found.
+func _sink_if_in_water() -> void:
+	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	if city != null and city.has_method("is_in_canal") and bool(city.call("is_in_canal", _body.global_position)):
+		_body.call("sink")
+		bodies_sunk += 1
 
 func _release_body() -> void:
 	if _body != null and is_instance_valid(_body):
@@ -295,6 +304,7 @@ func _step_throw(delta: float) -> void:
 	if t >= 1.0:
 		if _body != null and is_instance_valid(_body):
 			_emit(_body.global_position, throw_noise, &"impact")
+			_sink_if_in_water()
 		_release_body()
 
 func _ground_below(at: Vector3) -> Vector3:
@@ -337,9 +347,17 @@ func get_movement_multiplier() -> float:
 			var pewter := _player.get_node_or_null("Pewter")
 			if pewter != null:
 				walk *= float(pewter.call("get_speed_multiplier"))
-			var cap := drag_speed if _dragging else carry_speed
+			var cap := get_hold_speed()
 			return clampf(cap / maxf(walk, 0.01), 0.0, 1.0)
 	return 1.0
+
+## Speed (m/s) you can move with the body you hold, by its weight and Pewter.
+func get_hold_speed() -> float:
+	var mass := reference_mass
+	if _body != null and is_instance_valid(_body):
+		mass = maxf(float(_body.get("body_mass")), 1.0)
+	var ratio := reference_mass / mass
+	return drag_speed * pow(ratio, 1.6) if _dragging else carry_speed * ratio
 
 func blocks_sprint_and_jump() -> bool:
 	return _phase != Phase.IDLE

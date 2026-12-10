@@ -1624,6 +1624,13 @@ func set_lamp_boost(value: float) -> void:
 func set_metal_glint_boost(value: float) -> void:
 	_material.set_shader_parameter("metal_glint_strength", 0.55 * value)
 
+## S-PE-05: a point in the canal's water (a body left there sinks).
+func is_in_canal(pos: Vector3) -> bool:
+	return canal_contains_local(to_local(pos))
+
+static func canal_contains_local(local: Vector3) -> bool:
+	return local.z > CANAL_Z0 and local.z < CANAL_Z1 and local.y < WATER_Y + 0.4
+
 func get_nearest_lamps(pos: Vector3, count: int) -> Array[Vector3]:
 	if pos.distance_squared_to(_nearest_cache_pos) > 9.0 or _nearest_cache.size() < count:
 		_nearest_cache_pos = pos
