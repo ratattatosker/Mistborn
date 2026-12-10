@@ -1,39 +1,52 @@
 extends Node
 class_name MistbornFlaskController
 
-## Pass 20 — metal flasks with Estus-style charges.
+## S-PE-06 (director 2026-12-09) — flasks: one bag of common charges, three slots.
 ##
-## Canon: Allomancers carry vials of metal flakes suspended in alcohol; drinking
-## one refills the metals they contain (Kelsier's vials hold the eight basic
-## metals). A vial does NOT heal: health comes back through Pewter, which the
-## body burns to heal. So the economy is: flask → metal → (Pewter) → health.
-##
-## Dark Souls cadence (analogy, not a copy):
-##   - limited charges (3; flask upgrades raise the cap up to 6),
-##   - voluntary use (G), one charge per drink,
-##   - a committed animation: 1.1 s, effect at 0.6 s, slowed movement, no sprint
-##     or jump; Steel/Iron stay usable so a drink never kills a flight,
-##   - charges come back only at refuges (rest) or on death,
-##   - loose flasks found in the city restore one charge (not consumed if full).
-## A drink is refused (no charge spent) when every refillable metal is full.
+## Canon: Allomancers carry vials of metal flakes suspended in alcohol.
+## Game (Dark Souls Estus as analogy, not a copy):
+##   - The bag: 4 charges to start, up to 12 (rare upgrades). Charges are shared out
+##     among the slots at a refuge (rest refills them); loose vials in the city add one.
+##   - 3 active slots: Pewter (fixed) and 2 the player chooses (Tin and Steel by default).
+##   - Pewter flask = Estus: heals 40 % of max health when the drink ends, +30 u Pewter.
+##     Any other: +50 u of its metal.
+##   - Drunk from the metal wheel (like Red Dead Redemption 2): mark a flask and press
+##     R or left click. No drink key.
+##   - A committed drink: 1.1 s, slowed movement (×0.35), no sprint or jump; Steel and
+##     Iron stay usable so a drink never kills a flight.
+## A drink is refused (no charge spent) when it would do nothing.
 
 signal charges_changed(charges: int, max_charges: int)
 signal drink_started
 signal drink_applied(added: Dictionary)
 signal notice(text: String)
 
-@export var max_charges: int = 3
-@export var max_charges_cap: int = 6
-@export var amount_per_drink: float = 45.0
+const SLOT_COUNT := 3
+## Bag size: starts at 4, upgrades (rare) raise it to 12.
+@export var max_charges: int = 4
+@export var max_charges_cap: int = 12
+@export var metal_per_drink: float = 50.0
+@export var pewter_metal_per_drink: float = 30.0
+@export_range(0.0, 1.0, 0.05) var pewter_heal_fraction: float = 0.40
 @export var drink_duration: float = 1.1
 @export var effect_time: float = 0.6
 @export_range(0.05, 1.0, 0.05) var drink_move_multiplier: float = 0.35
 
-var charges := 3
+## Slot 0 is always Pewter; slots 1 and 2 are the player's choice.
+var slots: Array[StringName] = [&"pewter", &"tin", &"steel"]
+var slot_charges: Array[int] = [0, 0, 0]
+## Total charges in the bag right now (the sum of the slots). Setting it shares the
+## number out again the refuge way (tests and old callers use this).
+var charges: int:
+	get:
+		return slot_charges[0] + slot_charges[1] + slot_charges[2]
+	set(value):
+		_share_out(clampi(value, 0, max_charges))
 var drinks_taken := 0
 var _player: CharacterBody3D
 var _metals: MistbornMetalReserves
 var _drinking := false
+var _drinking_slot := -1
 var _t := 0.0
 var _applied := false
 var _vial_visual: MeshInstance3D
@@ -41,7 +54,7 @@ var _vial_material: StandardMaterial3D
 
 func _ready() -> void:
 	_player = get_parent() as CharacterBody3D
-	charges = max_charges
+	_share_out(max_charges)
 	_build_visual()
 
 func setup(metals: MistbornMetalReserves) -> void:
@@ -53,32 +66,80 @@ func is_drinking() -> bool:
 func get_movement_multiplier() -> float:
 	return drink_move_multiplier if _drinking else 1.0
 
+## Refuge rest: the whole bag, shared out again.
 func refill() -> void:
-	charges = max_charges
+	_share_out(max_charges)
+
+## The refuge share-out: Pewter gets half (rounded up), the rest alternate between the
+## two chosen slots. shortcut: no refuge menu to move charges by hand yet; add it with
+## the refuge UI.
+func _share_out(total: int) -> void:
+	slot_charges = [0, 0, 0]
+	var pewter := int(ceil(total / 2.0))
+	slot_charges[0] = pewter
+	for i in range(total - pewter):
+		slot_charges[1 + (i % 2)] += 1
 	charges_changed.emit(charges, max_charges)
 
+## A loose vial: one more charge in the bag (into the emptiest slot) if there is room.
 func add_charge() -> bool:
 	if charges >= max_charges:
 		return false
-	charges += 1
+	var best := 0
+	for i in range(SLOT_COUNT):
+		if slot_charges[i] < slot_charges[best]:
+			best = i
+	slot_charges[best] += 1
 	charges_changed.emit(charges, max_charges)
 	return true
 
+## Rare upgrade: a bigger bag (+1, up to 12) and the new charge.
 func upgrade() -> void:
 	max_charges = mini(max_charges + 1, max_charges_cap)
-	charges = mini(charges + 1, max_charges)
+	add_charge()
 	charges_changed.emit(charges, max_charges)
 
-func try_drink() -> bool:
-	if _drinking or _metals == null:
+## Chooses the metal of slot 1 or 2 (slot 0 is always Pewter).
+func set_slot_metal(slot: int, metal: StringName) -> bool:
+	if slot <= 0 or slot >= SLOT_COUNT or metal == &"pewter":
 		return false
-	if charges <= 0:
-		notice.emit("Sin frascos")
+	slots[slot] = metal
+	return true
+
+func get_slot_metal(slot: int) -> StringName:
+	return slots[slot] if slot >= 0 and slot < SLOT_COUNT else &""
+
+func get_slot_charges(slot: int) -> int:
+	return slot_charges[slot] if slot >= 0 and slot < SLOT_COUNT else 0
+
+## What drinking `slot` would do now; "" when it would be accepted.
+func refusal(slot: int) -> String:
+	if slot < 0 or slot >= SLOT_COUNT:
+		return "Sin frasco"
+	if slot_charges[slot] <= 0:
+		return "Sin frascos de %s" % _metal_name(slots[slot])
+	if _metals == null:
+		return "Sin reservas"
+	var metal := slots[slot]
+	var metal_full := _metals.get_fraction(metal) >= 0.999 or _metals.is_infinite(metal)
+	if slot == 0:
+		var vitals := _player.get_node_or_null("Vitals") if _player != null else null
+		var hurt := vitals != null and float(vitals.call("get_health_fraction")) < 0.999
+		if not hurt and metal_full:
+			return "Vida y Peltre llenos"
+	elif metal_full:
+		return "%s lleno" % _metal_name(metal)
+	return ""
+
+func try_drink(slot: int = 0) -> bool:
+	if _drinking:
 		return false
-	if _metals.all_refillable_full():
-		notice.emit("Reservas llenas")
+	var why := refusal(slot)
+	if why != "":
+		notice.emit(why)
 		return false
 	_drinking = true
+	_drinking_slot = slot
 	_t = 0.0
 	_applied = false
 	drink_started.emit()
@@ -86,36 +147,52 @@ func try_drink() -> bool:
 	return true
 
 func physics_step(delta: float) -> void:
-	if Input.is_action_just_pressed("drink_flask") and not _router_blocks(&"drink_flask"):
+	if Input.is_action_just_pressed("rest") and not _router_blocks(&"rest"):
 		var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
-		if service != null and bool(service.call("try_rest", _player)):
-			pass
-		else:
-			try_drink()
+		if service != null:
+			service.call("try_rest", _player)
 	if not _drinking:
 		_update_visual(0.0)
 		return
 	_t += delta
 	if not _applied and _t >= effect_time:
 		_applied = true
-		charges -= 1
-		drinks_taken += 1
-		var added := _metals.drink_vial(amount_per_drink)
-		charges_changed.emit(charges, max_charges)
-		drink_applied.emit(added)
-		var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
-		if bus != null:
-			bus.call("emit_sound", _player.global_position + Vector3.UP * 1.5, 5.0, &"object", _player)
+		_apply(_drinking_slot)
 	_update_visual(clampf(_t / drink_duration, 0.0, 1.0))
 	if _t >= drink_duration:
 		_drinking = false
+		_drinking_slot = -1
 		_update_visual(0.0)
+
+func _apply(slot: int) -> void:
+	slot_charges[slot] -= 1
+	drinks_taken += 1
+	var metal := slots[slot]
+	var added := {}
+	var before := _metals.get_amount(metal)
+	_metals.add_metal(metal, pewter_metal_per_drink if slot == 0 else metal_per_drink)
+	var gained := _metals.get_amount(metal) - before
+	if gained > 0.0:
+		added[metal] = gained
+	if slot == 0:
+		var vitals := _player.get_node_or_null("Vitals")
+		if vitals != null:
+			added[&"health"] = float(vitals.call("heal_fraction", pewter_heal_fraction))
+	charges_changed.emit(charges, max_charges)
+	drink_applied.emit(added)
+	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
+	if bus != null:
+		bus.call("emit_sound", _player.global_position + Vector3.UP * 1.5, 5.0, &"object", _player)
 
 ## Cancels a drink in progress without spending the charge if the sip did not
 ## happen yet (death / respawn / reset).
 func interrupt() -> void:
 	_drinking = false
+	_drinking_slot = -1
 	_update_visual(0.0)
+
+func _metal_name(metal: StringName) -> String:
+	return String(MistbornAllomancyRouter.NAMES.get(metal, String(metal)))
 
 func _router_blocks(action: StringName) -> bool:
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null

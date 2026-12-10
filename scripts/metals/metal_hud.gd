@@ -88,7 +88,9 @@ func _connect() -> void:
 func _on_drink(added: Dictionary) -> void:
 	var parts: Array[String] = []
 	for m in added.keys():
-		if m == &"pewter" or m == &"tin":
+		if m == &"health":
+			parts.append("+%d vida" % int(round(float(added[m]))))
+		elif m == &"pewter" or m == &"tin" or m == &"steel" or m == &"iron":
 			parts.append("+%d %s" % [int(round(float(added[m]))), _player.get_router().get_metal_name(m)])
 	show_message("Frasco: " + (", ".join(parts) if not parts.is_empty() else "metales repuestos"), 1.8)
 
@@ -139,10 +141,10 @@ func _on_draw() -> void:
 	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
 	y -= 18.0
 	# Flasks.
-	var flask_text := "Frascos %d/%d · G" % [flask.charges, flask.max_charges]
+	var flask_text := "Frascos %d/%d · en la rueda" % [flask.charges, flask.max_charges]
 	_draw.draw_string(font, Vector2(x, y), flask_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, FLASK_COL if flask.charges > 0 else MUTED)
 	for i in range(flask.max_charges):
-		var c := Vector2(x + 150.0 + i * 14.0, y - 5.0)
+		var c := Vector2(x + 200.0 + i * 14.0, y - 5.0)
 		_draw.draw_circle(c, 4.5, FLASK_COL if i < flask.charges else Color(0.3, 0.3, 0.32))
 	y -= 22.0
 	# Gauges: Pewter always (it is the body), Tin while burning or selected.

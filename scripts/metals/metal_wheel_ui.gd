@@ -113,6 +113,35 @@ func _on_draw() -> void:
 		var text := desc if line_i == 0 else keys
 		var lw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		_draw.draw_string(font, center + Vector2(-lw * 0.5, 10.0 + 15.0 * line_i), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.75, 0.73, 0.68, k))
+	_draw_flasks(center, k, font)
+
+## S-PE-06: three flask slots under the ring; mark one and press R or click to drink.
+func _draw_flasks(center: Vector2, k: float, font: Font) -> void:
+	var player := _router.get_parent()
+	var flask: Node = player.get_node_or_null("Flask") if player != null else null
+	if flask == null:
+		return
+	var hover := _router.get_flask_hover()
+	for slot in range(3):
+		var p := _router.flask_slot_position(slot, center)
+		var n: int = int(flask.call("get_slot_charges", slot))
+		var metal: StringName = flask.call("get_slot_metal", slot)
+		var hovered := hover == slot
+		var col := Color(0.55, 0.75, 0.98, k) if n > 0 else Color(0.4, 0.4, 0.42, k)
+		_draw.draw_circle(p, 26.0, Color(0.06, 0.06, 0.08, 0.92 * k))
+		_draw.draw_arc(p, 26.0, 0.0, TAU, 24, Color(1, 1, 1, k) if hovered else col, 3.0 if hovered else 1.5)
+		var name := _router.get_metal_name(metal)
+		var nw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		_draw.draw_string(font, p + Vector2(-nw * 0.5, -2.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+		var cnt := "×%d" % n
+		var cw := font.get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_draw.draw_string(font, p + Vector2(-cw * 0.5, 13.0), cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+	if hover >= 0:
+		var why: String = String(flask.call("refusal", hover))
+		var hint := "R / clic: beber" if why == "" else why
+		var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var hp := _router.flask_slot_position(0, center) + Vector2(-hw * 0.5, 50.0)
+		_draw.draw_string(font, hp, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.95, 0.93, 0.88, k))
 
 func _draw_sector(center: Vector2, r0: float, r1: float, a0: float, a1: float, color: Color) -> void:
 	var pts := PackedVector2Array()

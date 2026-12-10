@@ -36,7 +36,7 @@ const WHEEL_ORDER: Array[StringName] = [&"steel", &"iron", &"tin", &"pewter", &"
 const HELD_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump", &"sprint", &"crouch",
 	&"steel_push", &"iron_pull", &"allomantic_focus", &"target_sight", &"metal_wheel",
-	&"listen", &"drink_flask", &"combat_aim", &"coin_throw", &"counter", &"body",
+	&"listen", &"rest", &"combat_aim", &"coin_throw", &"counter", &"body",
 ]
 
 @export_range(0.30, 0.70, 0.01) var wheel_time_scale: float = 0.40
@@ -54,6 +54,7 @@ var _player: CharacterBody3D
 var _metals: MistbornMetalReserves
 var _world_time: MistbornWorldTimeController
 var _ctrl_held := false
+var _flask_hover := -1
 var _ctrl_latched := false
 var _ctrl_listen := false
 var wheel_open_count := 0
@@ -135,7 +136,7 @@ func open_wheel() -> void:
 	wheel_open_count += 1
 	_hover = &""
 	_actions_held_at_open.clear()
-	for action in [&"steel_push", &"iron_pull", &"allomantic_focus", &"target_sight", &"listen", &"drink_flask"]:
+	for action in [&"steel_push", &"iron_pull", &"allomantic_focus", &"target_sight", &"listen", &"rest", &"counter", &"coin_throw"]:
 		_actions_held_at_open[action] = Input.is_action_pressed(action)
 	_prev_mouse_mode = Input.mouse_mode
 	var rig := _camera_rig()
@@ -154,7 +155,7 @@ func open_wheel() -> void:
 func confirm_wheel() -> void:
 	if not _wheel_open:
 		return
-	var choice := _hover
+	var choice := _hover if _flask_hover < 0 else &""
 	_close_wheel(choice != &"")
 	if choice != &"":
 		select_metal(choice, true)
@@ -169,6 +170,7 @@ func _close_wheel(committed: bool) -> void:
 		return
 	_wheel_open = false
 	_hover = &""
+	_flask_hover = -1
 	_actions_held_at_open.clear()
 	var wt := _world()
 	if wt != null:
@@ -197,11 +199,33 @@ func sector_angle(metal: StringName) -> float:
 	var index := WHEEL_ORDER.find(metal)
 	return deg_to_rad(float(index) * 45.0 - 45.0 + 22.5)
 
+## S-PE-06: the three flask slots sit in an arc under the ring (Pewter in the middle).
+const FLASK_RING_RADIUS := 270.0
+const FLASK_HIT_RADIUS := 32.0
+
+func flask_slot_position(slot: int, center: Vector2) -> Vector2:
+	var a := deg_to_rad([180.0, 206.0, 154.0][clampi(slot, 0, 2)])
+	return center + Vector2(sin(a), -cos(a)) * FLASK_RING_RADIUS
+
+func get_flask_hover() -> int:
+	return _flask_hover
+
+## Drinks the flask in `slot` (the wheel stays open, like Red Dead Redemption 2).
+func drink_flask_slot(slot: int) -> bool:
+	var flask := _player.get_node_or_null("Flask") if _player != null else null
+	return flask != null and bool(flask.call("try_drink", slot))
+
 func set_hover_from_screen(screen_pos: Vector2) -> void:
 	if not _wheel_open:
 		return
 	var vp := get_viewport()
 	var center := vp.get_visible_rect().size * 0.5
+	_flask_hover = -1
+	for slot in range(3):
+		if screen_pos.distance_to(flask_slot_position(slot, center)) <= FLASK_HIT_RADIUS:
+			_flask_hover = slot
+			_hover = &""
+			return
 	var s := sector_at(screen_pos, center)
 	# Leaving the ring towards the centre keeps the last valid hover only if the
 	# cursor is still outside the dead zone; inside it, nothing is selected (MW-03).
@@ -219,6 +243,12 @@ func _input(event: InputEvent) -> void:
 			cancel_wheel()
 			get_viewport().set_input_as_handled()
 			return
+		# R drinks the marked flask while the wheel is open (S-PE-06).
+		if _wheel_open and key.pressed and not key.echo and _flask_hover >= 0 \
+				and InputMap.has_action(&"counter") and key.is_action(&"counter"):
+			drink_flask_slot(_flask_hover)
+			get_viewport().set_input_as_handled()
+			return
 	if not _wheel_open:
 		return
 	if event is InputEventMouseMotion:
@@ -226,6 +256,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		# Clicks belong to the wheel while it is open (no camera capture, no coin).
+		# Left click on a marked flask drinks it (S-PE-06).
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _flask_hover >= 0:
+			drink_flask_slot(_flask_hover)
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:

@@ -460,28 +460,59 @@ func _test_balance() -> void:
 # ===================================================================== flasks
 
 func _test_flask() -> void:
+	# S-PE-06 (director 2026-12-09/10): bag of 4 shared out at refuges (Pewter 2,
+	# Tin 1, Steel 1); drunk from the wheel; the Pewter flask heals 40 % at once.
 	await _reset(BASE + Vector3(0, 0.1, 0))
-	_flask.charges = 3
+	_flask.refill()
+	var shared := _flask.get_slot_charges(0) == 2 and _flask.get_slot_charges(1) == 1 and _flask.get_slot_charges(2) == 1
 	_metals.refill_all()
-	var refused_full := not _flask.try_drink() and _flask.charges == 3
+	_vitals.health = _vitals.max_health
+	var refused_full := not _flask.try_drink(0) and not _flask.try_drink(1) and _flask.charges == 4
 	_metals.set_amount(&"pewter", 20.0)
-	_metals.set_amount(&"tin", 90.0)
-	var started := _flask.try_drink()
+	_vitals.health = 50.0
+	var started := _flask.try_drink(0)
 	await _wait(0.4)
 	var before_sip := _metals.get_amount(&"pewter")
 	var slowed := _player.get_body_movement_multiplier() < 0.5
 	await _wait(0.5)
 	var after := _metals.get_amount(&"pewter")
+	var healed := _vitals.health
 	await _wait(0.5)
-	_expect(refused_full, "FL01_refused_when_reserves_full", {})
-	_expect(started and absf(before_sip - 20.0) < 1.0 and absf(after - 65.0) < 1.0 and _flask.charges == 2 and slowed, "FL02_committed_drink_one_charge_effect_at_sip", {"before": before_sip, "after": after, "charges": _flask.charges})
-	_expect(absf(_metals.get_amount(&"tin") - 100.0) < 0.5 and not _flask.is_drinking(), "FL03_vial_holds_every_metal_capped", {"tin": _metals.get_amount(&"tin")})
-	_flask.charges = 0
-	_metals.set_amount(&"pewter", 10.0)
-	_expect(not _flask.try_drink(), "FL04_no_charges_no_drink", {})
+	_expect(refused_full and shared, "FL01_refused_when_full_and_shared_out_2_1_1", {"slots": _flask.slot_charges})
+	_expect(started and absf(before_sip - 20.0) < 1.0 and absf(after - 50.0) < 1.0 and absf(healed - 90.0) < 2.5 and _flask.get_slot_charges(0) == 1 and slowed, "FL02_pewter_flask_metal_and_heals_40", {"before": before_sip, "after": after, "health": healed, "slots": _flask.slot_charges})
+	_metals.set_amount(&"tin", 30.0)
+	var tin_ok := _flask.try_drink(1)
+	await _wait(1.2)
+	_expect(tin_ok and absf(_metals.get_amount(&"tin") - 80.0) < 0.5 and _flask.get_slot_charges(1) == 0 and not _flask.is_drinking(), "FL03_tin_flask_adds_50", {"tin": _metals.get_amount(&"tin")})
+	_metals.set_amount(&"tin", 10.0)
+	_expect(not _flask.try_drink(1) and _flask.refusal(1) != "", "FL04_empty_slot_refuses", {"why": _flask.refusal(1)})
+	# Drink from the wheel: mark slot 2 and press R (Steel is infinite in this scene,
+	# so the slot carries Tin here).
+	_flask.set_slot_metal(2, &"tin")
+	_metals.set_amount(&"tin", 10.0)
+	_router.open_wheel()
+	await _frames(2)
+	var center := _player.get_viewport().get_visible_rect().size * 0.5
+	_router.set_hover_from_screen(_router.flask_slot_position(2, center))
+	var marked := _router.get_flask_hover() == 2
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_R
+	ev.keycode = KEY_R
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _frames(2)
+	var ev_up := ev.duplicate() as InputEventKey
+	ev_up.pressed = false
+	Input.parse_input_event(ev_up)
+	var drinking := _flask.is_drinking()
+	_router.cancel_wheel()
+	await _wait(1.3)
+	_expect(marked and drinking and _flask.get_slot_charges(2) == 0 and _metals.get_amount(&"tin") > 55.0, "FL06_drink_from_wheel_with_R", {"marked": marked, "drinking": drinking, "why": _flask.refusal(2), "tin": _metals.get_amount(&"tin"), "slots": _flask.slot_charges})
+	_flask.set_slot_metal(2, &"steel")
 	_flask.refill()
 	_expect(_flask.charges == _flask.max_charges, "FL05_refill", {})
 	_metals.refill_all()
+	_vitals.health = _vitals.max_health
 
 # ======================================================================= tin
 

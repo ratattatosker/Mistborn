@@ -395,3 +395,9 @@ func physics_step(delta: float) -> void:
 			_has_safe_point = true
 	else:
 		_safe_timer = 0.0
+
+## S-PE-06: the Pewter flask heals a fraction of max health at once. Returns the amount healed.
+func heal_fraction(fraction: float) -> float:
+	var before := health
+	health = minf(health + max_health * maxf(fraction, 0.0), max_health)
+	return health - before

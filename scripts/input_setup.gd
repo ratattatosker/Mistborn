@@ -50,7 +50,11 @@ static func ensure_defaults() -> void:
 	# Listening is Ctrl on the ground with Tin burning (S-ES-02); F is free for the
 	# body key. The action stays, unbound, for rebinding and scripted tests.
 	_clear_action("listen")
-	_add_key_action("drink_flask", KEY_G)
+	# S-PE-06: flasks are drunk from the wheel (R or left click on a marked flask); there
+	# is no drink key. G only rests at a refuge.
+	if InputMap.has_action(&"drink_flask"):
+		InputMap.erase_action(&"drink_flask")
+	_replace_key_action("rest", KEY_G)
 	_add_key_action("toggle_ambience", KEY_F10)
 
 static func _clear_action(action_name: StringName) -> void:
