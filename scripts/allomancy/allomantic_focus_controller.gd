@@ -77,6 +77,8 @@ func get_aim_hit() -> Dictionary:
 		var p: Vector3 = collider.get("last_zone_point")
 		if p.is_finite():
 			at = p
+		var outcome: StringName = collider.call("coin_outcome", zone, -camera.global_basis.z)
+		return {"position": at, "collider": collider, "zone": zone, "outcome": outcome, "label": String(collider.OUTCOMES[outcome]["label"])}
 	return {"position": at, "collider": collider, "zone": zone}
 
 ## Left click while aiming: a coin to the exact point under the crosshair.

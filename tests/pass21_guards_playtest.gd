@@ -341,27 +341,62 @@ func _test_lose_sight_search_return() -> void:
 func _test_coin_hit_stuns() -> void:
 	await _reset(BASE + Vector3(30, 0.1, 30))
 	var g := _guard(BASE)
-	# S-AC-10: the breastplate only staggers him 0.3 s; a leg drops him 1.5 s (x0.75 of 30-40).
-	g.receive_coin_hit(30.0, Vector3(0, 0, 1))
-	var stunned := g.get_state() == &"stunned"
+	await _frames(2)
+	var back := Vector3(0, 0, 1)  # he faces -Z: these coins hit him from behind
+	# Breastplate: bounces, 0.3 s. Thigh: x0.75, staggers. Knee: down 1.5 s. Two leg wounds: no chase.
+	_shoot(g, "chest", "neck", back)
+	var bounce := g.last_coin_outcome == &"bounce" and g.health == 100.0
 	var t := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
-	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 0.5, 0))
-	var t_leg := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
-	_expect(stunned and t < 0.6 and t_leg > 1.2 and g.health >= 70.0 and g.health < 100.0 and g.stuns == 2, "GD16_breastplate_staggers_leg_drops", {"t": t, "t_leg": t_leg, "health": g.health})
-	# Director 2026-12-10: a coin on the shoulder is not a head shot; a dead guard leaves no indicator.
-	var shoulder := g.coin_hit_zone(g.global_position + Vector3(0.156, 1.5, -0.156))  # 0.22 m off the line of fire (player is at +X+Z)
-	var head := g.coin_hit_zone(g.global_position + Vector3(0.05, 1.65, 0.0))
-	# Arm: half damage and he drops his cudgel.
-	var h_before_arm := g.health
-	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0.156, 1.2, -0.156))
-	var arm_ok := g.disarmed and g.health < h_before_arm
+	_shoot(g, "thigh_l", "calf_l", back)
+	var thigh := g.last_coin_outcome == &"thigh" and g.health > 60.0 and g.health < 80.0
 	await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
-	# First coin to the head takes the helmet; the second kills.
+	_shoot(g, "calf_r", "calf_r", back)
+	var t_knee := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
+	var knee := g.last_coin_outcome == &"knee" and g.leg_hits == 2 and g.chase_speed < 2.5
+	_expect(bounce and t < 0.6 and thigh and knee and t_knee > 1.2, "GD16_breastplate_bounces_thigh_staggers_knee_drops_two_legs_no_chase", {"t": t, "t_knee": t_knee, "hp": g.health, "outcome": String(g.last_coin_outcome), "chase": g.chase_speed})
+	# Right hand: he drops the cudgel. Head: the helmet flies; the second coin kills; the dead stop watching.
+	_shoot(g, "hand_r", "hand_r", back)
+	var hand := g.last_coin_outcome == &"disarm_hand" and g.disarmed
+	await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
 	g.awareness = 0.9
-	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 1.65, 0))
-	var helmet_off := not g.helmet_on and not g.is_dead()
-	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 1.65, 0))
-	_expect(shoulder == &"arm" and head == &"head" and arm_ok and helmet_off and g.is_dead() and g.get_awareness() == 0.0, "GD16b_arm_disarms_helmet_then_head_kills_and_the_dead_stop_watching", {"shoulder": shoulder, "head": head, "arm": arm_ok, "helmet_off": helmet_off, "awareness": g.get_awareness()})
+	_shoot(g, "head", "head", back)
+	var helmet_off := g.last_coin_outcome == &"helmet" and not g.helmet_on and not g.is_dead()
+	_shoot(g, "head", "head", back)
+	_expect(hand and helmet_off and g.is_dead() and g.get_awareness() == 0.0, "GD16b_hand_disarms_helmet_then_head_kills_and_the_dead_stop_watching", {"hand": hand, "helmet_off": helmet_off, "outcome": String(g.last_coin_outcome)})
+	# Neck kills in silence; a coin between the legs misses; the Pewter thug needs two head shots.
+	var n := _guard(BASE + Vector3(6, 0, 0))
+	var thug := GUARD.new() as MistbornGuard
+	thug.kind = &"bruto"
+	thug.patrol = [BASE + Vector3(-6, 0, 0)]
+	thug.position = thug.patrol[0] + Vector3.UP * 0.1
+	_main.add_child(thug)
+	_fixtures.append(thug)
+	await _frames(2)
+	_shoot(n, "neck", "head", back)
+	var neck := n.is_dead() and n.last_coin_outcome == &"kill_silent"
+	var miss_from := thug.global_position + Vector3(0, 0.45, -2.0)
+	thug.receive_coin_hit(30.0, back, miss_from + back * 1.5)
+	var miss := thug.last_coin_outcome == &"miss" and thug.health == 250.0
+	_shoot(thug, "head", "head", back)
+	var first := not thug.is_dead()
+	_shoot(thug, "head", "head", back)
+	_expect(neck and miss and first and thug.is_dead(), "GD22_neck_kills_silently_miss_between_legs_thug_needs_two_head_shots", {"neck": neck, "n_out": String(n.last_coin_outcome), "n_state": String(n.get_state()), "pts": [n.rig.get_bone_points()["neck"], n.rig.get_bone_points()["head"], n.rig.get_bone_points()["chest"]], "miss": miss, "first_alive": first, "thug": String(thug.get_state())})
+	# Disarmed and at <= 40 life, he surrenders.
+	var s := _guard(BASE + Vector3(12, 0, 0))
+	await _frames(2)
+	s.disarmed = true
+	s.health = 45.0
+	_shoot(s, "thigh_l", "calf_l", back)
+	await _wait(1.5)
+	_expect(s.surrendered and String(s.get_state()) == "surrender", "GD23_disarmed_and_badly_hurt_he_surrenders", {"state": String(s.get_state()), "hp": s.health})
+
+## A coin to the middle of the segment between two joints of `g`, travelling along `dir`.
+func _shoot(g: MistbornGuard, a: String, b: String, dir: Vector3) -> void:
+	var pts := g.rig.get_bone_points()
+	var p: Vector3 = (pts[a] + pts[b]) * 0.5
+	if a == b and a == "head":
+		p += Vector3.UP * 0.08
+	g.receive_coin_hit(30.0, dir, p)
 
 func _test_death_resets_guards() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -8))

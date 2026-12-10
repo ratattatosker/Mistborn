@@ -176,7 +176,7 @@ func _test_aimed_coin_zones() -> void:
 	var torso: Dictionary = results[&"torso"]
 	_expect(float(head["fov"]) < 36.0 and bool(head["aiming"]), "GM6_right_click_aims_with_a_narrow_lens", head)
 	_expect(String(head["seen"]) == "head" and String(head["state"]) == "dead" and int(head["kills"]) == 1 and int(head["thrown"]) == 1, "GM7_coin_on_the_head_kills", head)
-	_expect(String(torso["seen"]) == "torso" and int(torso["stuns"]) == 1 and int(torso["kills"]) == 0 and int(torso["thrown"]) == 1, "GM8_coin_on_the_breastplate_staggers_without_killing", torso)
+	_expect(String(torso["seen"]) in ["chest", "belly"] and int(torso["stuns"]) == 1 and int(torso["kills"]) == 0 and int(torso["thrown"]) == 1, "GM8_coin_on_the_breastplate_staggers_without_killing", torso)
 
 func _test_coin_needs_aim() -> void:
 	var guard := await _guard(BASE + Vector3(60, 0.1, -8))

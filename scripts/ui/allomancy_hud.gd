@@ -447,7 +447,7 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 		_aim_label_left = 0.1
 		var hit := _focus.get_aim_hit()
 		var zone := StringName(hit.get("zone", &""))
-		_aim_label = AIM_ZONE_LABELS.get(zone, "MONEDA · RUIDO" if not hit.is_empty() else "")
+		_aim_label = String(hit.get("label", AIM_ZONE_LABELS.get(zone, "MONEDA · RUIDO" if not hit.is_empty() else "")))
 		_aim_point = hit.get("position", Vector3.INF)
 		_aim_heard = _aim_point != Vector3.INF and _guard_within(_aim_point, MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED))
 	if _aim_point != Vector3.INF:
@@ -455,8 +455,14 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 		_draw_ground_ring(canvas, _aim_point, MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED), ring_col)
 	if _aim_label == "":
 		return
-	var lethal := _aim_label.ends_with("LETAL")
-	var col := S.COMBAT if lethal else Color(COL_INK, 0.9)
+	# Four readings (danio_referentes.md): lethal red, disarm/drop amber, bounce/miss dim, wound ink.
+	var col := Color(COL_INK, 0.9)
+	if _aim_label.contains("LETAL"):
+		col = S.COMBAT
+	elif _aim_label.contains("DESARMA") or _aim_label.contains("CAE") or _aim_label.contains("COJEA") or _aim_label.contains("SALTA"):
+		col = S.DANGER
+	elif _aim_label.contains("REBOTA") or _aim_label.contains("PARA") or _aim_label.contains("FALLO"):
+		col = Color(COL_INK, 0.5)
 	S.text(canvas, center + Vector2(14.0, 22.0), _aim_label, 12, col)
 
 ## A circle on the ground around `at`, radius `r` metres, projected to the screen.

@@ -95,7 +95,7 @@ const KINDS := {
 	&"soldado": {"mass": 90.0, "metal": true, "helmet": true, "health": 100.0, "hearing": 1.0, "damage": 22.0, "chase": 4.6, "tint": Color(0.24, 0.16, 0.14)},
 	&"matabrumas": {"mass": 75.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 22.0, "chase": 4.6, "tint": Color(0.30, 0.26, 0.18), "shield": true},
 	&"ojo_estano": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 2.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.18, 0.20, 0.26)},
-	&"bruto": {"mass": 95.0, "metal": false, "helmet": false, "health": 200.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
+	&"bruto": {"mass": 120.0, "metal": false, "helmet": false, "health": 250.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
 }
 var _max_health := 100.0
 var _has_shield := false
@@ -257,7 +257,13 @@ func get_state() -> StringName:
 	return state
 
 ## Puts the guard back at its post, calm (used on player death and by tests).
+var _resetting := false
 func reset_to_post() -> void:
+	_resetting = true
+	surrendered = false
+	leg_hits = 0
+	_bruto_head_left = 0.0
+	chase_speed = float(_profile()["chase"])
 	global_position = _home_position
 	rotation.y = _home_rotation
 	velocity = Vector3.ZERO
@@ -291,6 +297,7 @@ func reset_to_post() -> void:
 	if _enabled:
 		collision_layer = 8
 	_set_state(&"patrol")
+	_resetting = false
 
 # ----------------------------------------------------------------- hearing
 
@@ -340,41 +347,53 @@ func on_sound_perceived(perception: Dictionary) -> void:
 func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vector3.INF) -> void:
 	if not _enabled or is_down():
 		return
-	var zone := coin_hit_zone(hit_point)
-	# S-AC-10: damage 40 (<= 15 m) to 30 (35 m), times the zone.
+	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD
+	var zone := &"chest"
+	if hit_point.is_finite():
+		zone = hit_zone_on_ray(hit_point - dir * 1.5, dir)
+	var outcome := coin_outcome(zone, dir)
+	last_coin_outcome = outcome
+	# Damage 40 (<= 15 m) to 30 (35 m), x the zone, +-5 % on non-lethal hits (2026-12-10,
+	# references: TLOU2 GDC 2024, GTA V weapon files, RDR2; danio_referentes.md).
 	var player := _get_player()
 	var d := player.global_position.distance_to(global_position) if player != null else 15.0
-	var dmg := lerpf(40.0, 30.0, clampf((d - 15.0) / 20.0, 0.0, 1.0))
-	var stagger := 0.0
-	# Hazekiller: the wooden shield stops any coin that comes from his front.
-	if _has_shield and zone != &"head" and global_basis.z.dot(direction) > 0.3:
-		zone = &"shield"
-		stagger = 0.3
-	match zone:
-		&"head":
-			if not helmet_on:
+	var dmg := lerpf(40.0, 30.0, clampf((d - 15.0) / 20.0, 0.0, 1.0)) * randf_range(0.95, 1.05)
+	var mult: float = OUTCOMES[outcome]["mult"]
+	if kind == &"bruto" and mult > 0.0:
+		mult *= 0.25  # the Pewter thug shrugs off body hits
+	var stagger: float = OUTCOMES[outcome]["stagger"]
+	if kind == &"bruto" and outcome == &"knee":
+		stagger = 0.8
+	match outcome:
+		&"kill", &"kill_silent":
+			if kind == &"bruto" and _bruto_head_left <= 0.0:
+				_bruto_head_left = 10.0  # needs a second shot to the head within 10 s
+				stagger = 1.0
+			else:
 				_die()
 				_emit(global_position + Vector3.UP, 6.0, &"body")
+				if outcome == &"kill":
+					_emit(global_position + Vector3.UP * 1.5, 6.0, &"voice")
 				return
+		&"helmet":
 			helmet_on = false  # the helmet flies off; the next coin to the head kills
 			if _helm != null:
 				_helm.visible = false
-			stagger = 2.0
-		&"torso":
-			if has_metal():
-				stagger = 0.3  # the breastplate: the coin bounces off
-			else:
-				health -= dmg
-				stagger = 0.6
-		&"arm":
-			health -= dmg * 0.5
+		&"disarm", &"disarm_hand":
 			disarmed = true
 			if _club != null:
 				_club.visible = false
-			stagger = 0.6
-		&"legs":
-			health -= dmg * 0.75
-			stagger = 1.5
+		&"knee", &"thigh", &"limp":
+			leg_hits += 1
+			if leg_hits >= 2:
+				chase_speed = minf(chase_speed, walk_speed * 1.3)  # two leg wounds: he limps, no chase
+		&"miss":
+			# Past him: no wound, but he heard it go by.
+			awareness = maxf(awareness, 0.55)
+			if state != &"combat":
+				_begin_investigate(global_position - Vector3(dir.x, 0.0, dir.z).normalized() * 8.0, true)
+			return
+	health -= dmg * mult
 	if health <= 0.0:
 		_die()
 		_emit(global_position + Vector3.UP, 6.0, &"body")
@@ -382,21 +401,86 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	stuns += 1
 	_stun_left = stagger
 	_strike_t = -1.0
-	velocity = Vector3(direction.x, 0.0, direction.z).normalized() * minf(speed * 0.12, 4.0) * (0.3 if zone == &"torso" else 1.0)
+	var shove: float = OUTCOMES[outcome]["shove"]
+	velocity = Vector3(dir.x, 0.0, dir.z).normalized() * minf(speed * 0.12, 4.0) * shove
 	awareness = maxf(awareness, 0.85)
-	focus_point = global_position - Vector3(direction.x, 0.0, direction.z).normalized() * 8.0
+	focus_point = global_position - Vector3(dir.x, 0.0, dir.z).normalized() * 8.0
 	_set_state(&"stunned")
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+	# Disarmed and badly hurt: he gives up (he can still shout for help).
+	if disarmed and health <= 40.0 and kind != &"bruto":
+		surrendered = true
+
+## What a coin on `zone` coming along `dir` does to this guard (also the aim label).
+const OUTCOMES := {
+	&"kill": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "CABEZA · LETAL"},
+	&"kill_silent": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "CUELLO · LETAL · EN SILENCIO"},
+	&"helmet": {"mult": 0.0, "stagger": 2.0, "shove": 0.6, "label": "CASCO · SALTA"},
+	&"bounce": {"mult": 0.0, "stagger": 0.3, "shove": 0.3, "label": "CORAZA · REBOTA"},
+	&"shield": {"mult": 0.0, "stagger": 0.3, "shove": 0.3, "label": "ESCUDO · PARA"},
+	&"disarm": {"mult": 0.5, "stagger": 0.6, "shove": 0.5, "label": "BRAZO · DESARMA"},
+	&"disarm_hand": {"mult": 0.35, "stagger": 0.5, "shove": 0.3, "label": "MANO · DESARMA"},
+	&"arm": {"mult": 0.5, "stagger": 0.5, "shove": 0.5, "label": "BRAZO · HIERE"},
+	&"chest": {"mult": 1.0, "stagger": 0.6, "shove": 1.0, "label": "PECHO · HIERE"},
+	&"belly": {"mult": 1.25, "stagger": 0.9, "shove": 0.8, "label": "VIENTRE · HIERE"},
+	&"pelvis": {"mult": 1.0, "stagger": 0.8, "shove": 0.8, "label": "CADERA · HIERE"},
+	&"thigh": {"mult": 0.75, "stagger": 1.0, "shove": 0.8, "label": "MUSLO · TAMBALEA"},
+	&"knee": {"mult": 0.6, "stagger": 1.5, "shove": 0.5, "label": "RODILLA · CAE"},
+	&"limp": {"mult": 0.5, "stagger": 0.7, "shove": 0.5, "label": "PIERNA · COJEA"},
+	&"miss": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "FALLO · RUIDO"},
+}
+
+func coin_outcome(zone: StringName, dir: Vector3) -> StringName:
+	var base := base_zone(zone)
+	var right := String(zone).ends_with("_r")  # the cudgel is in the right hand
+	var from_front := global_basis.z.dot(dir) > 0.3
+	if base == &"miss":
+		return &"miss"
+	if _has_shield and from_front and base != &"head" and base != &"neck":
+		return &"shield"
+	match base:
+		&"head":
+			# The face stays bare under a helmet: from the front, low on the head, it kills.
+			if helmet_on and not (from_front and last_zone_point.is_finite() and last_zone_point.y < _head_y() + 0.08):
+				return &"helmet"
+			return &"kill"
+		&"neck":
+			return &"kill_silent"
+		&"chest", &"belly", &"shoulder":
+			return &"bounce" if has_metal() else (&"chest" if base == &"shoulder" else base)
+		&"pelvis":
+			return &"pelvis"
+		&"upperarm", &"forearm":
+			return &"disarm" if right and not disarmed else &"arm"
+		&"hand":
+			return &"disarm_hand" if right and not disarmed else &"arm"
+		&"thigh", &"shin":
+			if last_zone_point.is_finite() and _near_knee(zone):
+				return &"knee"
+			return &"thigh" if base == &"thigh" else &"limp"
+		&"foot":
+			return &"limp"
+	return &"chest"
+
+func _head_y() -> float:
+	var pts := rig.get_bone_points()
+	return (pts.get("head", global_position + Vector3.UP * 1.6) as Vector3).y
+
+func _near_knee(zone: StringName) -> bool:
+	var side := String(zone).right(1)
+	var knee: Vector3 = rig.get_bone_points().get("calf_" + side, Vector3.INF)
+	return knee.is_finite() and last_zone_point.distance_to(knee) <= 0.12
 
 ## Hit zones on the animated skeleton (2026-12-10, director: "un sistema de apuntado avanzado").
 ## Each zone is a capsule between two joints [zone, from, to, radius m]; "head_top" is the head
 ## joint pushed 0.2 m along the neck. Limbs carry their side: &"thigh_l", &"hand_r", ...
 const HIT_CAPSULES := [
-	[&"head", "head", "head_top", 0.11],
+	[&"head", "head_base", "head_top", 0.105],
 	[&"neck", "neck", "head", 0.065],
-	[&"chest", "chest", "neck", 0.17],
+	[&"chest", "chest", "chest_top", 0.17],
 	[&"belly", "belly", "chest", 0.16],
 	[&"pelvis", "pelvis", "belly", 0.16],
+	[&"shoulder", "chest_top_side", "upperarm", 0.085],
 	[&"upperarm", "upperarm", "lowerarm", 0.06],
 	[&"forearm", "lowerarm", "hand", 0.048],
 	[&"hand", "hand", "hand_tip", 0.055],
@@ -407,6 +491,12 @@ const HIT_CAPSULES := [
 
 ## Where the last hit_zone_on_ray met its zone (Vector3.INF on a miss).
 var last_zone_point := Vector3.INF
+var last_coin_outcome := &""
+## Accumulated wounds (2026-12-10): two leg wounds and he cannot chase; disarmed and at
+## <= 40 life he surrenders. The Pewter thug needs two coins to the head within 10 s.
+var leg_hits := 0
+var surrendered := false
+var _bruto_head_left := 0.0
 
 ## The zone the ray (from, dir) meets first on this guard, or &"miss" (between the legs, past
 ## an arm...). Zone names of limbs end in _l or _r.
@@ -417,7 +507,10 @@ func hit_zone_on_ray(from: Vector3, dir: Vector3) -> StringName:
 	var head: Vector3 = pts["head"]
 	var neck: Vector3 = pts["neck"]
 	pts["head_top"] = head + (head - neck).normalized() * 0.2
+	pts["head_base"] = head + (head - neck).normalized() * 0.07
+	pts["chest_top"] = (pts["chest"] as Vector3).lerp(neck, 0.15)  # the neck stays its own zone
 	for side in ["l", "r"]:
+		pts["chest_top_side_" + side] = pts["chest_top"]
 		var hand: Vector3 = pts["hand_" + side]
 		pts["hand_tip_" + side] = hand + (hand - (pts["lowerarm_" + side] as Vector3)).normalized() * 0.12
 	var d := dir.normalized()
@@ -747,6 +840,7 @@ func _physics_body(real_delta: float) -> void:
 		_sense_left += SIGHT_INTERVAL
 	_watchful_left = maxf(_watchful_left - delta, 0.0)
 	_strike_cool = maxf(_strike_cool - delta, 0.0)
+	_bruto_head_left = maxf(_bruto_head_left - delta, 0.0)
 	var prev_phase := rig.get_phase()
 	var move := Vector3.ZERO
 	var speed := walk_speed
@@ -841,6 +935,8 @@ func _physics_body(real_delta: float) -> void:
 			if gait == &"run":
 				move = _steer(last_known, delta)
 				speed = chase_speed
+		&"surrender":
+			gait = &"idle"  # hands down, he will not fight again tonight
 		&"stunned":
 			gait = &"stagger"
 			_stun_left -= delta
@@ -1160,6 +1256,10 @@ func _flat_distance(p: Vector3) -> float:
 func _set_state(s: StringName) -> void:
 	if state == s:
 		return
+	if surrendered and s in [&"combat", &"investigate", &"search", &"patrol", &"pause"] and not _resetting:
+		s = &"surrender"
+		if state == s:
+			return
 	state = s
 	_stuck_timer = 0.0
 	_detour_left = 0.0
