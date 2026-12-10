@@ -215,7 +215,7 @@ func _test_cloak_brake() -> void:
 	var vy_free := _player.velocity.y
 	_expect(absf(vy_crouch - vy_free) < 1.0 and vy_free < -22.0, "B9_the_cloak_is_only_visual_crouch_does_not_slow_the_fall", {"vy_crouch": vy_crouch, "vy_free": vy_free})
 	await _wait_landed(8.0)
-	var crouch_on_c := false
+	var crouch_on_c := MistbornInputSetup.key_label(&"crouch") == "C"
 	for e in InputMap.action_get_events("crouch"):
 		if e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_C:
 			crouch_on_c = true

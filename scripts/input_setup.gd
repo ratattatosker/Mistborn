@@ -84,7 +84,11 @@ static func key_label(action_name: StringName) -> String:
 	var name := source if InputMap.has_action(source) and not InputMap.action_get_events(source).is_empty() else action_name
 	if not InputMap.has_action(name):
 		return "—"
-	for event in InputMap.action_get_events(name):
+	var events := InputMap.action_get_events(name)
+	for event in events:
+		if event is InputEventKey:
+			return event_label(event)  # the keyboard key first (Q, not the side mouse button)
+	for event in events:
 		return event_label(event)
 	return "—"
 

@@ -81,3 +81,9 @@ si no es el Foco (el modo se fija al pulsar); la rueda enciende y apaga el metal
 son la Visión; V, R y F sin tecla por defecto. **Pendiente:** E-3 (apuntar con clic der., moneda con clic izq.),
 contraataque en R, golpe, tecla del cuerpo (F), frascos en la rueda, S-UI-08 (reasignar, mantener/alternar) y
 S-UI-09 (mando).
+Estado (2026-12-10): E-3, contraataque, golpe, cuerpo y frascos hechos. **S-UI-08 hecho en teclado y ratón:** Opciones →
+TECLAS reasigna 18 acciones (clic y pulsa; Esc cancela; «Teclas por defecto»), guardado en `user://controles.cfg`
+como `k:<código>` / `m:<botón>`; alternar para correr, agacharse (activo por defecto), apuntar, Foco/escuchar y
+rueda; Z = moneda abajo en una pulsación; ventana del doble Espacio 0,3–0,8 s; contraataque ×1–×2; sensibilidad al
+apuntar ×0,25–×4; el panel de controles lee la tecla asignada. Pendiente: tecla alternativa (hoy una tecla guardada
+sustituye a todas las de la acción), mando (S-UI-09) e invertir Y por dispositivo.

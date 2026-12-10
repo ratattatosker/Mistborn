@@ -65,7 +65,7 @@ func get_rows() -> Array:
 func get_shown_rows() -> Array:
 	var out: Array = []
 	for row in _rows:
-		if bool(row[2]) and BASICS.get(String(row[0]), "") != String(row[1]):
+		if bool(row[2]) and BASICS.get(String(row[4]), "") != String(row[1]):
 			out.append(row)
 	return out
 
@@ -156,11 +156,12 @@ const KEY_ACTIONS := {"Shift": "sprint", "Espacio": "jump", "Clic der.": "combat
 	"F": "body", "R": "counter", "C": "crouch", "Ctrl": "allomantic_focus", "Tab": "metal_wheel"}
 
 func _add(key: String, action: String, active: bool, changed: bool = false) -> void:
+	var default_key := key
 	if key == "Q · E":
 		key = "%s · %s" % [MistbornInputSetup.key_label(&"steel_push"), MistbornInputSetup.key_label(&"iron_pull")]
 	elif KEY_ACTIONS.has(key):
 		key = MistbornInputSetup.key_label(StringName(KEY_ACTIONS[key]))
-	_rows.append([key, action, active, changed])
+	_rows.append([key, action, active, changed, default_key])
 
 func _on_draw() -> void:
 	if _rows.is_empty() or not is_shown():
