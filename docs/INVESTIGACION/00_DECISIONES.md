@@ -215,6 +215,16 @@ Referentes acordados para Acero (y base para los demás):
 - **Salto con moneda «como un jetpack»:** el empuje venía del apoyo sostenido (70 % del peso, 1 s). Ahora golpe
   24 m/s y apoyo 35 % durante 0,4 s; +9 m/s horizontales (S-AC-04).
 
+## Ronda del 2026-12-10: limpieza de la interfaz (S-UI-12)
+
+- Estilo «mínimo diegético»; quitar la tira inferior izquierda (monedas junto a los metales, solo al cambiar o
+  apuntar); panel de teclas solo con lo que cambia; metales como barras con glifo, sin textos, frascos en la rueda.
+- Marcadores solo forma y color; impacto como anillo; mensajes abajo al centro; vida por bordes de pantalla;
+  retícula: punto siempre.
+- Minimapa redondo y difuminado con guardias que te detectan, guardias oídos con Estaño y objetivos.
+- Paleta de pocos colores con significado; rueda al mismo estilo; zona y pistas al nuevo estilo; icono de perfil;
+  detección igual con el estilo nuevo; depuración oculta salvo F3.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).

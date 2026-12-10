@@ -1,24 +1,23 @@
 extends CanvasLayer
 class_name MistbornMetalHUD
 
-## Metals, flasks and health, bottom right (Pass 19, extended in Pass 20).
-## Quiet by default: one line with the selected metal (and what V/Ctrl do with
-## it), a gauge per metal that is burning, flask charges, health only when hurt.
-## Messages (refuges, empty flasks, "al límite") fade in and out.
+## Metals, coins, health and messages (Pass 19-20; restyled 2026-12-10, "mínimo diegético").
+##  - Bottom right: a thin gauge with its glyph per finite metal that is burning; it fades
+##    out while the amount does not change. No text: flasks live in the wheel (Tab).
+##  - Coins: a number with a coin glyph above the gauges, only when it changes or you aim.
+##  - Health: no bar; red screen edges by damage, pulsing when "al límite".
+##  - Falls: a ring around the reticle (amber hurts, red a lot, pulsing red can kill).
+##  - Messages: one quiet line, bottom centre.
 
-const INK := Color(0.93, 0.90, 0.84)
-const MUTED := Color(0.80, 0.77, 0.72)
+const S := preload("res://scripts/ui/hud_style.gd")
+## Seconds a gauge stays after its metal stops changing.
+const GAUGE_LINGER := 3.0
+const GAUGE_W := 150.0
+const COIN_LINGER := 2.5
 ## Audit 2026-12-08: the IMPACTO warning shows in the last seconds before the impact, and
 ## its long hint only the first few times.
 const IMPACT_WARNING_LEAD := 1.5
 const IMPACT_WARNING_LEAD_DEADLY := 2.5
-const IMPACT_WARNING_HINT_SHOWS := 3
-const PEWTER_COL := Color(0.72, 0.74, 0.78)
-const TIN_COL := Color(0.80, 0.86, 0.95)
-const FLARE_COL := Color(1.0, 0.78, 0.45)
-const DRAG_COL := Color(0.62, 0.45, 0.40)
-const HEALTH_COL := Color(0.78, 0.22, 0.18)
-const FLASK_COL := Color(0.55, 0.75, 0.98)
 
 var _player: MistbornPlayerController
 var _draw: Control
@@ -29,7 +28,11 @@ var _heartbeat_left := 0.0
 var _connected := false
 ## Pass 22: last impact-warning level drawn (a soft ping when it first turns red).
 var _warning_level := 0
-var _warning_shows := 0
+## Per metal: [last amount, seconds since it changed, drawn alpha].
+var _gauges: Dictionary = {}
+var _coins_last := -1
+var _coins_left := 0.0
+var _hurt := 0.0
 
 func _ready() -> void:
 	layer = 27
@@ -40,8 +43,18 @@ func _ready() -> void:
 	add_child(_draw)
 
 func show_message(text: String, seconds: float = 2.0) -> void:
-	_message = text
+	_message = sentence_case(text)
 	_message_left = seconds
+
+## New HUD style: no shouting. "SIN ESTAÑO · algo" -> "Sin estaño · algo".
+static func sentence_case(text: String) -> String:
+	var cut := text.find(" ·")
+	var head := text if cut < 0 else text.left(cut)
+	var tail := "" if cut < 0 else text.substr(cut)
+	if head.to_upper() == head:
+		head = head.to_lower()
+		head = head.left(1).to_upper() + head.substr(1)
+	return head + tail
 
 func _connect() -> void:
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
@@ -108,107 +121,159 @@ func _process(delta: float) -> void:
 		_connect()
 	_flash = maxf(_flash - delta * 1.6, 0.0)
 	_message_left = maxf(_message_left - delta, 0.0)
-	if _player != null and _player.get_vitals() != null and _player.get_vitals().is_critical():
-		_heartbeat_left -= delta
-		if _heartbeat_left <= 0.0:
-			_heartbeat_left = 0.9
-			var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
-			if sfx != null:
-				sfx.call("play", "heartbeat")
+	_coins_left = maxf(_coins_left - delta, 0.0)
+	if _player != null and _player.get_vitals() != null:
+		var vitals := _player.get_vitals()
+		_hurt = move_toward(_hurt, 1.0 - vitals.get_health_fraction(), delta * 1.5)
+		if vitals.is_critical():
+			_heartbeat_left -= delta
+			if _heartbeat_left <= 0.0:
+				_heartbeat_left = 0.9
+				var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+				if sfx != null:
+					sfx.call("play", "heartbeat")
+		_update_gauges(delta)
 	_draw.queue_redraw()
+
+## Which gauges show (tests): metal -> alpha.
+func get_visible_gauges() -> Dictionary:
+	var out := {}
+	for m in _gauges.keys():
+		if float(_gauges[m][2]) > 0.02:
+			out[m] = float(_gauges[m][2])
+	return out
+
+func get_message() -> String:
+	return _message if _message_left > 0.0 else ""
+
+func _update_gauges(delta: float) -> void:
+	var metals := _player.get_metals()
+	for metal: StringName in [&"pewter", &"tin", &"steel", &"iron"]:
+		var cap := metals.get_capacity(metal)
+		if is_inf(cap) or cap <= 0.0:
+			continue
+		var amount := metals.get_amount(metal)
+		var g: Array = _gauges.get(metal, [amount, GAUGE_LINGER, 0.0])
+		var changed := absf(amount - float(g[0])) > 0.0001
+		g[1] = 0.0 if changed else float(g[1]) + delta
+		g[0] = amount
+		var want := 1.0 if metals.is_burning(metal) and float(g[1]) < GAUGE_LINGER else 0.0
+		# Pewter also shows while healing would cost something (the dim tail).
+		if metal == &"pewter" and metals.is_burning(metal) and _player.get_vitals().get_pewter_heal_cost() > 0.01:
+			want = 1.0
+		g[2] = move_toward(float(g[2]), want, delta / 0.4)
+		_gauges[metal] = g
+	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
+	if traversal != null:
+		var count := traversal.get_coin_count()
+		if count != _coins_last and _coins_last != -1:
+			_coins_left = COIN_LINGER
+		_coins_last = count
+		var focus := _player.get_node_or_null("Focus")
+		if focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming")):
+			_coins_left = maxf(_coins_left, 0.5)
 
 func _on_draw() -> void:
 	if _player == null or not _connected:
 		return
 	var size := _draw.size
-	var font := ThemeDB.fallback_font
-	var metals := _player.get_metals()
-	var pewter := _player.get_pewter()
 	var vitals := _player.get_vitals()
-	var router := _player.get_router()
-	var flask := _player.get_flask()
-	if _flash > 0.0:
-		_draw.draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.05, 0.03, 0.28 * _flash))
-	if vitals.is_critical():
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 140.0)
-		for k in range(5):
-			_draw.draw_arc(size * 0.5, size.length() * (0.5 - 0.025 * float(k)), 0.0, TAU, 48, Color(0.5, 0.02, 0.02, (0.08 + 0.06 * pulse) * float(k + 1) / 5.0), size.y * 0.05)
-	var x := size.x - 300.0
-	var y := size.y - 34.0
-	# Selected metal and what the contextual keys do with it.
-	# (What each key does now lives in the controls panel, top right.)
-	var sel := router.selected_metal
-	var right := size.x - 20.0
-	_draw.draw_string(font, Vector2(right - 360.0, y), "%s  ·  Tab: rueda" % router.get_metal_name(sel), HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 14, MUTED)
-	y -= 18.0
-	# Flasks (right-aligned so they never run off a 1280 px screen).
-	var flask_text := "Frascos · Peltre %d · Estaño %d · Acero y Hierro %d" % [flask.get_stock(&"pewter"), flask.get_stock(&"tin"), flask.get_stock(MistbornFlaskController.STEEL_IRON)]
-	_draw.draw_string(font, Vector2(right - 360.0, y), flask_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 14, FLASK_COL if flask.charges > 0 else MUTED)
-	y -= 22.0
-	# Gauges: Pewter always (it is the body), Tin while burning or selected.
-	var gauges: Array[StringName] = [&"pewter"]
-	if metals.is_burning(&"tin") or sel == &"tin":
-		gauges.append(&"tin")
-	for metal in gauges:
+	_draw_health_edges(size, vitals)
+	var metals := _player.get_metals()
+	var right := size.x - 32.0
+	var y := size.y - 36.0
+	for metal: StringName in [&"pewter", &"tin", &"steel", &"iron"]:
+		if not _gauges.has(metal):
+			continue
+		var a := float(_gauges[metal][2])
+		if a <= 0.02:
+			continue
 		var frac := metals.get_fraction(metal)
-		var col := PEWTER_COL if metal == &"pewter" else TIN_COL
-		var state := router.get_metal_name(metal).to_upper()
-		if metal == &"pewter" and pewter.is_dragging() and not metals.is_burning(&"pewter"):
-			col = DRAG_COL
-			state = "AGOTADO %.0f s%s" % [pewter.get_drag_left(), " (Estaño lo aplaza)" if pewter.is_drag_suppressed() else ""]
-		elif metals.is_flaring(metal):
-			col = FLARE_COL
-			state += " AVIVADO"
-		elif metals.is_burning(metal):
-			state += " ARDIENDO"
-		var alpha := 1.0 if metals.is_burning(metal) or (metal == &"pewter" and pewter.is_dragging()) else 0.45
-		_draw.draw_string(font, Vector2(x, y - 6.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(col, alpha))
-		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45 * alpha))
-		_draw.draw_rect(Rect2(x, y, 230.0 * frac, 6.0), Color(col, alpha))
+		var col := S.METAL if metal == &"steel" or metal == &"iron" else S.INK
+		col.a *= a
+		var x0 := right - GAUGE_W
+		_draw.draw_rect(Rect2(x0, y - 1.5, GAUGE_W, 3.0), Color(0, 0, 0, 0.35 * a))
+		_draw.draw_rect(Rect2(x0 + GAUGE_W * (1.0 - frac), y - 1.5, GAUGE_W * frac, 3.0), col)
 		if metal == &"pewter":
-			# What healing back to full will cost, shown before it happens (dimmer tail).
+			# What healing back to full will cost, before it happens (red tail).
 			var ghost := minf(vitals.get_pewter_heal_cost() / maxf(metals.get_capacity(&"pewter"), 0.001), frac)
 			if ghost > 0.0:
-				_draw.draw_rect(Rect2(x + 230.0 * (frac - ghost), y, 230.0 * ghost, 6.0), Color(HEALTH_COL, 0.55 * alpha))
-		y -= 26.0
-	# Health (only when hurt).
-	if vitals.get_health_fraction() < 0.999 or vitals.is_critical():
-		_draw.draw_string(font, Vector2(x, y - 6.0), "VIDA" + ("  · AL LÍMITE" if vitals.is_critical() else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
-		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45))
-		_draw.draw_rect(Rect2(x, y, 230.0 * vitals.get_health_fraction(), 6.0), HEALTH_COL)
-	_draw_impact_warning(font, size, vitals)
-	_draw_jump_charge(font, size)
+				_draw.draw_rect(Rect2(x0 + GAUGE_W * (1.0 - frac), y - 1.5, GAUGE_W * ghost, 3.0), Color(S.COMBAT, 0.8 * a))
+		draw_metal_glyph(_draw, metal, Vector2(x0 - 14.0, y), 6.0, col)
+		y -= 20.0
+	if _coins_left > 0.0 and _coins_last >= 0:
+		var ca := clampf(_coins_left / 0.5, 0.0, 1.0)
+		var traversal := _player.get_node_or_null("Traversal")
+		var infinite := traversal != null and bool(traversal.get("infinite_test_coins"))
+		var t := "∞" if infinite else str(_coins_last)
+		var low := not infinite and _coins_last <= 3
+		var col := Color(S.DANGER if low else S.INK, ca)
+		var w := S.text_width(t, 15)
+		S.text(_draw, Vector2(right - w, y + 5.0), t, 15, col)
+		_draw.draw_arc(Vector2(right - w - 12.0, y), 5.0, 0.0, TAU, 16, col, 1.5, true)
+		_draw.draw_circle(Vector2(right - w - 12.0, y), 1.5, col)
+	_draw_impact_warning(size, vitals)
+	_draw_jump_charge(size)
 	if _message_left > 0.0:
 		var a := clampf(_message_left / 0.6, 0.0, 1.0)
-		var w := font.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		var pos := Vector2((size.x - w) * 0.5, size.y * 0.36)
-		_draw.draw_string_outline(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0, 0, 0, 0.8 * a))
-		_draw.draw_string(font, pos, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(INK, a))
+		var w := S.text_width(_message, 15)
+		S.text(_draw, Vector2((size.x - w) * 0.5, size.y - 30.0), _message, 15, Color(S.INK, a))
 
+## Damage as red screen edges (no bar). Cheap: drawn arcs, no screen read.
+func _draw_health_edges(size: Vector2, vitals: MistbornPlayerVitals) -> void:
+	var amount := clampf(_hurt, 0.0, 1.0)
+	if vitals.is_critical():
+		amount = maxf(amount, 0.75 + 0.25 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 140.0)))
+	amount = maxf(amount, _flash * 0.8)
+	if amount <= 0.01:
+		return
+	var c := size * 0.5
+	var outer := size.length() * 0.5
+	for k in range(6):
+		var t := float(k) / 5.0
+		var r := outer * (1.0 - 0.07 * float(k) * amount)
+		_draw.draw_arc(c, r, 0.0, TAU, 56, Color(0.45, 0.03, 0.02, 0.10 * amount * (1.0 - t * 0.6)), size.y * 0.06)
+
+## A small geometric mark per metal (no letters). shortcut: placeholder shapes, not the
+## canon allomantic symbols; swap for drawn icons when there is art.
+static func draw_metal_glyph(canvas: CanvasItem, metal: StringName, c: Vector2, r: float, col: Color) -> void:
+	match metal:
+		&"steel":
+			canvas.draw_arc(c, r, 0.0, TAU, 16, col, 1.3, true)
+			canvas.draw_line(c, c + Vector2(0, -r * 1.6), col, 1.3, true)
+		&"iron":
+			canvas.draw_arc(c, r, 0.0, TAU, 16, col, 1.3, true)
+			canvas.draw_line(c + Vector2(0, -r * 1.6), c + Vector2(0, -r * 0.3), col, 1.3, true)
+		&"tin":
+			canvas.draw_arc(c, r, PI * 0.15, PI * 0.85, 10, col, 1.3, true)
+			canvas.draw_arc(c, r * 0.5, PI * 0.15, PI * 0.85, 8, col, 1.3, true)
+			canvas.draw_circle(c, 1.4, col)
+		&"pewter":
+			canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, 0), c + Vector2(0, r), c + Vector2(-r * 0.8, 0)]), col)
+		_:
+			canvas.draw_circle(c, r * 0.6, col)
 
 ## Bible S-PE-01: the charged Pewter jump fills an arc under the reticle.
-func _draw_jump_charge(font: Font, size: Vector2) -> void:
+func _draw_jump_charge(size: Vector2) -> void:
 	var charge := _player.get_jump_charge()
 	if charge <= 0.02:
 		return
-	var c := Vector2(size.x * 0.5, size.y * 0.5 + 58.0)
-	var col := FLARE_COL if charge >= 0.999 else PEWTER_COL
-	_draw.draw_arc(c, 16.0, 0.0, TAU, 32, Color(0, 0, 0, 0.45), 4.0)
-	_draw.draw_arc(c, 16.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 32, col, 3.0)
-	var label := "SALTO · Espacio"
-	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	_draw.draw_string(font, Vector2(c.x - lw * 0.5, c.y + 32.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(col, 0.9))
+	var c := Vector2(size.x * 0.5, size.y * 0.5 + 40.0)
+	var col := S.GOLD if charge >= 0.999 else S.INK
+	_draw.draw_arc(c, 12.0, 0.0, TAU, 32, Color(0, 0, 0, 0.35), 2.0)
+	_draw.draw_arc(c, 12.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 32, col, 2.0, true)
 
-## Pass 22: the landing you are heading for, while there is still time to act.
-## Amber = it will hurt, red = it will hurt a lot, pulsing red = it can kill.
-func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVitals) -> void:
+## Pass 22: the landing you are heading for, while there is still time to act — a ring
+## around the reticle that closes as the impact nears. Amber = it will hurt, red = a lot,
+## pulsing red = it can kill. No text (the tutorial explains it).
+func _draw_impact_warning(size: Vector2, vitals: MistbornPlayerVitals) -> void:
 	var warning := vitals.get_impact_warning()
 	var level := int(warning.get("level", 0))
+	var lead := IMPACT_WARNING_LEAD_DEADLY if level >= 3 else IMPACT_WARNING_LEAD
+	var time_left := float(warning.get("time", 0.0))
 	# Audit 2026-12-08: only when the impact is close; a long flight is not one long warning.
-	if float(warning.get("time", 0.0)) > (IMPACT_WARNING_LEAD_DEADLY if level >= 3 else IMPACT_WARNING_LEAD):
+	if time_left > lead:
 		level = 0
-	if level > 0 and _warning_level <= 0:
-		_warning_shows += 1
 	if level >= 2 and _warning_level < 2:
 		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 		if sfx != null:
@@ -217,24 +282,13 @@ func _draw_impact_warning(font: Font, size: Vector2, vitals: MistbornPlayerVital
 	if level <= 0:
 		return
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / (90.0 if level >= 3 else 160.0))
-	var col := Color(1.0, 0.72, 0.30) if level == 1 else Color(1.0, 0.30, 0.22)
-	var title := "IMPACTO  −%d" % int(round(float(warning.get("damage", 0.0))))
-	if level >= 3:
-		title = "IMPACTO MORTAL"
-	var hint := "Mantén Espacio: empuja abajo (metal o moneda)"
-	if _player.bible_controls:
-		# Bible S-PE-03-B: the landing itself is a skill; a coin only ever comes from Space×2.
-		hint = "Espacio×2: moneda que frena · justo al tocar (círculo blanco): aterriza sin daño"
+	var col := S.DANGER if level == 1 else S.COMBAT
+	col.a = 0.6 + 0.4 * pulse if level >= 3 else 0.85
+	var c := size * 0.5
+	var r := lerpf(16.0, 44.0, clampf(time_left / lead, 0.0, 1.0))
+	_draw.draw_arc(c, r, 0.0, TAU, 40, col, 2.0 if level == 1 else 3.0, true)
+	# A soft reflex hint: Pewter will absorb part of it (inner dotted ring).
 	if float(warning.get("reflex_cost", 0.0)) > 0.5:
-		hint += " · el Peltre absorberá parte"
-	if _warning_shows > IMPACT_WARNING_HINT_SHOWS and level < 3:
-		hint = ""
-	var title_w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	var hint_w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	var pos := Vector2((size.x - title_w) * 0.5, size.y * 0.70)
-	var alpha := 0.65 + 0.35 * pulse
-	_draw.draw_string_outline(font, pos, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0, 0, 0, 0.75))
-	_draw.draw_string(font, pos, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(col, alpha))
-	var hint_pos := Vector2((size.x - hint_w) * 0.5, pos.y + 22.0)
-	_draw.draw_string_outline(font, hint_pos, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.7))
-	_draw.draw_string(font, hint_pos, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(INK, 0.85))
+		for i in range(12):
+			var ang := TAU * float(i) / 12.0
+			_draw.draw_circle(c + Vector2.RIGHT.rotated(ang) * (r - 6.0), 1.2, Color(S.INK, 0.6))

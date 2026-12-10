@@ -6,6 +6,9 @@ extends Control
 ## game camera. Drawn as 2D polygons (no second render of the city: cheap on an HD 620).
 ## Buildings come from the district (group "mistborn_minimap_provider", building_footprints);
 ## without one (test scenes) it falls back to the old street layout.
+## 2026-12-10 ("mínimo diegético"): round, no frame, edges fade into the screen. Shows
+## guards that are noticing you (amber -> red), sounds heard while listening with Tin
+## (dim rings), and nodes in group "mistborn_objective" (gold, pinned to the rim).
 ## shortcut: walls are extruded to the eaves, roofs are flat; draw real roof shapes if
 ## readability asks for it.
 
@@ -17,16 +20,15 @@ const GATHER_RADIUS := 130.0
 ## Camera tilt from straight down (degrees): 0 = flat map, 90 = side view.
 const TILT_DEGREES := 58.0
 ## Where the player sits, as a share of the map height (more city ahead than behind).
-const PLAYER_Y_RATIO := 0.64
+const PLAYER_Y_RATIO := 0.60
+## Share of the radius over which the map fades out at its rim.
+const FADE := 0.28
 
-const BG := Color(0.02, 0.025, 0.03, 0.88)
-const GROUND := Color(0.11, 0.12, 0.13, 1.0)
-const WATER := Color(0.10, 0.17, 0.24, 1.0)
-const ROOF := Color(0.42, 0.44, 0.46, 1.0)
-const WALL := Color(0.20, 0.22, 0.25, 1.0)
-const EDGE := Color(0.62, 0.65, 0.68, 0.55)
-const PLAYER := Color(0.95, 0.96, 0.94, 1.0)
-const FRAME := Color(0.72, 0.73, 0.72, 0.30)
+const GROUND := Color(0.05, 0.06, 0.07, 0.80)
+const WATER := Color(0.24, 0.40, 0.55, 0.80)
+const ROOF := Color(0.66, 0.66, 0.64, 0.62)
+const WALL := Color(0.36, 0.38, 0.41, 0.62)
+const PLAYER := MistbornHudStyle.INK
 
 var _player: Node3D
 var _player_visual: Node3D
@@ -36,10 +38,11 @@ var _near: Array[Dictionary] = []
 var _fallback: Array[Dictionary] = []
 var _right := Vector2(1, 0)
 var _forward := Vector2(0, -1)
+var _circle := PackedVector2Array()
+var _circle_for := Vector2.ZERO
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clip_contents = true
 	_refresh()
 
 func _process(delta: float) -> void:
@@ -99,33 +102,103 @@ func _project(w: Vector3) -> Vector2:
 	var origin := Vector2(size.x * 0.5, size.y * PLAYER_Y_RATIO)
 	return origin + Vector2(mx * s, -my * s * cos(t) - w.y * s * sin(t)) + Vector2(0.0, _player.global_position.y * s * sin(t))
 
+func _radius() -> float:
+	return minf(size.x, size.y) * 0.5
+
+func _clip_circle() -> PackedVector2Array:
+	if _circle_for != size:
+		_circle_for = size
+		_circle = PackedVector2Array()
+		var c := size * 0.5
+		for i in range(40):
+			_circle.append(c + Vector2.RIGHT.rotated(TAU * float(i) / 40.0) * (_radius() - 1.0))
+	return _circle
+
+## Fill a polygon clipped to the disc, fading to nothing near the rim.
+func _fill(poly: PackedVector2Array, col: Color) -> void:
+	var c := size * 0.5
+	var r := _radius()
+	for piece in Geometry2D.intersect_polygons(poly, _clip_circle()):
+		if Geometry2D.triangulate_polygon(piece).is_empty():
+			continue  # degenerate sliver at the rim
+		var cols := PackedColorArray()
+		for v in piece:
+			cols.append(Color(col, col.a * _edge_alpha(v, c, r)))
+		draw_polygon(piece, cols)
+
+func _edge_alpha(v: Vector2, c: Vector2, r: float) -> float:
+	return clampf((r - v.distance_to(c)) / (r * FADE), 0.0, 1.0)
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), BG)
 	if _player == null or not is_instance_valid(_player):
 		return
-	_draw_ground()
+	var c := size * 0.5
+	var r := _radius()
+	# Ground: a soft disc, darker in the middle, gone at the rim.
+	for k in range(8):
+		var t := float(k) / 8.0
+		draw_circle(c, r * (1.0 - t * FADE), Color(GROUND, GROUND.a / 8.0 * (1.0 + t)))
+	_draw_water()
 	for f in _near:
 		_draw_building(f)
+	_draw_guards()
+	_draw_objectives()
 	_draw_player()
-	draw_rect(Rect2(Vector2.ZERO, size), FRAME, false, 1.0)
 	_draw_north()
 
-func _draw_ground() -> void:
+func _draw_water() -> void:
+	if not (_provider is LuthadelDistrict):
+		return
 	var p := _player.global_position
 	var g := GATHER_RADIUS + 40.0
-	var quad := PackedVector2Array([
-		_project(Vector3(p.x - g, 0.0, p.z - g)), _project(Vector3(p.x + g, 0.0, p.z - g)),
-		_project(Vector3(p.x + g, 0.0, p.z + g)), _project(Vector3(p.x - g, 0.0, p.z + g))])
-	draw_colored_polygon(quad, GROUND)
-	if _provider is LuthadelDistrict:
-		# The canal (the district's water band).
-		var z0 := LuthadelDistrict.CANAL_Z0
-		var z1 := LuthadelDistrict.CANAL_Z1
-		if p.z + g > z0 and p.z - g < z1:
-			var water := PackedVector2Array([
-				_project(Vector3(p.x - g, 0.0, maxf(z0, p.z - g))), _project(Vector3(p.x + g, 0.0, maxf(z0, p.z - g))),
-				_project(Vector3(p.x + g, 0.0, minf(z1, p.z + g))), _project(Vector3(p.x - g, 0.0, minf(z1, p.z + g)))])
-			draw_colored_polygon(water, WATER)
+	var z0 := LuthadelDistrict.CANAL_Z0
+	var z1 := LuthadelDistrict.CANAL_Z1
+	if p.z + g > z0 and p.z - g < z1:
+		_fill(PackedVector2Array([
+			_project(Vector3(p.x - g, 0.0, maxf(z0, p.z - g))), _project(Vector3(p.x + g, 0.0, maxf(z0, p.z - g))),
+			_project(Vector3(p.x + g, 0.0, minf(z1, p.z + g))), _project(Vector3(p.x - g, 0.0, minf(z1, p.z + g)))]), WATER)
+
+## Guards that are noticing you, and sounds heard while listening with Tin. Never a radar
+## of guards that have noticed nothing.
+func _draw_guards() -> void:
+	var c := size * 0.5
+	var r := _radius()
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var n := g as Node3D
+		if n == null or not n.visible or not g.has_method("get_awareness"):
+			continue
+		var combat := bool(g.call("is_in_combat"))
+		var a := float(g.call("get_awareness"))
+		if not combat and a < 0.12:
+			continue
+		var at := _project(n.global_position)
+		var ea := _edge_alpha(at, c, r)
+		if ea <= 0.0:
+			continue
+		var col := MistbornHudStyle.COMBAT if combat else MistbornHudStyle.DANGER.lerp(MistbornHudStyle.COMBAT, clampf(a, 0.0, 1.0) * 0.5)
+		draw_circle(at, 3.6, Color(col, col.a * ea))
+	var listening := _player.get_node_or_null("Listening")
+	if listening != null and listening.has_method("is_listening") and bool(listening.call("is_listening")):
+		var traces: Dictionary = listening.call("get_traces")
+		for id in traces.keys():
+			var tr: Dictionary = traces[id]
+			var at := _project(tr["pos"])
+			var ea := _edge_alpha(at, c, r)
+			if ea > 0.0:
+				draw_arc(at, 3.5, 0.0, TAU, 12, Color(MistbornHudStyle.INK, 0.6 * ea), 1.2, true)
+
+## Mission objectives (group "mistborn_objective"): gold, pinned to the rim when far.
+func _draw_objectives() -> void:
+	var c := size * 0.5
+	var r := _radius()
+	for o in get_tree().get_nodes_in_group("mistborn_objective"):
+		var n := o as Node3D
+		if n == null:
+			continue
+		var at := _project(n.global_position)
+		if at.distance_to(c) > r * 0.86:
+			at = c + (at - c).normalized() * r * 0.86
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(4, 0), at + Vector2(0, 5), at + Vector2(-4, 0)]), MistbornHudStyle.GOLD)
 
 func _draw_building(f: Dictionary) -> void:
 	var c: Vector3 = f["c"]
@@ -149,10 +222,8 @@ func _draw_building(f: Dictionary) -> void:
 		if n.dot(_forward) >= 0.0:
 			continue
 		var shade := 0.85 + 0.25 * n.dot(_right)
-		draw_colored_polygon(PackedVector2Array([base[i], base[j], top[j], top[i]]), Color(WALL * shade, 1.0))
-	draw_colored_polygon(top, ROOF)
-	top.append(top[0])
-	draw_polyline(top, EDGE, 1.0)
+		_fill(PackedVector2Array([base[i], base[j], top[j], top[i]]), Color(WALL * shade, WALL.a))
+	_fill(top, ROOF)
 
 func _draw_player() -> void:
 	var p := _player.global_position
@@ -180,8 +251,8 @@ func _draw_north() -> void:
 	# A small N on the frame, where world -Z (north) lies.
 	var north := Vector2(Vector2(0, -1).dot(_right), -Vector2(0, -1).dot(_forward))
 	var c := size * 0.5
-	var edge := c + north * minf(size.x, size.y) * 0.44
-	draw_string(ThemeDB.fallback_font, edge + Vector2(-4.0, 5.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.85, 0.86, 0.84, 0.75))
+	var edge := c + north * _radius() * 0.80
+	MistbornHudStyle.text(self, edge + Vector2(-4.0, 5.0), "N", 11, MistbornHudStyle.INK_DIM)
 
 ## Test scenes without the district: the old street layout, at a plausible height.
 func _fallback_footprints() -> Array:

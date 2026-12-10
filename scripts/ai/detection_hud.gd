@@ -9,9 +9,10 @@ class_name MistbornDetectionHUD
 ## have not noticed anything, so it never works as a radar.
 ## Toggle: Opciones → "Indicadores de detección".
 
-const SUSPECT := Color(1.0, 1.0, 1.0, 0.9)
-const SURE := Color(1.0, 0.55, 0.12, 0.95)
-const COMBAT := Color(0.95, 0.18, 0.12, 0.95)
+## 2026-12-10: HUD palette (white -> amber -> red), thinner arcs.
+const SUSPECT := MistbornHudStyle.INK
+const SURE := MistbornHudStyle.DANGER
+const COMBAT := MistbornHudStyle.COMBAT
 const ARC_DEG := 26.0
 
 var _draw: Control
@@ -64,12 +65,12 @@ func _on_draw() -> void:
 		var col: Color = COMBAT if bool(item["combat"]) else SUSPECT.lerp(SURE, fill)
 		# Dark backing, a pale empty track, and the filled part on top: it reads as
 		# a meter that fills, not as an object in the world.
-		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(0, 0, 0, 0.55), 11.0, true)
-		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(1, 1, 1, 0.22), 6.0, true)
-		_draw.draw_arc(center, radius, mid - half, mid - half + half * 2.0 * fill, 20, col, 6.0, true)
+		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(0, 0, 0, 0.35), 6.0, true)
+		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(1, 1, 1, 0.16), 3.0, true)
+		_draw.draw_arc(center, radius, mid - half, mid - half + half * 2.0 * fill, 20, col, 3.0, true)
 		# A small triangle on the outside points at the guard.
 		var dir := Vector2(cos(mid), sin(mid))
 		var side := Vector2(-dir.y, dir.x)
-		var base := center + dir * (radius + 8.0)
-		var tip := center + dir * (radius + 17.0)
-		_draw.draw_colored_polygon(PackedVector2Array([tip, base + side * 6.0, base - side * 6.0]), col)
+		var base := center + dir * (radius + 6.0)
+		var tip := center + dir * (radius + 13.0)
+		_draw.draw_colored_polygon(PackedVector2Array([tip, base + side * 4.5, base - side * 4.5]), col)

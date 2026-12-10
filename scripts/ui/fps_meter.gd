@@ -25,10 +25,11 @@ func _ready() -> void:
 	add_to_group("mistborn_perf_panel")
 	_panel = PanelContainer.new()
 	_panel.name = "PerformancePanel"
-	_panel.anchor_left = 1.0
-	_panel.anchor_right = 1.0
-	_panel.offset_left = -330.0
-	_panel.offset_right = -14.0
+	# Top left, so it never covers the controls panel (top right).
+	_panel.anchor_left = 0.0
+	_panel.anchor_right = 0.0
+	_panel.offset_left = 14.0
+	_panel.offset_right = 330.0
 	_panel.offset_top = 14.0
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.015, 0.020, 0.026, 0.84)

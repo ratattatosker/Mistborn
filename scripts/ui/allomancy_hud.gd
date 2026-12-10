@@ -4,15 +4,17 @@ extends Node
 ## Pass 15 HUD. Replaces the old Focus panel, the bracket reticle and the always-on text.
 ##  - Screen grade for Sight / Focus (allomantic_screen_fx.gdshader).
 ##  - Reticle that tells you, before you press anything, which metal Q/E will use.
-##  - Small metal status in the bottom-left (Acero / Hierro / Visión / Foco).
+##  - (2026-12-10, "mínimo diegético": the bottom-left status strip, the speed readout,
+##    the FOCO banner and the F prompt are gone; markers are shape and colour only.)
 ##  - F1 toggles the controls card. A one-line hint fades out after a few seconds.
 
 const SCREEN_FX: Shader = preload("res://scripts/allomancy/allomantic_screen_fx.gdshader")
 
-const COL_INK := Color(0.93, 0.90, 0.84, 0.92)        # warm parchment white
-const COL_DIM := Color(0.93, 0.90, 0.84, 0.58)
-const COL_BLUE := Color(0.50, 0.78, 1.0, 0.95)        # allomantic blue
-const COL_EMBER := Color(1.0, 0.56, 0.30, 0.95)       # ash-sun accent
+const S := preload("res://scripts/ui/hud_style.gd")
+const COL_INK := MistbornHudStyle.INK
+const COL_DIM := MistbornHudStyle.INK_DIM
+const COL_BLUE := MistbornHudStyle.METAL
+const COL_EMBER := MistbornHudStyle.DANGER
 
 var _player: MistbornPlayerController
 var _targeting: MistbornTargetingController
@@ -34,8 +36,6 @@ var _sight_amount := 0.0
 var _focus_amount := 0.0
 const AIM_ZONE_LABELS := {&"head": "CABEZA · LETAL", &"torso": "TORSO · DERRIBA", &"legs": "PIERNAS · TAMBALEA"}
 var _aim_label := ""
-var _body_prompt := ""
-var _body_prompt_left := 0.0
 var _aim_label_left := 0.0
 var _ripple_t := 1.0
 var _was_focus := false
@@ -59,7 +59,7 @@ class Overlay extends Control:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_font = ThemeDB.fallback_font
+	_font = MistbornHudStyle.font()
 	_build_fx()
 	_build_hud()
 	_build_help()
@@ -179,6 +179,7 @@ func _build_help() -> void:
 	_hud_layer.add_child(_help_panel)
 
 func _style_label(label: Label, size: int, color: Color) -> void:
+	label.add_theme_font_override("font", MistbornHudStyle.font())
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.02, 0.015, 0.01, 0.85))
@@ -282,11 +283,11 @@ func _draw_overlay(canvas: Control) -> void:
 			var pos: Vector2 = _marker_positions.get(key, screen)
 			pos = pos.lerp(screen, 1.0 - exp(-30.0 * dt))
 			_marker_positions[key] = pos
-			_draw_target_marker(canvas, pos, int(entry["mode"]), vis, String(entry["label"]))
+			_draw_target_marker(canvas, pos, int(entry["mode"]), vis)
 			_draw_who_moves(canvas, pos, int(entry.get("moves", 0)), vis)
 		else:
 			_marker_positions.erase(key)
-			_draw_offscreen_arrow(canvas, size, point, int(entry["mode"]), vis, String(entry["label"]))
+			_draw_offscreen_arrow(canvas, size, point, int(entry["mode"]), vis)
 	for key in _marker_fade.keys().duplicate():
 		if not live_keys.has(key):
 			_marker_fade.erase(key)
@@ -296,14 +297,12 @@ func _draw_overlay(canvas: Control) -> void:
 	_draw_reticle(canvas, center, any_on_screen)
 	if _focus != null and _focus.is_combat_aiming():
 		_draw_aim_label(canvas, center, dt)
-	_draw_body_prompt(canvas, center, dt)
-	_draw_status(canvas, size, steel_on, iron_on)
-	if _focus_amount > 0.01:
-		_draw_focus_banner(canvas, size)
+	_draw_hover_state(canvas, size)
 	if _toast_left > 0.0 and _toast_text != "":
+		# Same quiet line as the metal HUD messages, just above them.
 		var a := clampf(_toast_left / 0.5, 0.0, 1.0)
-		var w := _font.get_string_size(_toast_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		canvas.draw_string(_font, Vector2(size.x * 0.5 - w * 0.5, 82.0), _toast_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(COL_INK, a))
+		var w := S.text_width(_toast_text, 14)
+		S.text(canvas, Vector2(size.x * 0.5 - w * 0.5, size.y - 52.0), _toast_text, 14, Color(COL_INK, a))
 
 ## One entry per distinct metal: what Q pushes / will push, what E pulls / will pull.
 func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
@@ -361,7 +360,7 @@ func _who_moves(target: MistbornTargetable, action_name: StringName) -> int:
 	return value
 
 ## Bible S-AC-02 (R10): a metal under the reticle that cannot be used is drawn grey
-## ("LEJOS", out of range) or crossed out ("TAPADO", something in the way).
+## (out of range) or crossed out (something in the way). No words (2026-12-10).
 func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array, dt: float) -> void:
 	if _player == null or not _player.bible_controls or _targeting == null:
 		return
@@ -392,28 +391,23 @@ func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array,
 		var x := Color(COL_EMBER, 0.75)
 		canvas.draw_line(pos + Vector2(-r, -r), pos + Vector2(r, r), x, 1.6, true)
 		canvas.draw_line(pos + Vector2(-r, r), pos + Vector2(r, -r), x, 1.6, true)
-	var text := "TAPADO" if blocked else "LEJOS"
-	canvas.draw_string(_font, pos + Vector2(r + 6.0, 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 
-## Small tag under a marker: "TÚ" (blue, you fly) or "METAL" (ember, it flies).
+## Small arrow under a marker: down toward you (blue, you fly) or up (amber, the metal flies).
 func _draw_who_moves(canvas: Control, pos: Vector2, moves: int, vis: float) -> void:
 	if moves == 0:
 		return
 	var you := moves == 1
 	var col := COL_BLUE if you else COL_EMBER
 	col.a *= vis
-	var text := "TÚ" if you else "METAL"
-	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	var base := pos + Vector2(0.0, 26.0)
+	var base := pos + Vector2(0.0, 22.0)
 	# Arrow: points up toward the marker when the metal moves, down (toward you) when you do.
 	var dir := Vector2.DOWN if you else Vector2.UP
 	var tip := base + dir * 5.0
 	var side := Vector2(4.0, 0.0)
 	canvas.draw_colored_polygon(PackedVector2Array([tip, base - dir * 2.0 + side, base - dir * 2.0 - side]), col)
-	canvas.draw_string(_font, base + Vector2(-width * 0.5, 17.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 
 ## Arrow on the screen edge pointing at a metal behind you or off-screen.
-func _draw_offscreen_arrow(canvas: Control, size: Vector2, point: Vector3, mode: int, vis: float, label: String) -> void:
+func _draw_offscreen_arrow(canvas: Control, size: Vector2, point: Vector3, mode: int, vis: float) -> void:
 	var local := _camera.global_transform.affine_inverse() * point
 	var dir := Vector2(local.x, -local.y)
 	if dir.length_squared() <= 0.0001:
@@ -431,37 +425,12 @@ func _draw_offscreen_arrow(canvas: Control, size: Vector2, point: Vector3, mode:
 	var back := pos - dir * 4.0
 	canvas.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color(col, col.a * 0.35))
 	canvas.draw_polyline(PackedVector2Array([back + side, tip, back - side]), col, 1.8, true)
-	var text := label
-	if mode == 1:
-		text = "ACERO"
-	elif mode == 2:
-		text = "HIERRO"
-	var text_pos := pos - dir * 22.0 - Vector2(_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5, -4.0)
-	canvas.draw_string(_font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(COL_INK, vis * 0.85))
 
 func _draw_reticle(canvas: Control, center: Vector2, has_target: bool) -> void:
+	# Director 2026-12-10: a dot, always; blue when a metal is ready.
 	var c := COL_BLUE if has_target else COL_INK
-	c.a *= 0.85
-	canvas.draw_circle(center, 1.6, c)
-	var radius := 9.0
-	# Four short arcs; they tighten slightly when a metal is ready.
-	if has_target:
-		radius = 7.0
-	for i in range(4):
-		var start := TAU * (float(i) / 4.0) + 0.35
-		canvas.draw_arc(center, radius, start, start + 0.85, 8, Color(c, c.a * 0.75), 1.4, true)
-
-## S-PE-05: what F does right now ("F · DERRIBAR"…). Asked at 10 Hz.
-func _draw_body_prompt(canvas: Control, center: Vector2, dt: float) -> void:
-	_body_prompt_left -= dt
-	if _body_prompt_left <= 0.0:
-		_body_prompt_left = 0.1
-		var body := _player.get_node_or_null("Body")
-		_body_prompt = String(body.call("get_prompt")) if body != null else ""
-	if _body_prompt == "":
-		return
-	var w := _font.get_string_size(_body_prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	canvas.draw_string(_font, center + Vector2(-w * 0.5, 64.0), _body_prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_INK, 0.9))
+	canvas.draw_circle(center, 2.6, Color(0, 0, 0, 0.35 * c.a))
+	canvas.draw_circle(center, 1.8, c)
 
 ## E-3: what the coin will do before you let it go ("CABEZA · LETAL"). Ray at 10 Hz.
 func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
@@ -474,10 +443,10 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 	if _aim_label == "":
 		return
 	var lethal := _aim_label.ends_with("LETAL")
-	var col := Color(1.0, 0.32, 0.25, 0.95) if lethal else Color(COL_INK, 0.9)
-	canvas.draw_string(_font, center + Vector2(14.0, 22.0), _aim_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, col)
+	var col := S.COMBAT if lethal else Color(COL_INK, 0.9)
+	S.text(canvas, center + Vector2(14.0, 22.0), _aim_label, 12, col)
 
-func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float, idle_label: String = "Q · E") -> void:
+func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * 6.0)
 	var base := COL_BLUE
 	base.a *= vis
@@ -487,9 +456,6 @@ func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float, i
 	canvas.draw_polyline(pts, base, 1.6, true)
 	canvas.draw_circle(pos, 2.0, base)
 	if mode == 0:
-		# Idle: show which keys can use it.
-		var label_color := Color(COL_INK, COL_INK.a * vis * 0.85)
-		canvas.draw_string(_font, pos + Vector2(r + 6.0, 5.0), idle_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, label_color)
 		return
 	# Active: chevrons out (Acero empuja) or in (Hierro tira).
 	var col := Color(base, base.a * (0.75 + 0.25 * pulse))
@@ -501,64 +467,11 @@ func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float, i
 		var side := dir.orthogonal() * 4.0
 		canvas.draw_line(back + side, tip, col, 1.6, true)
 		canvas.draw_line(back - side, tip, col, 1.6, true)
-	var word := "ACERO" if mode == 1 else "HIERRO"
-	canvas.draw_string(_font, pos + Vector2(r + 14.0, 5.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(COL_INK, vis))
 
-func _draw_status(canvas: Control, size: Vector2, steel_on: bool, iron_on: bool) -> void:
-	var origin := Vector2(28.0, size.y - 34.0)
-	var sight_on := _targeting != null and _targeting.is_sight_toggled()
-	var focus_on := _focus != null and _focus.is_active()
-	var entries := [
-		["Q", "ACERO" + _line_suffix(), steel_on],
-		["E", "HIERRO", iron_on],
-		["TAB", "VISIÓN", sight_on],
-		["CTRL", "FOCO", focus_on],
-	]
-	var x := origin.x
-	for entry in entries:
-		var key: String = entry[0]
-		var word: String = entry[1]
-		var on: bool = entry[2]
-		var dot_color := COL_BLUE if on else Color(COL_INK, 0.22)
-		canvas.draw_circle(Vector2(x + 4.0, origin.y - 4.0), 4.0 if on else 3.0, dot_color)
-		var text_color := COL_INK if on else COL_DIM
-		canvas.draw_string(_font, Vector2(x + 14.0, origin.y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, text_color)
-		var word_width := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		canvas.draw_string(_font, Vector2(x + 18.0 + word_width, origin.y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(COL_INK, 0.50))
-		x += 14.0 + word_width + 4.0 + _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 22.0
-	if _steel != null and _steel.is_hovering():
-		var kind := _steel.get_hover_kind()
-		var label := "EQUILIBRIO · " + ("TRÍPODE" if kind == "TRIPODE" else ("MONEDA" if kind == "MONEDA" else "UN ANCLAJE"))
-		var bob := 0.5 + 0.5 * sin(_time * 3.0)
-		canvas.draw_string(_font, Vector2(origin.x, origin.y - 40.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_BLUE, 0.65 + 0.3 * bob))
-	if _player != null and _player.bible_controls:
-		# S-AC-05: the coin bag is always visible (∞ while test coins are infinite).
-		var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
-		if traversal != null:
-			var infinite := bool(traversal.get("infinite_test_coins"))
-			var coins := "MONEDAS  " + ("∞" if infinite else str(traversal.get_coin_count()))
-			var low := not infinite and traversal.get_coin_count() <= 3
-			canvas.draw_circle(Vector2(x + 4.0, origin.y - 4.0), 3.0, Color(COL_INK, 0.22))
-			canvas.draw_string(_font, Vector2(x + 14.0, origin.y), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, COL_EMBER if low else COL_DIM)
-	if _player != null:
-		var speed := _player.velocity.length()
-		if speed > 8.0:
-			var s := "%d m/s" % int(round(speed))
-			canvas.draw_string(_font, Vector2(origin.x, origin.y - 22.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(COL_EMBER, clampf((speed - 8.0) / 6.0, 0.0, 0.8)))
-
-func _line_suffix() -> String:
-	if _steel == null:
-		return ""
-	var count := _steel.get_live_line_targets().size()
-	return " ×%d" % count if count > 1 else ""
-
-func _draw_focus_banner(canvas: Control, size: Vector2) -> void:
-	var a := _focus_amount
-	var text := "FOCO"
-	var font_size := 15
-	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var pos := Vector2(size.x * 0.5 - w * 0.5, 44.0)
-	canvas.draw_string(_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(COL_BLUE, a * 0.9))
-	var line_w := 70.0 * a
-	canvas.draw_line(Vector2(size.x * 0.5 - w * 0.5 - 12.0 - line_w, 39.0), Vector2(size.x * 0.5 - w * 0.5 - 12.0, 39.0), Color(COL_BLUE, a * 0.5), 1.0, true)
-	canvas.draw_line(Vector2(size.x * 0.5 + w * 0.5 + 12.0, 39.0), Vector2(size.x * 0.5 + w * 0.5 + 12.0 + line_w, 39.0), Color(COL_BLUE, a * 0.5), 1.0, true)
+## Steel hover (balance) is a state worth knowing: a thin line under the reticle, no words.
+func _draw_hover_state(canvas: Control, size: Vector2) -> void:
+	if _steel == null or not _steel.is_hovering():
+		return
+	var bob := 0.5 + 0.5 * sin(_time * 3.0)
+	var c := size * 0.5 + Vector2(0.0, 30.0)
+	canvas.draw_line(c - Vector2(14.0, 0.0), c + Vector2(14.0, 0.0), Color(COL_BLUE, 0.45 + 0.35 * bob), 1.5, true)

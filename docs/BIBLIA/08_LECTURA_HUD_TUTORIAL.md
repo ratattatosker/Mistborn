@@ -49,6 +49,32 @@ Pilares: P06, P10. Problemas: V11–V14.
   a su altura real (de `building_footprints` del distrito), canal en azul, flecha del jugador con línea al suelo
   cuando estás alto. 70 m a cada lado, edificios hasta 130 m. Dibujado en 2D (polígonos), sin segundo render: barato
   en la HD 620. Sin guardias ni objetivos (pendiente de decidir por legibilidad del sigilo). `scripts/ui/minimap.gd`.
+  **Actualizado por S-UI-12:** redondo y con guardias.
+- **S-UI-12 — HUD «mínimo diegético» (director 2026-12-10, hecho).** Manda sobre lo anterior de este capítulo.
+  - **Línea visual:** casi nada fijo; sin cajas; texto con sombra fina; una fuente (Inter Medium, OFL, también fuente
+    por defecto del proyecto); mayúsculas solo al inicio. Paleta con significado: blanco cálido = interfaz, azul =
+    solo metal, ámbar = solo peligro, rojo = solo combate y daño, dorado = lo que cambia con Shift.
+    `scripts/ui/hud_style.gd`.
+  - **Quitado:** la tira de abajo a la izquierda (Acero/Hierro/Visión/Foco/Monedas), la velocidad en m/s, el rótulo
+    FOCO, el aviso «F · …» en el centro (lo da el panel), las líneas de frascos y de metal elegido.
+  - **Panel de teclas (S-UI-10):** solo las filas útiles ahora que difieren de lo básico (2–5), sin caja, alineadas a
+    la derecha; brillan 4 s y se atenúan. Perfil: icono de pasos arriba a la derecha, dorado con ondas al correr.
+  - **Metales:** abajo a la derecha, una barra fina con su glifo por metal finito encendido; se desvanece a los 3 s si
+    no cambia (el Peltre se queda mientras curarse cueste). La cola roja = lo que costará curarte. Los frascos solo en
+    la rueda. Monedas: número con glifo, solo al cambiar o al apuntar; ámbar con 3 o menos.
+  - **Vida:** sin barra; bordes rojizos según el daño, pulso al límite.
+  - **Caída:** anillo alrededor de la retícula que se cierra al acercarse el impacto (ámbar duele, rojo mucho, rojo
+    pulsante mata); puntos interiores si el Peltre absorberá parte. Sin texto.
+  - **Marcadores de metal:** solo forma y color (rombo; flecha bajo él: hacia abajo = te mueves tú, hacia arriba =
+    vuela el metal; gris = lejos; tachado = tapado). Sin letras. Retícula: un punto siempre, azul con metal listo.
+  - **Mensajes:** una línea discreta abajo al centro. Zona: mismo sitio y momento, fuente y paleta nuevas.
+  - **Minimapa:** redondo (230 px), sin marco, se funde en el borde. Muestra guardias que te detectan (ámbar → rojo),
+    sonidos oídos al escuchar con Estaño y objetivos (grupo `mistborn_objective`, dorado, clavados al borde).
+  - **Rueda:** misma estructura con glifos, anillos finos y frascos como glifo + número (el nombre al marcarlos).
+  - **Detección:** misma lógica TLOU2, arcos más finos y paleta nueva.
+  - **Depuración:** coordenadas ocultas; el panel de rendimiento (F3) pasa arriba a la izquierda.
+  - Pendiente: glifos definitivos de cada metal (hoy formas provisionales), desaturar con el daño (pide leer la
+    pantalla: coste en la HD 620).
 
 Estado (2026-12-09, regresión 19/19): **hecho** de S-UI-07 — Ctrl nunca aviva; Ctrl en el suelo con Estaño escucha,
 si no es el Foco (el modo se fija al pulsar); la rueda enciende y apaga el metal marcado y Acero/Hierro encendidos

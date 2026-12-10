@@ -419,6 +419,8 @@ func _test_controls_panel() -> void:
 	await _reset(BASE + Vector3(45, 0.1, 30))
 	panel.refresh()
 	var free_f := _row(panel, "F")
+	# 2026-12-10: only what is useful now and differs from the basics is drawn.
+	var free_shown := panel.get_shown_rows().size() if panel != null else -1
 	var guard := await _guard(BASE + Vector3(45, 0.1, -1.2))
 	guard.set_physics_process(false)
 	await _reset(BASE + Vector3(45, 0.1, 0))
@@ -432,12 +434,15 @@ func _test_controls_panel() -> void:
 	await _wait(0.9)
 	panel.refresh()
 	var carry_f := _row(panel, "F")
+	var carry_shown := panel.get_shown_rows().size() if panel != null else -1
 	var carry_shift := _row(panel, "Shift")
 	await _tap(&"body")
 	await _wait(0.5)
 	await _clear()
 	_expect(panel != null and not bool(free_f[2]) and String(guard_f[1]) == "Derribar" and String(body_f[1]) == "Coger" and String(carry_f[1]) == "Soltar" and not bool(carry_shift[2]),
 		"GM26_controls_panel_follows_the_situation", {"free": free_f, "guard": guard_f, "body": body_f, "carry": carry_f, "shift": carry_shift})
+	_expect(free_shown == 0 and carry_shown >= 1 and carry_shown <= 5 and MistbornMetalHUD.sentence_case("SIN ESTAÑO · Plaza") == "Sin estaño · Plaza",
+		"GM27_minimal_hud_shows_only_what_changes", {"free": free_shown, "carry": carry_shown})
 
 func _row(panel: MistbornControlsPanel, key: String) -> Array:
 	if panel == null:

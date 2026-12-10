@@ -2,26 +2,31 @@ class_name MistbornControlsPanel
 extends CanvasLayer
 
 ## Controls panel, top right, in the style of Assassin's Creed (director 2026-12-10).
-## Shows what each key does RIGHT NOW, read from the real game state 10 times a second.
-## Two profiles, like AC: low (walking) and high (Shift held while moving). Rows that the
-## high profile changes are drawn in gold; keys with no use now stay dimmed, never hidden,
-## so the panel does not jump around.
+## Reads what each key does RIGHT NOW from the real game state 10 times a second, but
+## draws only what is useful now and differs from the basics (2-5 rows, no box): the
+## basics (correr, saltar, empujar/tirar, apuntar, agacharse, rueda) live in the tutorial
+## and the pause screen. New rows come in bright and settle to dim after a few seconds.
+## Profile (Shift): a small footsteps icon in the corner, gold while running.
 ## Option "show_controls" (Opciones) turns it off.
 
-const BG := Color(0.04, 0.05, 0.063, 0.82)
-const BORDER := Color(0.165, 0.196, 0.227)
-const INK := Color(0.91, 0.894, 0.855)
-const GOLD := Color(0.949, 0.769, 0.427)
-const KEY_BORDER := Color(0.227, 0.263, 0.298)
-const WIDTH := 320.0
+const S := preload("res://scripts/ui/hud_style.gd")
+const INK := MistbornHudStyle.INK
+const GOLD := MistbornHudStyle.GOLD
 const ROW_H := 24.0
-const MARGIN := 20.0
+const MARGIN := 24.0
+## What each key does when nothing special is going on (not drawn).
+const BASICS := {"Shift": "Correr", "Espacio": "Saltar", "Q · E": "Empujar · tirar del metal",
+	"Clic der.": "Apuntar", "C": "Agacharse", "Tab": "Rueda · metales y frascos"}
+## Seconds a row stays bright after it appears or changes.
+const FRESH_SECONDS := 4.0
 
 var _draw: Control
 var _player: Node
 var _rows: Array = []  # [key, action, active, changed]
 var _high := false
 var _t := 0.0
+## key -> [action text, seconds shown] for the rows currently drawn.
+var _seen: Dictionary = {}
 
 func _ready() -> void:
 	layer = 26
@@ -37,6 +42,15 @@ func _process(delta: float) -> void:
 		return
 	_t = 0.1
 	refresh()
+	var shown := {}
+	for row in get_shown_rows():
+		var key := String(row[0])
+		var prev: Array = _seen.get(key, ["", 0.0])
+		_seen[key] = [String(row[1]), 0.0 if prev[0] != String(row[1]) else float(prev[1]) + 0.1]
+		shown[key] = true
+	for key in _seen.keys().duplicate():
+		if not shown.has(key):
+			_seen.erase(key)
 	_draw.queue_redraw()
 
 func is_shown() -> bool:
@@ -46,6 +60,14 @@ func is_shown() -> bool:
 ## Rows as [key, action, active, changed_by_high_profile] (tests and drawing).
 func get_rows() -> Array:
 	return _rows
+
+## Rows actually drawn now: active and different from the basics (tests).
+func get_shown_rows() -> Array:
+	var out: Array = []
+	for row in _rows:
+		if bool(row[2]) and BASICS.get(String(row[0]), "") != String(row[1]):
+			out.append(row)
+	return out
 
 func is_high_profile() -> bool:
 	return _high
@@ -135,36 +157,36 @@ func _add(key: String, action: String, active: bool, changed: bool = false) -> v
 func _on_draw() -> void:
 	if _rows.is_empty() or not is_shown():
 		return
-	var font := ThemeDB.fallback_font
-	var h := 44.0 + ROW_H * _rows.size() + 10.0
-	var x := _draw.size.x - WIDTH - MARGIN
-	var y := MARGIN
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = BG
-	panel.border_color = BORDER
-	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(10)
-	_draw.draw_style_box(panel, Rect2(x, y, WIDTH, h))
-	var title := "PERFIL ALTO" if _high else "PERFIL BAJO"
-	_draw.draw_string(font, Vector2(x + 16.0, y + 26.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, GOLD if _high else INK)
-	var hint := "te oyen" if _high else "Shift: perfil alto"
-	var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	_draw.draw_string(font, Vector2(x + WIDTH - 16.0 - hw, y + 25.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD if _high else Color(INK, 0.6))
-	_draw.draw_line(Vector2(x + 16.0, y + 36.0), Vector2(x + WIDTH - 16.0, y + 36.0), BORDER, 1.0)
-	var ry := y + 44.0
-	for row in _rows:
-		var active: bool = row[2]
-		var changed: bool = row[3]
-		var a := 1.0 if active else 0.35
-		var key_rect := Rect2(x + 16.0, ry, 66.0, 20.0)
-		var key_box := StyleBoxFlat.new()
-		key_box.bg_color = Color(0.086, 0.106, 0.125, a)
-		key_box.border_color = Color(GOLD if changed else KEY_BORDER, a)
-		key_box.set_border_width_all(1)
-		key_box.set_corner_radius_all(5)
-		_draw.draw_style_box(key_box, key_rect)
+	var right := _draw.size.x - MARGIN
+	var y := MARGIN + 6.0
+	_draw_profile_icon(Vector2(right - 10.0, y + 4.0))
+	y += 30.0
+	for row in get_shown_rows():
 		var key: String = row[0]
-		var kw := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		_draw.draw_string(font, Vector2(key_rect.position.x + (66.0 - kw) * 0.5, ry + 14.0), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(INK, a))
-		_draw.draw_string(font, Vector2(x + 92.0, ry + 15.0), String(row[1]), HORIZONTAL_ALIGNMENT_LEFT, WIDTH - 104.0, 13, Color(GOLD if changed else INK, a))
-		ry += ROW_H
+		var changed: bool = row[3]
+		var age := float(_seen.get(key, ["", 0.0])[1])
+		var a := lerpf(1.0, 0.5, clampf((age - FRESH_SECONDS) / 1.0, 0.0, 1.0))
+		var col := Color(GOLD if changed else INK, a)
+		var action := String(row[1])
+		var aw := S.text_width(action, 14)
+		var kw := S.text_width(key, 11) + 12.0
+		# Right-aligned: "action  [key]".
+		var key_rect := Rect2(right - kw, y - 13.0, kw, 18.0)
+		_draw.draw_rect(key_rect, Color(col, a * 0.6), false, 1.0)
+		S.text(_draw, Vector2(key_rect.position.x + 6.0, y), key, 11, col)
+		S.text(_draw, Vector2(key_rect.position.x - 10.0 - aw, y + 1.0), action, 14, col)
+		y += ROW_H
+
+## Two footprints: dim when walking (low profile), gold with sound arcs when running.
+func _draw_profile_icon(c: Vector2) -> void:
+	var col := Color(GOLD) if _high else Color(INK, 0.45)
+	for k in range(2):
+		var o := c + Vector2(-6.0 + 8.0 * float(k), 3.0 - 7.0 * float(k))
+		var pts := PackedVector2Array()
+		for i in range(10):
+			var ang := TAU * float(i) / 10.0
+			pts.append(o + Vector2(cos(ang) * 2.4, sin(ang) * 4.2))
+		_draw.draw_colored_polygon(pts, col)
+	if _high:
+		for r in [9.0, 13.0]:
+			_draw.draw_arc(c + Vector2(4.0, -2.0), r, -0.7, 0.7, 8, Color(GOLD, 0.7), 1.2, true)

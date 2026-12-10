@@ -1585,10 +1585,13 @@ func _build_toast() -> void:
 	_toast_label.offset_left = -300.0
 	_toast_label.offset_right = 300.0
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.add_theme_font_size_override("font_size", 26)
-	_toast_label.add_theme_color_override("font_color", Color(0.93, 0.88, 0.80))
-	_toast_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.03, 0.9))
-	_toast_label.add_theme_constant_override("outline_size", 6)
+	# HUD style (2026-12-10): same place and timing, thinner and in the HUD font.
+	_toast_label.add_theme_font_override("font", MistbornHudStyle.font())
+	_toast_label.add_theme_font_size_override("font_size", 22)
+	_toast_label.add_theme_color_override("font_color", MistbornHudStyle.INK)
+	_toast_label.add_theme_color_override("font_shadow_color", MistbornHudStyle.SHADOW)
+	_toast_label.add_theme_constant_override("shadow_offset_x", 1)
+	_toast_label.add_theme_constant_override("shadow_offset_y", 1)
 	_toast_label.modulate.a = 0.0
 	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_layer.add_child(_toast_label)
@@ -1600,7 +1603,7 @@ func _update_region_toast() -> void:
 	if region == _current_region:
 		return
 	_current_region = region
-	_toast_label.text = region.to_upper()
+	_toast_label.text = region
 	_toast_left = 3.2
 
 
