@@ -583,10 +583,10 @@ func _test_tin_silhouettes() -> void:
 	near.global_position = BASE + Vector3(0, 0.1, -20)
 	var far := TEST_PERSON.new()
 	_main.add_child(far)
-	far.global_position = BASE + Vector3(0, 0.1, -90)  # director 2026-12-08: burning reaches 110 m
+	far.global_position = BASE + Vector3(0, 0.1, -50)  # S-ES-01 (director 2026-12-09): 60 m
 	var beyond := TEST_PERSON.new()
 	_main.add_child(beyond)
-	beyond.global_position = BASE + Vector3(0, 0.1, -130)
+	beyond.global_position = BASE + Vector3(0, 0.1, -80)
 	_fixtures.append(beyond)
 	_fixtures.append(near)
 	_fixtures.append(far)
@@ -599,12 +599,23 @@ func _test_tin_silhouettes() -> void:
 	var near_on := near_part.material_overlay == _tin.get_silhouette_material()
 	var far_on := far_part.material_overlay == _tin.get_silhouette_material()
 	var beyond_off := beyond.rig.get_mesh_parts()[0].material_overlay == null
+	# S-ES-02: listening fills, through the wall, only who made a noise (<= 25 m).
+	Input.action_press("listen")
+	await _wait(0.1)
+	_bus.emit_sound(near.global_position + Vector3.UP, 30.0, &"step", near)
+	await _wait(0.4)
+	var heard_fill := near_part.material_overlay == _tin.get_listen_material()
+	var quiet_far := far_part.material_overlay == _tin.get_silhouette_material()
+	Input.action_release("listen")
+	await _wait(0.4)
+	var back_to_outline := near_part.material_overlay == _tin.get_silhouette_material()
+	_expect(heard_fill and quiet_far and back_to_outline, "TIN04b_listening_fills_only_who_was_heard", {"heard": heard_fill, "far": quiet_far, "after": back_to_outline})
 	_metals.set_burning(&"tin", false)
 	await _wait(0.4)
 	var all_off := near_part.material_overlay == null and far_part.material_overlay == null
 	var color: Color = _tin.get_silhouette_material().get_shader_parameter("tin_color")
-	_expect(near_on and far_on and beyond_off and all_off, "TIN04_silhouettes_by_range_and_state_on_real_meshes", {"near": near_on, "far_90m": far_on, "beyond_130m_off": beyond_off, "off": all_off})
-	_expect(int(round(color.r * 255.0)) == 0 and int(round(color.g * 255.0)) == 140 and int(round(color.b * 255.0)) == 255, "TIN05_color_is_exactly_008CFF", {"color": color.to_html(false)})
+	_expect(near_on and far_on and beyond_off and all_off, "TIN04_silhouettes_by_range_and_state_on_real_meshes", {"near": near_on, "far_50m": far_on, "beyond_80m_off": beyond_off, "off": all_off})
+	_expect(color.to_html(false).to_upper() == "F2E6C8", "TIN05_color_is_warm_white_F2E6C8", {"color": color.to_html(false)})
 	_router.select_metal(&"steel")
 	near.queue_free()
 	far.queue_free()

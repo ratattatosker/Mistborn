@@ -255,7 +255,7 @@ func _test_tin() -> void:
 	var flare_range := tin.get_silhouette_range()
 	var flare_mist := tin.get_mist_density_scale()
 	Input.action_release("allomantic_focus")
-	_expect(burn_range >= 110.0 and burn_mist <= 0.08 and not flaring and flare_range == burn_range and flare_mist == burn_mist, "P25_19_burning_has_the_old_flare_range_ctrl_does_not_flare", {"burn": burn_range, "with_ctrl": flare_range, "flaring": flaring, "mist": burn_mist})
+	_expect(burn_range == 60.0 and burn_mist <= 0.08 and not flaring and flare_range == burn_range and flare_mist == burn_mist, "P25_19_burning_has_the_old_flare_range_ctrl_does_not_flare", {"burn": burn_range, "with_ctrl": flare_range, "flaring": flaring, "mist": burn_mist})
 	_metals.set_burning(&"tin", false)
 	await _wait(0.3)
 	_expect(not tin.is_revealing(person), "P25_20_no_outline_without_tin", {})

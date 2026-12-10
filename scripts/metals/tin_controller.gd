@@ -40,8 +40,13 @@ signal stunned(kind: StringName, seconds: float)
 const METAL := &"tin"
 const SILHOUETTE_SHADER := preload("res://scripts/perception/tin_silhouette.gdshader")
 
-@export var silhouette_range_burning: float = 110.0
-@export var silhouette_range_flaring: float = 110.0
+## S-ES-01 (director 2026-12-09): people in view up to 60 m; never through walls unless listening.
+@export var silhouette_range_burning: float = 60.0
+@export var silhouette_range_flaring: float = 60.0
+## S-ES-02: listening shows through walls only who made noise in the last 2.5 s, <= 25 m, max 4.
+@export var listen_reveal_range: float = 25.0
+@export var listen_reveal_seconds: float = 2.5
+@export var listen_reveal_max: int = 4
 @export var silhouette_refresh_seconds: float = 0.15
 ## Research 2026-12-08 + director (canonical mist): burning thins the mist (visibility ~45 m ->
 ## ~130 m), flaring clears it (~640 m) at a high cost and stun risk. A cheap sense that is always
@@ -71,6 +76,7 @@ const SILHOUETTE_SHADER := preload("res://scripts/perception/tin_silhouette.gdsh
 var _player: CharacterBody3D
 var _metals: MistbornMetalReserves
 var _material: ShaderMaterial
+var _listen_material: ShaderMaterial
 var _revealed: Dictionary = {}
 var _refresh_left := 0.0
 var _level := 0
@@ -87,14 +93,21 @@ func _ready() -> void:
 	_material = ShaderMaterial.new()
 	_material.shader = SILHOUETTE_SHADER
 	_material.render_priority = 20
-	# DEC-008: exactly #008CFF.
-	_material.set_shader_parameter("tin_color", Color8(0, 140, 255))
+	# S-ES-01: warm white #F2E6C8 (blue is for metal only); outline in view, no fill behind walls.
+	_material.set_shader_parameter("tin_color", Color8(0xF2, 0xE6, 0xC8))
+	_material.set_shader_parameter("fill_alpha", 0.0)
+	_listen_material = _material.duplicate() as ShaderMaterial
+	_listen_material.set_shader_parameter("fill_alpha", 1.0)
 
 func setup(metals: MistbornMetalReserves) -> void:
 	_metals = metals
 
 func get_silhouette_material() -> ShaderMaterial:
 	return _material
+
+## The through-walls fill for people heard while listening (S-ES-02).
+func get_listen_material() -> ShaderMaterial:
+	return _listen_material
 
 ## 0 = off, 1 = burning, 2 = flaring.
 func get_level() -> int:
@@ -104,7 +117,11 @@ func get_glare() -> float:
 	return _glare
 
 func get_mist_density_scale() -> float:
-	return [1.0, mist_density_burning, mist_density_flaring][_level]
+	if _level == 0:
+		return 1.0
+	# S-ES-01: the player picks how much mist stays while Tin burns (0 = none, 1 = as without Tin).
+	var settings := get_node_or_null("/root/GameSettings")
+	return float(settings.get_value("tin_mist")) if settings != null else mist_density_burning
 
 func get_exposure_multiplier() -> float:
 	return [1.0, exposure_burning, exposure_flaring][_level]
@@ -203,28 +220,50 @@ func _update_silhouettes() -> void:
 	var origin := _player.global_position if _player != null else Vector3.ZERO
 	var keep := {}
 	if range_m > 0.0:
+		var heard := _heard_bodies(origin)
 		for node in get_tree().get_nodes_in_group("tin_detectable"):
 			var body := node as Node3D
 			if body == null or body == _player:
 				continue
-			if body.global_position.distance_to(origin) <= range_m:
-				keep[body.get_instance_id()] = body
+			if heard.has(body):
+				keep[body.get_instance_id()] = [body, _listen_material]
+			elif body.global_position.distance_to(origin) <= range_m:
+				keep[body.get_instance_id()] = [body, _material]
 	for id in _revealed.keys():
+		var old: Node = _revealed[id][0]
+		if not is_instance_valid(old):
+			continue
 		if not keep.has(id):
-			var old: Node = _revealed[id]
-			if is_instance_valid(old) and old.has_method("set_tin_overlay"):
-				old.call("set_tin_overlay", null)
+			old.call("set_tin_overlay", null)
 	for id in keep.keys():
-		if not _revealed.has(id):
-			keep[id].call("set_tin_overlay", _material)
+		if not _revealed.has(id) or _revealed[id][1] != keep[id][1]:
+			keep[id][0].call("set_tin_overlay", keep[id][1])
 	_revealed = keep
 	revealed_count = _revealed.size()
+
+## Listening: the (at most listen_reveal_max) nearest bodies that made a noise lately, in range.
+func _heard_bodies(origin: Vector3) -> Array:
+	var listening := _player.get_node_or_null("Listening") if _player != null else null
+	if listening == null or not bool(listening.call("is_listening")):
+		return []
+	var found: Array = []
+	var traces: Dictionary = listening.call("get_traces")
+	for id in traces.keys():
+		if float(traces[id]["age"]) > listen_reveal_seconds:
+			continue
+		var body := instance_from_id(int(id)) as Node3D
+		if body == null or not body.is_in_group("tin_detectable") or body.global_position.distance_to(origin) > listen_reveal_range:
+			continue
+		found.append(body)
+	found.sort_custom(func(a, b): return a.global_position.distance_squared_to(origin) < b.global_position.distance_squared_to(origin))
+	return found.slice(0, listen_reveal_max)
 
 func is_revealing(body: Node) -> bool:
 	return body != null and _revealed.has(body.get_instance_id())
 
 func set_exposure_compensation(value: float) -> void:
 	_material.set_shader_parameter("exposure_compensation", value)
+	_listen_material.set_shader_parameter("exposure_compensation", value)
 
 func _update_glints() -> void:
 	var factor: float = [1.0, 3.0, 3.0][_level]
@@ -260,7 +299,7 @@ func _sfx(sound: String) -> void:
 
 func _exit_tree() -> void:
 	for id in _revealed.keys():
-		var old: Node = _revealed[id]
+		var old: Node = _revealed[id][0]
 		if is_instance_valid(old) and old.has_method("set_tin_overlay"):
 			old.call("set_tin_overlay", null)
 	_revealed.clear()

@@ -107,6 +107,8 @@ const DEFAULTS := {
 	# Pass 20
 	"ambience": 1,
 	"enhanced_listen": false,
+	# S-ES-01 (director 2026-12-10): mist left while Tin burns, 0 = none, 1 = as without Tin.
+	"tin_mist": 0.07,
 	"enhanced_listen_range": 20.0,
 	"enhanced_listen_scan": 2.0,
 	"pewter_flare_on_sprint": false,

@@ -149,6 +149,7 @@ func _build() -> void:
 	_check_row(box, "pewter_reflex", "Reflejo de Peltre (un golpe fuerte gasta peltre antes que vida)")
 	_check_row(box, "steel_aim_on_release", "Acero al soltar (mantén Q para apuntar, suelta para empujar)")
 	# "flight_fast_fall" left the menu on 2026-12-08: flight gravity is full anyway (player).
+	_slider_row(box, "tin_mist", "Bruma con Estaño (0 = sin bruma, 1 = toda)", 0.0, 1.0, 0.01)
 	_check_row(box, "enhanced_listen", "Escucha mejorada (pitido de localización)")
 	_slider_row(box, "enhanced_listen_range", "Alcance del pitido", 10.0, 30.0, 1.0)
 	_slider_row(box, "enhanced_listen_scan", "Intervalo del pitido", 1.0, 5.0, 0.5)
