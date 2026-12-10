@@ -313,6 +313,12 @@ func _has_top(point: Vector3) -> bool:
 	var hit := _player.get_world_3d().direct_space_state.intersect_ray(q)
 	return not hit.is_empty() and (hit["normal"] as Vector3).y > 0.7
 
+## S-HI-02: what the marker shows before E: 1 = perch (foot), 2 = hang (hand).
+func arrival_kind(target: MistbornTargetable) -> int:
+	if target == null or _player == null:
+		return 0
+	return 1 if _has_top(target.get_allomantic_visual_point()) else 2
+
 ## Hanging from an anchor (S-HI-02): no "use" is charged, only the burn.
 func is_using() -> bool:
 	return _active and not _hanging

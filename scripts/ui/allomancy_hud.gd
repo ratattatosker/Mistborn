@@ -291,6 +291,7 @@ func _draw_overlay(canvas: Control) -> void:
 			_marker_positions[key] = pos
 			_draw_target_marker(canvas, pos, int(entry["mode"]), vis)
 			_draw_who_moves(canvas, pos, int(entry.get("moves", 0)), vis)
+			_draw_arrival_glyph(canvas, pos, int(entry.get("arrive", 0)), int(entry.get("moves", 0)), vis)
 		else:
 			_marker_positions.erase(key)
 			_draw_offscreen_arrow(canvas, size, point, int(entry["mode"]), vis)
@@ -348,7 +349,7 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 			steel_label = "SUELTA Q"
 		result.append({"target": steel_target, "key": "steel", "mode": 1 if steel_on else 0, "label": steel_label, "moves": _who_moves(steel_target, &"steel")})
 	if iron_target != null:
-		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E", "moves": _who_moves(iron_target, &"iron")})
+		result.append({"target": iron_target, "key": "iron", "mode": 2 if iron_on else 0, "label": "E", "moves": _who_moves(iron_target, &"iron"), "arrive": _iron.arrival_kind(iron_target) if _iron != null else 0})
 	return result
 
 ## Bible S-AC-02/03 (V03): who the push/pull will move, shown BEFORE pressing.
@@ -544,6 +545,19 @@ func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float) -
 		var side := dir.orthogonal() * 4.0
 		canvas.draw_line(back + side, tip, col, 1.6, true)
 		canvas.draw_line(back - side, tip, col, 1.6, true)
+
+## S-HI-02: foot (a ledge to stand on) or hand (a hook to hang from), right of the marker.
+func _draw_arrival_glyph(canvas: Control, pos: Vector2, kind: int, moves: int, vis: float) -> void:
+	if kind == 0 or moves != 1:
+		return
+	var col := Color(COL_BLUE, COL_BLUE.a * vis * 0.9)
+	var o := pos + Vector2(20.0, 0.0)
+	if kind == 1:
+		canvas.draw_line(o + Vector2(-6, 3), o + Vector2(6, 3), col, 2.0, true)
+		canvas.draw_line(o + Vector2(-2, 3), o + Vector2(-2, -4), col, 1.6, true)
+	else:
+		canvas.draw_arc(o + Vector2(0, -1), 4.5, 0.0, PI, 10, col, 1.6, true)
+		canvas.draw_line(o + Vector2(4.5, -1), o + Vector2(4.5, -6), col, 1.6, true)
 
 ## Steel hover (balance) is a state worth knowing: a thin line under the reticle, no words.
 func _draw_hover_state(canvas: Control, size: Vector2) -> void:

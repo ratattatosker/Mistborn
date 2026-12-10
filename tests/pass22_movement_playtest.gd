@@ -395,6 +395,9 @@ func _test_iron_arrival() -> void:
 	await _reset(lamp + Vector3(0, 0.1, 4.0), 0.0, 20.0)
 	var anchor := _anchor("P22_LampHead", lamp + Vector3(0, 5.9, 0))
 	_lock(anchor)
+	var bare := _anchor("P22_BareHook", lamp + Vector3(6, 5.9, 0))
+	_expect(_iron.arrival_kind(anchor) == 1 and _iron.arrival_kind(bare) == 2, "M1b_marker_tells_perch_from_hang", {"lamp": _iron.arrival_kind(anchor), "bare": _iron.arrival_kind(bare)})
+	bare.queue_free()
 	var arrivals := _player.get_mantle().arrival_count
 	Input.action_press("iron_pull")
 	var end_ms := Time.get_ticks_msec() + 3000
