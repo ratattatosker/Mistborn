@@ -119,6 +119,10 @@ var _search_left := 0.0
 var _search_point := Vector3.ZERO
 var _search_hold := 0.0
 var _search_leg_left := 5.0
+## S-HI-06: al buscar, mira de vez en cuando a la farola o posadero más cercano (≤15 m).
+var _glance_left := 10.0
+var _glance_point := Vector3.INF
+var glances := 0
 var _strike_t := -1.0
 var _strike_cool := 0.0
 var _stun_left := 0.0
@@ -482,6 +486,10 @@ func _cancel_swing() -> void:
 func receive_allomantic_force(direction: Vector3, force: float, delta: float) -> void:
 	if not _enabled or delta <= 0.0 or is_down():
 		return
+	var puller := _get_player()
+	if puller != null and (puller.global_position - global_position).dot(direction) > 0.0:
+		_iron_pulled()
+		return
 	_push_velocity += direction * (force / GUARD_MASS) * delta
 	if _push_velocity.length() > MAX_THROW_SPEED:
 		_push_velocity = _push_velocity.normalized() * MAX_THROW_SPEED
@@ -501,6 +509,26 @@ func receive_allomantic_force(direction: Vector3, force: float, delta: float) ->
 	focus_point = player.global_position if player != null else global_position - direction * 8.0
 	_set_state(&"stunned")
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+
+## S-HI-05 / S-AC-12 R6 (director 2026-12-09): Iron never drags a whole guard (he outweighs
+## you). Pulling him takes his cudgel: he is disarmed and suspicious, not stunned, and the
+## yank is heard (7 m). A disarmed guard has nothing left to pull ("PESADO").
+var iron_disarms := 0
+func _iron_pulled() -> void:
+	if disarmed or state == &"held":
+		return
+	disarmed = true
+	iron_disarms += 1
+	if _club != null:
+		_club.visible = false
+	var player := _get_player()
+	if player != null:
+		focus_point = player.global_position
+	awareness = maxf(awareness, 0.5)
+	if state != &"combat":
+		_set_state(&"suspicious")
+		_hold_left = 2.5
+	_emit(global_position + Vector3.UP * 1.0, 7.0, &"object")
 
 # ------------------------------------------------------------------- logic
 
@@ -589,9 +617,23 @@ func _physics_body(real_delta: float) -> void:
 				move = _steer(focus_point, delta)
 		&"search":
 			_search_left -= delta
+			_glance_left -= delta
+			if _glance_left <= 0.0 and _search_hold <= 0.0:
+				_glance_left = randf_range(8.0, 12.0)
+				var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+				if city != null and city.has_method("get_nearest_lamps"):
+					for lamp: Vector3 in city.call("get_nearest_lamps", global_position, 1):
+						if global_position.distance_to(lamp) <= 15.0:
+							_glance_point = lamp
+							_search_hold = 1.5
+							glances += 1
 			if _search_hold > 0.0:
 				_search_hold -= delta
 				gait = &"look"
+				if _glance_point != Vector3.INF:
+					_face(_glance_point, delta, 4.0)
+					if _search_hold <= 0.0:
+						_glance_point = Vector3.INF
 			elif _flat_distance(_search_point) < 1.0 or _search_leg_left <= 0.0:
 				_search_hold = randf_range(1.2, 2.4)
 				_search_leg_left = 5.0

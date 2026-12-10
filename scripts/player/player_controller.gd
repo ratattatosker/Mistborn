@@ -420,7 +420,7 @@ func _physics_process(delta: float) -> void:
 		if _steel != null:
 			_metals.charge_use(&"steel", _steel.is_active(), sim_delta)
 		if _iron != null:
-			_metals.charge_use(&"iron", _iron.is_active(), sim_delta)
+			_metals.charge_use(&"iron", _iron.is_using(), sim_delta)
 	if _vitals != null:
 		_vitals.physics_step(sim_delta)
 	if _flask != null:
@@ -1144,8 +1144,24 @@ func get_jump_charge() -> float:
 func is_coin_parry_armed() -> bool:
 	return _coin_parry_left > 0.0
 
+## S-HI-02: arriving on a perch with Iron leaves you crouched and still until you move.
+var _perched := false
+
+func set_perched() -> void:
+	_perched = true
+
+func is_perched() -> bool:
+	return _perched
+
 func _update_crouch() -> void:
 	var want_crouch := Input.is_action_pressed("crouch")
+	if _perched:
+		var moving := Input.get_vector("move_left", "move_right", "move_forward", "move_backward").length() > 0.1
+		if moving or Input.is_action_pressed("jump") or Input.is_action_pressed("crouch"):
+			_perched = false
+		else:
+			_set_crouching(true)
+			return
 	if crouch_toggle:
 		if Input.is_action_just_pressed("crouch"):
 			_set_crouching(not _is_crouching)

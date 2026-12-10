@@ -55,6 +55,7 @@ func _run() -> void:
 	await _test_light_weight_wake()
 	await _test_controls_panel()
 	await _test_body_bin()
+	await _test_search_glances_at_perches()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -100,7 +101,8 @@ func _test_iron_drags_guard() -> void:
 	_unlock()
 	await _wait(0.5)
 	var d1 := guard.global_position.distance_to(_player.global_position)
-	_expect(guard.allomantic_knockdowns > 0 and d0 - d1 > 3.0, "GM3_iron_on_armour_drags_the_guard_off_his_feet", {"from_m": d0, "to_m": d1, "knockdowns": guard.allomantic_knockdowns})
+	# S-HI-05 (director 2026-12-09): Iron never drags the guard; it takes his cudgel.
+	_expect(guard.iron_disarms == 1 and guard.disarmed and guard.allomantic_knockdowns == 0 and absf(d0 - d1) < 1.0 and not guard.is_in_combat(), "GM3_iron_on_a_guard_disarms_him_without_dragging", {"from_m": d0, "to_m": d1, "disarms": guard.iron_disarms, "state": String(guard.get_state())})
 	await _clear()
 
 func _test_pinned_guard_moves_you() -> void:
@@ -545,3 +547,21 @@ func _expect(ok: bool, label: String, metrics: Dictionary) -> void:
 	else:
 		_failed += 1
 	print("%s | %s | %s" % ["PASS" if ok else "FAIL", label, JSON.stringify(metrics)])
+
+func _test_search_glances_at_perches() -> void:
+	# S-HI-06: a searching guard glances at the nearest lamp (<= 15 m) every 8-12 s.
+	var src := GDScript.new()
+	src.source_code = "extends Node\nvar lamp := Vector3.ZERO\nfunc get_nearest_lamps(_p: Vector3, _n: int) -> Array[Vector3]:\n\treturn [lamp]\n"
+	src.reload()
+	var city := Node.new()
+	city.set_script(src)
+	city.set("lamp", BASE + Vector3(48, 5, -8))
+	city.add_to_group("mistborn_lamp_provider")
+	add_child(city)
+	var guard := await _guard(BASE + Vector3(48, 0.1, 0))
+	await _reset(BASE + Vector3(48, 0.1, 80))
+	guard.call("_begin_search", guard.global_position)
+	await _wait(13.0)
+	_expect(guard.glances >= 1, "GM_HI06_searching_guard_glances_at_a_perch", {"glances": guard.glances, "state": String(guard.get_state())})
+	city.queue_free()
+	await _clear()

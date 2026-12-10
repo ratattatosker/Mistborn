@@ -63,6 +63,18 @@ var _rearm_suppressed: bool = false
 ## there and brakes at the metal. Release to keep the speed.
 @export_range(0.0, 40.0, 0.5) var iron_kick_speed: float = 12.0
 var _player_receives: bool = false
+## S-HI-01 (director 2026-12-09): a straight zip with an arrival. Cruise <= 30 m/s, timed by
+## the distance; braking in the last 2 m to <= 4 m/s; lateral speed kept (50 % lost in the
+## last 3 m). With no platform to climb onto, you hang ~1.2 m off the anchor (S-HI-02):
+## hanging spends no "use", only the burn.
+@export var zip_max_speed: float = 30.0
+@export var zip_hang_distance: float = 1.2
+var _hanging := false
+## S-HI-02: the anchor has a top to stand on (a perch): zip close and the arrival climb lands you on it.
+var _perch := false
+var hangs := 0
+## S-HI-03: an E press with nothing to pull never goes silent.
+var rejected_presses := 0
 var _receive_check_left: float = 0.0
 
 func _ready() -> void:
@@ -125,6 +137,11 @@ func physics_step(delta: float) -> void:
 		_secondary = _is_steel_holding_metal()
 		var initial_target: MistbornTargetable = _get_secondary_target() if _secondary else _get_target()
 		if not _is_valid_target(initial_target):
+			if not rearm:
+				rejected_presses += 1
+				var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+				if sfx != null:
+					sfx.call("play", "metal_off", -8.0, 1.7)
 			_stop()
 			return
 		if rearm:
@@ -146,10 +163,11 @@ func physics_step(delta: float) -> void:
 			_last_block_reason = "OBJETIVO_DEMASIADO_CERCA"
 			_stop()
 			return
+		_perch = _has_top(_locked_target_point)
 		iron_target_used.emit(initial_target)
 		_player_receives = initial_target.would_player_receive_response(&"iron", _player)
 		_receive_check_left = 0.25
-		if _player_receives and iron_kick_speed > 0.0:
+		if _player_receives and iron_kick_speed > 0.0 and zip_max_speed <= 0.0:
 			var kick_dir := calculate_radial_pull_direction(_player.get_allomantic_origin(), _locked_target_point)
 			_player.apply_allomantic_kick(kick_dir, iron_kick_speed * FORCE_MODEL.range_factor(_locked_initial_distance) * _dual_key_scale())
 
@@ -173,6 +191,7 @@ func physics_step(delta: float) -> void:
 		return
 	if arrival_mantle_enabled and current_distance <= arrival_mantle_distance and not _secondary and _player.has_method("try_arrival_mantle"):
 		if bool(_player.call("try_arrival_mantle", current_target_point)):
+			_player.call("set_perched")
 			_last_block_reason = "LLEGADA"
 			return
 	var pull_direction: Vector3 = calculate_radial_pull_direction(_player.get_allomantic_origin(), current_target_point)
@@ -184,6 +203,11 @@ func physics_step(delta: float) -> void:
 	if _receive_check_left <= 0.0:
 		_receive_check_left = 0.25
 		_player_receives = target.would_player_receive_response(&"iron", _player)
+	if _player_receives and not _secondary and zip_max_speed > 0.0:
+		_zip_step(pull_direction, current_distance, delta)
+		_button_was_down = true
+		return
+	_hanging = false
 	var arrival_multiplier: float = 1.0
 	# The player's zip brakes at the metal by itself; the fade is for metal pulled to you.
 	if near_field_fade_enabled and not _player_receives:
@@ -207,12 +231,80 @@ func physics_step(delta: float) -> void:
 		true,
 		pull_direction
 	)
+	if acted and not _player_receives:
+		_catch_at_hand(target, current_distance)
 	if not acted:
 		_last_block_reason = "BLOQUEADO"
 	else:
 		_last_block_reason = "RADIAL_PULL"
 		_impulse_count += 1
 	_button_was_down = true
+
+func _zip_step(dir: Vector3, distance: float, delta: float) -> void:
+	var d0 := maxf(_locked_initial_distance, 0.1)
+	var cruise := minf(d0 / clampf(0.35 + d0 / 45.0, 0.45, 1.05), zip_max_speed)
+	var to_stop := distance - (0.3 if _perch else zip_hang_distance)
+	var want := cruise if to_stop > 2.0 else lerpf(1.5, minf(cruise, 4.0), clampf(to_stop / 2.0, 0.0, 1.0))
+	var v := _player.velocity
+	var radial := v.dot(dir)
+	var lateral := v - dir * radial
+	if to_stop <= 0.1:
+		if not _hanging:
+			hangs += 1
+		_hanging = true
+		_player.velocity = Vector3.UP * _player.get_effective_gravity_acceleration() * delta
+		_last_block_reason = "COLGADO"
+		return
+	_hanging = false
+	radial = move_toward(radial, want, 300.0 * delta)
+	if distance < 3.0:
+		lateral *= 1.0 - 0.5 * clampf(absf(radial) * delta / 3.0, 0.0, 1.0)
+	_player.velocity = dir * radial + lateral + Vector3.UP * _player.get_effective_gravity_acceleration() * delta
+	_last_radial_speed_mps = radial
+	_last_block_reason = "RADIAL_PULL"
+	_impulse_count += 1
+
+## S-HI-04: what you pull comes to your hand and never through you. Speed capped by
+## mass (coin 25, light 18, heavy 14 m/s); at 1.5 m a coin is caught, anything else
+## stops 1.2 m in front of you and drops (heard, S-AC-14).
+var catches := 0
+func _catch_at_hand(target: MistbornTargetable, distance: float) -> void:
+	var body := target.get_physical_body() as RigidBody3D
+	if body == null:
+		return
+	if body.freeze:
+		body.freeze = false  # a shot coin rests frozen where it hit; Iron lifts it off
+	var cap := 25.0 if body.mass < 0.1 else (18.0 if body.mass < 3.0 else 14.0)
+	if body.linear_velocity.length() > cap:
+		body.linear_velocity = body.linear_velocity.normalized() * cap
+	if distance > 1.5:
+		return
+	catches += 1
+	if body is MistbornCoin and (body as MistbornCoin).collect_into_inventory(_player):
+		_end_held_action(target)
+		return
+	var fwd := -_player.global_basis.z
+	body.global_position = _player.global_position + Vector3(fwd.x, 0.0, fwd.z).normalized() * 1.2 + Vector3.UP * 1.0
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	_end_held_action(target)
+	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
+	if bus != null:
+		bus.call("emit_sound", body.global_position, 6.0, &"object", body)
+
+func _has_top(point: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 1.2, point + Vector3.DOWN * 0.3)
+	q.collision_mask = 1
+	q.exclude = [_player.get_rid()]
+	var hit := _player.get_world_3d().direct_space_state.intersect_ray(q)
+	return not hit.is_empty() and (hit["normal"] as Vector3).y > 0.7
+
+## Hanging from an anchor (S-HI-02): no "use" is charged, only the burn.
+func is_using() -> bool:
+	return _active and not _hanging
+
+func is_hanging() -> bool:
+	return _active and _hanging
 
 func _get_target() -> MistbornTargetable:
 	if _targeting == null:
@@ -308,6 +400,7 @@ func suspend_for_focus() -> void:
 	_button_was_down = false
 
 func _stop() -> void:
+	_hanging = false
 	_last_target = null
 	_last_block_reason = ""
 	_locked_target_point = Vector3.ZERO

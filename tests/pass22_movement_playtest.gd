@@ -83,6 +83,8 @@ func _run() -> void:
 	await _test_click_that_grabs_mouse_does_not_push()
 	await _test_explicit_steel_pick()
 	await _test_aim_on_release()
+	await _test_iron_zip_and_hang()
+	await _test_iron_catches_a_coin()
 	await _test_benchmark_report()
 	print("PASS22_MOVEMENT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -401,7 +403,7 @@ func _test_iron_arrival() -> void:
 	await _wait(0.5)
 	Input.action_release("iron_pull")
 	_unlock()
-	var on_top := _player.is_on_floor() and _player.global_position.y > lamp.y + 6.0
+	var on_top := _player.is_on_floor() and _player.global_position.y > lamp.y + 6.0 and _player.is_crouching()  # perched (S-HI-02)
 	_expect(_player.get_mantle().arrival_count > arrivals and on_top, "M2_iron_pull_ends_standing_on_the_anchor", {"y": _player.global_position.y, "on_floor": _player.is_on_floor()})
 	await _wait(0.2)
 
@@ -579,6 +581,60 @@ func _has_key(action: StringName, key: Key) -> bool:
 	return false
 
 # ------------------------------------------------------------------ helpers
+
+## S-HI-01/02/03 (director 2026-12-09): a straight zip timed by distance (<= 30 m/s) that
+## brakes and leaves you hanging under an anchor with no platform; a press with nothing
+## to pull is heard (never mute).
+func _test_iron_zip_and_hang() -> void:
+	await _clear_anchors()
+	await _reset(BASE + Vector3(-40, 0.1, 60), 0.0, 12.0)
+	_unlock()
+	var rejected := _iron.rejected_presses
+	Input.action_press("iron_pull")
+	await _wait(0.1)
+	Input.action_release("iron_pull")
+	var heard := _iron.rejected_presses == rejected + 1
+	var hangs := _iron.hangs
+	Input.action_press("iron_pull")
+	await _wait(0.05)
+	var anchor := _anchor("P22_Zip", BASE + Vector3(-40, 6.0, 44.0))  # in view: Iron only takes what you see
+	_lock(anchor)
+	var top := 0.0
+	var t := 0.0
+	while t < 2.5 and not _iron.is_hanging():
+		await get_tree().physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+		top = maxf(top, _player.velocity.length())
+	await _wait(0.5)
+	var still := _player.velocity.length() < 0.5 and _iron.is_hanging()
+	var gap := _player.get_allomantic_origin().distance_to(anchor.get_allomantic_visual_point())
+	Input.action_release("iron_pull")
+	_unlock()
+	_expect(heard and _iron.hangs == hangs + 1 and still and t < 1.8 and top <= 30.5 and gap < 1.8, "Z1_iron_zips_straight_and_hangs_under_a_bare_anchor", {"heard_reject": heard, "seconds": t, "top_speed": top, "still": still, "gap": gap})
+	await _wait_landed(4.0)
+
+## S-HI-04: a pulled coin comes to the hand and is caught (never flies through you).
+func _test_iron_catches_a_coin() -> void:
+	await _clear_anchors()
+	await _reset(BASE + Vector3(-60, 0.1, 60), 0.0, -10.0)
+	var traversal := _player.get_node("Traversal") as MistbornTraversalController
+	var coin := traversal.throw_aimed_coin(BASE + Vector3(-60, 0.0, 52))
+	await _wait(0.8)
+	var coins_before := int(traversal.get("coins")) if traversal.get("coins") != null else -1
+	var catches := _iron.catches
+	Input.action_press("iron_pull")
+	await _wait(0.05)
+	_lock(coin.get_targetable())
+	await _wait(0.2)
+	var behind := false
+	var t := 0.0
+	while t < 2.0 and _iron.catches == catches:
+		await get_tree().physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+		behind = behind or (coin.visible and coin.global_position.z > _player.global_position.z + 0.5)
+	Input.action_release("iron_pull")
+	_unlock()
+	_expect(_iron.catches == catches + 1 and not behind and not coin.visible, "Z2_pulled_coin_is_caught_at_the_hand", {"seconds": t, "behind": behind, "visible": coin.visible, "coins_before": coins_before})
 
 func _anchor(target_name: String, position: Vector3) -> MistbornTargetable:
 	var target := MistbornTargetable.new()
