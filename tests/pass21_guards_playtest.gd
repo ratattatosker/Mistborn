@@ -494,6 +494,21 @@ func _test_guard_kinds() -> void:
 		and tin.hearing == 2.0 and not tin.helmet_on \
 		and bru.health > 150.0 and not bru.is_down()
 	_expect(ok, "GD19_canon_guard_kinds", {"haz_hp": haz.health, "bru_hp": bru.health, "tin_hearing": tin.hearing, "sol_metal": sol.has_metal()})
+	# S-ES-06: a Seeker 12 m away feels your Tin (not your other metals) and goes to look.
+	var seek := GUARD.new() as MistbornGuard
+	seek.kind = &"buscador"
+	seek.patrol = [_player.global_position + Vector3(0, 0, -12)]
+	seek.position = seek.patrol[0] + Vector3.UP * 0.1
+	seek.rotation.y = 0.0  # facing -Z, away from the player: he cannot see you
+	_main.add_child(seek)
+	_fixtures.append(seek)
+	_metals.set_burning(&"tin", false)
+	await _wait(1.6)
+	var quiet := seek.bronze_alerts
+	_metals.set_burning(&"tin", true)
+	await _wait(1.6)
+	_metals.set_burning(&"tin", false)
+	_expect(quiet == 0 and seek.bronze_alerts >= 1 and seek.awareness >= 0.4, "GD24_a_seeker_feels_your_tin_within_30_m", {"before": quiet, "alerts": seek.bronze_alerts, "awareness": seek.awareness, "state": String(seek.get_state())})
 
 func _test_skeleton_hit_zones() -> void:
 	# Hit zones on the animated skeleton: rays from the front at several heights.

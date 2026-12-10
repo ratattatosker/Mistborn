@@ -95,6 +95,8 @@ const KINDS := {
 	&"soldado": {"mass": 90.0, "metal": true, "helmet": true, "health": 100.0, "hearing": 1.0, "damage": 22.0, "chase": 4.6, "tint": Color(0.24, 0.16, 0.14)},
 	&"matabrumas": {"mass": 75.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 22.0, "chase": 4.6, "tint": Color(0.30, 0.26, 0.18), "shield": true},
 	&"ojo_estano": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 2.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.18, 0.20, 0.26)},
+	# S-ES-06: a Seeker (Bronze). Hears Allomancy: notices your Tin within 30 m (not with Copper).
+	&"buscador": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.36, 0.26, 0.12), "bronze": true},
 	&"bruto": {"mass": 120.0, "metal": false, "helmet": false, "health": 250.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
 }
 var _max_health := 100.0
@@ -305,6 +307,28 @@ func reset_to_post() -> void:
 	_resetting = false
 
 # ----------------------------------------------------------------- hearing
+
+var bronze_alerts := 0
+var _bronze_left := 0.0
+
+## S-ES-06: once a second, a Seeker within 30 m feels your Tin pulse (Copper hides it) and
+## becomes suspicious; he knows roughly where (±4 m), not exactly, and goes to look.
+func _bronze_sense(player: Node3D, dt: float) -> void:
+	_bronze_left -= dt
+	if _bronze_left > 0.0 or state == &"combat" or state == &"stunned":
+		return
+	_bronze_left = 1.0
+	var metals: Object = player.call("get_metals") if player.has_method("get_metals") else null
+	if metals == null or not bool(metals.call("is_burning", &"tin")) or bool(metals.call("is_burning", &"copper")):
+		return
+	if global_position.distance_to(player.global_position) > 30.0:
+		return
+	bronze_alerts += 1
+	awareness = maxf(awareness, 0.45)
+	var guess := player.global_position + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-4.0, 4.0))
+	focus_point = guess
+	if state == &"patrol" or state == &"pause" or state == &"search":
+		_begin_investigate(guess, false)
 
 func on_sound_perceived(perception: Dictionary) -> void:
 	if not _enabled or state == &"stunned" or is_down() or state == &"held":
@@ -1055,6 +1079,8 @@ func _sense(dt: float) -> void:
 	if player == null or _is_player_down(player):
 		awareness = maxf(awareness - dt * 0.3, 0.0)
 		return
+	if bool(_profile().get("bronze", false)):
+		_bronze_sense(player, dt)
 	var eye := global_position + Vector3.UP * 1.65
 	var target := player.global_position + Vector3.UP * 1.0
 	var to := target - eye
