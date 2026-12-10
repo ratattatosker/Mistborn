@@ -71,6 +71,8 @@ var _last_punch_ms := -100000
 var carried := false
 var bodies_found := 0
 var wakes_given := 0
+## S-AC-14: coins this guard picked up where he went to look.
+var coins_picked := 0
 ## Seconds a guard needs beside an unconscious body to wake him.
 const WAKE_SECONDS := 5.0
 ## A dead body found: search this long, this wide.
@@ -269,7 +271,8 @@ func on_sound_perceived(perception: Dictionary) -> void:
 	var gain := 0.12 + strength * (0.55 if from_player else 0.4)
 	awareness = minf(maxf(awareness, 0.0) + gain, 0.85)
 	focus_point = estimate
-	if awareness >= 0.5 or state == &"investigate" or state == &"search":
+	# A coin clink is a thing to go and look at (S-AC-14: distractions must lure, >= 80 %).
+	if awareness >= (0.4 if kind == &"coin" else 0.5) or state == &"investigate" or state == &"search":
 		_begin_investigate(estimate, false)
 	elif state != &"suspicious":
 		_set_state(&"suspicious")
@@ -554,6 +557,7 @@ func _physics_body(real_delta: float) -> void:
 					_wake_target = null
 					_begin_body_search(global_position)
 			elif _flat_distance(focus_point) < 1.2 and _wake_target == null:
+				_pick_up_coins(focus_point)
 				_begin_search(focus_point)
 			else:
 				move = _steer(focus_point, delta)
@@ -909,6 +913,21 @@ func _set_state(s: StringName) -> void:
 		if has_meta("_swung"):
 			remove_meta("_swung")
 	awareness_state_changed.emit(s)
+
+## The guard who came to look pockets the coins he finds there (a distraction is spent).
+func _pick_up_coins(at: Vector3) -> void:
+	var pool := get_tree().get_first_node_in_group("mistborn_coin_pool")
+	for c in get_tree().get_nodes_in_group("mistborn_coin_body"):
+		var coin := c as Node3D
+		if coin == null or not coin.is_inside_tree() or not coin.visible:
+			continue
+		if Vector2(coin.global_position.x - at.x, coin.global_position.z - at.z).length() > 4.0:
+			continue
+		coins_picked += 1
+		if pool != null and pool.has_method("reclaim"):
+			pool.call("reclaim", coin)
+		else:
+			coin.queue_free()
 
 func _begin_investigate(point: Vector3, hurried: bool) -> void:
 	focus_point = point

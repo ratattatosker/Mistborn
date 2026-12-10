@@ -292,10 +292,14 @@ func begin_steel_special_shot(origin: Vector3, direction: Vector3, max_distance:
 ## E-3 aimed coin (S-AC-09): cast from `origin` toward the aimed point and put the coin
 ## where it hits, this frame. Unlike Space×2 it is not a Steel target: it is a signal or
 ## a hit (damage by zone). Hits people (layer 8) and the world. False = nothing in range.
+## How far the clink of a coin hitting at `speed` carries (m). S-AC-14 shows it before throwing.
+static func noise_radius(speed: float) -> float:
+	return clampf(6.0 + speed * 0.35, 8.0, 20.0)
+
 func begin_aimed_shot(origin: Vector3, direction: Vector3, max_distance: float) -> bool:
 	begin_steel_special_drop(0.0, direction)
 	_projectile_active = false
-	_shot = true
+	_shot = false  # S-AC-05: an aimed coin stays in the world (only the Space×2 shot vanishes)
 	var world := get_world_3d()
 	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD
 	if world == null:
@@ -375,7 +379,16 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 	var impact_speed := impact_velocity.length()
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
-		bus.call("emit_sound", global_position, clampf(6.0 + impact_speed * 0.35, 8.0, 20.0), &"coin", self)
+		# S-AC-14: a throw a guard saw is pinned on the thrower, not on the clink.
+		var sound_at := global_position
+		var sound_source: Node = self
+		if has_meta("seen_thrower"):
+			var thrower := get_meta("seen_thrower") as Node3D
+			remove_meta("seen_thrower")
+			if thrower != null and is_instance_valid(thrower):
+				sound_at = thrower.global_position
+				sound_source = thrower
+		bus.call("emit_sound", sound_at, noise_radius(impact_speed), &"coin", sound_source)
 	if collider_variant is CharacterBody3D and (collider_variant as Node).has_method("receive_coin_hit"):
 		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized(), hit_position if hit_position is Vector3 else global_position)
 	if collider_variant is MistbornTargetable:

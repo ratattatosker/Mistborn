@@ -54,6 +54,7 @@ func _run() -> void:
 	await _test_night_mist_limits_sight()
 	await _test_noise_investigation()
 	await _test_coin_distraction()
+	await _test_coin_pickup_and_seen_throw()
 	await _test_alarm_brings_others()
 	await _test_strike_hits()
 	await _test_strike_can_be_dodged()
@@ -231,6 +232,26 @@ func _test_coin_distraction() -> void:
 	var reacted := g.get_state() == &"investigate" or g.get_state() == &"suspicious"
 	await _wait(3.0)
 	_expect(reacted and g.global_position.distance_to(coin.global_position) < 5.0 and not g.is_in_combat(), "GD09_coin_clink_lures_a_guard", {"state": String(g.get_state()), "dist": g.global_position.distance_to(coin.global_position)})
+
+## S-AC-14: the guard who comes to look pockets the coin; a throw a guard sees is
+## pinned on the thrower (the noise comes from where you stand).
+func _test_coin_pickup_and_seen_throw() -> void:
+	await _reset(BASE + Vector3(6, 0.1, 16))
+	var g := _guard(BASE, 0.0)  # looking away (-Z) from the player (+Z)
+	await _wait(0.3)
+	var traversal := _player.get_node("Traversal") as MistbornTraversalController
+	var seen_before := traversal.is_throw_seen()
+	var coin := traversal.throw_aimed_coin(BASE + Vector3(4, 0.0, 0))
+	_player.global_position = BASE + Vector3(0, 0.1, 90)  # gone before he turns round
+	await _wait_for(func(): return g.coins_picked > 0, 8.0)
+	_expect(not seen_before and coin != null and g.coins_picked >= 1 and not g.is_in_combat(), "GD09b_guard_picks_up_the_coin", {"picked": g.coins_picked, "state": String(g.get_state())})
+	_player.global_position = BASE + Vector3(0, 0.1, -10)
+	g.sees_player = true
+	var seen := traversal.is_throw_seen()
+	var c2 := MistbornCoin.new()
+	c2.set_meta("seen_thrower", _player)
+	_expect(seen and c2.has_meta("seen_thrower"), "GD09c_seen_throw_is_detected", {"seen": seen})
+	c2.free()
 
 func _test_alarm_brings_others() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -8))

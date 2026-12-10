@@ -36,6 +36,12 @@ var _sight_amount := 0.0
 var _focus_amount := 0.0
 const AIM_ZONE_LABELS := {&"head": "CABEZA · LETAL", &"torso": "TORSO · DERRIBA", &"legs": "PIERNAS · TAMBALEA"}
 var _aim_label := ""
+## S-AC-14: where the aimed coin would land, and whether a guard would hear it.
+var _aim_point := Vector3.INF
+var _aim_heard := false
+var _coins_seen := -1
+var _ring_at := Vector3.ZERO
+var _ring_t := 1.0
 var _aim_label_left := 0.0
 var _ripple_t := 1.0
 var _was_focus := false
@@ -298,6 +304,7 @@ func _draw_overlay(canvas: Control) -> void:
 	if _focus != null and _focus.is_combat_aiming():
 		_draw_aim_label(canvas, center, dt)
 	_draw_hover_state(canvas, size)
+	_draw_throw_ring(canvas, dt)
 	if _toast_left > 0.0 and _toast_text != "":
 		# Same quiet line as the metal HUD messages, just above them.
 		var a := clampf(_toast_left / 0.5, 0.0, 1.0)
@@ -440,11 +447,57 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 		var hit := _focus.get_aim_hit()
 		var zone := StringName(hit.get("zone", &""))
 		_aim_label = AIM_ZONE_LABELS.get(zone, "MONEDA · RUIDO" if not hit.is_empty() else "")
+		_aim_point = hit.get("position", Vector3.INF)
+		_aim_heard = _aim_point != Vector3.INF and _guard_within(_aim_point, MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED))
+	if _aim_point != Vector3.INF:
+		var ring_col := Color(S.DANGER, 0.75) if _aim_heard else Color(COL_INK, 0.45)
+		_draw_ground_ring(canvas, _aim_point, MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED), ring_col)
 	if _aim_label == "":
 		return
 	var lethal := _aim_label.ends_with("LETAL")
 	var col := S.COMBAT if lethal else Color(COL_INK, 0.9)
 	S.text(canvas, center + Vector2(14.0, 22.0), _aim_label, 12, col)
+
+## A circle on the ground around `at`, radius `r` metres, projected to the screen.
+func _draw_ground_ring(canvas: Control, at: Vector3, r: float, col: Color) -> void:
+	if _camera == null:
+		return
+	var pts := PackedVector2Array()
+	for i in range(41):
+		var w := at + Vector3(cos(TAU * float(i) / 40.0) * r, 0.05, sin(TAU * float(i) / 40.0) * r)
+		if _camera.is_position_behind(w):
+			if pts.size() > 1:
+				canvas.draw_polyline(pts, col, 1.5, true)
+			pts.clear()
+			continue
+		pts.append(_camera.unproject_position(w))
+	if pts.size() > 1:
+		canvas.draw_polyline(pts, col, 1.5, true)
+
+## Any guard able to hear (awake, not down) within `r` of `at`.
+func _guard_within(at: Vector3, r: float) -> bool:
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var n := g as Node3D
+		if n == null or not n.visible or (g.has_method("is_down") and bool(g.call("is_down"))):
+			continue
+		if n.global_position.distance_to(at) <= r:
+			return true
+	return false
+
+## After a throw, the noise ring grows from the impact for 0.4 s.
+func _draw_throw_ring(canvas: Control, dt: float) -> void:
+	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController if _player != null else null
+	if traversal == null:
+		return
+	if _coins_seen >= 0 and traversal.aimed_coins_thrown > _coins_seen:
+		_ring_at = traversal.last_aimed_point
+		_ring_t = 0.0
+	_coins_seen = traversal.aimed_coins_thrown
+	if _ring_t >= 1.0:
+		return
+	_ring_t = minf(_ring_t + dt / 0.4, 1.0)
+	var r := MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED) * _ring_t
+	_draw_ground_ring(canvas, _ring_at, r, Color(COL_INK, 0.8 * (1.0 - _ring_t)))
 
 func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(_time * 6.0)

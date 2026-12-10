@@ -122,6 +122,10 @@ func throw_aimed_coin(aim_point: Vector3) -> MistbornCoin:
 	coin.name = "AimedCoin"
 	var origin := _player.get_allomantic_origin()
 	coin.global_position = origin
+	# S-AC-14: a guard that sees you throw (in his cone, line of sight, ≤ 25 m) hears YOU.
+	if is_throw_seen():
+		coin.set_meta("seen_thrower", _player)
+	last_aimed_point = aim_point
 	if not coin.begin_aimed_shot(origin, aim_point - origin, steel_coin_shot_range):
 		_refund_coin()
 		if pool != null:
@@ -131,6 +135,19 @@ func throw_aimed_coin(aim_point: Vector3) -> MistbornCoin:
 		return null
 	aimed_coins_thrown += 1
 	return coin
+
+## Where the last aimed coin was sent (HUD: the noise ring expands there).
+var last_aimed_point := Vector3.ZERO
+
+## True when a guard is watching you right now within 25 m (S-AC-14).
+func is_throw_seen() -> bool:
+	if _player == null:
+		return false
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var n := g as Node3D
+		if n != null and bool(g.get("sees_player")) and n.global_position.distance_to(_player.global_position) <= 25.0:
+			return true
+	return false
 
 func _refund_coin() -> void:
 	if not infinite_test_coins:
