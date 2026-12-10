@@ -789,6 +789,15 @@ func play_action(key: String) -> bool:
 	return true
 
 ## Bone attachment for props (helmet, club, lantern) on the shared skinned model.
+## World position of a bone's joint (animated pose), or Vector3.INF if missing.
+func get_bone_world(bone: String) -> Vector3:
+	if _skeleton == null:
+		return Vector3.INF
+	var idx := _skeleton.find_bone(bone)
+	if idx < 0:
+		return Vector3.INF
+	return _skeleton.global_transform * _skeleton.get_bone_global_pose(idx).origin
+
 func get_bone_attachment(slot: StringName) -> Node3D:
 	if _skeleton == null:
 		return null

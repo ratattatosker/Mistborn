@@ -70,9 +70,14 @@ func get_aim_hit() -> Dictionary:
 		return {}
 	var collider: Object = hit.get("collider")
 	var zone := &""
-	if collider != null and collider.has_method("coin_hit_zone"):
-		zone = collider.call("coin_hit_zone", hit["position"])
-	return {"position": hit["position"], "collider": collider, "zone": zone}
+	var at: Vector3 = hit["position"]
+	if collider != null and collider.has_method("hit_zone_on_ray"):
+		# Zones on the guard's skeleton: aim the coin at the exact bone the crosshair is on.
+		zone = collider.call("hit_zone_on_ray", from, -camera.global_basis.z)
+		var p: Vector3 = collider.get("last_zone_point")
+		if p.is_finite():
+			at = p
+	return {"position": at, "collider": collider, "zone": zone}
 
 ## Left click while aiming: a coin to the exact point under the crosshair.
 func throw_aimed_coin() -> bool:

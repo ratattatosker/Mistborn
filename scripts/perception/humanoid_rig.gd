@@ -125,6 +125,37 @@ func _build_procedural_body() -> void:
 
 ## Pass 21: attach an extra piece (helmet, weapon, lantern) to a joint. It
 ## joins `_parts`, so Tin silhouettes include it.
+## Joint positions in the world for hit zones (the animated skeleton, or the procedural
+## body's joints). Keys: head, neck, chest, belly, pelvis and, per side _l/_r, upperarm,
+## lowerarm, hand, thigh, calf, foot, ball.
+func get_bone_points() -> Dictionary:
+	var p := {}
+	if _model != null:
+		var names := {"head": "Head", "neck": "neck_01", "chest": "spine_03", "belly": "spine_01", "pelvis": "pelvis"}
+		for side in ["l", "r"]:
+			for b in ["upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball"]:
+				names["%s_%s" % [b, side]] = "%s_%s" % [b, side]
+		for k: String in names:
+			p[k] = _model.get_bone_world(names[k])
+		return p
+	var up := global_basis.y
+	var fwd := -global_basis.z
+	p["pelvis"] = _hips.global_position
+	p["belly"] = _spine.global_position + up * 0.15
+	p["chest"] = _spine.global_position + up * 0.45
+	p["neck"] = _neck.global_position
+	p["head"] = _neck.global_position + up * 0.08
+	for side: float in [-1.0, 1.0]:
+		var s := "l" if side < 0.0 else "r"
+		p["upperarm_" + s] = (_arm[side] as Node3D).global_position
+		p["lowerarm_" + s] = (_fore[side] as Node3D).global_position
+		p["hand_" + s] = (_fore[side] as Node3D).global_transform * Vector3(0, -0.31, 0)
+		p["thigh_" + s] = (_thigh[side] as Node3D).global_position
+		p["calf_" + s] = (_shin[side] as Node3D).global_position
+		p["foot_" + s] = (_shin[side] as Node3D).global_transform * Vector3(0, -0.44, 0)
+		p["ball_" + s] = p["foot_" + s] + fwd * 0.13
+	return p
+
 func add_prop(joint: StringName, mesh: Mesh, pos: Vector3, color: Color, emissive: float = 0.0) -> MeshInstance3D:
 	var parent: Node3D = self
 	if _model != null:

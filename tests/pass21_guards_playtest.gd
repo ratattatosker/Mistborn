@@ -65,6 +65,7 @@ func _run() -> void:
 	await _test_coin_hit_stuns()
 	await _test_death_resets_guards()
 	await _test_guard_kinds()
+	await _test_skeleton_hit_zones()
 	await _test_indicator_hud()
 	await _test_listening_and_tin()
 	await _test_disable_setting()
@@ -458,3 +459,20 @@ func _test_guard_kinds() -> void:
 		and tin.hearing == 2.0 and not tin.helmet_on \
 		and bru.health > 150.0 and not bru.is_down()
 	_expect(ok, "GD19_canon_guard_kinds", {"haz_hp": haz.health, "bru_hp": bru.health, "tin_hearing": tin.hearing, "sol_metal": sol.has_metal()})
+
+func _test_skeleton_hit_zones() -> void:
+	# Hit zones on the animated skeleton: rays from the front at several heights.
+	await _reset(BASE + Vector3(0, 0.1, 30))
+	var g := _guard(BASE + Vector3(0, 0, 0))
+	g.set_physics_process(false)
+	await _frames(3)
+	var o := g.global_position
+	var grid := {}
+	for h in [2.05, 1.85, 1.7, 1.6, 1.5, 1.35, 1.15, 0.95, 0.85, 0.6, 0.3, 0.08]:
+		var row := []
+		for x in [-0.45, -0.3, -0.2, -0.1, 0.0, 0.1, 0.2, 0.3, 0.45]:
+			row.append(String(g.hit_zone_on_ray(o + Vector3(x, h, -10), Vector3(0, 0, 1))))
+		grid[h] = row
+		print("ZONES | ", h, " ", row)
+	var c := func(h: float) -> String: return grid[h][4]
+	_expect(c.call(1.7) == "head" and c.call(1.35) == "chest" and c.call(2.05) == "miss" and String(grid[0.6][4]) == "miss", "GD21_skeleton_hit_zones", {"shared": g.rig.uses_shared_model(), "1.7": c.call(1.7), "1.5": c.call(1.5), "1.35": c.call(1.35), "1.15": c.call(1.15), "0.95": c.call(0.95), "0.6": c.call(0.6)})

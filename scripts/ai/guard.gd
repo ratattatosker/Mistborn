@@ -388,7 +388,78 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	_set_state(&"stunned")
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 
-## Which part of the guard a point on him is: &"head", &"torso" or &"legs" (torso when unknown).
+## Hit zones on the animated skeleton (2026-12-10, director: "un sistema de apuntado avanzado").
+## Each zone is a capsule between two joints [zone, from, to, radius m]; "head_top" is the head
+## joint pushed 0.2 m along the neck. Limbs carry their side: &"thigh_l", &"hand_r", ...
+const HIT_CAPSULES := [
+	[&"head", "head", "head_top", 0.11],
+	[&"neck", "neck", "head", 0.065],
+	[&"chest", "chest", "neck", 0.17],
+	[&"belly", "belly", "chest", 0.16],
+	[&"pelvis", "pelvis", "belly", 0.16],
+	[&"upperarm", "upperarm", "lowerarm", 0.06],
+	[&"forearm", "lowerarm", "hand", 0.048],
+	[&"hand", "hand", "hand_tip", 0.055],
+	[&"thigh", "thigh", "calf", 0.085],
+	[&"shin", "calf", "foot", 0.062],
+	[&"foot", "foot", "ball", 0.055],
+]
+
+## Where the last hit_zone_on_ray met its zone (Vector3.INF on a miss).
+var last_zone_point := Vector3.INF
+
+## The zone the ray (from, dir) meets first on this guard, or &"miss" (between the legs, past
+## an arm...). Zone names of limbs end in _l or _r.
+func hit_zone_on_ray(from: Vector3, dir: Vector3) -> StringName:
+	var pts := rig.get_bone_points()
+	if pts.is_empty() or not (pts.get("head", Vector3.INF) as Vector3).is_finite():
+		return &"miss"
+	var head: Vector3 = pts["head"]
+	var neck: Vector3 = pts["neck"]
+	pts["head_top"] = head + (head - neck).normalized() * 0.2
+	for side in ["l", "r"]:
+		var hand: Vector3 = pts["hand_" + side]
+		pts["hand_tip_" + side] = hand + (hand - (pts["lowerarm_" + side] as Vector3)).normalized() * 0.12
+	var d := dir.normalized()
+	var best := &"miss"
+	var best_t := INF
+	for cap in HIT_CAPSULES:
+		var limb: bool = not pts.has(cap[1])
+		for side in (["l", "r"] if limb else [""]):
+			var suffix: String = "_" + String(side) if limb else ""
+			var a: Vector3 = pts.get(String(cap[1]) + suffix, Vector3.INF)
+			var b: Vector3 = pts.get(String(cap[2]) + suffix, Vector3.INF)
+			if not a.is_finite() or not b.is_finite():
+				continue
+			var hit := _ray_capsule(from, d, a, b, float(cap[3]))
+			if hit < best_t:
+				best_t = hit
+				best = StringName(String(cap[0]) + suffix)
+	last_zone_point = from + d * best_t if best_t < INF else Vector3.INF
+	return best
+
+## Distance along the ray to where it first passes within `radius` of segment ab (INF if never).
+static func _ray_capsule(o: Vector3, d: Vector3, a: Vector3, b: Vector3, radius: float) -> float:
+	var ab := b - a
+	var len2 := ab.length_squared()
+	var best := INF
+	# Sample the segment densely enough for limbs: 8 steps, then the closest ray point to each.
+	for i in range(9):
+		var p := a + ab * (float(i) / 8.0) if len2 > 0.0 else a
+		var t := maxf((p - o).dot(d), 0.0)
+		var dist := (o + d * t).distance_to(p)
+		if dist <= radius:
+			best = minf(best, t - sqrt(radius * radius - dist * dist))
+	return best
+
+## Base zone without its side: &"thigh_l" -> &"thigh".
+static func base_zone(zone: StringName) -> StringName:
+	var z := String(zone)
+	if z.ends_with("_l") or z.ends_with("_r"):
+		return StringName(z.substr(0, z.length() - 2))
+	return zone
+
+## Legacy: which part of the guard a point on him is: &"head", &"torso" or &"legs" (torso when unknown).
 func coin_hit_zone(hit_point: Vector3) -> StringName:
 	if not hit_point.is_finite():
 		return &"torso"
