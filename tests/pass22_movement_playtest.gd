@@ -608,9 +608,20 @@ func _test_iron_zip_and_hang() -> void:
 	await _wait(0.5)
 	var still := _player.velocity.length() < 0.5 and _iron.is_hanging()
 	var gap := _player.get_allomantic_origin().distance_to(anchor.get_allomantic_visual_point())
+	# S-HI-02: Space off a bare anchor (no ledge) hops you up and lets go.
+	var exits := _iron.hang_exits
+	var y0 := _player.global_position.y
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	var hop_vy := _player.velocity.y
+	await _wait(0.3)
+	var rose := _player.global_position.y - y0
 	Input.action_release("iron_pull")
 	_unlock()
 	_expect(heard and _iron.hangs == hangs + 1 and still and t < 1.8 and top <= 30.5 and gap < 1.8, "Z1_iron_zips_straight_and_hangs_under_a_bare_anchor", {"heard_reject": heard, "seconds": t, "top_speed": top, "still": still, "gap": gap})
+	_expect(_iron.hang_exits == exits + 1 and not _iron.is_hanging() and rose > 0.8, "Z1b_space_from_a_hang_hops_up_and_off", {"hop_vy": hop_vy, "rose_m": rose})
 	await _wait_landed(4.0)
 
 ## S-HI-04: a pulled coin comes to the hand and is caught (never flies through you).

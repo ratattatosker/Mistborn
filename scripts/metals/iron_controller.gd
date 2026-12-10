@@ -70,6 +70,9 @@ var _player_receives: bool = false
 @export var zip_max_speed: float = 30.0
 @export var zip_hang_distance: float = 1.2
 var _hanging := false
+## Space while hanging (S-HI-02): climb a ledge, or hop up and off at this speed (m/s).
+@export var hang_hop_speed: float = 7.5
+var hang_exits := 0
 ## S-HI-02: the anchor has a top to stand on (a perch): zip close and the arrival climb lands you on it.
 var _perch := false
 var hangs := 0
@@ -254,6 +257,17 @@ func _zip_step(dir: Vector3, distance: float, delta: float) -> void:
 		_hanging = true
 		_player.velocity = Vector3.UP * _player.get_effective_gravity_acceleration() * delta
 		_last_block_reason = "COLGADO"
+		# S-HI-02: Space climbs onto a ledge by the anchor; with none, you swing up off it.
+		if Input.is_action_just_pressed("jump"):
+			_hanging = false
+			hang_exits += 1
+			if _player.has_method("try_arrival_mantle") and bool(_player.call("try_arrival_mantle", _locked_target_point)):
+				_player.call("set_perched")
+				return
+			var fwd := -_player.global_basis.z
+			fwd.y = 0.0
+			_player.velocity = Vector3.UP * hang_hop_speed + fwd.normalized() * 2.5
+			_stop()
 		return
 	_hanging = false
 	radial = move_toward(radial, want, 300.0 * delta)
