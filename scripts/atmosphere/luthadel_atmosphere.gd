@@ -253,9 +253,12 @@ func _update_perception(_delta: float) -> void:
 	# any exposure change shifts the unshaded Tin fill away from #008CFF. The
 	# moon, ambient and lamp light rise instead; glare is a white veil in the mist.
 	var tin_mult := float(tin.call("get_exposure_multiplier")) if tin != null else 1.0
-	_environment.tonemap_exposure = _base_exposure
+	if _environment.tonemap_exposure != _base_exposure:
+		_environment.tonemap_exposure = _base_exposure
 	if ambience == AMBIENCE_MIST and _sun != null:
-		_sun.light_energy = 0.42 * (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
+		var sun_energy := 0.42 * (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
+		if not is_equal_approx(_sun.light_energy, sun_energy):
+			_sun.light_energy = sun_energy
 	if tin != null:
 		tin.call("set_exposure_compensation", 1.0)
 	var city_lamps := _get_city()

@@ -61,7 +61,7 @@ const PRESETS: Array[Dictionary] = [
 		"prop_range": 95.0,
 		"far_range": 800.0,
 		"fog_density_scale": 1.0,
-		"mist_steps": 6,
+		"mist_steps": 4,
 		"mist_lamps": 5,
 		"night_draw_scale": 1.0,
 		"people_range": 80.0,

@@ -27,7 +27,9 @@ func _ready() -> void:
 	add_child(_draw)
 
 func _process(_delta: float) -> void:
-	_draw.queue_redraw()
+	# Redraw only while an arc is (or was just) on screen.
+	if shown > 0 or not collect().is_empty():
+		_draw.queue_redraw()
 
 func _enabled() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
