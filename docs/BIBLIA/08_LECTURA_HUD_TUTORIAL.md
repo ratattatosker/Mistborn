@@ -38,6 +38,12 @@ Pilares: P06, P10. Problemas: V11–V14.
   A saltar; B agacharse (apuntando: cancelar); X cuerpo; Y golpe y, con icono, contraataque; L3 correr; R3 fijar. Cruceta arriba mantener =
   rueda (stick der. elige; frasco marcado + X = beber). Zona muerta 0,2 en sticks y 0,1 en
   gatillos.
+- **S-UI-10 — Panel de controles, estilo Assassin's Creed (director 2026-12-10, hecho).** Arriba a la derecha, qué hace
+  cada tecla **ahora**, leído del estado real 10 veces por segundo: nada cerca, guardia desprevenido (F derribar),
+  cuerpo en el suelo (F coger), cargando (F soltar; Shift y Espacio atenuados), apuntando (clic izq. moneda, F lanzar
+  con Peltre), en el aire (Ctrl Foco, F derribo aéreo), combate (clic izq. golpe, R contraataque con el icono).
+  Perfil bajo / alto: Shift mantenido moviéndote; lo que cambia sale en dorado (hoy solo el ruido de los pasos,
+  18–24 m). Las teclas sin uso se atenúan, nunca se esconden. Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
 
 Estado (2026-12-09, regresión 19/19): **hecho** de S-UI-07 — Ctrl nunca aviva; Ctrl en el suelo con Estaño escucha,
 si no es el Foco (el modo se fija al pulsar); la rueda enciende y apaga el metal marcado y Acero/Hierro encendidos
