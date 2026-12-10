@@ -287,3 +287,14 @@ métricas candidatas.
   de metal; apuntado avanzado, no solo cabeza-brazo-pierna; daños menos rígidos, con referentes (GTA VI y
   otros). GTA VI (salido el 19-11-2026) no tiene su sistema publicado; la base es TLOU2 (GDC 2024), los
   archivos de armas de GTA V y RDR2. Aplicado en S-AC-10 (ver la fila de estado de `04_ACERO_HIERRO.md`).
+
+## Ronda del 2026-12-10, optimización
+Medido en este contenedor con renderizado por software (llvmpipe), no en la HD 620; sirve para comparar capas, no como cifra absoluta. Vista de la plaza, escala 3D 0,8:
+- Bruma volumétrica: ~40 % del fotograma (26 de 67 ms). Bajar sus pasos a la mitad ahorra ~6 ms; el bucle de farolas dentro de la bruma no cuesta nada medible.
+- Glow: 6–12 ms. Niebla del entorno, halos de farola, luces de farola, ceniza y HUD: 0–5 ms cada uno (dentro del ruido).
+- Scripts (CPU, sin pantalla): ~9 ms en total; ningún script pasa de ~1,7 ms.
+
+Decisiones del director:
+- Calidad Media: la bruma baja de 6 a 4 pasos. Alta sigue con 8 y Baja con 4.
+- Glow: se queda en Media (solo Baja va sin glow).
+- Por defecto: Media con resolución automática, como hasta ahora.
