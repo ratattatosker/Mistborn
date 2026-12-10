@@ -56,6 +56,7 @@ func _run() -> void:
 	await _test_landing_does_not_skid()
 	await _test_coin_brake_bounces_at_once()
 	await _test_shot_coins_vanish_and_need_ground_in_range()
+	await _test_loose_coin_cap()
 	print("GRAVITY_NUMBERS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -267,6 +268,17 @@ func _test_shot_coins_vanish_and_need_ground_in_range() -> void:
 	await _wait_landed(8.0)
 	# S-AC-04/05 (director 2026-12-10): the shot coin stays in the world until picked up.
 	_expect(during == before + 1 and after == during and high_during == high_before and high_vy < 0.0, "GN11_shot_coins_stay_and_need_ground_in_range", {"before": before, "during": during, "after": after, "high": [high_before, high_during], "high_vy": high_vy})
+
+func _test_loose_coin_cap() -> void:
+	# S-AC-05: never more than 64 coins out in the world.
+	var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
+	for i in range(70):
+		pool.acquire(self)
+	await get_tree().process_frame
+	var out := _coins_in_world()
+	_expect(out == 64, "GN12_at_most_64_loose_coins", {"out": out})
+	for c in pool._out.duplicate():
+		pool.reclaim(c)
 
 # ------------------------------------------------------------------ helpers
 
