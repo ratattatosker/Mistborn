@@ -39,6 +39,37 @@ func _run() -> void:
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	var guards := get_tree().get_nodes_in_group("mistborn_guard")
 	_check("eight_guards_in_city", guards.size() == 8 and _city.guards.size() == 8, guards.size())
+	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
+	var covers := _city.manhole_positions
+	var near_lamp := 0
+	for c in covers:
+		if _city._near_lamp(c, 10.0):
+			near_lamp += 1
+	var street := 0
+	var covered := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in range(1500):
+		var q := Vector3(rng.randf_range(-520.0, 520.0), 0.0, rng.randf_range(-520.0, 520.0))
+		if q.z > LuthadelDistrict.CANAL_Z0 - 3.0 and q.z < LuthadelDistrict.CANAL_Z1 + 3.0:
+			continue
+		var on_street := q.x > LuthadelDistrict.WALL_WEST_X + 14.0 and q.z < LuthadelDistrict.WALL_SOUTH_Z - 14.0
+		for kp in [[Vector2(0, -370), 95.0], [Vector2(-225, -465), 70.0], [Vector2(230, -252), 75.0]]:
+			if Vector2(q.x, q.z).distance_to(kp[0]) < float(kp[1]):
+				on_street = false
+		for f in _city.building_footprints:
+			if _city._in_footprint(q, [f], 0.0):
+				on_street = false
+				break
+		if not on_street:
+			continue
+		street += 1
+		for c in covers:
+			if Vector2(c.x - q.x, c.z - q.z).length() <= 30.0:
+				covered += 1
+				break
+	var share := float(covered) / maxf(1.0, float(street))
+	_check("manhole_covers_on_the_streets", covers.size() >= 200 and near_lamp == 0 and share >= 0.9, {"covers": covers.size(), "near_lamp": near_lamp, "street_samples": street, "within_30m": snappedf(share, 0.01)})
 	var start := {}
 	var start_idx := {}
 	for g in guards:

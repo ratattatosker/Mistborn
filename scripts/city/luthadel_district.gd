@@ -78,6 +78,8 @@ var _lamp_positions: PackedVector3Array = PackedVector3Array()
 var _light_pool: Array[OmniLight3D] = []
 var _light_timer := 0.0
 var _anchor_count := 0
+## S-AC-13: street-level iron anchors (manhole covers).
+var manhole_positions: PackedVector3Array = PackedVector3Array()
 var _building_count := 0
 var _main: Node3D
 var _player: CharacterBody3D
@@ -246,6 +248,7 @@ func build() -> void:
 	_build_canton()
 	_build_clock_tower()
 	_build_walls()
+	_build_manholes()
 	if build_far_filler:
 		_build_far_filler()
 	_build_pass20_content()
@@ -1066,6 +1069,60 @@ func _lamps_around(block: Rect2, spacing: float) -> void:
 			_lamp(Vector3(q.x, 0.0, q.y), edge[2])
 
 # ===================================================================== landmarks
+
+## S-AC-13: an iron cover every ~27 m of open street, >= 10 m from any lamp,
+## never in the canal, outside the walls or in a keep's grounds.
+func _build_manholes() -> void:
+	const STEP := 34.0
+	var bins := {}
+	for f in building_footprints:
+		var k := _key(f["c"], 30.0)
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				var kk := k + Vector2i(dx, dz)
+				if not bins.has(kk):
+					bins[kk] = []
+				bins[kk].append(f)
+	var keeps := [[Vector2(0, -370), 95.0], [Vector2(-225, -465), 70.0], [Vector2(230, -252), 75.0]]
+	var x := WALL_WEST_X + 14.0
+	while x < HALF - 14.0:
+		var z := -HALF + 14.0
+		while z < WALL_SOUTH_Z - 14.0:
+			var cell := Vector3(x, 0.0, z)
+			z += STEP
+			# Up to 6 tries inside the cell: lamps and walls leave gaps a fixed grid misses.
+			var p := Vector3.INF
+			for attempt in range(6):
+				var q := cell + Vector3(_rng.randf_range(-11.0, 11.0), 0.0, _rng.randf_range(-11.0, 11.0))
+				if q.z > CANAL_Z0 - 3.0 and q.z < CANAL_Z1 + 3.0:
+					continue
+				var in_keep := false
+				for kp in keeps:
+					if Vector2(q.x, q.z).distance_to(kp[0]) < float(kp[1]):
+						in_keep = true
+				if in_keep or _near_lamp(q, 10.0) or _in_footprint(q, bins.get(_key(q, 30.0), []), 1.5):
+					continue
+				p = q
+				break
+			if p == Vector3.INF:
+				continue
+			_props_at(p).cylinder(p + Vector3.UP * 0.01, 0.45, 0.45, 0.04, 10, IRON_RUST, KIND_METAL, true)
+			_new_anchor("Tapa", "Tapa de alcantarilla", p + Vector3.UP * 0.1, Vector3(1.0, 0.25, 1.0))
+			manhole_positions.append(p)
+		x += STEP
+
+func _near_lamp(p: Vector3, d: float) -> bool:
+	for l in _lamp_positions:
+		if Vector2(l.x - p.x, l.z - p.z).length() < d:
+			return true
+	return false
+
+func _in_footprint(p: Vector3, list: Array, margin: float) -> bool:
+	for f in list:
+		var local: Vector3 = Basis(Vector3.UP, float(f["yaw"])).inverse() * (p - (f["c"] as Vector3))
+		if absf(local.x) <= float(f["w"]) * 0.5 + margin and absf(local.z) <= float(f["d"]) * 0.5 + margin:
+			return true
+	return false
 
 func _build_plaza() -> void:
 	var mass := _mass_at(Vector3.ZERO)
