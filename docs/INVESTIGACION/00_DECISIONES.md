@@ -277,3 +277,7 @@ métricas candidatas.
 - **Regla «PESADO» (S-AC-12 R2):** sin decidir. Hoy todos los guardias con metal se empujan como si pesaran 70 kg.
 - **Muerte del jugador:** todo vuelve a empezar (muertos e inconscientes se levantan en su puesto, recuperan
   casco y porra, y las farolas rotas se arreglan).
+- **Director (2026-12-10):** todos los Brutos son pesados; solo los enemigos simples (soldados) llevan armadura
+  de metal; apuntado avanzado, no solo cabeza-brazo-pierna; daños menos rígidos, con referentes (GTA VI y
+  otros). GTA VI (salido el 19-11-2026) no tiene su sistema publicado; la base es TLOU2 (GDC 2024), los
+  archivos de armas de GTA V y RDR2. Aplicado en S-AC-10 (ver la fila de estado de `04_ACERO_HIERRO.md`).
