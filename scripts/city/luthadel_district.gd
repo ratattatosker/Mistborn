@@ -1503,6 +1503,7 @@ func _build_light_pool() -> void:
 		_light_pool.append(light)
 
 func _process(delta: float) -> void:
+	_check_player_death()
 	_light_timer -= delta
 	if _light_timer <= 0.0:
 		_light_timer = 0.25
@@ -1721,6 +1722,22 @@ func _lamp_near(point: Vector3, max_d: float, broken: bool) -> Vector3:
 			best_d = d
 			best = p
 	return best
+
+## Player death: every broken or relit lamp is as it was (the night starts again).
+var _deaths_seen := -1
+func _check_player_death() -> void:
+	var player := get_tree().get_first_node_in_group("mistborn_player")
+	var vitals := player.get_node_or_null("Vitals") if player != null else null
+	if vitals == null:
+		return
+	var deaths := int(vitals.get("death_count"))
+	if _deaths_seen >= 0 and deaths != _deaths_seen and not _lamp_scale.is_empty():
+		for cover: Node in _lamp_covers.values():
+			cover.queue_free()
+		_lamp_covers.clear()
+		_lamp_scale.clear()
+		_lamp_changed()
+	_deaths_seen = deaths
 
 func _lamp_changed() -> void:
 	_nearest_cache_pos = Vector3(INF, INF, INF)

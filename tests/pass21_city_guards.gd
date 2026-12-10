@@ -125,5 +125,10 @@ func _run() -> void:
 			break
 	var after := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
 	_check("guard_relights_the_lamp_dimmer", relit and is_equal_approx(_city.get_lamp_scale(lamp), 0.6), [dark, after, lit, String(boulevard.get_state())])
+	# Player death: the night starts again, lamps included.
+	_city.break_lamp_near(lamp, 1.0)
+	_player.get_node("Vitals").call("apply_damage", 1000.0)
+	await _frames(4)
+	_check("player_death_restores_lamps", is_equal_approx(_city.get_lamp_scale(lamp), 1.0), _city.get_lamp_scale(lamp))
 	print("PASS21_CITY_RESULT passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

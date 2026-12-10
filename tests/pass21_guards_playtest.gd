@@ -366,9 +366,18 @@ func _test_death_resets_guards() -> void:
 	var g := _guard(BASE + Vector3(2, 0, 0), 0.0, [BASE + Vector3(2, 0, 0), BASE + Vector3(2, 0, -20)])
 	await _wait_for(func(): return g.is_in_combat(), 3.0)
 	await _wait(0.5)
+	# Director 2026-12-10: everything starts again, the dead and the knocked out included.
+	var dead := _guard(BASE + Vector3(-6, 0, -30))
+	var ko := _guard(BASE + Vector3(6, 0, -30))
+	await _frames(2)
+	dead.helmet_on = false
+	dead.receive_coin_hit(30.0, Vector3(0, 0, 1), dead.global_position + Vector3(0, 1.65, 0))
+	ko.call("_knock_out")
+	var both_down := dead.is_dead() and ko.is_down()
 	_vitals.apply_damage(1000.0)
 	await _frames(4)
-	_expect((g.get_state() == &"patrol" or g.get_state() == &"pause") and g.get_awareness() == 0.0 and g.global_position.distance_to(BASE + Vector3(2, 0.1, 0)) < 0.5, "GD17_player_death_resets_guards_to_posts", {"state": String(g.get_state())})
+	var up := not dead.is_down() and not ko.is_down() and dead.helmet_on and dead.health == 100.0
+	_expect((g.get_state() == &"patrol" or g.get_state() == &"pause") and g.get_awareness() == 0.0 and g.global_position.distance_to(BASE + Vector3(2, 0.1, 0)) < 0.5 and both_down and up, "GD17_player_death_resets_guards_to_posts", {"state": String(g.get_state()), "both_down": both_down, "up": up, "dead": String(dead.get_state()), "ko": String(ko.get_state()), "helm": dead.helmet_on, "hp": dead.health})
 
 # --------------------------------------------------------- presentation
 

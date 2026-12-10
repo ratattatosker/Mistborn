@@ -65,6 +65,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var router := _player.get_node_or_null("Allomancy")
 	var wheel_open := router != null and bool(router.call("is_wheel_open"))
+	# Player death: the guard stood up at his post, so let go of him.
+	if _phase != Phase.IDLE and _phase != Phase.TAKEDOWN and _body != null and is_instance_valid(_body) \
+			and _body.has_method("is_down") and not bool(_body.call("is_down")):
+		_release_body()
 	if Input.is_action_just_pressed(body_action) and not wheel_open:
 		_on_press()
 	match _phase:

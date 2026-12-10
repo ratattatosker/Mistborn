@@ -154,6 +154,7 @@ func _ready() -> void:
 	cloth_tint = Color(0.24, 0.16, 0.14)
 	npc_kind = &"guardia"
 	super._ready()
+	_check_player_death.call_deferred()  # baseline now, so a guard downed at once still resets
 	remove_from_group("mistborn_test_person")
 	add_to_group("mistborn_guard")
 	hearing = 1.0
@@ -234,6 +235,8 @@ func reset_to_post() -> void:
 	_watchful_left = 0.0
 	_target_index = 0
 	rig.rotation.x = 0.0
+	rig.gait = &"idle"
+	_down_anim_left = 0.0
 	disarmed = false
 	carried = false
 	sunk = false
@@ -604,6 +607,8 @@ func _physics_body(real_delta: float) -> void:
 	if is_down() and _down_anim_left > 0.0:
 		_down_anim_left -= real_delta
 		rig.advance(real_delta)
+	if _enabled and (is_down() or state == &"held"):
+		_check_player_death()  # the dead and the knocked out stand up again too
 	if not _enabled or is_down() or state == &"held":
 		return
 	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
