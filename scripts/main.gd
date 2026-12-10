@@ -46,11 +46,15 @@ var _renderer_switch_pending := false
 
 func _ready() -> void:
 	InputSetup.ensure_defaults()
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null:
+		settings.changed.connect(_apply_user_input)
 	var active_renderer_at_start := String(RenderingServer.get_current_rendering_method())
 	# Pass 18: the active renderer is the truth (Compatibility is the new default);
 	# F8 relaunches with an explicit flag, so a stale saved choice must not linger.
 	RendererSwitcher.save_preference(active_renderer_at_start)
 	_player = $Player as MistbornPlayerController
+	_apply_user_input()
 	_build_world_time_controller()
 	# Pass 20: acoustic events, feedback sounds and rest/respawn exist before
 	# anything that emits or listens is built.
@@ -641,3 +645,19 @@ func _make_material(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
 	material.metallic = metallic
 	material.roughness = 0.78
 	return material
+
+## S-UI-08: saved keys, «alternar», double-tap and counter windows, aim sensitivity.
+func _apply_user_input() -> void:
+	var settings := get_node_or_null("/root/GameSettings")
+	InputSetup.apply_user(settings)
+	if settings == null or _player == null:
+		return
+	_player.steel_coin_double_tap_window = clampf(float(settings.get_value("double_tap_window")), 0.3, 0.8)
+	var melee := _player.get_node_or_null("Melee")
+	if melee != null:
+		var k := clampf(float(settings.get_value("counter_window")), 1.0, 2.0)
+		melee.set("counter_window", 0.20 * k)
+		melee.set("counter_window_pewter", 0.30 * k)
+	var rig := _player.get_node_or_null("CameraRig")
+	if rig != null:
+		rig.set("aim_sensitivity_scale", 0.46 * clampf(float(settings.get_value("aim_sensitivity")), 0.25, 4.0))

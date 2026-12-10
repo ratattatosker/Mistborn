@@ -56,6 +56,147 @@ static func ensure_defaults() -> void:
 		InputMap.erase_action(&"drink_flask")
 	_replace_key_action("rest", KEY_G)
 	_add_key_action("toggle_ambience", KEY_F10)
+	# S-UI-08: Z = coin jump in one press (for players who cannot double-tap Space).
+	_replace_key_action("coin_jump", KEY_Z)
+
+# ===================================================================== S-UI-08
+
+const BINDINGS_PATH := "user://controles.cfg"
+## Actions the player can rebind, in menu order: [action, label].
+const REMAPPABLE := [
+	["move_forward", "Avanzar"], ["move_backward", "Retroceder"], ["move_left", "Izquierda"],
+	["move_right", "Derecha"], ["jump", "Saltar"], ["sprint", "Correr"], ["crouch", "Agacharse"],
+	["steel_push", "Acero · empujar"], ["iron_pull", "Hierro · tirar"], ["combat_aim", "Apuntar"],
+	["coin_throw", "Moneda / golpe"], ["counter", "Contraataque"], ["body", "Cuerpo"],
+	["allomantic_focus", "Foco / escuchar"], ["metal_wheel", "Rueda"], ["coin_jump", "Moneda abajo (una pulsación)"],
+	["rest", "Descansar"], ["target_clear", "Soltar objetivo"],
+]
+## Verbs with «mantener o alternar»: [action, setting key].
+const TOGGLABLE := [
+	["sprint", "toggle_sprint"], ["crouch", "toggle_crouch"], ["combat_aim", "toggle_combat_aim"],
+	["allomantic_focus", "toggle_allomantic_focus"], ["metal_wheel", "toggle_metal_wheel"],
+]
+const SHADOW := "__src"
+
+## Human label of an action's first event ("Q", "Clic der.", "Espacio").
+static func key_label(action_name: StringName) -> String:
+	var source := StringName(String(action_name) + SHADOW)
+	var name := source if InputMap.has_action(source) and not InputMap.action_get_events(source).is_empty() else action_name
+	if not InputMap.has_action(name):
+		return "—"
+	for event in InputMap.action_get_events(name):
+		return event_label(event)
+	return "—"
+
+static func event_label(event: InputEvent) -> String:
+	if event is InputEventMouseButton:
+		match (event as InputEventMouseButton).button_index:
+			MOUSE_BUTTON_LEFT: return "Clic izq."
+			MOUSE_BUTTON_RIGHT: return "Clic der."
+			MOUSE_BUTTON_MIDDLE: return "Clic central"
+			MOUSE_BUTTON_XBUTTON1: return "Ratón 4"
+			MOUSE_BUTTON_XBUTTON2: return "Ratón 5"
+		return "Ratón %d" % int((event as InputEventMouseButton).button_index)
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+		match code:
+			KEY_SPACE: return "Espacio"
+			KEY_CTRL: return "Ctrl"
+			KEY_SHIFT: return "Shift"
+			KEY_TAB: return "Tab"
+			KEY_ALT: return "Alt"
+		return OS.get_keycode_string(code)
+	return "?"
+
+## Saved as "k:<physical keycode>" or "m:<mouse button>" (simple types, never get_var(true)).
+static func encode_event(event: InputEvent) -> String:
+	if event is InputEventMouseButton:
+		return "m:%d" % int((event as InputEventMouseButton).button_index)
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		return "k:%d" % int(key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode)
+	return ""
+
+static func decode_event(text: String) -> InputEvent:
+	var parts := text.split(":")
+	if parts.size() != 2 or not parts[1].is_valid_int():
+		return null
+	if parts[0] == "m":
+		var m := InputEventMouseButton.new()
+		m.button_index = int(parts[1]) as MouseButton
+		return m
+	if parts[0] == "k":
+		var k := InputEventKey.new()
+		k.physical_keycode = int(parts[1]) as Key
+		return k
+	return null
+
+static func save_binding(action_name: String, event: InputEvent) -> void:
+	var config := ConfigFile.new()
+	config.load(BINDINGS_PATH)
+	config.set_value("keys", action_name, encode_event(event))
+	config.save(BINDINGS_PATH)
+
+static func reset_bindings() -> void:
+	if FileAccess.file_exists(BINDINGS_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(BINDINGS_PATH))
+
+## Defaults, then the saved keys, then «alternar». Run at start and when settings change.
+static func apply_user(settings: Node) -> void:
+	_untoggle_all()
+	for pair in REMAPPABLE:
+		if InputMap.has_action(pair[0]):
+			InputMap.action_erase_events(pair[0])
+	ensure_defaults()
+	var config := ConfigFile.new()
+	if config.load(BINDINGS_PATH) == OK and config.has_section("keys"):
+		for action_name in config.get_section_keys("keys"):
+			var event := decode_event(String(config.get_value("keys", action_name, "")))
+			if event != null and InputMap.has_action(action_name):
+				# shortcut: a saved key replaces every event of the action (no secondary key yet).
+				InputMap.action_erase_events(action_name)
+				InputMap.action_add_event(action_name, event)
+	for pair in TOGGLABLE:
+		if settings != null and bool(settings.call("get_value", pair[1])):
+			_toggle_on(StringName(pair[0]))
+
+static var _toggled := {}  # action -> bool state
+
+## «Alternar»: the real keys move to a shadow action; each press flips the action.
+static func _toggle_on(action_name: StringName) -> void:
+	var source := StringName(String(action_name) + SHADOW)
+	if not InputMap.has_action(source):
+		InputMap.add_action(source, 0.2)
+	InputMap.action_erase_events(source)
+	for event in InputMap.action_get_events(action_name):
+		InputMap.action_add_event(source, event)
+	InputMap.action_erase_events(action_name)
+	_toggled[action_name] = false
+
+static func _untoggle_all() -> void:
+	for action_name in _toggled.keys():
+		var source := StringName(String(action_name) + SHADOW)
+		if InputMap.has_action(source):
+			for event in InputMap.action_get_events(source):
+				InputMap.action_add_event(action_name, event)
+			InputMap.action_erase_events(source)
+		Input.action_release(action_name)
+	_toggled.clear()
+
+## Called from GameSettings._input for every event.
+static func handle_toggle_event(event: InputEvent) -> void:
+	for action_name in _toggled.keys():
+		if event.is_action_pressed(StringName(String(action_name) + SHADOW), false, true):
+			var on: bool = not bool(_toggled[action_name])
+			_toggled[action_name] = on
+			if on:
+				Input.action_press(action_name)
+			else:
+				Input.action_release(action_name)
+
+static func is_toggled(action_name: StringName) -> bool:
+	return _toggled.has(action_name)
 
 static func _clear_action(action_name: StringName) -> void:
 	if not InputMap.has_action(action_name):

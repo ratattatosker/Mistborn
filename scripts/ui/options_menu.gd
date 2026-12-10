@@ -33,6 +33,9 @@ func is_open() -> bool:
 	return _open
 
 func _input(event: InputEvent) -> void:
+	if _open and _capture_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		var router := get_tree().get_first_node_in_group("mistborn_allomancy_router")
@@ -143,6 +146,30 @@ func _build() -> void:
 	_slider_row(box, "fov", "Campo de visión (vertical)", 50.0, 75.0, 1.0)
 	_slider_row(box, "speed_effects", "Efectos de velocidad", 0.0, 1.0, 0.05)
 
+	_slider_row(box, "aim_sensitivity", "Sensibilidad al apuntar (×)", 0.25, 4.0, 0.05)
+	_slider_row(box, "double_tap_window", "Ventana del doble Espacio (s)", 0.3, 0.8, 0.02)
+	_slider_row(box, "counter_window", "Ventana de contraataque (×)", 1.0, 2.0, 0.05)
+	_check_row(box, "toggle_sprint", "Correr: alternar (si no, mantener)")
+	_check_row(box, "toggle_crouch", "Agacharse: alternar")
+	_check_row(box, "toggle_combat_aim", "Apuntar: alternar")
+	_check_row(box, "toggle_allomantic_focus", "Foco y escuchar: alternar")
+	_check_row(box, "toggle_metal_wheel", "Rueda: alternar")
+
+	_section(box, "TECLAS (clic y pulsa la nueva; Esc cancela)")
+	for pair in MistbornInputSetup.REMAPPABLE:
+		var row := _row(box, String(pair[1]))
+		var key_button := Button.new()
+		key_button.custom_minimum_size = Vector2(150, 0)
+		key_button.focus_mode = Control.FOCUS_NONE
+		var action_name := String(pair[0])
+		key_button.pressed.connect(func() -> void: _begin_capture(action_name))
+		row.add_child(key_button)
+		_key_buttons[action_name] = key_button
+	var keys_row := HBoxContainer.new()
+	keys_row.alignment = BoxContainer.ALIGNMENT_END
+	box.add_child(keys_row)
+	_button(keys_row, "reset_keys", "Teclas por defecto", _on_reset_keys)
+
 	_section(box, "JUEGO")
 	_option_row(box, "ambience", "Ambiente (F10)", ["Atardecer de ceniza", "Noche de bruma"])
 	_check_row(box, "fall_damage", "Daño por caída (el Peltre te protege)")
@@ -179,6 +206,42 @@ func _build() -> void:
 	_button(buttons, "resume", "Continuar", func() -> void: set_open(false))
 	_building = false
 	_sync_from_settings()
+
+var _key_buttons := {}
+var _capturing := ""
+
+func _begin_capture(action_name: String) -> void:
+	_capturing = action_name
+	(_key_buttons[action_name] as Button).text = "Pulsa una tecla…"
+
+func _capture_input(event: InputEvent) -> bool:
+	if _capturing == "":
+		return false
+	var key := event as InputEventKey
+	var mouse := event as InputEventMouseButton
+	if key != null and key.pressed and not key.echo:
+		if key.physical_keycode != KEY_ESCAPE:
+			MistbornInputSetup.save_binding(_capturing, key)
+	elif mouse != null and mouse.pressed and mouse.button_index not in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		MistbornInputSetup.save_binding(_capturing, mouse)
+	else:
+		return false
+	_capturing = ""
+	_apply_keys()
+	return true
+
+func _apply_keys() -> void:
+	MistbornInputSetup.apply_user(_settings)
+	_settings.changed.emit()
+	_sync_key_buttons()
+
+func _sync_key_buttons() -> void:
+	for action_name in _key_buttons:
+		(_key_buttons[action_name] as Button).text = MistbornInputSetup.key_label(StringName(action_name))
+
+func _on_reset_keys() -> void:
+	MistbornInputSetup.reset_bindings()
+	_apply_keys()
 
 func _spacer(height: float) -> Control:
 	var c := Control.new()
@@ -313,6 +376,7 @@ func _sync_from_settings() -> void:
 			(control as HSlider).set_value_no_signal(float(value))
 			_update_value_label(key, float(value))
 	_building = was_building
+	_sync_key_buttons()
 
 func _on_reset() -> void:
 	if _settings != null:

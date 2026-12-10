@@ -151,7 +151,15 @@ func refresh() -> void:
 		_add("Ctrl", "Escuchar (con Estaño)", false)
 	_add("Tab", "Rueda · metales y frascos", true)
 
+## S-UI-08: the panel shows the key bound now, not the default.
+const KEY_ACTIONS := {"Shift": "sprint", "Espacio": "jump", "Clic der.": "combat_aim", "Clic izq.": "coin_throw",
+	"F": "body", "R": "counter", "C": "crouch", "Ctrl": "allomantic_focus", "Tab": "metal_wheel"}
+
 func _add(key: String, action: String, active: bool, changed: bool = false) -> void:
+	if key == "Q · E":
+		key = "%s · %s" % [MistbornInputSetup.key_label(&"steel_push"), MistbornInputSetup.key_label(&"iron_pull")]
+	elif KEY_ACTIONS.has(key):
+		key = MistbornInputSetup.key_label(StringName(KEY_ACTIONS[key]))
 	_rows.append([key, action, active, changed])
 
 func _on_draw() -> void:

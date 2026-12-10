@@ -662,7 +662,7 @@ func _step_hover(primary: MistbornTargetable, delta: float) -> bool:
 		# Settle a little above where you are; faster climbs settle higher, like a real balance.
 		_hover_zenith = clampf(height + maxf(_player.velocity.y, 0.0) * 0.5 + 0.5, hover_min_height, hover_max_height)
 	_hover_kind = kind
-	if Input.is_action_pressed("jump"):
+	if _jump_held():
 		_hover_zenith += hover_height_adjust_speed * delta
 	if Input.is_action_pressed("crouch"):
 		_hover_zenith -= hover_height_adjust_speed * delta
@@ -881,12 +881,12 @@ func _process_push_below(delta: float) -> void:
 		return
 	var target := _below_target
 	if (
-		not Input.is_action_pressed("jump")
+		not _jump_held()
 		or _player.is_on_floor()
 		or (Input.is_action_pressed("iron_pull") and not _simultaneous_allowed())
 		or not _is_valid_target(target, true)
 	):
-		if not Input.is_action_pressed("jump"):
+		if not _jump_held():
 			_player.begin_space_push_release()
 		_end_push_below()
 		return
@@ -1013,10 +1013,10 @@ func _process_special_coin_interactions(delta: float) -> void:
 		# starts it; releasing the second Space stops new force immediately. The coin
 		# stays physical and keeps its current velocity/gravity while falling.
 		if (
-			not Input.is_action_pressed("jump")
+			not _jump_held()
 			or (Input.is_action_pressed("iron_pull") and not _simultaneous_allowed())
 		):
-			if not Input.is_action_pressed("jump"):
+			if not _jump_held():
 				_player.begin_space_push_release()
 			_end_coin_action_target(state.get("target") as MistbornTargetable)
 			coin.finish_steel_special_interaction()
@@ -1231,3 +1231,7 @@ func get_debug_state() -> Dictionary:
 		"secondary_action": _secondary,
 		"dual_key_scale": _dual_key_scale() if _player != null else 1.0,
 	}
+
+## Space or the one-press coin key (Z, S-UI-08) keeps the coin push going.
+func _jump_held() -> bool:
+	return Input.is_action_pressed("jump") or Input.is_action_pressed("coin_jump")

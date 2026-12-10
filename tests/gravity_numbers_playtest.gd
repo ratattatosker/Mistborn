@@ -57,6 +57,7 @@ func _run() -> void:
 	await _test_coin_brake_bounces_at_once()
 	await _test_shot_coins_vanish_and_need_ground_in_range()
 	await _test_loose_coin_cap()
+	await _test_s_ui_08(settings)
 	print("GRAVITY_NUMBERS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -283,6 +284,41 @@ func _test_loose_coin_cap() -> void:
 # ------------------------------------------------------------------ helpers
 
 ## Coins out in the world (not parked in the pool).
+## S-UI-08: Z = coin jump in one press; saved keys; «alternar».
+func _test_s_ui_08(settings: Node) -> void:
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	var y0 := _player.global_position.y
+	var top := y0
+	Input.action_press("coin_jump")
+	var end_ms := Time.get_ticks_msec() + 1500
+	while Time.get_ticks_msec() < end_ms:
+		await get_tree().physics_frame
+		top = maxf(top, _player.global_position.y)
+	Input.action_release("coin_jump")
+	_expect(top - y0 > 8.0, "GN13_Z_is_a_coin_jump_in_one_press", {"rose_m": top - y0})
+	await _wait_landed(8.0)
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_K
+	INPUT_ACTIONS.save_binding("jump", k)
+	INPUT_ACTIONS.apply_user(settings)
+	var bound := INPUT_ACTIONS.key_label(&"jump")
+	INPUT_ACTIONS.reset_bindings()
+	INPUT_ACTIONS.apply_user(settings)
+	var back := INPUT_ACTIONS.key_label(&"jump")
+	_expect(bound == "K" and back == "Espacio", "GN14_a_saved_key_replaces_the_default_and_resets", {"bound": bound, "back": back})
+	var toggled := INPUT_ACTIONS.is_toggled(&"crouch")
+	var states: Array = []
+	for i in range(2):
+		for pressed in [true, false]:
+			var c := InputEventKey.new()
+			c.physical_keycode = KEY_C
+			c.pressed = pressed
+			Input.parse_input_event(c)
+			Input.flush_buffered_events()
+			await get_tree().process_frame
+		states.append(Input.is_action_pressed("crouch"))
+	_expect(toggled and states == [true, false], "GN15_crouch_toggles_by_default", {"toggled": toggled, "after_each_press": states})
+
 func _coins_in_world() -> int:
 	var n := 0
 	for node in get_tree().get_nodes_in_group("mistborn_coin_body"):

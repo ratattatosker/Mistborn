@@ -804,7 +804,20 @@ func _update_jump() -> void:
 ## (S-PE-03-B) just before a landing that would hurt. Releasing Space ends the push.
 ## With implicit_push_below (off since 2026-12-08) Space held in the air is also the bible's
 ## "Empujar abajo" on an anchored metal below (S-AC-04).
+var _coin_jump_pending := false
+
 func _update_jump_bible() -> void:
+	# S-UI-08: Z = coin jump in one press. On the ground it jumps and shoots the coin as
+	# soon as you leave the floor; in the air it shoots it at once.
+	if InputMap.has_action("coin_jump") and Input.is_action_just_pressed("coin_jump"):
+		if is_on_floor():
+			_perform_normal_jump()
+			_coin_jump_pending = true
+		else:
+			_start_coin_push()
+	if _coin_jump_pending and not is_on_floor():
+		_coin_jump_pending = false
+		_start_coin_push()
 	if Input.is_action_just_pressed("jump"):
 		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
 			_vitals.cancel_stumble()

@@ -120,6 +120,15 @@ const DEFAULTS := {
 	"steel_aim_on_release": false,
 	# Audit 2026-12-08: off = Pass 25 flight (0.60 gravity until you land).
 	"flight_fast_fall": true,
+	# S-UI-08: «mantener o alternar» (crouch toggles by default), windows and aim sensitivity.
+	"toggle_sprint": false,
+	"toggle_crouch": true,
+	"toggle_combat_aim": false,
+	"toggle_allomantic_focus": false,
+	"toggle_metal_wheel": false,
+	"double_tap_window": 0.42,
+	"counter_window": 1.0,
+	"aim_sensitivity": 1.0,
 	"tutorial_done": false,
 	"tutorial_offered": false,
 	"tutorial_best_time": 0.0,
@@ -137,6 +146,9 @@ func _ready() -> void:
 	get_window().title = WINDOW_TITLE
 	load_settings()
 	apply_window()
+
+func _input(event: InputEvent) -> void:
+	MistbornInputSetup.handle_toggle_event(event)
 
 func load_settings() -> void:
 	values = DEFAULTS.duplicate()
