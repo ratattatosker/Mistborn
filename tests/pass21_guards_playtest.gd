@@ -509,6 +509,27 @@ func _test_guard_kinds() -> void:
 	await _wait(1.6)
 	_metals.set_burning(&"tin", false)
 	_expect(quiet == 0 and seek.bronze_alerts >= 1 and seek.awareness >= 0.4, "GD24_a_seeker_feels_your_tin_within_30_m", {"before": quiet, "alerts": seek.bronze_alerts, "awareness": seek.awareness, "state": String(seek.get_state())})
+	# Blood (director 2026-12-10): a leg wound drips every 1.5 m; another guard who sees a
+	# drop close by follows the trail to its newest drop.
+	var hurt := GUARD.new() as MistbornGuard
+	hurt.patrol = [_player.global_position + Vector3(20, 0, -20)]
+	hurt.position = hurt.patrol[0] + Vector3.UP * 0.1
+	_main.add_child(hurt)
+	_fixtures.append(hurt)
+	var watcher := GUARD.new() as MistbornGuard
+	watcher.patrol = [hurt.patrol[0] + Vector3(-3, 0, 0)]
+	watcher.position = watcher.patrol[0] + Vector3.UP * 0.1
+	_main.add_child(watcher)
+	_fixtures.append(watcher)
+	await _frames(2)
+	_shoot(hurt, "thigh_l", "calf_l", Vector3(0, 0, -1))
+	for k in range(6):
+		hurt.global_position += Vector3(0, 0, -1.0)
+		await _frames(2)
+	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
+	var drops := trail.drops.size() if trail != null else 0
+	await _wait(1.0)
+	_expect(drops >= 4 and watcher.blood_followed == 1 and watcher.focus_point.distance_to(trail.newest_of(hurt.get_instance_id())) < 0.1, "GD25_a_wounded_guard_bleeds_and_another_follows_the_trail", {"drops": drops, "followed": watcher.blood_followed, "state": String(watcher.get_state())})
 
 func _test_skeleton_hit_zones() -> void:
 	# Hit zones on the animated skeleton: rays from the front at several heights.

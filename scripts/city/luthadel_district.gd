@@ -1935,11 +1935,13 @@ func _build_pass20_content() -> void:
 		["Foundry", [Vector3(160, 0, -110), Vector3(320, 0, -110)], 0.0, &"matabrumas"],
 		["Gate_Patrol", [Vector3(-200, 0, 545), Vector3(-60, 0, 545)], 0.0],
 		["Gate_Sentry", [Vector3(120, 0, 545)], PI],
+		# S-ES-06 (director 2026-12-10): a Seeker paid by the noble houses, 9th guard.
+		["Noble_Seeker", [Vector3(-12, 0, -130), Vector3(-12, 0, -260)], 0.0, &"buscador"],
 	]
 	for d in posts:
 		var guard := GUARD.new()
 		guard.name = "Guard_" + String(d[0])
-		# Canon proportion (research 2026-12-10): 5 soldiers, 1 hazekiller, 1 Tineye, 1 Pewter thug.
+		# Canon proportion (research 2026-12-10): 5 soldiers, 1 hazekiller, 1 Tineye, 1 Pewter thug, 1 Seeker.
 		guard.kind = d[3] if d.size() > 3 else &"soldado"
 		var pts: Array[Vector3] = []
 		for p in d[1]:

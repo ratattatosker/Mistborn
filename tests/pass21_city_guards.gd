@@ -38,7 +38,7 @@ func _run() -> void:
 	await _frames(150)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	var guards := get_tree().get_nodes_in_group("mistborn_guard")
-	_check("eight_guards_in_city", guards.size() == 8 and _city.guards.size() == 8, guards.size())
+	_check("nine_guards_in_city", guards.size() == 9 and _city.guards.size() == 9, guards.size())
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
 	var covers := _city.manhole_positions
 	var near_lamp := 0

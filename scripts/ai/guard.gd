@@ -266,6 +266,11 @@ func get_state() -> StringName:
 ## Puts the guard back at its post, calm (used on player death and by tests).
 var _resetting := false
 func reset_to_post() -> void:
+	_bleeding = false
+	_followed_blood.clear()
+	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
+	if trail != null:
+		trail.clear()
 	_resetting = true
 	surrendered = false
 	leg_hits = 0
@@ -423,6 +428,9 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 				_begin_investigate(global_position - Vector3(dir.x, 0.0, dir.z).normalized() * 8.0, true)
 			return
 	health -= dmg * mult
+	_bleeding = true
+	_bleed_from = global_position
+	MistbornBloodTrail.get_or_create(get_tree()).add_drop(global_position, get_instance_id())
 	if health <= 0.0:
 		_die()
 		_emit(global_position + Vector3.UP, 6.0, &"body")
@@ -1073,7 +1081,43 @@ func _try_hit(player: CharacterBody3D) -> void:
 
 # ------------------------------------------------------------------ sight
 
+var _bleeding := false
+var _bleed_from := Vector3.ZERO
+var _blood_left := 0.0
+var _followed_blood := {}
+var blood_followed := 0
+
+## Director 2026-12-10: a wounded guard drips every 1.5 m; a guard who sees a lit drop
+## (<= 6 m, light >= 0.35, not his own) follows that trail to its newest drop.
+func _blood_step(dt: float) -> void:
+	if _bleeding and global_position.distance_to(_bleed_from) >= 1.5:
+		_bleed_from = global_position
+		MistbornBloodTrail.get_or_create(get_tree()).add_drop(global_position, get_instance_id())
+	_blood_left -= dt
+	if _blood_left > 0.0 or not (state == &"patrol" or state == &"pause" or state == &"search"):
+		return
+	_blood_left = 0.5
+	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
+	if trail == null:
+		return
+	var me := get_instance_id()
+	for d in trail.drops:
+		var owner_id := int(d[1])
+		if owner_id == me or _followed_blood.has(owner_id):
+			continue
+		var p: Vector3 = d[0]
+		if global_position.distance_to(p) > 6.0:
+			continue
+		if MistbornLightExposure.at(get_tree(), get_world_3d(), p + Vector3.UP * 0.2) < 0.35:
+			continue
+		_followed_blood[owner_id] = true
+		blood_followed += 1
+		awareness = maxf(awareness, 0.5)
+		_begin_investigate(trail.newest_of(owner_id), false)
+		return
+
 func _sense(dt: float) -> void:
+	_blood_step(dt)
 	sees_player = false
 	var player := _get_player()
 	if player == null or _is_player_down(player):
