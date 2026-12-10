@@ -6,9 +6,13 @@ Pilares: P07, P08, P09, P11. Referencias: R11, R21, R22, R23, R30, R41. Informe:
 Todos los números son iniciales.
 
 - **S-PE-01 — Estado que se enciende en la rueda.** Encendido: andar ×1,3, correr ×1,5, salto hasta 3,7 m, daño
-  recibido ×0,7, equilibrio en cornisas y vigas. Gasto (regla de la rueda): 0,3 u/s encendido; correr +0,5 u/s;
-  cada derribo o golpe cargado 2 u; cargar un cuerpo +0,3 u/s. **El Peltre no cura** (decisión del director,
-  2026-12-09): curar es del frasco de Peltre (S-PE-06). R deja de encenderlo.
+  recibido ×0,7, equilibrio en cornisas y vigas. Gasto (regla de la rueda): 0,4 u/s encendido (el metal básico que más
+  rápido arde, canon); correr +0,5 u/s; cada derribo o golpe cargado 2 u; cargar un cuerpo +0,3 u/s. **Curación
+  natural pagada con Peltre** (decisión del director, 2026-12-10; sustituye a «el Peltre no cura»): hasta el 30 % de
+  la vida se cura gratis (1,5/s tras 6 s sin daño); por encima, solo con el Peltre encendido y con Peltre en la
+  barra, 2 de vida/s tras 5 s sin daño a 0,5 u de Peltre por punto (del 30 % al 100 %: 35 u, 35 s). Con el Peltre
+  apagado o vacío se para en el 30 %. «Al límite» no cura. La barra de Peltre muestra lo que costará curarse.
+  Investigación: `research_notes/Peltre frente a juegos de éxito/frascos_duraciones_y_curacion.md`.
 - **S-PE-02 — Sin arrastre (decisión del director).** Se eliminan tensión, arrastre y derrumbe. El coste del Peltre
   es el ruido de correr (pasos de 24 m frente a 18 m; andar igual que sin Peltre, 8 m), visible con Estaño
   (S-ES-05), y el gasto por uso. Agotarlo con la vida < 30 %: vista nublada y movimiento ×0,8 durante 2 s (canon:
@@ -37,9 +41,11 @@ Todos los números son iniciales.
   Escondites: contenedores (2 cuerpos), oscuridad total, canal, tejados fuera de patrulla. Detección del cuerpo con
   la regla de luz y cono del jugador quieto. Cuerpo encontrado: búsqueda 45 s en 20 m; si es muerto, alarma
   (S-AC-10). Tecla del cuerpo: F (S-UI-07). Contraataque: R (S-UI-07).
-- **S-PE-06 — Frascos: bolsa común de cargas (R41).** 4 cargas al empezar, máximo 12; reparto solo en los refugios.
-  3 ranuras activas: Peltre (fija) y 2 a elegir. Frasco de Peltre = Estus: cura el 40 % de la vida al terminar de
-  beber (1,1 s, movimiento ×0,35) y +30 u de Peltre. Los demás: +50 u de su metal. Mejoras por cargas (raro) y por
+- **S-PE-06 — Frascos: bolsa común de cargas (R41).** 10 cargas al empezar, máximo 20 (director 2026-12-10: 4 era
+  demasiado poco); reparto solo en los refugios (Peltre 40 %, el resto alterna: 10 = 4/3/3). 3 ranuras: Peltre
+  (fija), Mezcla (todos los metales salvo el Peltre; canon: copos de varios metales en alcohol) y una a elegir
+  (Estaño por defecto). **Todo frasco llena su barra al máximo.** El de Peltre además cura el 40 % de la vida al
+  terminar de beber (1,1 s, movimiento ×0,35). Mejoras por cargas (raro) y por
   potencia (común). Frascos sueltos en la ciudad: +1 carga. Se beben desde la rueda: frasco marcado + R o clic izq. (como Red Dead
   Redemption 2; decisión del director, 2026-12-09); no hay tecla de beber. Sustituye al frasco único de +45 a todos.
 
@@ -58,7 +64,7 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
   (en el aire, Ctrl es el Foco de travesía). Escuchando: movimiento ×0,45, sin correr; se corta al atacar,
   recibir daño o ser descubierto. A través de paredes aparece solo **quien ha hecho ruido** en los últimos
   2,5 s a ≤ 25 m (opción 10–30 m), máximo 4; al soltar quedan 4 s como eco. Huellas de sonido en la
-  posición estimada (con error), como hoy. Gasto: +0,6 u/s sobre los 0,4 u/s del Estaño encendido.
+  posición estimada (con error), como hoy. Gasto: +0,6 u/s sobre los 0,12 u/s del Estaño encendido (canon: de los que más duran, ≈ 14 min).
   Accesibilidad: alternar y escucha mejorada (barrido de 1–5 s, tono por altura).
 - **S-ES-03 — Riesgo en el mundo, sin avivar (R17, R24).** Quemando: sonoridad ≥ 35 a ≤ sonoridad × 0,25
   aturde 1 s. Escuchando: sonoridad ≥ 25 a ≤ sonoridad × 0,5 aturde 2 s. Una luz fuerte nueva a ≤ 8 m

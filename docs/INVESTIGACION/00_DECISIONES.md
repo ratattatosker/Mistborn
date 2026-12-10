@@ -190,6 +190,21 @@ Referentes acordados para Acero (y base para los demás):
 - **Mando:** el mapa propuesto no se aprueba todavía; se decide al probarlo con un mando.
 - **F = la tecla del cuerpo:** derribar a un guardia desprevenido, coger o soltar un cuerpo y, apuntando, lanzarlo.
 
+## Ronda del 2026-12-10: frascos, duraciones y curación (manda sobre todo lo anterior)
+
+- **Frascos:** 4 en total es demasiado poco. Bolsa de 10 (máximo 20); ranuras Peltre, Mezcla (todos los metales,
+  como pedía el director) y una a elegir. **Todo frasco llena la barra al máximo.**
+- **Duraciones según el canon:** el Peltre es el que más rápido arde (0,4 u/s, ≈ 4 min); el Estaño de los que más
+  duran (0,12 u/s, ≈ 14 min). Acero y Hierro siguen infinitos de momento.
+- **Curación natural que gasta Peltre en proporción** (sustituye a «el Peltre no cura»): gratis hasta el 30 %; por
+  encima, 0,5 u de Peltre por punto de vida, solo con Peltre encendido y tras 5 s sin daño.
+- **Derribo:** desde cualquier lado mientras el guardia no te haya detectado; la luz cuenta. Agachado no te
+  «nota» a 2 m.
+- **Cuerpos:** la velocidad depende del peso y del Peltre. Cargado levita, arrastrado va por el suelo.
+- **Despertar:** el despertado grita (25 m), los dos buscan 45 s y la zona queda atenta 2 min.
+- **Interfaz estilo Assassin's Creed:** maqueta aprobada en lo general; pendiente de programar.
+- **Estrangular frente a golpe seco:** pendiente de la decisión del director (fusionar o mantener los dos).
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
