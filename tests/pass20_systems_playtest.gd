@@ -385,8 +385,8 @@ func _test_damage_tolerance_and_healing() -> void:
 	_vitals.apply_damage(40.0)
 	var burning := 100.0 - _vitals.health
 	_expect(is_equal_approx(off, 40.0) and is_equal_approx(burning, 28.0), "PEW05_pewter_reduces_damage", {"off": off, "burning": burning})
-	# Director 2026-12-10: healing runs on burning Pewter (2 HP/s, 0.5 Pewter per HP above
-	# the free 30 % floor), only after 5 s without damage.
+	# Director 2026-12-10: healing runs only on burning Pewter (2 HP/s, 0.5 Pewter per HP),
+	# after 5 s without damage. Without Pewter there is no healing at all.
 	_metals.set_amount(&"pewter", 100.0)
 	_vitals.health = 50.0
 	_vitals.set("_since_damage", 0.0)
@@ -400,24 +400,16 @@ func _test_damage_tolerance_and_healing() -> void:
 	var spent := _vitals.pewter_spent_healing - spent_before
 	_expect(mid_fight < 0.5 and healed > 3.0 and healed < 5.0 and absf(spent - healed * 0.5) < 0.3, "PEW06_healing_drains_pewter_proportionally", {"mid_fight": mid_fight, "healed": healed, "pewter_spent": spent})
 	_metals.set_burning(&"pewter", false)
-	_vitals.health = 50.0
-	_vitals.set("_since_damage", 10.0)
-	await _wait(2.0)
-	var off_heal := _vitals.health - 50.0
 	_vitals.health = 10.0
 	_vitals.set("_since_damage", 10.0)
-	spent_before = _vitals.pewter_spent_healing
 	await _wait(2.0)
-	var floor_heal := _vitals.health - 10.0
-	_vitals.health = 29.0
-	await _wait(2.0)
-	_expect(off_heal < 0.5 and floor_heal > 2.0 and _vitals.health <= 30.01 and _vitals.pewter_spent_healing == spent_before, "PEW07_without_pewter_heals_free_only_to_30", {"off": off_heal, "floor": floor_heal, "capped": _vitals.health})
+	var off_heal := _vitals.health - 10.0
 	_metals.set_burning(&"pewter", true)
 	_metals.set_amount(&"pewter", 0.0)
 	_vitals.health = 50.0
 	_vitals.set("_since_damage", 10.0)
 	await _wait(1.0)
-	_expect(_vitals.health - 50.0 < 0.5, "PEW07b_empty_pewter_no_paid_healing", {"healed": _vitals.health - 50.0})
+	_expect(off_heal < 0.01 and _vitals.health - 50.0 < 0.01, "PEW07_no_pewter_no_healing", {"off": off_heal, "empty": _vitals.health - 50.0})
 	_metals.set_burning(&"pewter", false)
 	_metals.set_amount(&"pewter", 100.0)
 	_vitals.health = 100.0
@@ -481,14 +473,14 @@ func _test_balance() -> void:
 # ===================================================================== flasks
 
 func _test_flask() -> void:
-	# S-PE-06 (director 2026-12-10): bag of 10 shared out at refuges (Pewter 4, Mezcla 3,
-	# Tin 3); every flask fills to the top; the Pewter flask also heals 40 %.
+	# S-PE-06 (director 2026-12-10): one flask per metal (Steel and Iron share one); a flask
+	# fills its metal to the top; the Pewter flask also heals 40 %; drunk from the wheel.
 	await _reset(BASE + Vector3(0, 0.1, 0))
-	_flask.refill()
-	var shared := _flask.get_slot_charges(0) == 4 and _flask.get_slot_charges(1) == 3 and _flask.get_slot_charges(2) == 3
+	_flask.set_stock(&"pewter", 4)
+	_flask.set_stock(&"tin", 2)
 	_metals.refill_all()
 	_vitals.health = _vitals.max_health
-	var refused_full := not _flask.try_drink(0) and not _flask.try_drink(1) and _flask.charges == 10
+	var refused_full := not _flask.try_drink(0) and not _flask.try_drink(1) and not _flask.try_drink(2) and _flask.charges == 8
 	_metals.set_amount(&"pewter", 20.0)
 	_vitals.health = 50.0
 	var started := _flask.try_drink(0)
@@ -499,22 +491,22 @@ func _test_flask() -> void:
 	var after := _metals.get_amount(&"pewter")
 	var healed := _vitals.health
 	await _wait(0.5)
-	_expect(refused_full and shared, "FL01_refused_when_full_and_shared_out_4_3_3", {"slots": _flask.slot_charges})
-	_expect(started and absf(before_sip - 20.0) < 1.0 and absf(after - 100.0) < 1.0 and absf(healed - 90.0) < 2.5 and _flask.get_slot_charges(0) == 3 and slowed, "FL02_pewter_flask_fills_pewter_and_heals_40", {"before": before_sip, "after": after, "health": healed, "slots": _flask.slot_charges})
+	_expect(refused_full and _flask.slot_name(2) == "Acero y Hierro", "FL01_three_flasks_refused_when_full", {"stock": _flask.stock})
+	_expect(started and absf(before_sip - 20.0) < 1.0 and absf(after - 100.0) < 1.0 and absf(healed - 90.0) < 2.5 and _flask.get_stock(&"pewter") == 3 and slowed, "FL02_pewter_flask_fills_pewter_and_heals_40", {"before": before_sip, "after": after, "health": healed, "stock": _flask.stock})
 	_metals.set_amount(&"tin", 30.0)
 	var tin_ok := _flask.try_drink(1)
 	await _wait(1.2)
-	_expect(tin_ok and _metals.get_amount(&"tin") > 99.5 and _flask.get_slot_charges(1) == 2 and not _flask.is_drinking(), "FL03_mix_flask_fills_tin_to_top", {"tin": _metals.get_amount(&"tin")})
+	_expect(tin_ok and _metals.get_amount(&"tin") > 99.5 and _flask.get_stock(&"tin") == 1 and not _flask.is_drinking(), "FL03_tin_flask_fills_tin_to_top", {"tin": _metals.get_amount(&"tin")})
+	_flask.set_stock(&"tin", 0)
 	_metals.set_amount(&"tin", 10.0)
-	_flask.slot_charges[1] = 0
-	_expect(not _flask.try_drink(1) and _flask.refusal(1) != "", "FL04_empty_slot_refuses", {"why": _flask.refusal(1)})
-	# Drink from the wheel: mark slot 2 (Tin) and press R.
-	_metals.set_amount(&"tin", 10.0)
+	_expect(not _flask.try_drink(1) and _flask.refusal(1) != "", "FL04_no_flask_refuses", {"why": _flask.refusal(1)})
+	# Drink from the wheel: mark the Tin flask and press R.
+	_flask.set_stock(&"tin", 1)
 	_router.open_wheel()
 	await _frames(2)
 	var center := _player.get_viewport().get_visible_rect().size * 0.5
-	_router.set_hover_from_screen(_router.flask_slot_position(2, center))
-	var marked := _router.get_flask_hover() == 2
+	_router.set_hover_from_screen(_router.flask_slot_position(1, center))
+	var marked := _router.get_flask_hover() == 1
 	var ev := InputEventKey.new()
 	ev.physical_keycode = KEY_R
 	ev.keycode = KEY_R
@@ -524,12 +516,13 @@ func _test_flask() -> void:
 	var ev_up := ev.duplicate() as InputEventKey
 	ev_up.pressed = false
 	Input.parse_input_event(ev_up)
+	await _frames(2)
 	var drinking := _flask.is_drinking()
 	_router.cancel_wheel()
 	await _wait(1.3)
-	_expect(marked and drinking and _flask.get_slot_charges(2) == 2 and _metals.get_amount(&"tin") > 99.5, "FL06_drink_from_wheel_with_R", {"marked": marked, "drinking": drinking, "why": _flask.refusal(2), "tin": _metals.get_amount(&"tin"), "slots": _flask.slot_charges})
-	_flask.refill()
-	_expect(_flask.charges == _flask.max_charges, "FL05_refill", {})
+	_expect(marked and drinking and _flask.get_stock(&"tin") == 0 and _metals.get_amount(&"tin") > 99.5, "FL05_drink_from_wheel_with_R", {"marked": marked, "drinking": drinking, "why": _flask.refusal(1), "tin": _metals.get_amount(&"tin"), "stock": _flask.stock})
+	_flask.set_stock(&"pewter", 4)
+	_flask.set_stock(&"tin", 2)
 	_metals.refill_all()
 	_vitals.health = _vitals.max_health
 

@@ -2,12 +2,14 @@ extends Area3D
 class_name MistbornMetalVial
 
 ## A loose metal flask lying in the city (Pass 19 pickup, Pass 20 economy).
-##   kind "charge":  restores ONE flask charge (not taken if your flasks are full).
-##   kind "upgrade": a new empty flask: +1 maximum charge, permanent, unique.
+##   kind "charge":  one more flask of `flask_kind` (not taken if that flask is at its cap).
+##   kind "upgrade": every flask cap +1 and one Pewter flask, permanent, unique.
 ## Loose charges come back when you rest at a refuge (they are part of the
 ## world reset, like the rest of the route's supplies). Upgrades never return.
 
 @export_enum("charge", "upgrade") var kind: String = "charge"
+## Which flask a "charge" vial gives: pewter, tin or steel_iron.
+@export var flask_kind: StringName = &"pewter"
 
 var _mesh: MeshInstance3D
 var _mat: StandardMaterial3D
@@ -71,7 +73,7 @@ func _on_body_entered(body: Node) -> void:
 		return
 	if kind == "upgrade":
 		flask.upgrade()
-	elif not flask.add_charge():
+	elif not flask.add_charge(flask_kind):
 		return
 	_taken = true
 	_mesh.visible = false

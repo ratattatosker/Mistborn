@@ -80,8 +80,8 @@ func _rest(player: Node3D, refuge: MistbornRefuge) -> void:
 		metals.call("refill_all")
 	var flask := player.get_node_or_null("Flask")
 	if flask != null:
+		# Director 2026-12-10: resting does not refill flasks (there will be an economy).
 		flask.call("interrupt")
-		flask.call("refill")
 	for node in get_tree().get_nodes_in_group("mistborn_rest_resettable"):
 		if node.has_method("on_rest_reset"):
 			node.call("on_rest_reset")

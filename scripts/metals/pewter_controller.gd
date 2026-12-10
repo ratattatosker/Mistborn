@@ -29,8 +29,8 @@ const METAL := &"pewter"
 @export var sprint_extra_per_second: float = 0.5
 ## Kept for compatibility with PlayerVitals; Pewter no longer heals.
 @export var pewter_per_health: float = 0.5
-## Natural healing while Pewter burns (director 2026-12-10): HP/s, paid with Pewter
-## above the free floor (player_vitals.free_regen_cap).
+## Healing while Pewter burns (director 2026-12-10): HP/s, every point paid with Pewter.
+## Without Pewter there is no healing at all.
 @export var heal_per_second: float = 2.0
 @export_category("Falls (safe impact speed, m/s)")
 ## Pass 25 (beta feedback: less fall damage with the heavier gravity): 13/27/45 -> 19/40/60.

@@ -2,9 +2,11 @@ class_name MistbornBodyController
 extends Node
 
 ## The body key, F (S-PE-05, S-UI-07): everything the player does with a guard's body.
-## - Live guard who has not detected you, from any side (director 2026-12-10): derribo. Tap F = golpe seco (0.6 s,
-##   loud); hold F = estrangular (3.0 s, 1.2 s with Pewter, almost silent). Letting go of F
-##   mid-strangle, or any other guard seeing you within 15 m, cancels it and he is alerted.
+## - Live guard who has not detected you, from any side (director 2026-12-10): derribo. One
+##   press of F, one takedown (director 2026-12-10: golpe seco and estrangular fused): 1.5 s
+##   (0.8 s with Pewter), noise 4 m. A stealth player must know the noise before pressing,
+##   so there is no tap/hold split and nothing random. Any other guard seeing you within
+##   15 m cancels it and the victim is alerted.
 ## - With Pewter, falling onto a guard from ≥ 2.5 m above: derribo aéreo (0.8 s).
 ## - Body on the ground (unconscious or dead): F picks it up (0.6 s). Without Pewter you
 ##   drag it (1.5 m/s, noisy); with Pewter you carry it on your shoulders (3.5 m/s).
@@ -14,11 +16,8 @@ extends Node
 @export var body_action: StringName = &"body"
 @export var takedown_range: float = 1.5
 @export var takedown_range_pewter: float = 2.0
-@export var strangle_seconds: float = 3.0
-@export var strangle_seconds_pewter: float = 1.2
-@export var strike_seconds: float = 0.6
-## Pressed for less than this = tap (golpe seco); longer = estrangular.
-@export var tap_seconds: float = 0.25
+@export var takedown_seconds: float = 1.5
+@export var takedown_seconds_pewter: float = 0.8
 @export var aerial_min_height: float = 2.5
 @export var aerial_seconds: float = 0.8
 @export var witness_range: float = 15.0
@@ -32,9 +31,7 @@ extends Node
 @export var reference_mass: float = 70.0
 @export var throw_range: float = 5.0
 ## Noise radii (m), S-PE-05.
-@export var strangle_noise: float = 2.0
-@export var strike_noise: float = 10.0
-@export var strike_noise_pewter: float = 6.0
+@export var takedown_noise: float = 4.0
 @export var aerial_noise: float = 4.0
 @export var drag_noise: float = 4.0
 @export var throw_noise: float = 8.0
@@ -50,7 +47,7 @@ var _player: CharacterBody3D
 var _phase := Phase.IDLE
 var _phase_t := 0.0
 var _victim: Node3D
-var _kind := &""  # takedown: &"pending", &"strike", &"strangle", &"aerial"
+var _kind := &""  # takedown: &"ground" or &"aerial"
 var _body: Node3D
 var _dragging := false
 var _drag_noise_left := 0.0
@@ -150,7 +147,7 @@ func _begin_takedown(guard: Node3D) -> void:
 	_phase = Phase.TAKEDOWN
 	_phase_t = 0.0
 	var aerial := _pewter_on() and not _player.is_on_floor() and _height_above(guard) >= aerial_min_height
-	_kind = &"aerial" if aerial else &"pending"
+	_kind = &"aerial" if aerial else &"ground"
 	guard.call("grab")
 
 func _step_takedown(delta: float) -> void:
@@ -161,25 +158,11 @@ func _step_takedown(delta: float) -> void:
 	if _witnessed():
 		_cancel_takedown()
 		return
-	if _kind == &"pending":
-		if not Input.is_action_pressed(body_action):
-			_kind = &"strike"
-		elif _phase_t >= tap_seconds:
-			_kind = &"strangle"
-	elif _kind == &"strangle" and not Input.is_action_pressed(body_action):
-		_cancel_takedown()
-		return
 	var needed := aerial_seconds
 	var noise := aerial_noise
-	match _kind:
-		&"strike":
-			needed = strike_seconds
-			noise = strike_noise_pewter if _pewter_on() else strike_noise
-		&"strangle":
-			needed = strangle_seconds_pewter if _pewter_on() else strangle_seconds
-			noise = strangle_noise
-		&"pending":
-			return
+	if _kind == &"ground":
+		needed = takedown_seconds_pewter if _pewter_on() else takedown_seconds
+		noise = takedown_noise
 	if _phase_t >= needed:
 		takedowns += 1
 		_victim.call("knock_out_by_takedown")
@@ -367,11 +350,9 @@ func get_prompt() -> String:
 	match _phase:
 		Phase.CARRY:
 			return "F · LANZAR" if _pewter_on() and _is_aiming() else "F · SOLTAR"
-		Phase.TAKEDOWN:
-			return "F mantenida · ESTRANGULAR" if _kind != &"strike" else ""
 		Phase.IDLE:
 			if _body_in_reach() != null:
 				return "F · COGER"
 			if _takedown_target() != null:
-				return "F · DERRIBAR (mantén: estrangular)"
+				return "F · DERRIBAR"
 	return ""

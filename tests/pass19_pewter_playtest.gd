@@ -217,14 +217,14 @@ func _test_ledges() -> void:
 func _test_vial() -> void:
 	await _reset(BASE + Vector3(-10, 0.1, 10), false)
 	var flask := _player.get_flask()
-	flask.charges = 1
+	flask.set_stock(&"pewter", 1)
 	var vial := VIAL.new()
 	_main.add_child(vial)
 	vial.global_position = _player.global_position
 	_fixtures.append(vial)
 	await _wait(0.3)
-	_expect(flask.charges == 2 and not vial.is_available(), "vial_restores_a_flask_charge", {"charges": flask.charges})
-	flask.charges = flask.max_charges
+	_expect(flask.get_stock(&"pewter") == 2 and not vial.is_available(), "vial_gives_one_pewter_flask", {"pewter": flask.get_stock(&"pewter")})
+	flask.set_stock(&"pewter", 4)
 
 # ------------------------------------------------------------------ helpers
 

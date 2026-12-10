@@ -141,11 +141,8 @@ func _on_draw() -> void:
 	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
 	y -= 18.0
 	# Flasks.
-	var flask_text := "Frascos %d/%d · en la rueda" % [flask.charges, flask.max_charges]
+	var flask_text := "Frascos  Peltre %d · Estaño %d · Acero y Hierro %d  (rueda)" % [flask.get_stock(&"pewter"), flask.get_stock(&"tin"), flask.get_stock(MistbornFlaskController.STEEL_IRON)]
 	_draw.draw_string(font, Vector2(x, y), flask_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, FLASK_COL if flask.charges > 0 else MUTED)
-	for i in range(flask.max_charges):
-		var c := Vector2(x + 200.0 + i * 14.0, y - 5.0)
-		_draw.draw_circle(c, 4.5, FLASK_COL if i < flask.charges else Color(0.3, 0.3, 0.32))
 	y -= 22.0
 	# Gauges: Pewter always (it is the body), Tin while burning or selected.
 	var gauges: Array[StringName] = [&"pewter"]

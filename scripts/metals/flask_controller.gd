@@ -1,48 +1,51 @@
 extends Node
 class_name MistbornFlaskController
 
-## S-PE-06 (director 2026-12-09, numbers 2026-12-10) — flasks: one bag, three slots.
+## S-PE-06 (director 2026-12-09, reworked 2026-12-10) — one flask per metal.
 ##
-## Canon: vials of metal flakes in alcohol, several metals mixed in one vial (The Final
-## Empire ch. 3); few are carried because metal is poisonous (WoA ch. 8 annotation).
-## Game (Dark Souls Estus / Elden Ring flasks as analogy, not a copy):
-##   - The bag: 10 charges to start, up to 20 (rare upgrades). Shared out at a refuge
-##     (Pewter 40 %, the rest alternate); loose vials in the city add one.
-##   - 3 slots: Pewter (fixed), Mezcla (every metal but Pewter) and one the player picks.
-##   - Every flask fills its metal(s) to the top (director 2026-12-10). The Pewter flask
-##     also heals 40 % of max health.
+## Canon: vials of metal flakes in alcohol (The Final Empire ch. 3); few are carried
+## because metal is poisonous (WoA ch. 8 annotation).
+## Game (director 2026-12-10):
+##   - Each metal has its own flask; Steel and Iron share one. There will be an economy:
+##     resting at a refuge does NOT refill flasks (how they come back is still research).
+##     shortcut: start stock and caps are placeholders until the economy exists.
+##   - A flask fills its metal(s) to the top. The Pewter flask also heals 40 %.
 ##   - Drunk from the metal wheel (like Red Dead Redemption 2): mark a flask and press
 ##     R or left click. No drink key.
 ##   - A committed drink: 1.1 s, slowed movement (×0.35), no sprint or jump; Steel and
 ##     Iron stay usable so a drink never kills a flight.
-## A drink is refused (no charge spent) when it would do nothing.
+## A drink is refused (no flask spent) when it would do nothing.
 
 signal charges_changed(charges: int, max_charges: int)
 signal drink_started
 signal drink_applied(added: Dictionary)
 signal notice(text: String)
 
+## Wheel slots, in order. STEEL_IRON fills both Steel and Iron.
+const STEEL_IRON := &"steel_iron"
+const KINDS: Array[StringName] = [&"pewter", &"tin", STEEL_IRON]
 const SLOT_COUNT := 3
-## Bag size: starts at 4, upgrades (rare) raise it to 12.
-@export var max_charges: int = 10
-@export var max_charges_cap: int = 20
+const KIND_NAMES := {&"pewter": "Peltre", &"tin": "Estaño", STEEL_IRON: "Acero y Hierro"}
+## How many of each flask you can carry (upgrades raise every cap by one).
+@export var max_per_kind: int = 10
+@export var max_per_kind_cap: int = 20
+@export var start_stock := {&"pewter": 4, &"tin": 2, STEEL_IRON: 2}
 @export_range(0.0, 1.0, 0.05) var pewter_heal_fraction: float = 0.40
 @export var drink_duration: float = 1.1
 @export var effect_time: float = 0.6
 @export_range(0.05, 1.0, 0.05) var drink_move_multiplier: float = 0.35
 
-## Slot 0 is always Pewter; slots 1 and 2 are the player's choice. MIX fills every
-## metal except Pewter.
-const MIX := &"mix"
-var slots: Array[StringName] = [&"pewter", MIX, &"tin"]
-var slot_charges: Array[int] = [0, 0, 0]
-## Total charges in the bag right now (the sum of the slots). Setting it shares the
-## number out again the refuge way (tests and old callers use this).
+var stock := {}
+## Total flasks carried (all kinds).
 var charges: int:
 	get:
-		return slot_charges[0] + slot_charges[1] + slot_charges[2]
-	set(value):
-		_share_out(clampi(value, 0, max_charges))
+		var n := 0
+		for k in KINDS:
+			n += int(stock.get(k, 0))
+		return n
+var max_charges: int:
+	get:
+		return max_per_kind * KINDS.size()
 var drinks_taken := 0
 var _player: CharacterBody3D
 var _metals: MistbornMetalReserves
@@ -55,7 +58,7 @@ var _vial_material: StandardMaterial3D
 
 func _ready() -> void:
 	_player = get_parent() as CharacterBody3D
-	_share_out(max_charges)
+	stock = start_stock.duplicate()
 	_build_visual()
 
 func setup(metals: MistbornMetalReserves) -> void:
@@ -67,61 +70,41 @@ func is_drinking() -> bool:
 func get_movement_multiplier() -> float:
 	return drink_move_multiplier if _drinking else 1.0
 
-## Refuge rest: the whole bag, shared out again.
-func refill() -> void:
-	_share_out(max_charges)
+func get_stock(kind: StringName) -> int:
+	return int(stock.get(kind, 0))
 
-## The refuge share-out: Pewter gets 40 % (rounded up), the rest alternate between the
-## two chosen slots. shortcut: no refuge menu to move charges by hand yet; add it with
-## the refuge UI.
-func _share_out(total: int) -> void:
-	slot_charges = [0, 0, 0]
-	var pewter := int(ceil(total * 0.4))
-	slot_charges[0] = pewter
-	for i in range(total - pewter):
-		slot_charges[1 + (i % 2)] += 1
+func set_stock(kind: StringName, count: int) -> void:
+	stock[kind] = clampi(count, 0, max_per_kind)
 	charges_changed.emit(charges, max_charges)
 
-## A loose vial: one more charge in the bag (into the emptiest slot) if there is room.
-func add_charge() -> bool:
-	if charges >= max_charges:
+## A loose flask found in the city: one more of `kind` if there is room.
+func add_charge(kind: StringName = &"pewter") -> bool:
+	if get_stock(kind) >= max_per_kind:
 		return false
-	var best := 0
-	for i in range(SLOT_COUNT):
-		if slot_charges[i] < slot_charges[best]:
-			best = i
-	slot_charges[best] += 1
-	charges_changed.emit(charges, max_charges)
+	set_stock(kind, get_stock(kind) + 1)
 	return true
 
-## Rare upgrade: a bigger bag (+1, up to 20) and the new charge.
+## Rare upgrade: every flask cap +1 (up to 20) and one more Pewter flask.
 func upgrade() -> void:
-	max_charges = mini(max_charges + 1, max_charges_cap)
-	add_charge()
+	max_per_kind = mini(max_per_kind + 1, max_per_kind_cap)
+	add_charge(&"pewter")
 	charges_changed.emit(charges, max_charges)
-
-## Chooses the metal of slot 1 or 2 (slot 0 is always Pewter).
-func set_slot_metal(slot: int, metal: StringName) -> bool:
-	if slot <= 0 or slot >= SLOT_COUNT or metal == &"pewter":
-		return false
-	slots[slot] = metal
-	return true
 
 func get_slot_metal(slot: int) -> StringName:
-	return slots[slot] if slot >= 0 and slot < SLOT_COUNT else &""
+	return KINDS[slot] if slot >= 0 and slot < SLOT_COUNT else &""
 
 func get_slot_charges(slot: int) -> int:
-	return slot_charges[slot] if slot >= 0 and slot < SLOT_COUNT else 0
+	return get_stock(get_slot_metal(slot))
 
 ## What drinking `slot` would do now; "" when it would be accepted.
 func refusal(slot: int) -> String:
 	if slot < 0 or slot >= SLOT_COUNT:
 		return "Sin frasco"
-	if slot_charges[slot] <= 0:
+	if get_slot_charges(slot) <= 0:
 		return "Sin frascos de %s" % slot_name(slot)
 	if _metals == null:
 		return "Sin reservas"
-	var metal := slots[slot]
+	var metal := get_slot_metal(slot)
 	var metal_full := true
 	for m in _filled_by(metal):
 		if _metals.get_fraction(m) < 0.999:
@@ -132,7 +115,7 @@ func refusal(slot: int) -> String:
 		if not hurt and metal_full:
 			return "Vida y Peltre llenos"
 	elif metal_full:
-		return "Metales llenos" if metal == MIX else "%s lleno" % _metal_name(metal)
+		return "%s lleno" % slot_name(slot) if metal != STEEL_IRON else "Acero y Hierro llenos"
 	return ""
 
 func try_drink(slot: int = 0) -> bool:
@@ -169,10 +152,11 @@ func physics_step(delta: float) -> void:
 		_update_visual(0.0)
 
 func _apply(slot: int) -> void:
-	slot_charges[slot] -= 1
+	var kind := get_slot_metal(slot)
+	stock[kind] = get_stock(kind) - 1
 	drinks_taken += 1
 	var added := {}
-	for m in _filled_by(slots[slot]):
+	for m in _filled_by(kind):
 		var before := _metals.get_amount(m)
 		_metals.add_metal(m, _metals.get_capacity(m))
 		var gained := _metals.get_amount(m) - before
@@ -195,23 +179,18 @@ func interrupt() -> void:
 	_drinking_slot = -1
 	_update_visual(0.0)
 
-## The metals a flask of `metal` fills to the top (finite, implemented ones only).
-func _filled_by(metal: StringName) -> Array[StringName]:
+## The metals a flask of `kind` fills to the top (finite, implemented ones only).
+func _filled_by(kind: StringName) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if _metals == null:
 		return out
-	for m in MistbornMetalReserves.METAL_ORDER:
-		var wanted := (m != &"pewter") if metal == MIX else (m == metal)
-		if wanted and _metals.is_implemented(m) and not _metals.is_infinite(m):
+	for m: StringName in ([&"steel", &"iron"] if kind == STEEL_IRON else [kind]):
+		if _metals.is_implemented(m) and not _metals.is_infinite(m):
 			out.append(m)
 	return out
 
 func slot_name(slot: int) -> String:
-	var metal := get_slot_metal(slot)
-	return "Mezcla" if metal == MIX else _metal_name(metal)
-
-func _metal_name(metal: StringName) -> String:
-	return String(MistbornAllomancyRouter.NAMES.get(metal, String(metal)))
+	return String(KIND_NAMES.get(get_slot_metal(slot), ""))
 
 func _router_blocks(action: StringName) -> bool:
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null

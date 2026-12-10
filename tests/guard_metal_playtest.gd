@@ -252,13 +252,13 @@ func _test_counter() -> void:
 	_expect(bool(plain["disarmed"]) and String(plain["state"]) == "combat", "GM13_counter_without_pewter_disarms", plain)
 	_expect(String(pew["state"]) == "unconscious", "GM14_counter_with_pewter_knocks_out", pew)
 
-## S-PE-05: F from behind on a guard who has not seen you. Hold = estrangular (3.0 s),
-## tap = golpe seco (0.6 s). In front of him: nothing. Letting go mid-strangle alerts him.
+## S-PE-05 (director 2026-12-10): one press of F on a guard who has not detected you, from
+## any side: 1.5 s (0.8 s with Pewter), noise 4 m. Never once he has detected you.
 func _test_takedowns() -> void:
 	var metals := _player.get_node("Metals") as MistbornMetalReserves
-	metals.set_burning(&"pewter", false)
 	var results := {}
-	for case in ["front", "alerted", "strangle", "tap", "let_go"]:
+	for case in ["front", "alerted", "behind", "pewter"]:
+		metals.set_burning(&"pewter", case == "pewter")
 		# Guard facing -Z (away from the player at +Z) unless "front".
 		# He would feel you standing 1.2 m behind him while the test waits: freeze him
 		# first, then step in.
@@ -270,19 +270,17 @@ func _test_takedowns() -> void:
 			guard.rotation.y = PI
 		if case == "alerted":
 			guard.call("_enter_combat", _player)
-		Input.action_press("body")
-		var hold := 3.3 if case == "strangle" or case == "front" else (0.05 if case == "tap" else (1.0 if case == "let_go" else 0.3))
-		await _wait(hold)
-		Input.action_release("body")
-		await _wait(0.8)
-		results[case] = {"state": String(guard.get_state()), "kills": guard.kills}
+		await _tap(&"body")
+		await _wait(1.0)
+		var mid := String(guard.get_state())
+		await _wait(1.2)
+		results[case] = {"mid": mid, "state": String(guard.get_state()), "kills": guard.kills}
 		await _clear()
-	# Director 2026-12-10: any side while he has not detected you; never once he has.
+	metals.set_burning(&"pewter", false)
 	_expect(String(results["front"]["state"]) == "unconscious", "GM15_takedown_from_the_front_if_he_has_not_detected_you", results["front"])
 	_expect(String(results["alerted"]["state"]) == "combat", "GM15b_no_takedown_once_he_has_detected_you", results["alerted"])
-	_expect(String(results["strangle"]["state"]) == "unconscious" and int(results["strangle"]["kills"]) == 0, "GM16_holding_F_behind_him_strangles_him_unconscious", results["strangle"])
-	_expect(String(results["tap"]["state"]) == "unconscious", "GM17_tapping_F_is_a_golpe_seco", results["tap"])
-	_expect(String(results["let_go"]["state"]) == "combat", "GM18_letting_go_mid_strangle_alerts_him", results["let_go"])
+	_expect(String(results["behind"]["mid"]) == "held" and String(results["behind"]["state"]) == "unconscious" and int(results["behind"]["kills"]) == 0, "GM16_one_press_takes_1_5_s_and_knocks_out", results["behind"])
+	_expect(String(results["pewter"]["mid"]) == "unconscious", "GM17_with_pewter_it_takes_0_8_s", results["pewter"])
 
 ## S-PE-05: F on a body picks it up; without Pewter you drag it slowly; F puts it down.
 func _test_carry_body() -> void:

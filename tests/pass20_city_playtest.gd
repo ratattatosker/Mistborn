@@ -45,22 +45,24 @@ func _run() -> void:
 	var metals := _player.get_metals()
 	_player.global_position = _city.refuges[0].global_position + Vector3(1.5, 0.2, 0)
 	await _frames(5)
-	flask.charges = 0
+	flask.set_stock(&"pewter", 0)
 	metals.set_amount(&"pewter", 5.0)
 	_player.get_vitals().health = 40.0
 	var crate := get_tree().get_first_node_in_group("mistborn_breakable") as MistbornBreakableProp
 	crate.smash()
 	var rested := service.try_rest(_player)
-	_check("rest_restores_everything", rested and flask.charges == flask.max_charges and metals.get_amount(&"pewter") == 100.0 and _player.get_vitals().health == 100.0 and not crate.broken)
+	# Director 2026-12-10: resting does not refill flasks (economy pending).
+	_check("rest_restores_health_metals_not_flasks", rested and flask.get_stock(&"pewter") == 0 and metals.get_amount(&"pewter") == 100.0 and _player.get_vitals().health == 100.0 and not crate.broken)
 	# Death sends you back to the last refuge rested at, refilled.
 	service.try_rest(_player)
 	_player.global_position = Vector3(0, 0.2, -120)
 	await _frames(3)
-	flask.charges = 1
+	flask.set_stock(&"pewter", 1)
 	_player.get_vitals().apply_damage(1000.0)
 	await _frames(2)
 	var at_refuge := _player.global_position.distance_to(_city.refuges[0].get_respawn_point()) < 1.0
-	_check("death_respawns_at_refuge_refilled", at_refuge and flask.charges == flask.max_charges, _player.global_position)
+	_check("death_respawns_at_refuge_flasks_kept", at_refuge and flask.get_stock(&"pewter") == 1, _player.global_position)
+	flask.set_stock(&"pewter", 4)
 
 	# Mist night is the default ambience; it owns the fog.
 	var env := atmosphere.get_environment()
