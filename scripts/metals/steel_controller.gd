@@ -567,6 +567,8 @@ func _search_bundle_lines(primary: MistbornTargetable, exclude: Array) -> void:
 
 ## Director 2026-12-08: the kick that starts a push which moves you (nothing for a loose metal,
 ## which is pushed instead). Along the same direction the held force uses, scaled by distance.
+var pushes_heard := 0
+
 func _kick_player(target: MistbornTargetable, speed: float) -> void:
 	if speed <= 0.0 or target == null or not is_instance_valid(target):
 		return
@@ -579,6 +581,11 @@ func _kick_player(target: MistbornTargetable, speed: float) -> void:
 		reaction = Vector3.UP
 	var distance := _get_target_action_distance(target)
 	_player.apply_allomantic_kick(reaction, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
+	# S-AC-13: a push off an anchor is only the thrust, heard at 4 m (no coin ring).
+	pushes_heard += 1
+	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
+	if bus != null:
+		bus.call("emit_sound", _player.global_position, 4.0, &"push", _player)
 
 ## The primary metal is below you and, with the metals around it, surrounds you (a tripod
 ## could form): the same search and test as the Pass 16 tripod.

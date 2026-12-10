@@ -210,6 +210,7 @@ func _test_steel_held_rearm() -> void:
 	await _wait(0.25)
 	var idle := not _steel.is_active()
 	var rearms_before := _steel.get_rearm_count()
+	var heard_before := _steel.pushes_heard
 	var anchor := _anchor("P22_RearmSteel", BASE + Vector3(20, 0.2, 20.6))
 	_lock(anchor)
 	var picked := false
@@ -223,6 +224,7 @@ func _test_steel_held_rearm() -> void:
 	Input.action_release("steel_push")
 	_unlock()
 	_expect(idle and picked and rearmed, "R1_held_Q_finds_a_metal_that_appears_without_repressing", {"idle_first": idle, "picked": picked, "rearm_count": _steel.get_rearm_count()})
+	_expect(_steel.pushes_heard > heard_before, "R1b_a_push_off_an_anchor_is_heard_at_4_m", {"heard": _steel.pushes_heard - heard_before})
 	await _wait_landed(4.0)
 
 func _test_iron_held_rearm() -> void:
