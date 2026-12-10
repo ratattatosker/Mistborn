@@ -570,7 +570,7 @@ func _search_bundle_lines(primary: MistbornTargetable, exclude: Array) -> void:
 func _kick_player(target: MistbornTargetable, speed: float) -> void:
 	if speed <= 0.0 or target == null or not is_instance_valid(target):
 		return
-	if not target.would_player_receive_response(&"steel", _player):
+	if not target.would_player_receive_response(&"steel", _player) or target.is_crush_target(_player):
 		return
 	var reaction := _get_mechanical_steel_reaction_direction(target)
 	# Metals all around you below (a tripod) push you straight up together, so the kick does

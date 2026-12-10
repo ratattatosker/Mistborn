@@ -56,6 +56,7 @@ func _run() -> void:
 	await _test_controls_panel()
 	await _test_body_bin()
 	await _test_search_glances_at_perches()
+	await _test_crush_from_above()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -564,4 +565,22 @@ func _test_search_glances_at_perches() -> void:
 	await _wait(13.0)
 	_expect(guard.glances >= 1, "GM_HI06_searching_guard_glances_at_a_perch", {"glances": guard.glances, "state": String(guard.get_state())})
 	city.queue_free()
+	await _clear()
+
+func _test_crush_from_above() -> void:
+	# S-AC-12 R5 (Aplastar): in the air, Q on the armour of a guard below knocks him down
+	# 2.5 s; you get no kick.
+	var guard := await _guard(BASE + Vector3(60, 0.1, 0))
+	await _reset(BASE + Vector3(60, 8.0, 1.5))
+	_player.velocity = Vector3.ZERO
+	var p0 := _player.global_position
+	_lock(guard.armour)
+	Input.action_press("steel_push")
+	await _wait(0.3)
+	Input.action_release("steel_push")
+	_unlock()
+	var knocked := guard.get_state() == &"stunned"
+	var vy := _player.velocity.y
+	var rise := _player.global_position.y - p0.y
+	_expect(knocked and guard.crushes == 1 and rise < 0.3, "GM_AC12_R5_crush_a_guard_below_without_a_kick", {"knocked": knocked, "crushes": guard.crushes, "rise_m": rise, "vy": vy, "state": String(guard.get_state())})
 	await _clear()

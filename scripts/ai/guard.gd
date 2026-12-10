@@ -515,6 +515,23 @@ func receive_allomantic_force(direction: Vector3, force: float, delta: float) ->
 ## you). Pulling him takes his cudgel: he is disarmed and suspicious, not stunned, and the
 ## yank is heard (7 m). A disarmed guard has nothing left to pull ("PESADO").
 var iron_disarms := 0
+var crushes := 0
+## S-AC-12 R5: crushed from above by Steel, down 2.5 s with a cry. False if he cannot be.
+func try_crush() -> bool:
+	if not _enabled or is_down() or state == &"held":
+		return false
+	if state != &"stunned":
+		crushes += 1
+		stuns += 1
+		_strike_t = -1.0
+		awareness = maxf(awareness, 0.9)
+		var player := _get_player()
+		focus_point = player.global_position if player != null else global_position
+		_set_state(&"stunned")
+		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+	_stun_left = maxf(_stun_left, 2.5)
+	velocity = Vector3.ZERO
+	return true
 func _iron_pulled() -> void:
 	if disarmed or state == &"held":
 		return

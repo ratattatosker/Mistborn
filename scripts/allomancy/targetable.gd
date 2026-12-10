@@ -392,6 +392,10 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 	var player_receives: bool = FORCE_MODEL.player_receives_response(player_mass, effective_interaction_mass)
 	var target_receives: bool = not player_receives
 
+	# S-AC-12 R5 (Aplastar): from the air, Steel on a guard below (<= 10 m, <= 45 deg off the
+	# vertical) knocks him down and gives you no kick.
+	if player_receives and action_name == &"steel" and is_crush_target(actor) and bool(_physical_body.call("try_crush")):
+		return true
 	if player_receives:
 		if actor.has_method("apply_iron_propulsion") and action_name == &"iron" and reaction_direction_override.length_squared() > 0.0001:
 			actor.call("apply_iron_propulsion", player_reaction_direction, force, delta, distance)
@@ -418,6 +422,14 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 	set_meta("allomantic_target_receives_response", target_receives)
 
 	return player_receives or target_receives
+
+## S-AC-12 R5: a guard below an airborne Allomancer (<= 10 m, <= 45 deg off the vertical).
+func is_crush_target(actor: CharacterBody3D) -> bool:
+	var body := _physical_body
+	if actor == null or actor.is_on_floor() or body == null or not is_instance_valid(body) or not body.has_method("try_crush"):
+		return false
+	var down := (body as Node3D).global_position - actor.global_position
+	return down.length() <= 10.0 and down.normalized().y <= -0.707
 
 func _get_blocking_support_mass(target_force_direction: Vector3, actor: CharacterBody3D) -> float:
 	# Binary mass pass: support is based on DIRECTIONAL BLOCKING, not mere contact.
