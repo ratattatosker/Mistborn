@@ -47,6 +47,9 @@ const SILHOUETTE_SHADER := preload("res://scripts/perception/tin_silhouette.gdsh
 @export var listen_reveal_range: float = 25.0
 @export var listen_reveal_seconds: float = 2.5
 @export var listen_reveal_max: int = 4
+@export var listen_echo_seconds: float = 4.0
+var _echo: Array = []
+var _echo_left := 0.0
 @export var silhouette_refresh_seconds: float = 0.15
 ## Research 2026-12-08 + director (canonical mist): burning thins the mist (visibility ~45 m ->
 ## ~130 m), flaring clears it (~640 m) at a high cost and stun risk. A cheap sense that is always
@@ -245,7 +248,11 @@ func _update_silhouettes() -> void:
 func _heard_bodies(origin: Vector3) -> Array:
 	var listening := _player.get_node_or_null("Listening") if _player != null else null
 	if listening == null or not bool(listening.call("is_listening")):
-		return []
+		# S-ES-02: after letting go, who you heard stays marked 4 s as an echo.
+		_echo_left -= silhouette_refresh_seconds
+		if _echo_left <= 0.0:
+			_echo.clear()
+		return _echo.filter(func(b): return is_instance_valid(b))
 	var found: Array = []
 	var traces: Dictionary = listening.call("get_traces")
 	for id in traces.keys():
@@ -256,7 +263,9 @@ func _heard_bodies(origin: Vector3) -> Array:
 			continue
 		found.append(body)
 	found.sort_custom(func(a, b): return a.global_position.distance_squared_to(origin) < b.global_position.distance_squared_to(origin))
-	return found.slice(0, listen_reveal_max)
+	_echo = found.slice(0, listen_reveal_max)
+	_echo_left = listen_echo_seconds
+	return _echo
 
 func is_revealing(body: Node) -> bool:
 	return body != null and _revealed.has(body.get_instance_id())

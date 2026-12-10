@@ -6,7 +6,6 @@ extends RigidBody3D
 const STEEL_SPECIAL_DROP_GRAVITY_SCALE: float = 3.0
 ## Director 2026-12-08: the Space×2 coin is a shot. It is placed at once where the
 ## ray hits, stays put while pushed and vanishes this long after the push ends.
-const SHOT_LINGER_SECONDS: float = 0.6
 ## What a shot can hit: world geometry (1) and people/guards (8).
 const SHOT_COLLISION_MASK: int = 1 | 8
 ## E-3: speed an aimed coin hits with (a guard is knocked down at 60 m/s: 3 s).
@@ -35,7 +34,6 @@ var _base_gravity_scale: float = 1.0
 var _base_linear_damp: float = 0.15
 var _base_angular_damp: float = 1.25
 var _shot := false
-var _vanish_left := -1.0
 @export var auto_collect_on_contact: bool = true
 @export var pickup_radius: float = 0.82
 @export var pickup_center_height: float = 0.90
@@ -165,24 +163,7 @@ func _physics_process(delta: float) -> void:
 	var world_delta := delta * _world_time_scale
 	_pickup_lock_left = maxf(_pickup_lock_left - world_delta, 0.0)
 	_process_projectile_collision(delta)
-	if _vanish_left >= 0.0:
-		_vanish_left -= delta
-		if _vanish_left < 0.0:
-			_vanish()
-			return
 	_process_auto_pickup()
-
-## A spent shot leaves the world: back to the inventory (if counted) and the pool.
-func _vanish() -> void:
-	_vanish_left = -1.0
-	var player := _player_ref
-	if player == null or not is_instance_valid(player) or not collect_into_inventory(player):
-		var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
-		if pool != null and is_instance_valid(pool):
-			pool.reclaim(self)
-		else:
-			queue_free()
-
 
 func _process_auto_pickup() -> void:
 	if _steel_special_protected or not auto_collect_on_contact or not is_inside_tree() or not visible:
@@ -269,7 +250,7 @@ func begin_steel_special_drop(initial_down_speed: float = 0.0, direction: Vector
 func begin_steel_special_shot(origin: Vector3, direction: Vector3, max_distance: float) -> bool:
 	begin_steel_special_drop(0.0, direction)
 	_projectile_active = false
-	_shot = true
+	_shot = true  # S-AC-04/05: a shot coin stays in the world until picked up (step on it, Iron)
 	var world := get_world_3d()
 	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.DOWN
 	if world == null:
@@ -299,7 +280,7 @@ static func noise_radius(speed: float) -> float:
 func begin_aimed_shot(origin: Vector3, direction: Vector3, max_distance: float) -> bool:
 	begin_steel_special_drop(0.0, direction)
 	_projectile_active = false
-	_shot = false  # S-AC-05: an aimed coin stays in the world (only the Space×2 shot vanishes)
+	_shot = true
 	var world := get_world_3d()
 	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD
 	if world == null:
@@ -490,8 +471,6 @@ func record_steel_special_force_tick(ground_phase: bool) -> void:
 		_steel_special_ground_force_ticks += 1
 
 func finish_steel_special_interaction() -> void:
-	if _shot and _vanish_left < 0.0:
-		_vanish_left = SHOT_LINGER_SECONDS
 	_steel_special_response_pending = false
 	_steel_special_protected = false
 	auto_collect_on_contact = true
@@ -522,7 +501,6 @@ func get_debug_state() -> Dictionary:
 
 func prepare_for_pool() -> void:
 	_shot = false
-	_vanish_left = -1.0
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE
@@ -554,7 +532,6 @@ func prepare_for_pool() -> void:
 
 func prepare_for_world() -> void:
 	_shot = false
-	_vanish_left = -1.0
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE

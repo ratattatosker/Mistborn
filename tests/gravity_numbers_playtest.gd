@@ -265,7 +265,8 @@ func _test_shot_coins_vanish_and_need_ground_in_range() -> void:
 	var high_vy := _player.velocity.y
 	_release_all()
 	await _wait_landed(8.0)
-	_expect(during == before + 1 and after == before and high_during == high_before and high_vy < 0.0, "GN11_shot_coins_vanish_after_release_and_need_ground_in_range", {"before": before, "during": during, "after": after, "high": [high_before, high_during], "high_vy": high_vy})
+	# S-AC-04/05 (director 2026-12-10): the shot coin stays in the world until picked up.
+	_expect(during == before + 1 and after == during and high_during == high_before and high_vy < 0.0, "GN11_shot_coins_stay_and_need_ground_in_range", {"before": before, "during": during, "after": after, "high": [high_before, high_during], "high_vy": high_vy})
 
 # ------------------------------------------------------------------ helpers
 
