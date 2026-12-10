@@ -60,7 +60,9 @@ var _coin_push_vertical_only: bool = false
 ## Q on a metal that holds (m/s at close range).
 @export_range(0.0, 40.0, 0.5) var steel_kick_speed: float = 15.0
 ## Space×2 out of a ground jump: the coin jump's launch (vertical, m/s at close range).
-@export_range(0.0, 40.0, 0.5) var coin_kick_speed: float = 21.0
+## 2026-12-10 (director: "parecía un jetpack"): a harder kick and a short hold make it a
+## burst followed by a real ballistic arc instead of a slow supported rise.
+@export_range(0.0, 40.0, 0.5) var coin_kick_speed: float = 24.0
 ## Space×2 later in the air: the bounce (vertical, m/s at close range; horizontal speed kept).
 ## Lower than the coin jump so a bounce near the ground does not end in a landing that hurts.
 @export_range(0.0, 40.0, 0.5) var coin_bounce_kick_speed: float = 15.0
@@ -74,8 +76,8 @@ var _coin_push_vertical_only: bool = false
 ## fading to nothing over space_push_support_seconds. Your speed always falls after the kick
 ## (no jetpack); holding only makes it fall slower, so a longer hold goes higher, with
 ## diminishing returns. Letting go early adds space_release_rise_gravity_scale (player).
-@export_range(0.0, 1.0, 0.05) var space_push_support: float = 0.7
-@export_range(0.1, 3.0, 0.05) var space_push_support_seconds: float = 1.0
+@export_range(0.0, 1.0, 0.05) var space_push_support: float = 0.35
+@export_range(0.1, 3.0, 0.05) var space_push_support_seconds: float = 0.4
 var _below_hold: float = 0.0
 var _push_spent_count: int = 0
 

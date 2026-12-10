@@ -207,6 +207,14 @@ Referentes acordados para Acero (y base para los demás):
 - **Estrangular y golpe seco se fusionan** en un solo derribo (el director delegó la elección): una pulsación de F,
   1,5 s (0,8 s con Peltre), ruido 4 m.
 
+## Ronda del 2026-12-10, noche: minimapa, techos y salto con moneda
+
+- **Minimapa 3D como Watch Dogs** (S-UI-11): hecho. Estaba desactivado en Luthadel desde el pase 21.
+- **Techos sin colisión:** los de cuatro aguas (343) tenían una caja oculta que se hundía 0,5–1,5 m bajo el tejado
+  visible. Ahora llevan losa + pirámide convexa. Chimeneas y detalles siguen sin colisión (menor).
+- **Salto con moneda «como un jetpack»:** el empuje venía del apoyo sostenido (70 % del peso, 1 s). Ahora golpe
+  24 m/s y apoyo 35 % durante 0,4 s; +9 m/s horizontales (S-AC-04).
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).

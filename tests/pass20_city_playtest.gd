@@ -162,5 +162,24 @@ func _run() -> void:
 		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
 	print("PASS20_CPU | process_ms=%.2f | physics_ms=%.2f" % [proc / 120.0 * 1000.0, phys / 120.0 * 1000.0])
 	_check("cpu_budget", proc / 120.0 * 1000.0 < 12.0, proc / 120.0 * 1000.0)
+	# 3D minimap (director 2026-12-10): fed by the district, draws the street around you.
+	var minimap := get_tree().get_root().find_child("Minimap", true, false)
+	if minimap == null:
+		for n in get_tree().get_root().find_children("*", "Control", true, false):
+			if n is MistbornMinimap:
+				minimap = n
+	_player.global_position = Vector3(0, 0.2, 152)
+	await _frames(12)
+	_check("minimap_3d_draws_city", minimap is MistbornMinimap and minimap.get_drawn_count() > 10 and _city.building_footprints.size() > 1000, minimap.get_drawn_count() if minimap is MistbornMinimap else -1)
+	# Hip roofs collide where they are drawn (they used to sink 0.5–1.5 m).
+	var bad := 0
+	var space := _player.get_world_3d().direct_space_state
+	for f in _city.building_footprints.slice(0, 60):
+		var c: Vector3 = f["c"]
+		var q := PhysicsRayQueryParameters3D.create(c + Vector3.UP * 200.0, c + Vector3.DOWN * 5.0)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty() or float(hit["position"].y) < float(f["h"]) - 0.3:
+			bad += 1
+	_check("roofs_collide_above_eaves", bad == 0, bad)
 	print("PASS20_CITY_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)

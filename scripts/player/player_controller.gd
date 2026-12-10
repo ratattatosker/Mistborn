@@ -136,7 +136,7 @@ var _jump_charge: float = 0.0
 ## Director 2026-12-08: a coin jump started from a ground jump carries this fixed horizontal
 ## speed in the WASD direction (none without WASD), the same walking or running, instead of
 ## your real momentum. Its rise is the coin's kick (steel_controller.coin_kick_speed).
-@export_range(0.0, 20.0, 0.5) var coin_jump_horizontal_speed: float = 7.0
+@export_range(0.0, 20.0, 0.5) var coin_jump_horizontal_speed: float = 9.0
 @export_category("Dynamic Allomancy (director 2026-12-08)")
 ## Every Steel/Iron action that moves you starts with a KICK: the part of your velocity
 ## toward the metal (Steel) or away from it (Iron) is cancelled and you leave along the line

@@ -44,6 +44,11 @@ Pilares: P06, P10. Problemas: V11–V14.
   con Peltre), en el aire (Ctrl Foco, F derribo aéreo), combate (clic izq. golpe, R contraataque con el icono).
   Perfil bajo / alto: Shift mantenido moviéndote; lo que cambia sale en dorado (hoy solo el ruido de los pasos,
   18–24 m). Las teclas sin uso se atenúan, nunca se esconden. Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
+- **S-UI-11 — Minimapa 3D, estilo Watch Dogs (director 2026-12-10, hecho).** Abajo a la izquierda, 300 × 210 px.
+  La ciudad vista desde una cámara inclinada 58° detrás de ti, que gira con la cámara del juego; edificios extruidos
+  a su altura real (de `building_footprints` del distrito), canal en azul, flecha del jugador con línea al suelo
+  cuando estás alto. 70 m a cada lado, edificios hasta 130 m. Dibujado en 2D (polígonos), sin segundo render: barato
+  en la HD 620. Sin guardias ni objetivos (pendiente de decidir por legibilidad del sigilo). `scripts/ui/minimap.gd`.
 
 Estado (2026-12-09, regresión 19/19): **hecho** de S-UI-07 — Ctrl nunca aviva; Ctrl en el suelo con Estaño escucha,
 si no es el Foco (el modo se fija al pulsar); la rueda enciende y apaga el metal marcado y Acero/Hierro encendidos

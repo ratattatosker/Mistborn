@@ -1,159 +1,192 @@
 class_name MistbornMinimap
 extends Control
 
-const REFRESH_INTERVAL := 0.12
-const MAP_WORLD_RADIUS := 31.0
-const MAP_RADIUS_RATIO := 0.47
+## 3D minimap in the style of Watch Dogs (director 2026-12-10): the city seen from a
+## tilted camera behind you, buildings extruded to their real height, turning with the
+## game camera. Drawn as 2D polygons (no second render of the city: cheap on an HD 620).
+## Buildings come from the district (group "mistborn_minimap_provider", building_footprints);
+## without one (test scenes) it falls back to the old street layout.
+## shortcut: walls are extruded to the eaves, roofs are flat; draw real roof shapes if
+## readability asks for it.
+
+const REFRESH_INTERVAL := 0.1
+## Metres from the player to the side edges of the map.
+const WORLD_HALF_WIDTH := 70.0
+## How far buildings are gathered (m); beyond the corners of the map they are clipped anyway.
+const GATHER_RADIUS := 130.0
+## Camera tilt from straight down (degrees): 0 = flat map, 90 = side view.
+const TILT_DEGREES := 58.0
+## Where the player sits, as a share of the map height (more city ahead than behind).
+const PLAYER_Y_RATIO := 0.64
+
+const BG := Color(0.02, 0.025, 0.03, 0.88)
+const GROUND := Color(0.11, 0.12, 0.13, 1.0)
+const WATER := Color(0.10, 0.17, 0.24, 1.0)
+const ROOF := Color(0.42, 0.44, 0.46, 1.0)
+const WALL := Color(0.20, 0.22, 0.25, 1.0)
+const EDGE := Color(0.62, 0.65, 0.68, 0.55)
+const PLAYER := Color(0.95, 0.96, 0.94, 1.0)
+const FRAME := Color(0.72, 0.73, 0.72, 0.30)
 
 var _player: Node3D
 var _player_visual: Node3D
+var _provider: Node
 var _refresh_left := 0.0
-var _heading := 0.0
-var _targetables_cache: Array[Node] = []
+var _near: Array[Dictionary] = []
+var _fallback: Array[Dictionary] = []
+var _right := Vector2(1, 0)
+var _forward := Vector2(0, -1)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_update_sources()
-	queue_redraw()
+	clip_contents = true
+	_refresh()
 
 func _process(delta: float) -> void:
-	_heading = _get_player_heading()
 	_refresh_left -= delta
 	if _refresh_left <= 0.0:
 		_refresh_left = REFRESH_INTERVAL
-		_update_sources()
+		_refresh()
 		queue_redraw()
 
-func _update_sources() -> void:
+## Footprints currently drawn (tests).
+func get_drawn_count() -> int:
+	return _near.size()
+
+func _refresh() -> void:
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("mistborn_player") as Node3D
-	_player_visual = null
-	_targetables_cache.clear()
-	for node: Node in get_tree().get_nodes_in_group("mistborn_targetable"):
-		if not is_instance_valid(node):
-			continue
-		_targetables_cache.append(node)
+		_player_visual = null
+	if _provider == null or not is_instance_valid(_provider):
+		_provider = get_tree().get_first_node_in_group("mistborn_minimap_provider")
+	_update_heading()
+	_near.clear()
+	if _player == null:
+		return
+	var p := _player.global_position
+	var source: Array = _provider.get("building_footprints") if _provider != null else _fallback_footprints()
+	var r2 := GATHER_RADIUS * GATHER_RADIUS
+	for f in source:
+		var c: Vector3 = f["c"]
+		if Vector2(c.x - p.x, c.z - p.z).length_squared() <= r2:
+			_near.append(f)
+	# Far first, so nearer buildings cover them.
+	_near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _depth(a["c"]) > _depth(b["c"]))
+
+## The game camera's heading on the ground (the map turns with it, like Watch Dogs).
+func _update_heading() -> void:
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var fwd := Vector3.ZERO
+	if cam != null:
+		fwd = -cam.global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.0001:
+		return
+	fwd = fwd.normalized()
+	_forward = Vector2(fwd.x, fwd.z)
+	_right = Vector2(-fwd.z, fwd.x)
+
+## Distance ahead of the player along the camera heading (m).
+func _depth(w: Vector3) -> float:
+	return Vector2(w.x - _player.global_position.x, w.z - _player.global_position.z).dot(_forward)
+
+func _project(w: Vector3) -> Vector2:
+	var t := deg_to_rad(TILT_DEGREES)
+	var s := size.x * 0.5 / WORLD_HALF_WIDTH
+	var rel := Vector2(w.x - _player.global_position.x, w.z - _player.global_position.z)
+	var mx := rel.dot(_right)
+	var my := rel.dot(_forward)
+	var origin := Vector2(size.x * 0.5, size.y * PLAYER_Y_RATIO)
+	return origin + Vector2(mx * s, -my * s * cos(t) - w.y * s * sin(t)) + Vector2(0.0, _player.global_position.y * s * sin(t))
 
 func _draw() -> void:
-	var center := size * 0.5
-	var radius := minf(size.x, size.y) * MAP_RADIUS_RATIO
-	var inner_radius := radius - 3.0
-
-	draw_circle(center + Vector2(0.0, 3.0), radius + 6.0, Color(0.0, 0.0, 0.0, 0.22), true)
-	draw_circle(center, radius + 2.5, Color(0.025, 0.030, 0.034, 0.88), true)
-	draw_circle(center, radius + 2.5, Color(0.72, 0.73, 0.72, 0.28), false, 1.1)
-	draw_circle(center, inner_radius, Color(0.055, 0.065, 0.071, 0.42), true)
-	draw_arc(center, inner_radius, 0.0, TAU, 80, Color(0.67, 0.69, 0.70, 0.13), 0.8, true)
-	draw_arc(center, inner_radius * 0.54, 0.0, TAU, 64, Color(0.67, 0.69, 0.70, 0.09), 0.7, true)
-
-	_draw_neighborhood_linework(center, inner_radius)
-	if _player != null and is_instance_valid(_player):
-		_draw_player_icon(center)
-	_draw_heading_ticks(center, radius)
-
-func _get_player_heading() -> float:
-	if _player_visual == null or not is_instance_valid(_player_visual):
-		if _player != null and is_instance_valid(_player):
-			_player_visual = _player.get_node_or_null("Visual") as Node3D
-	if _player_visual == null or not is_instance_valid(_player_visual):
-		return 0.0
-	var forward := -_player_visual.global_transform.basis.z
-	forward.y = 0.0
-	if forward.length_squared() < 0.001:
-		return 0.0
-	return atan2(forward.z, forward.x)
-
-func _world_to_map(world_pos: Vector3, center: Vector2, radius: float) -> Vector2:
+	draw_rect(Rect2(Vector2.ZERO, size), BG)
 	if _player == null or not is_instance_valid(_player):
-		return center
-	var offset := world_pos - _player.global_position
-	offset.y = 0.0
-	var map_offset := Vector2(offset.x, offset.z)
-	map_offset = map_offset.rotated(-PI * 0.5 - _heading)
-	return center + map_offset * (radius / MAP_WORLD_RADIUS)
+		return
+	_draw_ground()
+	for f in _near:
+		_draw_building(f)
+	_draw_player()
+	draw_rect(Rect2(Vector2.ZERO, size), FRAME, false, 1.0)
+	_draw_north()
 
-func _draw_neighborhood_linework(center: Vector2, radius: float) -> void:
-	var scale := radius / MAP_WORLD_RADIUS
-	var center_z := LuthadelStreetLayout.STREET_CENTER_Z
-	var street_length := LuthadelStreetLayout.STREET_LENGTH
-	# Calzada y aceras: datos del plano de Luthadel, no coordenadas escritas a mano.
-	_draw_world_block(center, radius, Vector3(0.0, 0.0, center_z), Vector2(LuthadelStreetLayout.STREET_WIDTH, street_length), Color(0.23, 0.22, 0.20, 0.84), scale)
-	for side: float in [-1.0, 1.0]:
-		_draw_world_block(center, radius, Vector3(side * 7.25, 0.0, center_z), Vector2(2.5, street_length), Color(0.28, 0.28, 0.28, 0.50), scale)
-	# Huella real de cada parcela: el fondo (depth) va en X y el frente (width) en Z.
-	for spec in LuthadelStreetLayout.building_specs():
-		var world_center: Vector3 = spec["position"]
-		var footprint := Vector2(float(spec["depth"]), float(spec["width"]))
-		_draw_world_block(center, radius, world_center, footprint, Color(0.30, 0.29, 0.28, 0.62), scale)
+func _draw_ground() -> void:
+	var p := _player.global_position
+	var g := GATHER_RADIUS + 40.0
+	var quad := PackedVector2Array([
+		_project(Vector3(p.x - g, 0.0, p.z - g)), _project(Vector3(p.x + g, 0.0, p.z - g)),
+		_project(Vector3(p.x + g, 0.0, p.z + g)), _project(Vector3(p.x - g, 0.0, p.z + g))])
+	draw_colored_polygon(quad, GROUND)
+	if _provider is LuthadelDistrict:
+		# The canal (the district's water band).
+		var z0 := LuthadelDistrict.CANAL_Z0
+		var z1 := LuthadelDistrict.CANAL_Z1
+		if p.z + g > z0 and p.z - g < z1:
+			var water := PackedVector2Array([
+				_project(Vector3(p.x - g, 0.0, maxf(z0, p.z - g))), _project(Vector3(p.x + g, 0.0, maxf(z0, p.z - g))),
+				_project(Vector3(p.x + g, 0.0, minf(z1, p.z + g))), _project(Vector3(p.x - g, 0.0, minf(z1, p.z + g)))])
+			draw_colored_polygon(water, WATER)
 
-func _draw_world_block(center: Vector2, radius: float, world_center: Vector3, size_world: Vector2, color: Color, _map_scale: float) -> void:
-	var half := Vector3(size_world.x * 0.5, 0.0, size_world.y * 0.5)
-	var points := [
-		_world_to_map(world_center + Vector3(-half.x, 0.0, -half.z), center, radius),
-		_world_to_map(world_center + Vector3(half.x, 0.0, -half.z), center, radius),
-		_world_to_map(world_center + Vector3(half.x, 0.0, half.z), center, radius),
-		_world_to_map(world_center + Vector3(-half.x, 0.0, half.z), center, radius)
-	]
+func _draw_building(f: Dictionary) -> void:
+	var c: Vector3 = f["c"]
+	var b := Basis(Vector3.UP, float(f["yaw"]))
+	var hw := float(f["w"]) * 0.5
+	var hd := float(f["d"]) * 0.5
+	var h := float(f["h"])
+	var corners: Array[Vector3] = [
+		c + b.x * -hw + b.z * -hd, c + b.x * hw + b.z * -hd,
+		c + b.x * hw + b.z * hd, c + b.x * -hw + b.z * hd]
+	var base := PackedVector2Array()
+	var top := PackedVector2Array()
+	for k in corners:
+		base.append(_project(k))
+		top.append(_project(k + Vector3.UP * h))
+	# Walls that face the viewer (their outward normal points back along the heading).
 	for i in range(4):
-		var a: Vector2 = points[i]
-		var b: Vector2 = points[(i + 1) % 4]
-		_draw_clipped_segment(a, b, center, radius, color, 1.0)
+		var j := (i + 1) % 4
+		var mid: Vector3 = (corners[i] + corners[j]) * 0.5 - c
+		var n := Vector2(mid.x, mid.z).normalized()
+		if n.dot(_forward) >= 0.0:
+			continue
+		var shade := 0.85 + 0.25 * n.dot(_right)
+		draw_colored_polygon(PackedVector2Array([base[i], base[j], top[j], top[i]]), Color(WALL * shade, 1.0))
+	draw_colored_polygon(top, ROOF)
+	top.append(top[0])
+	draw_polyline(top, EDGE, 1.0)
 
-func _draw_clipped_segment(a: Vector2, b: Vector2, center: Vector2, radius: float, color: Color, width: float) -> void:
-	var points := _clip_segment_to_circle(a, b, center, radius)
-	for i in range(0, points.size(), 2):
-		if i + 1 < points.size():
-			draw_line(points[i], points[i + 1], color, width, true)
-
-func _clip_segment_to_circle(a: Vector2, b: Vector2, center: Vector2, radius: float) -> PackedVector2Array:
-	var p0: Vector2 = a - center
-	var p1: Vector2 = b - center
-	var d: Vector2 = p1 - p0
-	var a_coef: float = d.dot(d)
-	if a_coef <= 0.000001:
-		return PackedVector2Array([a, b]) if p0.length_squared() <= radius * radius else PackedVector2Array()
-	var inside_a: bool = p0.length_squared() <= radius * radius
-	var inside_b: bool = p1.length_squared() <= radius * radius
-	if inside_a and inside_b:
-		return PackedVector2Array([a, b])
-
-	var b_coef: float = 2.0 * p0.dot(d)
-	var c_coef: float = p0.dot(p0) - radius * radius
-	var discriminant: float = b_coef * b_coef - 4.0 * a_coef * c_coef
-	if discriminant < 0.0:
-		return PackedVector2Array()
-
-	var root: float = sqrt(maxf(discriminant, 0.0))
-	var t0: float = (-b_coef - root) / (2.0 * a_coef)
-	var t1: float = (-b_coef + root) / (2.0 * a_coef)
-	var entry: float = clampf(minf(t0, t1), 0.0, 1.0)
-	var exit: float = clampf(maxf(t0, t1), 0.0, 1.0)
-
-	if inside_a:
-		return PackedVector2Array([a, b.lerp(a, 1.0 - exit)])
-	if inside_b:
-		return PackedVector2Array([a.lerp(b, entry), b])
-	if entry > exit or (exit - entry) <= 0.000001:
-		return PackedVector2Array()
-	return PackedVector2Array([a.lerp(b, entry), a.lerp(b, exit)])
-
-func _draw_player_icon(center: Vector2) -> void:
-	_draw_triangle(center, Vector2.UP, 8.8, Color(0.93, 0.95, 0.94, 1.0))
-	draw_circle(center, 2.0, Color(0.04, 0.05, 0.055, 0.70), true)
-
-func _draw_heading_ticks(center: Vector2, radius: float) -> void:
-	for i in range(8):
-		var a := -PI * 0.5 + float(i) * TAU / 8.0
-		var inner := center + Vector2(cos(a), sin(a)) * (radius - 8.0)
-		var outer := center + Vector2(cos(a), sin(a)) * (radius - 4.0)
-		draw_line(inner, outer, Color(0.80, 0.81, 0.78, 0.20), 0.8, true)
-
-func _draw_triangle(center: Vector2, direction: Vector2, radius: float, color: Color) -> void:
-	var dir := direction.normalized() if direction.length_squared() > 0.001 else Vector2.UP
+func _draw_player() -> void:
+	var p := _player.global_position
+	var at := _project(p)
+	# Facing of the character relative to the map.
+	if _player_visual == null or not is_instance_valid(_player_visual):
+		_player_visual = _player.get_node_or_null("Visual") as Node3D
+	var face := Vector3.FORWARD
+	if _player_visual != null:
+		face = -_player_visual.global_transform.basis.z
+	var dir := Vector2(Vector2(face.x, face.z).dot(_right), -Vector2(face.x, face.z).dot(_forward))
+	if dir.length_squared() < 0.0001:
+		dir = Vector2.UP
+	dir = dir.normalized()
 	var side := Vector2(-dir.y, dir.x)
-	var points := PackedVector2Array([
-		center + dir * radius,
-		center - dir * radius * 0.70 + side * radius * 0.60,
-		center - dir * radius * 0.70 - side * radius * 0.60
-	])
-	draw_colored_polygon(points, color)
+	# A drop line to the ground shows how high you are (a roof, mid-flight).
+	var ground := _project(Vector3(p.x, 0.0, p.z))
+	if at.distance_to(ground) > 2.0:
+		draw_line(at, ground, Color(PLAYER, 0.45), 1.0)
+		draw_circle(ground, 2.0, Color(PLAYER, 0.45))
+	draw_colored_polygon(PackedVector2Array([at + dir * 9.0, at - dir * 6.0 + side * 5.5, at - dir * 6.0 - side * 5.5]), PLAYER)
+	draw_circle(at, 1.8, Color(0.04, 0.05, 0.055, 0.8))
+
+func _draw_north() -> void:
+	# A small N on the frame, where world -Z (north) lies.
+	var north := Vector2(Vector2(0, -1).dot(_right), -Vector2(0, -1).dot(_forward))
+	var c := size * 0.5
+	var edge := c + north * minf(size.x, size.y) * 0.44
+	draw_string(ThemeDB.fallback_font, edge + Vector2(-4.0, 5.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.85, 0.86, 0.84, 0.75))
+
+## Test scenes without the district: the old street layout, at a plausible height.
+func _fallback_footprints() -> Array:
+	if _fallback.is_empty():
+		for spec in LuthadelStreetLayout.building_specs():
+			var h := float(spec.get("floors", 3)) * float(spec.get("floor_height", 3.0))
+			_fallback.append({"c": spec["position"], "yaw": 0.0, "w": float(spec["depth"]), "d": float(spec["width"]), "h": h})
+	return _fallback

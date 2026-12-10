@@ -50,10 +50,12 @@ trayectoria completo (supone 0,6 s de empuje). En la acción: etiqueta de result
 
 ## S-AC-04 — Moneda bajo los pies (Espacio×2)
 - Segunda pulsación de Espacio en ≤ 0,42 s, solo en el aire. Una sola pulsación nunca suelta moneda.
-- Desde un salto: golpe de 21 m/s × alcance hacia arriba (+7 m/s horizontales con WASD). Más tarde en el
+- Desde un salto: golpe de 24 m/s × alcance hacia arriba (+9 m/s horizontales con WASD; director 2026-12-10:
+  «parecía un jetpack», el impulso va en el golpe y no en el apoyo). Más tarde en el
   aire: rebote de 15 m/s conservando lo horizontal. En los 0,35 s antes de un aterrizaje que dolería:
   aterrizaje con moneda (caída a 5 m/s, sin daño 1,5 s).
-- Mantener Espacio da un apoyo del 70 % del peso que se apaga en 1 s; soltar mientras subes duplica la gravedad.
+- Mantener Espacio da un apoyo del 35 % del peso que se apaga en 0,4 s (antes 70 % durante 1 s); soltar mientras
+  subes duplica la gravedad. Altura según tiempo pulsado: 0,02 s → 9,5 m; 0,5 s → 14,6 m; 1 s → 17,5 m; 2 s → 18,6 m.
 - La moneda sale del pecho hacia abajo (≤ 25° con WASD) hasta 35 m; si no toca nada, no se gasta.
   **Cuesta 1 moneda, se queda en el mundo y suena a 10 m.**
 - Una tapa o placa debajo (cono de 35°, ≤ 22 m) la elige Q por intención: subida silenciosa y gratis.

@@ -10,4 +10,4 @@ script = ExtResource("2_city")
 enable_debug_overlay = true
 enable_traversal_trial_tools = true
 external_world_provided = true
-enable_minimap = false
+enable_minimap = true

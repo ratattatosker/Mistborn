@@ -106,6 +106,8 @@ var guards: Array[Node] = []
 const ROOF_STEP_CLIMB := 2.3
 var roof_links: Array[Dictionary] = []
 var _last_building := {}
+## Every building's footprint for the 3D minimap: {c, yaw, w, d, h} (h = eaves height).
+var building_footprints: Array[Dictionary] = []
 
 const STYLES := {
 	"skaa": {
@@ -167,6 +169,7 @@ func _ready() -> void:
 	add_to_group("benchmark_path_provider")
 	add_to_group("course_start_provider")
 	add_to_group("mistborn_lamp_provider")
+	add_to_group("mistborn_minimap_provider")
 	_main = get_node_or_null("Main") as Node3D
 	if _main != null:
 		_player = _main.get_node_or_null("Player") as CharacterBody3D
@@ -214,6 +217,7 @@ func get_triangle_count() -> int:
 
 func build() -> void:
 	_rng.seed = seed_value
+	building_footprints.clear()
 	_make_materials()
 	_metal_root = Node3D.new()
 	_metal_root.name = "Metal"
@@ -571,6 +575,7 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 	# ends of a ridge that runs along the row are at the ridge; every other roof meets
 	# its neighbour at the eaves).
 	_last_building = {"height": height, "edge": height, "roof": roof}
+	building_footprints.append({"c": c, "yaw": yaw, "w": w, "d": d, "h": height})
 	match roof:
 		"gable", "gable_side":
 			var along_w := roof == "gable"
@@ -619,7 +624,16 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 			mass.box(top + Vector3.UP * 0.2, Vector3(w + 0.7, 0.4, d + 0.7), trim, KIND_PAINT, yaw)
 			mass.pyramid(top + Vector3.UP * 0.4, yaw, w + 0.5, d + 0.5, rise_h, roof_col)
 			roof_top = height + 0.4 + rise_h
-			_col_box(top + Vector3.UP * (0.4 + rise_h * 0.35), Vector3(w * 0.7, rise_h * 0.7, d * 0.7), b)
+			# Collision follows the visible pyramid (2026-12-10: it was a box hidden inside
+			# it, so every hip roof sank you 0.5–1.5 m). Base at the walls, not the eaves,
+			# so the ledge grab still finds a wall in front of the chest.
+			_col_box(top + Vector3.UP * 0.2, Vector3(w, 0.4, d), b)
+			var hip_pts := PackedVector3Array()
+			for sx: float in [-0.5, 0.5]:
+				for sz: float in [-0.5, 0.5]:
+					hip_pts.append(top + Vector3.UP * 0.4 + b.x * (sx * w) + b.z * (sz * d))
+			hip_pts.append(top + Vector3.UP * (0.4 + rise_h))
+			_col_convex(hip_pts)
 			if _rng.randf() < float(style["roof_metal"]):
 				_roof_metal(top + Vector3.UP * (0.4 + rise_h), yaw, String(style["metal_kind"]), detail)
 		_:

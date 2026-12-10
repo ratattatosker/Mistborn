@@ -338,10 +338,11 @@ func _build_minimap() -> void:
 	_minimap = Minimap.new()
 	_minimap.name = "Minimap"
 	_minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	# Watch-Dogs-style 3D map (director 2026-12-10): a wide rectangle, not a disc.
 	_minimap.offset_left = 18.0
-	_minimap.offset_top = -270.0
-	_minimap.offset_right = 250.0
-	_minimap.offset_bottom = -38.0
+	_minimap.offset_top = -258.0
+	_minimap.offset_right = 318.0
+	_minimap.offset_bottom = -48.0
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_layer.add_child(_minimap)
 
