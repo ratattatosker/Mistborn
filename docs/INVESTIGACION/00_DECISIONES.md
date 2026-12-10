@@ -247,7 +247,7 @@ Manda sobre lo anterior.
 - «PESADO»: no pasa nada; más adelante el personaje dirá que el enemigo es demasiado pesado.
 - Buscador: 9.º guardia, en el Barrio noble.
 - Sangre: los demás guardias siguen el rastro.
-- Economía de frascos: investigación hecha (`research_notes/Economía de frascos/economia_frascos.md`), pendiente de decisión.
+- Economía de frascos: comprarlos (viales y polvo de metal) a un contacto y fabricarlos; se pagan con las mismas monedas que lanza el Acero; tope 6 por tipo (10 con mejoras). Métricas: el director no las decidió («no sé»).
 
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**

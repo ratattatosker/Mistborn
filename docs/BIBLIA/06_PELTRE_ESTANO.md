@@ -53,6 +53,15 @@ Todos los números son iniciales.
 Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
 > Revisado el 2026-12-09 con `docs/INVESTIGACION/03_ESTANO.md`.
 
+- **S-PE-07 — Economía de frascos (director 2026-12-10; investigación en `research_notes/Economía de frascos/`).**
+  Se compran y se fabrican, con **las mismas monedas** que lanza el Acero. Al descansar (G) en un refugio se abre el
+  contacto de la banda: vial de Peltre 12, de Estaño 10, de Acero y Hierro 8; polvo de metal (1 dosis) a 6 / 5 / 4.
+  Tecla 7: fabricar, cada dosis de polvo pasa a ser un frasco (solo en el refugio). El contacto tiene 3 de cada cosa
+  y repone cada vez que descansas. Tope: 6 frascos y 6 dosis por tipo (10 con mejoras). Cada guardia lleva 8–15
+  monedas: acércate a él cuando esté caído y te las quedas, una vez y para siempre (morir no rellena bolsas). El
+  descanso no rellena frascos. Métricas candidatas, sin aceptar (el director no las decidió): frascos de Peltre
+  bebidos por noche 1–3; noches que acaban sin Peltre ni en barra ni en frascos < 10 %; noches con algún frasco
+  en el tope < 15 %.
 - **S-ES-01 — Ver en la bruma.** Con Estaño la bruma se aclara y la noche se ve (exposición ×1,6). **Cuánta
   bruma queda lo elige el jugador:** deslizador «Bruma con Estaño» de 0 a 1 en Opciones (multiplica la
   densidad de la bruma mientras arde; 0 = sin bruma, 1 = igual que sin Estaño; por defecto 0,07, la
