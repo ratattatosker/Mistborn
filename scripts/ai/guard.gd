@@ -87,6 +87,25 @@ const WAKE_WATCHFUL_SECONDS := 120.0
 const LIGHT := preload("res://scripts/perception/light_exposure.gd")
 ## Body weight (kg) for carrying (S-PE-05): 70 light, ≥ 90 with a cuirass.
 @export var body_mass: float = 70.0
+## Canon types (research 2026-12-10): &"soldado" (Guarnición / casa: helmet, breastplate, cudgel),
+## &"matabrumas" (no metal, wooden shield that stops coins from the front), &"ojo_estano"
+## (no metal, Tineye lookout: hears twice as far), &"bruto" (no metal, Pewter thug: 200 life).
+@export var kind: StringName = &"soldado"
+const KINDS := {
+	&"soldado": {"mass": 90.0, "metal": true, "helmet": true, "health": 100.0, "hearing": 1.0, "damage": 22.0, "chase": 4.6, "tint": Color(0.24, 0.16, 0.14)},
+	&"matabrumas": {"mass": 75.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 22.0, "chase": 4.6, "tint": Color(0.30, 0.26, 0.18), "shield": true},
+	&"ojo_estano": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 2.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.18, 0.20, 0.26)},
+	&"bruto": {"mass": 95.0, "metal": false, "helmet": false, "health": 200.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
+}
+var _max_health := 100.0
+var _has_shield := false
+
+func _profile() -> Dictionary:
+	return KINDS.get(kind, KINDS[&"soldado"])
+
+## True if he carries metal you can push or pull (S-AC-12 families).
+func has_metal() -> bool:
+	return bool(_profile()["metal"])
 ## Sunk in the canal: never found again.
 var sunk := false
 var _light_cache := -1.0
@@ -151,13 +170,21 @@ static var _night := false
 static var _mist_cap := 999.0
 
 func _ready() -> void:
-	cloth_tint = Color(0.24, 0.16, 0.14)
+	var prof := _profile()
+	cloth_tint = prof["tint"]
 	npc_kind = &"guardia"
+	body_mass = prof["mass"]
+	_max_health = prof["health"]
+	health = _max_health
+	helmet_on = prof["helmet"]
+	strike_damage = prof["damage"]
+	chase_speed = prof["chase"]
+	_has_shield = prof.get("shield", false)
 	super._ready()
 	_check_player_death.call_deferred()  # baseline now, so a guard downed at once still resets
 	remove_from_group("mistborn_test_person")
 	add_to_group("mistborn_guard")
-	hearing = 1.0
+	hearing = float(_profile()["hearing"])
 	pause_chance = 0.4
 	rummage_chance = 0.0
 	_home_position = position
@@ -185,6 +212,11 @@ func _dress() -> void:
 	helm.radial_segments = 10
 	helm.rings = 4
 	_helm = rig.add_prop(&"neck", helm, Vector3(0, 0.19, 0), Color(0.33, 0.32, 0.30))
+	_helm.visible = helmet_on
+	if _has_shield:
+		var shield := BoxMesh.new()
+		shield.size = Vector3(0.06, 0.8, 0.55)
+		rig.add_prop(&"hand_l", shield, Vector3(0.05, -0.1, 0.0), Color(0.36, 0.25, 0.14))
 	var club := CylinderMesh.new()
 	club.top_radius = 0.035
 	club.bottom_radius = 0.025
@@ -196,6 +228,8 @@ func _dress() -> void:
 	lantern.size = Vector3(0.1, 0.14, 0.1)
 	rig.add_prop(&"hips", lantern, Vector3(-0.2, -0.05, -0.08), Color(1.0, 0.62, 0.25), 2.2)
 	# Helmet, buckle and cudgel fittings: metal you can aim at like any light object.
+	if not has_metal():
+		return  # no metal: no Steel or Iron target, invisible to the blue lines
 	armour = MistbornTargetable.new()
 	armour.name = "ArmourMetal"
 	armour.target_id = String(name) + "_Armour"
@@ -208,7 +242,7 @@ func _dress() -> void:
 	armour.steel_pushable = true
 	armour.iron_pullable = true
 	armour.allomantic_profile = "CHARACTER"
-	armour.allomantic_visual_mass = GUARD_MASS
+	armour.allomantic_visual_mass = GUARD_MASS  # shortcut: S-AC-12 R2 (PESADO) pending; kind mass is only for carrying
 	armour.position = Vector3.UP * 1.25
 	add_child(armour)
 	armour.set_physical_body(self)
@@ -250,10 +284,10 @@ func reset_to_post() -> void:
 	_punch_chain = 0
 	if _club != null:
 		_club.visible = true
-	health = 100.0
-	helmet_on = true
+	health = _max_health
+	helmet_on = bool(_profile()["helmet"])
 	if _helm != null:
-		_helm.visible = true
+		_helm.visible = helmet_on
 	if _enabled:
 		collision_layer = 8
 	_set_state(&"patrol")
@@ -312,6 +346,10 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	var d := player.global_position.distance_to(global_position) if player != null else 15.0
 	var dmg := lerpf(40.0, 30.0, clampf((d - 15.0) / 20.0, 0.0, 1.0))
 	var stagger := 0.0
+	# Hazekiller: the wooden shield stops any coin that comes from his front.
+	if _has_shield and zone != &"head" and global_basis.z.dot(direction) > 0.3:
+		zone = &"shield"
+		stagger = 0.3
 	match zone:
 		&"head":
 			if not helmet_on:
@@ -323,7 +361,11 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 				_helm.visible = false
 			stagger = 2.0
 		&"torso":
-			stagger = 0.3  # the breastplate: the coin bounces off
+			if has_metal():
+				stagger = 0.3  # the breastplate: the coin bounces off
+			else:
+				health -= dmg
+				stagger = 0.6
 		&"arm":
 			health -= dmg * 0.5
 			disarmed = true

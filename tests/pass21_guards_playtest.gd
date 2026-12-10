@@ -64,6 +64,7 @@ func _run() -> void:
 	await _test_lose_sight_search_return()
 	await _test_coin_hit_stuns()
 	await _test_death_resets_guards()
+	await _test_guard_kinds()
 	await _test_indicator_hud()
 	await _test_listening_and_tin()
 	await _test_disable_setting()
@@ -429,3 +430,31 @@ func _test_patrol_moves_and_obstacles() -> void:
 	g.pause_chance = 0.0
 	var reached := await _wait_for(func(): return g.global_position.distance_to(b) < 1.5 or g.get_state() == &"pause", 25.0)
 	_expect(reached > 0.0, "GD22_patrol_walks_around_an_obstacle", {"t": reached, "pos": g.global_position - BASE})
+
+func _test_guard_kinds() -> void:
+	# Canon types (research 2026-12-10): only the soldier carries metal; the hazekiller's
+	# shield stops a coin from the front; the Tineye hears twice as far; the thug has 200 life.
+	await _reset(BASE + Vector3(0, 0.1, 30))
+	var made := {}
+	for k in [&"soldado", &"matabrumas", &"ojo_estano", &"bruto"]:
+		var g := GUARD.new() as MistbornGuard
+		g.kind = k
+		g.patrol = [BASE + Vector3(made.size() * 4.0, 0, 0)]
+		g.position = g.patrol[0] + Vector3.UP * 0.1
+		_main.add_child(g)
+		_fixtures.append(g)
+		made[k] = g
+	await _frames(2)
+	var sol: MistbornGuard = made[&"soldado"]
+	var haz: MistbornGuard = made[&"matabrumas"]
+	var tin: MistbornGuard = made[&"ojo_estano"]
+	var bru: MistbornGuard = made[&"bruto"]
+	# The player is at +Z; the guards face -Z, so a coin from the player hits the hazekiller's back.
+	haz.rotation.y = PI
+	haz.receive_coin_hit(30.0, Vector3(0, 0, -1), haz.global_position + Vector3(0, 1.1, 0))
+	bru.receive_coin_hit(30.0, Vector3(0, 0, -1), bru.global_position + Vector3(0, 1.1, 0))
+	var ok := sol.has_metal() and sol.armour != null and sol.helmet_on \
+		and not haz.has_metal() and haz.armour == null and haz.health == 100.0 \
+		and tin.hearing == 2.0 and not tin.helmet_on \
+		and bru.health > 150.0 and not bru.is_down()
+	_expect(ok, "GD19_canon_guard_kinds", {"haz_hp": haz.health, "bru_hp": bru.health, "tin_hearing": tin.hearing, "sol_metal": sol.has_metal()})

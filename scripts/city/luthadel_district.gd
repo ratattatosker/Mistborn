@@ -1869,18 +1869,20 @@ func _build_pass20_content() -> void:
 	# sentries; none on top of a refuge, none in sight of the spawn.
 	var posts := [
 		["Plaza_North", [Vector3(-20, 0, -28), Vector3(20, 0, -28)], 0.0],
-		["Plaza_West", [Vector3(-50, 0, -6)], -PI * 0.5],
+		["Plaza_West", [Vector3(-50, 0, -6)], -PI * 0.5, &"ojo_estano"],
 		["Boulevard", [Vector3(9, 0, -95), Vector3(9, 0, -210)], 0.0],
-		["Skaa_Avenue", [Vector3(-110, 0, -50), Vector3(-110, 0, 70)], 0.0],
+		["Skaa_Avenue", [Vector3(-110, 0, -50), Vector3(-110, 0, 70)], 0.0, &"bruto"],
 		# z = 180: the z = 181 line crossed two quay props near its start (audit 2026-12-08).
 		["Quay", [Vector3(-100, 0, 180), Vector3(50, 0, 180)], 0.0],
-		["Foundry", [Vector3(160, 0, -110), Vector3(320, 0, -110)], 0.0],
+		["Foundry", [Vector3(160, 0, -110), Vector3(320, 0, -110)], 0.0, &"matabrumas"],
 		["Gate_Patrol", [Vector3(-200, 0, 545), Vector3(-60, 0, 545)], 0.0],
 		["Gate_Sentry", [Vector3(120, 0, 545)], PI],
 	]
 	for d in posts:
 		var guard := GUARD.new()
 		guard.name = "Guard_" + String(d[0])
+		# Canon proportion (research 2026-12-10): 5 soldiers, 1 hazekiller, 1 Tineye, 1 Pewter thug.
+		guard.kind = d[3] if d.size() > 3 else &"soldado"
 		var pts: Array[Vector3] = []
 		for p in d[1]:
 			pts.append(p)
