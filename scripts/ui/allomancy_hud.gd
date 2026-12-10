@@ -362,7 +362,10 @@ func _who_moves(target: MistbornTargetable, action_name: StringName) -> int:
 	var cached: Array = _who_moves_cache.get(key, [])
 	if not cached.is_empty() and _time - float(cached[0]) < 0.25:
 		return int(cached[1])
+	var body := target.get_physical_body()
 	var value := 1 if target.would_player_receive_response(action_name, _player) else 2
+	if body != null and body.has_method("is_too_heavy") and bool(body.call("is_too_heavy")):
+		value = 3  # PESADO: nobody moves
 	_who_moves_cache[key] = [_time, value]
 	if _who_moves_cache.size() > 64:
 		_who_moves_cache.clear()
@@ -404,6 +407,13 @@ func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array,
 ## Small arrow under a marker: down toward you (blue, you fly) or up (amber, the metal flies).
 func _draw_who_moves(canvas: Control, pos: Vector2, moves: int, vis: float) -> void:
 	if moves == 0:
+		return
+	if moves == 3:
+		# PESADO: a dim cross under the marker; nothing will move.
+		var c := pos + Vector2(0.0, 22.0)
+		var dim := Color(COL_INK, 0.45 * vis)
+		canvas.draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), dim, 1.6, true)
+		canvas.draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), dim, 1.6, true)
 		return
 	var you := moves == 1
 	var col := COL_BLUE if you else COL_EMBER

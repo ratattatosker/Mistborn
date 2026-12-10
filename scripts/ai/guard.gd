@@ -100,6 +100,11 @@ const KINDS := {
 var _max_health := 100.0
 var _has_shield := false
 
+## S-AC-12 R2 (director 2026-12-10): a guard as heavy as you or heavier does not move and
+## does not move you; Steel does nothing, Iron only tears off what he carries.
+func is_too_heavy() -> bool:
+	return float(_profile()["mass"]) >= MistbornAllomanticForceModel.PLAYER_MASS
+
 func _profile() -> Dictionary:
 	return KINDS.get(kind, KINDS[&"soldado"])
 
@@ -242,7 +247,7 @@ func _dress() -> void:
 	armour.steel_pushable = true
 	armour.iron_pullable = true
 	armour.allomantic_profile = "CHARACTER"
-	armour.allomantic_visual_mass = GUARD_MASS  # shortcut: S-AC-12 R2 (PESADO) pending; kind mass is only for carrying
+	armour.allomantic_visual_mass = float(_profile()["mass"])
 	armour.position = Vector3.UP * 1.25
 	add_child(armour)
 	armour.set_physical_body(self)

@@ -334,6 +334,9 @@ func would_player_receive_response(action_name: StringName, actor: CharacterBody
 		return false
 	if not selectable or not is_metallic:
 		return false
+	# S-AC-12 R2: a body too heavy to move never moves you either.
+	if _physical_body != null and is_instance_valid(_physical_body) and _physical_body.has_method("is_too_heavy") and bool(_physical_body.call("is_too_heavy")):
+		return false
 	if action_name == &"steel" and not steel_pushable:
 		return false
 	if action_name == &"iron" and not iron_pullable:
@@ -396,6 +399,13 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 	# vertical) knocks him down and gives you no kick.
 	if player_receives and action_name == &"steel" and is_crush_target(actor) and bool(_physical_body.call("try_crush")):
 		return true
+	# S-AC-12 R2 (PESADO): nobody moves. Iron still tears off the weapon (S-HI-04).
+	var heavy_body := _physical_body
+	if heavy_body != null and is_instance_valid(heavy_body) and heavy_body.has_method("is_too_heavy") and bool(heavy_body.call("is_too_heavy")):
+		set_meta("allomantic_too_heavy", true)
+		if action_name == &"iron" and heavy_body.has_method("receive_allomantic_force"):
+			heavy_body.call("receive_allomantic_force", (actor.global_position - heavy_body.global_position).normalized(), 0.0, delta)
+		return false
 	if player_receives:
 		if actor.has_method("apply_iron_propulsion") and action_name == &"iron" and reaction_direction_override.length_squared() > 0.0001:
 			actor.call("apply_iron_propulsion", player_reaction_direction, force, delta, distance)

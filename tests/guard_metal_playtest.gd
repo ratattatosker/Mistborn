@@ -67,10 +67,8 @@ func _test_armour_is_light_metal() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0))
 	var armour := guard.armour
 	var ok := armour != null and armour.is_metallic and armour.steel_pushable and armour.iron_pullable
-	var light := ok and armour.get_allomantic_mass() < _player.get_gameplay_mass()
-	# Free-standing, he is lighter than you: travel intent never uses him (only precise aim).
-	var not_travel := ok and not armour.would_player_receive_response(&"steel", _player)
-	_expect(ok and light and not_travel, "GM1_guard_wears_pushable_metal_lighter_than_you", {"mass": armour.get_allomantic_mass() if ok else -1.0, "moves_you": not not_travel})
+	# S-AC-12 R2 (director 2026-12-10): the soldier (90 kg) is too heavy for you.
+	_expect(ok and guard.is_too_heavy() and is_equal_approx(armour.get_allomantic_mass(), 90.0), "GM1_soldier_wears_metal_and_is_too_heavy", {"mass": armour.get_allomantic_mass() if ok else -1.0})
 	await _clear()
 
 func _test_steel_throws_guard() -> void:
@@ -88,7 +86,7 @@ func _test_steel_throws_guard() -> void:
 	var thrown := guard.global_position.distance_to(g0)
 	var away := (guard.global_position - g0).dot(g0 - p0) > 0.0
 	var you_moved := _player.global_position.distance_to(p0)
-	_expect(knocked and thrown > 2.0 and away and you_moved < 1.0, "GM2_steel_on_armour_throws_the_guard_down_and_away", {"knocked": knocked, "thrown_m": thrown, "you_moved_m": you_moved})
+	_expect(not knocked and thrown < 0.3 and you_moved < 0.3, "GM2_steel_on_a_heavy_guard_moves_nobody", {"knocked": knocked, "away": away, "thrown_m": thrown, "you_moved_m": you_moved})
 	await _clear()
 
 func _test_iron_drags_guard() -> void:
@@ -122,7 +120,7 @@ func _test_pinned_guard_moves_you() -> void:
 	await _wait(0.2)
 	var you_moved := _player.global_position.distance_to(p0)
 	var guard_moved := guard.global_position.distance_to(g0)
-	_expect(you_moved > 1.0 and guard.allomantic_knockdowns == 0, "GM4_guard_pinned_to_a_wall_pushes_you_instead", {"you_moved_m": you_moved, "guard_moved_m": guard_moved})
+	_expect(you_moved < 0.3 and guard_moved < 0.3 and guard.allomantic_knockdowns == 0, "GM4_against_a_wall_still_nobody_moves", {"you_moved_m": you_moved, "guard_moved_m": guard_moved})
 	await _clear()
 
 func _test_reticle_aim_without_lock() -> void:
@@ -144,7 +142,7 @@ func _test_reticle_aim_without_lock() -> void:
 	await _wait(0.4)
 	Input.action_release("steel_push")
 	await _wait(0.2)
-	_expect(guard.allomantic_knockdowns > 0, "GM5_reticle_on_the_armour_and_Q_throws_him_without_a_lock", {"pitch": pitch, "knockdowns": guard.allomantic_knockdowns, "state": String(guard.get_state())})
+	_expect(guard.allomantic_knockdowns == 0 and bool(guard.armour.get_meta("allomantic_too_heavy", false)), "GM5_reticle_on_the_armour_and_Q_reaches_him_but_he_is_too_heavy", {"pitch": pitch, "knockdowns": guard.allomantic_knockdowns, "state": String(guard.get_state())})
 	await _clear()
 
 ## E-3 (S-AC-09): right click held aims (FOV 30°); left click puts a coin on the exact
