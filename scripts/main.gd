@@ -15,6 +15,7 @@ const AtmosphereScript = preload("res://scripts/atmosphere/luthadel_atmosphere.g
 const QualityManagerScript = preload("res://scripts/quality_manager.gd")
 const OptionsMenuScript = preload("res://scripts/ui/options_menu.gd")
 const MetalHUDScript = preload("res://scripts/metals/metal_hud.gd")
+const ControlsPanelScript = preload("res://scripts/ui/controls_panel.gd")
 const DetectionHUDScript = preload("res://scripts/ai/detection_hud.gd")
 const SoundBusScript = preload("res://scripts/perception/sound_bus.gd")
 const SfxScript = preload("res://scripts/perception/sfx_player.gd")
@@ -75,6 +76,9 @@ func _ready() -> void:
 	var metal_hud := MetalHUDScript.new()
 	metal_hud.name = "MetalHUD"
 	add_child(metal_hud)
+	var controls_panel := ControlsPanelScript.new()
+	controls_panel.name = "ControlsPanel"
+	add_child(controls_panel)
 	var detection_hud := DetectionHUDScript.new()
 	detection_hud.name = "DetectionHUD"
 	add_child(detection_hud)

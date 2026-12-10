@@ -101,6 +101,8 @@ const DEFAULTS := {
 	"fov": 60.0,
 	"speed_effects": 1.0,
 	"show_perf": false,
+	# Director 2026-12-10: controls panel top right (Assassin's Creed style).
+	"show_controls": true,
 	"fall_damage": true,
 	# Pass 20
 	"ambience": 1,
@@ -231,5 +233,5 @@ func _sanitize() -> void:
 	values["enhanced_listen_range"] = clampf(float(values["enhanced_listen_range"]), 10.0, 30.0)
 	values["enhanced_listen_scan"] = clampf(float(values["enhanced_listen_scan"]), 1.0, 5.0)
 	values["tutorial_best_time"] = maxf(float(values["tutorial_best_time"]), 0.0)
-	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release", "flight_fast_fall", "tutorial_done", "tutorial_offered"]:
+	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "show_controls", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release", "flight_fast_fall", "tutorial_done", "tutorial_offered"]:
 		values[key] = bool(values[key])

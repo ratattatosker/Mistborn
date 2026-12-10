@@ -135,6 +135,7 @@ func _build() -> void:
 	_check_row(box, "vsync", "Sincronización vertical (puede fijar 30 FPS en equipos justos)")
 	_check_row(box, "fullscreen", "Pantalla completa")
 	_check_row(box, "show_perf", "Mostrar panel de rendimiento (F3)")
+	_check_row(box, "show_controls", "Mostrar panel de controles (arriba a la derecha)")
 
 	_section(box, "CÁMARA Y CONTROL")
 	_slider_row(box, "mouse_sensitivity", "Sensibilidad del ratón", 0.02, 0.30, 0.005)

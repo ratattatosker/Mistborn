@@ -53,6 +53,7 @@ func _run() -> void:
 	await _test_carry_body()
 	await _test_bodies_found()
 	await _test_light_weight_wake()
+	await _test_controls_panel()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -409,6 +410,42 @@ func _aim_at(guard: MistbornGuard, height: float) -> StringName:
 	return zone
 
 # ------------------------------------------------------------------ helpers
+
+## Director 2026-12-10: Assassin's-Creed-style controls panel; F row follows the real state.
+func _test_controls_panel() -> void:
+	var panel := _main.get_node_or_null("ControlsPanel") as MistbornControlsPanel
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	metals.set_burning(&"pewter", false)
+	await _reset(BASE + Vector3(45, 0.1, 30))
+	panel.refresh()
+	var free_f := _row(panel, "F")
+	var guard := await _guard(BASE + Vector3(45, 0.1, -1.2))
+	guard.set_physics_process(false)
+	await _reset(BASE + Vector3(45, 0.1, 0))
+	panel.refresh()
+	var guard_f := _row(panel, "F")
+	await _tap(&"body")
+	await _wait(2.0)
+	panel.refresh()
+	var body_f := _row(panel, "F")
+	await _tap(&"body")
+	await _wait(0.9)
+	panel.refresh()
+	var carry_f := _row(panel, "F")
+	var carry_shift := _row(panel, "Shift")
+	await _tap(&"body")
+	await _wait(0.5)
+	await _clear()
+	_expect(panel != null and not bool(free_f[2]) and String(guard_f[1]) == "Derribar" and String(body_f[1]) == "Coger" and String(carry_f[1]) == "Soltar" and not bool(carry_shift[2]),
+		"GM26_controls_panel_follows_the_situation", {"free": free_f, "guard": guard_f, "body": body_f, "carry": carry_f, "shift": carry_shift})
+
+func _row(panel: MistbornControlsPanel, key: String) -> Array:
+	if panel == null:
+		return ["", "", false, false]
+	for r in panel.get_rows():
+		if String(r[0]) == key:
+			return r
+	return ["", "", false, false]
 
 func _guard(position: Vector3) -> MistbornGuard:
 	var guard := GUARD.new() as MistbornGuard

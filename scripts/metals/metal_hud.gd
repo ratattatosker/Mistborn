@@ -136,13 +136,14 @@ func _on_draw() -> void:
 	var x := size.x - 300.0
 	var y := size.y - 34.0
 	# Selected metal and what the contextual keys do with it.
+	# (What each key does now lives in the controls panel, top right.)
 	var sel := router.selected_metal
-	var keys := "Tab: quemar o apagar" + (" · Ctrl Foco" if router.is_steel_iron(sel) else (" · Ctrl en el suelo: escuchar" if sel == &"tin" else ""))
-	_draw.draw_string(font, Vector2(x, y), "%s  ·  %s  ·  Tab rueda" % [router.get_metal_name(sel), keys], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
+	var right := size.x - 20.0
+	_draw.draw_string(font, Vector2(right - 360.0, y), "%s  ·  Tab: rueda" % router.get_metal_name(sel), HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 14, MUTED)
 	y -= 18.0
-	# Flasks.
-	var flask_text := "Frascos  Peltre %d · Estaño %d · Acero y Hierro %d  (rueda)" % [flask.get_stock(&"pewter"), flask.get_stock(&"tin"), flask.get_stock(MistbornFlaskController.STEEL_IRON)]
-	_draw.draw_string(font, Vector2(x, y), flask_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, FLASK_COL if flask.charges > 0 else MUTED)
+	# Flasks (right-aligned so they never run off a 1280 px screen).
+	var flask_text := "Frascos · Peltre %d · Estaño %d · Acero y Hierro %d" % [flask.get_stock(&"pewter"), flask.get_stock(&"tin"), flask.get_stock(MistbornFlaskController.STEEL_IRON)]
+	_draw.draw_string(font, Vector2(right - 360.0, y), flask_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 14, FLASK_COL if flask.charges > 0 else MUTED)
 	y -= 22.0
 	# Gauges: Pewter always (it is the body), Tin while burning or selected.
 	var gauges: Array[StringName] = [&"pewter"]
