@@ -136,7 +136,7 @@ func _test_coin_jump_is_a_kick_not_a_jetpack() -> void:
 	var heights: Array[float] = []
 	var peak := 0.0
 	var speedup := 0.0
-	for hold in [0.02, 0.5, 1.0, 2.0]:
+	for hold in [0.02, 0.5, 1.0, 2.0, 3.0]:
 		var result := await _coin_jump(hold)
 		heights.append(result[0])
 		peak = maxf(peak, result[1])
@@ -144,7 +144,9 @@ func _test_coin_jump_is_a_kick_not_a_jetpack() -> void:
 	var d1 := heights[1] - heights[0]
 	var d2 := heights[2] - heights[1]
 	var d3 := heights[3] - heights[2]
-	_expect(heights[0] > 6.0 and d1 > d2 and d2 > d3 and d3 >= 0.0 and heights[3] < 24.0 and peak >= 0.85 * _steel.coin_kick_speed and speedup < 0.1, "GN4_coin_jump_is_a_kick_with_a_fading_hold", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup})
+	# Director 2026-12-10: the longer you hold, the higher, up to ~45 m (tap ~14 m).
+	var rising := d1 > 0.0 and d2 > 0.0 and d3 > 0.0 and heights[4] >= heights[3]
+	_expect(heights[0] > 10.0 and rising and heights[4] > 40.0 and heights[4] < 55.0 and peak >= 0.85 * _steel.coin_kick_speed and speedup < 0.1, "GN4_coin_jump_is_a_kick_with_a_fading_hold", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup})
 
 func _test_flight_fall_uses_full_gravity(settings: Node) -> void:
 	var fast := await _flight_fall_scale()

@@ -95,6 +95,7 @@ var _wake_left := 0.0
 var _search_radius := 6.0
 ## Coin zones, metres above the feet (the helmet starts at the neck).
 const HEAD_MIN_HEIGHT := 1.48
+const HEAD_RADIUS := 0.16
 const LEGS_MAX_HEIGHT := 0.85
 ## Audit 2026-12-08 (S-AC-07): Steel on the guard's armour throws him, Iron drags him to
 ## you. He weighs less than the player, so he is the one who moves (S-AC-01); pinned
@@ -303,7 +304,9 @@ func coin_hit_zone(hit_point: Vector3) -> StringName:
 	if not hit_point.is_finite():
 		return &"torso"
 	var height := hit_point.y - global_position.y
-	if height >= HEAD_MIN_HEIGHT:
+	# The head is the helmet, not a height slab: shoulders are as high but ~0.2 m to the side.
+	var off_axis := Vector2(hit_point.x - global_position.x, hit_point.z - global_position.z).length()
+	if height >= HEAD_MIN_HEIGHT and off_axis <= HEAD_RADIUS:
 		return &"head"
 	if height < LEGS_MAX_HEIGHT:
 		return &"legs"
@@ -326,6 +329,7 @@ func _fall(down_state: StringName) -> void:
 	velocity = Vector3.ZERO
 	_push_velocity = Vector3.ZERO
 	sees_player = false
+	awareness = 0.0  # a guard on the ground no longer watches you (no lingering indicator)
 	_set_state(down_state)
 	rig.rotation.x = -PI * 0.5
 	collision_layer = 0

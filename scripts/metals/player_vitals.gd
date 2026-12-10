@@ -49,7 +49,9 @@ signal timed_landing(with_pewter: bool, impact_speed: float)
 ## Pewter Reflex: with pewter in the reserve (and the option on), a dangerous
 ## landing is paid in pewter instead of health (canon: the body burns pewter to
 ## endure). Pewter units per m/s above the safe speed.
-@export var reflex_pewter_per_speed: float = 2.0
+## Director 2026-12-10: Pewter in the reserve (burning or not, never flasks) pays the fall above
+## ~12 m: a 45 m drop (~37 m/s) costs ~8 u; what it cannot pay becomes damage.
+@export var reflex_pewter_per_speed: float = 0.45
 @export_category("Impact warning (Pass 22)")
 @export var impact_warning_max_probe: float = 140.0
 @export var impact_warning_interval: float = 0.08

@@ -323,6 +323,12 @@ func _test_coin_hit_stuns() -> void:
 	var stunned := g.get_state() == &"stunned"
 	var t := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
 	_expect(stunned and t > 1.0 and g.get_state() == &"investigate" and g.stuns == 1, "GD16_fast_coin_knocks_guard_down", {"t": t, "after": String(g.get_state())})
+	# Director 2026-12-10: a coin on the shoulder is not a head shot; a dead guard leaves no indicator.
+	var shoulder := g.coin_hit_zone(g.global_position + Vector3(0.22, 1.5, 0.0))
+	var head := g.coin_hit_zone(g.global_position + Vector3(0.05, 1.65, 0.0))
+	g.awareness = 0.9
+	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 1.65, 0))
+	_expect(shoulder == &"torso" and head == &"head" and g.is_dead() and g.get_awareness() == 0.0, "GD16b_head_is_the_helmet_and_the_dead_stop_watching", {"shoulder": shoulder, "head": head, "awareness": g.get_awareness()})
 
 func _test_death_resets_guards() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -8))

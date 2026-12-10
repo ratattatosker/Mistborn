@@ -178,6 +178,17 @@ func _test_fall_damage() -> void:
 	_expect(small == 0.0, "small_fall_no_damage", {"damage": small, "impact": _vitals.last_impact_speed})
 	_expect(big > 20.0, "big_fall_hurts", {"damage": big})
 	_expect(big_pewter == 0.0, "pewter_absorbs_fall", {"damage": big_pewter})
+	# Director 2026-12-10: Pewter in the reserve, NOT burning, pays a 45 m drop (~37 m/s) for ~8 u.
+	_metals.set_burning(&"pewter", false)
+	_metals.set_amount(&"pewter", 100.0)
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null:
+		settings.set_value("pewter_reflex", true, false)
+	_vitals.on_landed(sqrt(2.0 * 15.0 * 45.0))
+	if settings != null:
+		settings.set_value("pewter_reflex", false, false)
+	var paid := 100.0 - _metals.get_amount(&"pewter")
+	_expect(_vitals.last_damage == 0.0 and paid > 6.0 and paid < 10.0, "reserve_pewter_pays_a_45_m_fall", {"damage": _vitals.last_damage, "paid": paid})
 
 func _test_lethal_fall_collapse() -> void:
 	await _reset(BASE + Vector3(10, 0.1, 10), false)

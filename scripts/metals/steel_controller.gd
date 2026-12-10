@@ -24,6 +24,9 @@ var _impulse_count: int = 0
 var _special_coin_interaction_count: int = 0
 var _special_coin_force_tick_count: int = 0
 var _special_coin_ground_force_tick_count: int = 0
+## Director 2026-12-10: airborne pushes lean toward the camera's look, up to this angle.
+@export_range(0.0, 60.0, 1.0) var steel_camera_steer_degrees: float = 35.0
+
 @export_category("Pass 16 Hover (Kelsier's lesson)")
 ## The push weakens with distance until it equals your weight: there you float.
 @export var hover_enabled: bool = true
@@ -62,7 +65,7 @@ var _coin_push_vertical_only: bool = false
 ## Space×2 out of a ground jump: the coin jump's launch (vertical, m/s at close range).
 ## 2026-12-10 (director: "parecía un jetpack"): a harder kick and a short hold make it a
 ## burst followed by a real ballistic arc instead of a slow supported rise.
-@export_range(0.0, 40.0, 0.5) var coin_kick_speed: float = 24.0
+@export_range(0.0, 40.0, 0.5) var coin_kick_speed: float = 30.0
 ## Space×2 later in the air: the bounce (vertical, m/s at close range; horizontal speed kept).
 ## Lower than the coin jump so a bounce near the ground does not end in a landing that hurts.
 @export_range(0.0, 40.0, 0.5) var coin_bounce_kick_speed: float = 15.0
@@ -76,8 +79,8 @@ var _coin_push_vertical_only: bool = false
 ## fading to nothing over space_push_support_seconds. Your speed always falls after the kick
 ## (no jetpack); holding only makes it fall slower, so a longer hold goes higher, with
 ## diminishing returns. Letting go early adds space_release_rise_gravity_scale (player).
-@export_range(0.0, 1.0, 0.05) var space_push_support: float = 0.35
-@export_range(0.1, 3.0, 0.05) var space_push_support_seconds: float = 0.4
+@export_range(0.0, 1.0, 0.05) var space_push_support: float = 0.75
+@export_range(0.1, 3.0, 0.05) var space_push_support_seconds: float = 2.8
 var _below_hold: float = 0.0
 var _push_spent_count: int = 0
 
@@ -727,7 +730,29 @@ func _step_coin_hover(coin: MistbornCoin, target: MistbornTargetable, delta: flo
 	_hover_tick_count += 1
 	return "ON"
 
+## Director 2026-12-10: in the air a push leans toward where the camera looks, at most
+## steel_camera_steer_degrees off the metal's line (pushes are as steerable as pulls).
 func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vector3:
+	var reaction := _assisted_steel_reaction(target)
+	if reaction.length_squared() <= 0.0001 or _player.is_on_floor() or steel_camera_steer_degrees <= 0.0:
+		return reaction
+	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
+	if camera == null:
+		return reaction
+	return steer_toward(reaction, -camera.global_transform.basis.z, deg_to_rad(steel_camera_steer_degrees))
+
+## `dir` turned toward `look` by at most `max_angle` (unchanged when `look` points away).
+static func steer_toward(dir: Vector3, look: Vector3, max_angle: float) -> Vector3:
+	var d := dir.normalized()
+	var l := look.normalized()
+	if d.dot(l) <= 0.0:
+		return d
+	var angle := d.angle_to(l)
+	if angle <= max_angle:
+		return l
+	return d.slerp(l, max_angle / angle).normalized()
+
+func _assisted_steel_reaction(target: MistbornTargetable) -> Vector3:
 	if target == null or not is_instance_valid(target) or _player == null:
 		return Vector3.ZERO
 

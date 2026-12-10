@@ -162,12 +162,18 @@ func _test_dynamic_resolution_rules() -> void:
 # ------------------------------------------------------------------ force range
 
 func _test_force_fade() -> void:
-	var at_35 := FORCE_MODEL.range_factor(35.0)
-	var just_past := FORCE_MODEL.range_factor(35.01)
-	var mid := FORCE_MODEL.range_factor(38.5)
-	var at_42 := FORCE_MODEL.range_factor(42.0)
+	var r := FORCE_MODEL.SHARED_RANGE
+	var h := FORCE_MODEL.HOLD_RANGE
+	var at_35 := FORCE_MODEL.range_factor(r)
+	var just_past := FORCE_MODEL.range_factor(r + 0.01)
+	var mid := FORCE_MODEL.range_factor((r + h) * 0.5)
+	var at_42 := FORCE_MODEL.range_factor(h)
 	var continuous := absf(at_35 - just_past) < 0.01
-	_expect(continuous and mid > 0.05 and mid < at_35 and at_42 <= 0.0001, "F1_force_fades_from_35_to_42_m_without_a_step", {"35": at_35, "35.01": just_past, "38.5": mid, "42": at_42})
+	_expect(continuous and mid > 0.05 and mid < at_35 and at_42 <= 0.0001, "F1_force_fades_from_start_to_hold_range_without_a_step", {"start": at_35, "start+0.01": just_past, "mid": mid, "hold": at_42})
+	# Director 2026-12-10: airborne pushes lean toward the camera, at most 35 degrees.
+	var steer := MistbornSteelController.steer_toward(Vector3.UP, Vector3(0, 0.1, -1), deg_to_rad(35.0))
+	var away := MistbornSteelController.steer_toward(Vector3.UP, Vector3(0, -1, 0.2), deg_to_rad(35.0))
+	_expect(absf(rad_to_deg(steer.angle_to(Vector3.UP)) - 35.0) < 0.5 and steer.z < 0.0 and away.is_equal_approx(Vector3.UP), "F1b_push_leans_toward_the_camera_by_35_deg_max", {"steer": steer, "away": away})
 
 ## Director 2026-12-08: a push is a kick and a short support, not a jetpack that carries
 ## you 40 m, so the held push starts 33 m up to reach the 35-42 m fade. A held Q chains
