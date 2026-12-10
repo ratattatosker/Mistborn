@@ -267,3 +267,13 @@ Manda sobre lo anterior.
 más los cambios a `docs/BIBLIA/`. Cada documento: qué hace hoy el juego (medido), qué hacen los
 referentes (con fuente), brecha, propuesta con números iniciales y prioridad, coste en la HD 620 y
 métricas candidatas.
+
+## Ronda del 2026-12-10, noche
+
+- **Enemigos:** el director pide basarlos en el canon con una proporción jugable. Investigación en
+  `research_notes/Enemigos canónicos/enemigos_canon.md` (sin citas literales: Coppermind y 17thshard dieron
+  403, Google Books 429). Aplicado: 5 soldados, 1 matabrumas, 1 Ojo de Estaño y 1 Bruto de Peltre en el
+  distrito. Buscador (Bronce, S-ES-06), Lanzamonedas, obligadores e Inquisidores quedan para más adelante.
+- **Regla «PESADO» (S-AC-12 R2):** sin decidir. Hoy todos los guardias con metal se empujan como si pesaran 70 kg.
+- **Muerte del jugador:** todo vuelve a empezar (muertos e inconscientes se levantan en su puesto, recuperan
+  casco y porra, y las farolas rotas se arreglan).
