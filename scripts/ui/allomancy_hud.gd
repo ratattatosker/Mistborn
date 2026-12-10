@@ -34,6 +34,8 @@ var _sight_amount := 0.0
 var _focus_amount := 0.0
 const AIM_ZONE_LABELS := {&"head": "CABEZA · LETAL", &"torso": "TORSO · DERRIBA", &"legs": "PIERNAS · TAMBALEA"}
 var _aim_label := ""
+var _body_prompt := ""
+var _body_prompt_left := 0.0
 var _aim_label_left := 0.0
 var _ripple_t := 1.0
 var _was_focus := false
@@ -153,6 +155,7 @@ func _build_help() -> void:
 		"E  HIERRO: tira del metal que marca la retícula",
 		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (cabeza: letal)",
 		"Clic izq. sin apuntar  golpe (guardia que te ha visto, cerca) · R con el icono  contraataque",
+		"F  cuerpo: por detrás derriba (mantén: estrangular) · coger / soltar · apuntando con Peltre: lanzar",
 		"Espacio mantenido en el aire  empuja el metal de debajo (subir, frenar)",
 		"Espacio×2  salto con moneda · cayendo: frena · justo al tocar suelo: sin daño",
 		"Tab mantenido  rueda: marca un metal y suelta para quemarlo o apagarlo (Acero/Hierro = Visión)",
@@ -293,6 +296,7 @@ func _draw_overlay(canvas: Control) -> void:
 	_draw_reticle(canvas, center, any_on_screen)
 	if _focus != null and _focus.is_combat_aiming():
 		_draw_aim_label(canvas, center, dt)
+	_draw_body_prompt(canvas, center, dt)
 	_draw_status(canvas, size, steel_on, iron_on)
 	if _focus_amount > 0.01:
 		_draw_focus_banner(canvas, size)
@@ -446,6 +450,18 @@ func _draw_reticle(canvas: Control, center: Vector2, has_target: bool) -> void:
 	for i in range(4):
 		var start := TAU * (float(i) / 4.0) + 0.35
 		canvas.draw_arc(center, radius, start, start + 0.85, 8, Color(c, c.a * 0.75), 1.4, true)
+
+## S-PE-05: what F does right now ("F · DERRIBAR"…). Asked at 10 Hz.
+func _draw_body_prompt(canvas: Control, center: Vector2, dt: float) -> void:
+	_body_prompt_left -= dt
+	if _body_prompt_left <= 0.0:
+		_body_prompt_left = 0.1
+		var body := _player.get_node_or_null("Body")
+		_body_prompt = String(body.call("get_prompt")) if body != null else ""
+	if _body_prompt == "":
+		return
+	var w := _font.get_string_size(_body_prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	canvas.draw_string(_font, center + Vector2(-w * 0.5, 64.0), _body_prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(COL_INK, 0.9))
 
 ## E-3: what the coin will do before you let it go ("CABEZA · LETAL"). Ray at 10 Hz.
 func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:

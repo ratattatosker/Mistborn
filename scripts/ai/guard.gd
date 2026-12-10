@@ -67,6 +67,18 @@ var _club: Node3D
 var _stagger_left := 0.0
 var _punch_chain := 0
 var _last_punch_ms := -100000
+## S-PE-05 bodies.
+var carried := false
+var bodies_found := 0
+var wakes_given := 0
+## Seconds a guard needs beside an unconscious body to wake him.
+const WAKE_SECONDS := 5.0
+## A dead body found: search this long, this wide.
+const BODY_SEARCH_SECONDS := 45.0
+const BODY_SEARCH_RADIUS := 20.0
+var _wake_target: Node3D
+var _wake_left := 0.0
+var _search_radius := 6.0
 ## Coin zones, metres above the feet (the helmet starts at the neck).
 const HEAD_MIN_HEIGHT := 1.48
 const LEGS_MAX_HEIGHT := 0.85
@@ -197,6 +209,11 @@ func reset_to_post() -> void:
 	_target_index = 0
 	rig.rotation.x = 0.0
 	disarmed = false
+	carried = false
+	_wake_target = null
+	_search_radius = 6.0
+	if has_meta("found"):
+		remove_meta("found")
 	_stagger_left = 0.0
 	_punch_chain = 0
 	if _club != null:
@@ -208,7 +225,7 @@ func reset_to_post() -> void:
 # ----------------------------------------------------------------- hearing
 
 func on_sound_perceived(perception: Dictionary) -> void:
-	if not _enabled or state == &"stunned" or is_down():
+	if not _enabled or state == &"stunned" or is_down() or state == &"held":
 		return
 	var src: Object = instance_from_id(int(perception["source_id"])) if int(perception["source_id"]) >= 0 else null
 	var kind: StringName = perception["kind"]
@@ -302,6 +319,46 @@ func is_dead() -> bool:
 ## Dead or unconscious: lying on the ground, out of the fight.
 func is_down() -> bool:
 	return state == &"dead" or state == &"unconscious"
+
+## In the player's hands right now (being strangled or struck from behind).
+func is_held() -> bool:
+	return state == &"held"
+
+## A derribo is possible: alive, standing, and he has not detected you.
+func can_be_taken_down() -> bool:
+	return _enabled and not is_down() and state != &"held" and state != &"combat" and state != &"stunned"
+
+## The player starts a derribo on him: he stops dead (no senses while held).
+func grab() -> void:
+	_cancel_swing()
+	velocity = Vector3.ZERO
+	sees_player = false
+	_set_state(&"held")
+
+## The derribo failed (let go, or someone saw it): he fights back.
+func release_alerted(player: CharacterBody3D) -> void:
+	if state != &"held":
+		return
+	awareness = 1.0
+	_enter_combat(player)
+
+func knock_out_by_takedown() -> void:
+	if state == &"held":
+		_knock_out()
+
+## Another guard woke him (S-PE-05): back on his feet, alert, searching.
+func wake_up() -> void:
+	if state != &"unconscious":
+		return
+	rig.rotation.x = 0.0
+	if _enabled:
+		collision_layer = 8
+	carried = false
+	if has_meta("found"):
+		remove_meta("found")
+	awareness = 0.6
+	_watchful_left = 30.0
+	_begin_search(global_position)
 
 ## Has seen you and is fighting you (the golpe only works on these).
 func is_hostile() -> bool:
@@ -398,7 +455,7 @@ func _physics_body(real_delta: float) -> void:
 	if _settings_left <= 0.0:
 		_settings_left = 0.5
 		_apply_enabled_setting()
-	if not _enabled or is_down():
+	if not _enabled or is_down() or state == &"held":
 		return
 	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
 	# bigger steps; their bodies are not drawn that far away anyway.
@@ -452,7 +509,15 @@ func _physics_body(real_delta: float) -> void:
 		&"investigate":
 			speed = investigate_speed
 			gait = &"walk"
-			if _flat_distance(focus_point) < 1.2:
+			if _wake_target != null and is_instance_valid(_wake_target) and _flat_distance(_wake_target.global_position) < 1.5:
+				gait = &"look"
+				_wake_left -= delta
+				if _wake_left <= 0.0:
+					wakes_given += 1
+					_wake_target.call("wake_up")
+					_wake_target = null
+					_begin_body_search(global_position)
+			elif _flat_distance(focus_point) < 1.2 and _wake_target == null:
 				_begin_search(focus_point)
 			else:
 				move = _steer(focus_point, delta)
@@ -465,13 +530,14 @@ func _physics_body(real_delta: float) -> void:
 				_search_hold = randf_range(1.2, 2.4)
 				_search_leg_left = 5.0
 				var a := randf() * TAU
-				_search_point = focus_point + Vector3(cos(a), 0.0, sin(a)) * randf_range(2.0, 6.0)
+				_search_point = focus_point + Vector3(cos(a), 0.0, sin(a)) * randf_range(2.0, _search_radius)
 			else:
 				_search_leg_left -= delta
 				move = _steer(_search_point, delta)
 				speed = investigate_speed
 				gait = &"walk"
 			if _search_left <= 0.0:
+				_search_radius = 6.0
 				awareness = 0.0
 				_watchful_left = 30.0
 				_set_state(&"patrol")
@@ -624,6 +690,52 @@ func _sense(dt: float) -> void:
 		var floor_level := 0.35 if (state == &"investigate" or state == &"search") else 0.0
 		if state != &"combat":
 			awareness = maxf(awareness - dt * 0.16, floor_level)
+	if state != &"combat":
+		_look_for_bodies(night)
+
+## S-PE-05: a body on the ground is seen like a player standing still (cone, line of
+## sight), but closer. Dead: alarm and a 45 s search 20 m wide. Unconscious: go and wake.
+## shortcut: no lamp-light term for bodies (only day/night range), add when lights are per-point.
+func _look_for_bodies(night: bool) -> void:
+	var reach := (sight_range_night if night else sight_range_dusk) * 0.6
+	reach = minf(reach, _mist_cap)
+	var eye := global_position + Vector3.UP * 1.65
+	var fwd := -global_transform.basis.z
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var body := g as Node3D
+		if body == self or not bool(body.call("is_down")) or bool(body.get("carried")) or body.has_meta("found"):
+			continue
+		var at := body.global_position + Vector3.UP * 0.3
+		var to := at - eye
+		if to.length() > reach:
+			continue
+		var flat := Vector3(to.x, 0.0, to.z)
+		if flat.length() > 0.05 and rad_to_deg(Vector3(fwd.x, 0.0, fwd.z).angle_to(flat)) > cone_peripheral_deg:
+			continue
+		if not _line_of_sight(eye, at, body):
+			continue
+		_on_body_found(body)
+		return
+
+func _on_body_found(body: Node3D) -> void:
+	bodies_found += 1
+	body.set_meta("found", true)
+	if bool(body.call("is_dead")):
+		alarms_raised += 1
+		_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
+		_begin_body_search(body.global_position)
+	else:
+		_wake_target = body
+		_wake_left = WAKE_SECONDS
+		awareness = maxf(awareness, 0.6)
+		_begin_investigate(body.global_position, true)
+		_emit(global_position + Vector3.UP * 1.5, 10.0, &"murmur")
+
+func _begin_body_search(center: Vector3) -> void:
+	_begin_search(center)
+	_search_left = BODY_SEARCH_SECONDS
+	_search_radius = BODY_SEARCH_RADIUS
+	_watchful_left = maxf(_watchful_left, 30.0)
 
 ## How visible the player is right now, 0..1 (shared by all guards per frame).
 static func player_visibility(player: CharacterBody3D) -> float:

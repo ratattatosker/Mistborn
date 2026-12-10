@@ -31,6 +31,8 @@ static func ensure_defaults() -> void:
 	_replace_mouse_action("coin_throw", MOUSE_BUTTON_LEFT)
 	# S-PE-04: R = contraataque (only with the icon over a guard's swing).
 	_replace_key_action("counter", KEY_R)
+	# S-PE-05: F = the body key (derribar, coger/soltar, lanzar).
+	_replace_key_action("body", KEY_F)
 
 
 	_add_key_action("target_lock", KEY_NONE, MOUSE_BUTTON_MIDDLE)

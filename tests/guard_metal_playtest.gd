@@ -49,6 +49,9 @@ func _run() -> void:
 	await _test_coin_needs_aim()
 	await _test_punch()
 	await _test_counter()
+	await _test_takedowns()
+	await _test_carry_body()
+	await _test_bodies_found()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -248,6 +251,83 @@ func _test_counter() -> void:
 	_expect(bool(plain["disarmed"]) and String(plain["state"]) == "combat", "GM13_counter_without_pewter_disarms", plain)
 	_expect(String(pew["state"]) == "unconscious", "GM14_counter_with_pewter_knocks_out", pew)
 
+## S-PE-05: F from behind on a guard who has not seen you. Hold = estrangular (3.0 s),
+## tap = golpe seco (0.6 s). In front of him: nothing. Letting go mid-strangle alerts him.
+func _test_takedowns() -> void:
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	metals.set_burning(&"pewter", false)
+	var results := {}
+	for case in ["front", "strangle", "tap", "let_go"]:
+		# Guard facing -Z (away from the player at +Z) unless "front".
+		# He would feel you standing 1.2 m behind him while the test waits: freeze him
+		# first, then step in.
+		await _reset(BASE + Vector3(45, 0.1, 30))
+		var guard := await _guard(BASE + Vector3(45, 0.1, -1.2))
+		guard.set_physics_process(false)
+		await _reset(BASE + Vector3(45, 0.1, 0))
+		if case == "front":
+			guard.rotation.y = PI
+		Input.action_press("body")
+		var hold := 3.3 if case == "strangle" else (0.05 if case == "tap" else (1.0 if case == "let_go" else 0.3))
+		await _wait(hold)
+		Input.action_release("body")
+		await _wait(0.8)
+		results[case] = {"state": String(guard.get_state()), "kills": guard.kills}
+		await _clear()
+	_expect(String(results["front"]["state"]) != "unconscious" and String(results["front"]["state"]) != "held", "GM15_no_takedown_from_the_front", results["front"])
+	_expect(String(results["strangle"]["state"]) == "unconscious" and int(results["strangle"]["kills"]) == 0, "GM16_holding_F_behind_him_strangles_him_unconscious", results["strangle"])
+	_expect(String(results["tap"]["state"]) == "unconscious", "GM17_tapping_F_is_a_golpe_seco", results["tap"])
+	_expect(String(results["let_go"]["state"]) == "combat", "GM18_letting_go_mid_strangle_alerts_him", results["let_go"])
+
+## S-PE-05: F on a body picks it up; without Pewter you drag it slowly; F puts it down.
+func _test_carry_body() -> void:
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	metals.set_burning(&"pewter", false)
+	var body_ctl := _player.get_node("Body") as MistbornBodyController
+	var guard := await _guard(BASE + Vector3(70, 0.1, -1.0))
+	await _reset(BASE + Vector3(70, 0.1, 0))
+	guard.call("_knock_out")
+	await _tap(&"body")
+	await _wait(0.8)
+	var carrying := body_ctl.is_carrying()
+	var p0 := _player.global_position
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _wait(1.0)
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	var moved := _player.global_position.distance_to(p0)
+	var follows := guard.global_position.distance_to(_player.global_position) < 1.5
+	await _tap(&"body")
+	await _wait(0.5)
+	var dropped := not body_ctl.is_carrying() and not guard.carried
+	_expect(carrying and moved > 0.8 and moved < 2.2 and follows and dropped, "GM19_F_drags_a_body_at_walking_pace_and_puts_it_down", {"carrying": carrying, "moved_1s": moved, "follows": follows, "dropped": dropped})
+	await _clear()
+
+## S-PE-05: a guard who sees a dead body raises the alarm and searches; one who finds an
+## unconscious one goes to him and wakes him after 5 s.
+func _test_bodies_found() -> void:
+	var results := {}
+	for kind in ["dead", "unconscious"]:
+		await _reset(BASE + Vector3(10, 0.1, 30))
+		var body := await _guard(BASE + Vector3(10, 0.1, -4))
+		body.call("_die" if kind == "dead" else "_knock_out")
+		# Watcher 6 m behind the body, facing it (-Z).
+		var watcher := await _guard(BASE + Vector3(10, 0.1, 2))
+		await _wait(1.0 if kind == "dead" else 10.0)
+		results[kind] = {"found": watcher.bodies_found, "alarms": watcher.alarms_raised, "state": String(watcher.get_state()), "body": String(body.get_state()), "wakes": watcher.wakes_given}
+		await _clear()
+	var dead: Dictionary = results["dead"]
+	var ko: Dictionary = results["unconscious"]
+	_expect(int(dead["found"]) == 1 and int(dead["alarms"]) == 1 and String(dead["state"]) == "search", "GM20_dead_body_found_raises_the_alarm_and_a_search", dead)
+	_expect(int(ko["found"]) == 1 and int(ko["wakes"]) == 1 and String(ko["body"]) == "search", "GM21_unconscious_body_found_is_woken_up", ko)
+
+func _tap(action: StringName) -> void:
+	Input.action_press(action)
+	await _wait(0.05)
+	Input.action_release(action)
+	await _wait(0.05)
+
 func _click() -> void:
 	Input.action_press("coin_throw")
 	await _wait(0.05)
@@ -310,7 +390,7 @@ func _unlock() -> void:
 	_targeting.call("_set_target", null)
 
 func _release_all() -> void:
-	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight", "combat_aim", "coin_throw", "counter"]:
+	for action in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "steel_push", "iron_pull", "allomantic_focus", "target_sight", "combat_aim", "coin_throw", "counter", "body"]:
 		Input.action_release(action)
 
 func _reset(position: Vector3) -> void:
