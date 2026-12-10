@@ -69,6 +69,19 @@ func _run() -> void:
 				covered += 1
 				break
 	var share := float(covered) / maxf(1.0, float(street))
+	# Chimney stacks on the roofs block you (their brick base was walk-through).
+	var chimneys := 0
+	var solid := 0
+	for n in _city.get_node("Metal").get_children():
+		if not String(n.name).begins_with("Chimenea_") or chimneys >= 20:
+			continue
+		chimneys += 1
+		var base: Vector3 = (n as Node3D).global_position - Vector3.UP * 1.05
+		var q := PhysicsRayQueryParameters3D.create(base + Vector3(0.7, 0, 0), base - Vector3(0.7, 0, 0))
+		q.collision_mask = 1
+		if not get_viewport().get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			solid += 1
+	_check("roof_chimneys_have_collision", chimneys > 0 and solid == chimneys, {"chimneys": chimneys, "solid": solid})
 	_check("manhole_covers_on_the_streets", covers.size() >= 200 and near_lamp == 0 and share >= 0.9, {"covers": covers.size(), "near_lamp": near_lamp, "street_samples": street, "within_30m": snappedf(share, 0.01)})
 	var start := {}
 	var start_idx := {}

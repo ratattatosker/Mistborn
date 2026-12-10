@@ -719,6 +719,7 @@ func _roof_metal(p: Vector3, yaw: float, kind: String, detail: CityMeshBuilder) 
 	match kind:
 		"chimney":
 			detail.box(p + Vector3.UP * 0.6, Vector3(0.8, 1.2, 0.8), Color(0.33, 0.27, 0.24), KIND_PAINT, yaw)
+			_col_box(p + Vector3.UP * 0.6, Vector3(0.8, 1.2, 0.8), Basis(Vector3.UP, yaw))  # the brick stack was walk-through
 			detail.cylinder(p + Vector3.UP * 1.2, 0.34, 0.26, 0.9, 8, IRON, KIND_METAL)
 			_new_anchor("Chimenea", "Sombrerete de hierro", p + Vector3.UP * 1.65, Vector3(0.8, 1.0, 0.8), Vector3(0.6, 0.9, 0.6))
 		"vent":
