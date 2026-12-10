@@ -42,6 +42,9 @@ var takedowns := 0
 var takedowns_cancelled := 0
 var bodies_moved := 0
 var bodies_sunk := 0
+var bodies_stashed := 0
+## The bin the body goes into when the drop ends (null = on the ground).
+var _stash_into: MistbornBodyContainer
 
 var _player: CharacterBody3D
 var _phase := Phase.IDLE
@@ -95,6 +98,8 @@ func _on_press() -> void:
 			if _pewter_on() and _is_aiming():
 				_begin_throw()
 			else:
+				# Next to a bin with room: the body goes in (S-PE-05).
+				_stash_into = MistbornBodyContainer.nearest_with_room(get_tree(), _player.global_position)
 				_phase = Phase.DROP
 				_phase_t = 0.0
 
@@ -238,6 +243,14 @@ func _step_carry(delta: float) -> void:
 		_body.global_position = _player.global_position + Vector3.UP * 1.35
 
 func _put_down(at: Vector3) -> void:
+	if _body != null and is_instance_valid(_body) and _stash_into != null and is_instance_valid(_stash_into):
+		if _stash_into.stash(_body):
+			bodies_stashed += 1
+			_emit(_stash_into.global_position, 3.0, &"body_stash")
+			_stash_into = null
+			_release_body()
+			return
+	_stash_into = null
 	if _body != null and is_instance_valid(_body):
 		_body.global_position = _ground_below(at)
 		_sink_if_in_water()
@@ -349,7 +362,9 @@ func blocks_sprint_and_jump() -> bool:
 func get_prompt() -> String:
 	match _phase:
 		Phase.CARRY:
-			return "F · LANZAR" if _pewter_on() and _is_aiming() else "F · SOLTAR"
+			if _pewter_on() and _is_aiming():
+				return "F · LANZAR"
+			return "F · ESCONDER" if MistbornBodyContainer.nearest_with_room(get_tree(), _player.global_position) != null else "F · SOLTAR"
 		Phase.IDLE:
 			if _body_in_reach() != null:
 				return "F · COGER"

@@ -107,6 +107,8 @@ const ROOF_STEP_CLIMB := 2.3
 var roof_links: Array[Dictionary] = []
 var _last_building := {}
 ## Every building's footprint for the 3D minimap: {c, yaw, w, d, h} (h = eaves height).
+## S-PE-05: where body bins stand (nodes made in _build_pass20_content).
+var _bin_spots: Array[Vector3] = []
 var building_footprints: Array[Dictionary] = []
 
 const STYLES := {
@@ -218,6 +220,7 @@ func get_triangle_count() -> int:
 func build() -> void:
 	_rng.seed = seed_value
 	building_footprints.clear()
+	_bin_spots.clear()
 	_make_materials()
 	_metal_root = Node3D.new()
 	_metal_root.name = "Metal"
@@ -773,6 +776,10 @@ func _fill_perimeter(block: Rect2, style: Dictionary) -> void:
 		if style.get("shutters", false) and inner.size.x > 16.0 and inner.size.y > 16.0:
 			_courtyards.append(inner)
 	if inner.size.x > 4.0 and inner.size.y > 4.0:
+		# A body bin in about a third of the yards, in a corner. Chosen by position, not by
+		# _rng, so the rest of the city stays exactly as it was.
+		if posmod(hash(Vector2i(int(inner.position.x), int(inner.position.y))), 100) < 35:
+			_body_bin(Vector3(inner.position.x + 1.1, 0.0, inner.position.y + 0.9))
 		for i in range(_rng.randi_range(1, 3)):
 			var p := Vector3(_rng.randf_range(inner.position.x, inner.end.x), 0.0, _rng.randf_range(inner.position.y, inner.end.y))
 			_crates(p)
@@ -992,6 +999,16 @@ func _crane(base: Vector3, yaw: float, height: float) -> void:
 	_new_anchor("Grua", "Torre de la grúa", base + Vector3.UP * (height * 0.75), Vector3(1.8, height * 0.5, 1.8))
 	_new_anchor("Pluma", "Pluma de la grúa", jib_c + b.z * (-jib_len * 0.3), Vector3(1.4, 1.4, jib_len * 0.4))
 	_new_anchor("Gancho", "Gancho de la grúa", hook + Vector3.DOWN * 8.2, Vector3(1.0, 0.8, 1.0), Vector3(0.9, 0.5, 0.9))
+
+## A wooden bin with a lid (1.6 × 1.0 × 0.9 m): drawn and collided with the batched props.
+func _body_bin(p: Vector3) -> void:
+	var props := _props_at(p)
+	var size := Vector3(1.6, 0.9, 1.0)
+	props.box(p + Vector3.UP * 0.45, size, Color(0.30, 0.22, 0.15), KIND_PAINT, 0.0, 0.75)
+	props.box(p + Vector3.UP * 0.94, Vector3(1.66, 0.08, 1.06), Color(0.24, 0.17, 0.11), KIND_PAINT, 0.0, 0.8)
+	props.box(p + Vector3(0.0, 0.62, 0.51), Vector3(1.4, 0.06, 0.02), IRON_RUST, KIND_PAINT)
+	_col_box(p + Vector3.UP * 0.49, Vector3(1.66, 0.98, 1.06), Basis.IDENTITY)
+	_bin_spots.append(p)
 
 func _crates(p: Vector3) -> void:
 	var props := _props_at(p)
@@ -1682,6 +1699,10 @@ func _build_pass20_content() -> void:
 	var root := Node3D.new()
 	root.name = "Pass20"
 	add_child(root)
+	for spot in _bin_spots:
+		var bin := MistbornBodyContainer.new()
+		bin.position = spot
+		root.add_child(bin)
 	# Refuges (rest points). The plaza one is the default respawn.
 	var refuge_data := [
 		["Refugio de la Plaza", Vector3(7.0, 0.0, 52.0), PI],

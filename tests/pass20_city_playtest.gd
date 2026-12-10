@@ -181,5 +181,7 @@ func _run() -> void:
 		if hit.is_empty() or float(hit["position"].y) < float(f["h"]) - 0.3:
 			bad += 1
 	_check("roofs_collide_above_eaves", bad == 0, bad)
+	var bins := get_tree().get_nodes_in_group("mistborn_body_container").size()
+	_check("body_bins_in_courtyards", bins >= 20, bins)
 	print("PASS20_CITY_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)

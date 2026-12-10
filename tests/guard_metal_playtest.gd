@@ -54,6 +54,7 @@ func _run() -> void:
 	await _test_bodies_found()
 	await _test_light_weight_wake()
 	await _test_controls_panel()
+	await _test_body_bin()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -443,6 +444,31 @@ func _test_controls_panel() -> void:
 		"GM26_controls_panel_follows_the_situation", {"free": free_f, "guard": guard_f, "body": body_f, "carry": carry_f, "shift": carry_shift})
 	_expect(free_shown == 0 and carry_shown >= 1 and carry_shown <= 5 and MistbornMetalHUD.sentence_case("SIN ESTAÑO · Plaza") == "Sin estaño · Plaza",
 		"GM27_minimal_hud_shows_only_what_changes", {"free": free_shown, "carry": carry_shown})
+
+## S-PE-05: carrying a body next to a bin, F hides it there; hidden bodies are never found.
+func _test_body_bin() -> void:
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	metals.set_burning(&"pewter", false)
+	var bin := MistbornBodyContainer.new()
+	bin.capacity = 1
+	_main.add_child(bin)
+	bin.global_position = BASE + Vector3(60, 0.0, 2.0)
+	var guard := await _guard(BASE + Vector3(60, 0.1, -1.2))
+	guard.set_physics_process(false)
+	await _reset(BASE + Vector3(60, 0.1, 0))
+	await _tap(&"body")
+	await _wait(2.0)
+	await _tap(&"body")
+	await _wait(0.9)
+	var body := _player.get_node("Body")
+	var prompt := String(body.call("get_prompt"))
+	await _tap(&"body")
+	await _wait(0.8)
+	var hidden := not guard.visible and bool(guard.get_meta("hidden_in_container", false)) and bool(guard.get_meta("found", false))
+	_expect(prompt == "F · ESCONDER" and hidden and int(body.get("bodies_stashed")) == 1 and not bin.has_room() and not bool(body.call("is_carrying")),
+		"GM28_body_hidden_in_bin", {"prompt": prompt, "hidden": hidden, "room": bin.has_room()})
+	bin.queue_free()
+	await _clear()
 
 func _row(panel: MistbornControlsPanel, key: String) -> Array:
 	if panel == null:
