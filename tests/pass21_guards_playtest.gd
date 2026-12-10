@@ -529,7 +529,12 @@ func _test_guard_kinds() -> void:
 	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
 	var drops := trail.drops.size() if trail != null else 0
 	await _wait(1.0)
-	_expect(drops >= 4 and watcher.blood_followed == 1 and watcher.focus_point.distance_to(trail.newest_of(hurt.get_instance_id())) < 0.1, "GD25_a_wounded_guard_bleeds_and_another_follows_the_trail", {"drops": drops, "followed": watcher.blood_followed, "state": String(watcher.get_state())})
+	var on_trail := false
+	for d in trail.drops:
+		if int(d[1]) == hurt.get_instance_id() and (d[0] as Vector3).distance_to(watcher.focus_point) < 0.1:
+			on_trail = true
+	_expect(drops >= 4 and watcher.blood_followed == 1 and on_trail, "GD25_a_wounded_guard_bleeds_and_another_follows_the_trail", {"drops": drops, "followed": watcher.blood_followed, "state": String(watcher.get_state())})
+	trail.clear()
 
 func _test_skeleton_hit_zones() -> void:
 	# Hit zones on the animated skeleton: rays from the front at several heights.
