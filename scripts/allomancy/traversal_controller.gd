@@ -175,6 +175,22 @@ func collect_world_coin(coin: MistbornCoin = null) -> bool:
 		coin_inventory_changed.emit(_coin_count)
 	return true
 
+## Economy (director 2026-12-10): the same coins are Steel ammunition and money.
+func spend_coins(n: int) -> bool:
+	if infinite_test_coins:
+		return true
+	if n <= 0 or _coin_count < n:
+		return false
+	_coin_count -= n
+	coin_inventory_changed.emit(_coin_count)
+	return true
+
+func add_coins(n: int) -> void:
+	if infinite_test_coins or n <= 0:
+		return
+	_coin_count += n
+	coin_inventory_changed.emit(_coin_count)
+
 func get_coin_count() -> int:
 	return 999999 if infinite_test_coins else _coin_count
 

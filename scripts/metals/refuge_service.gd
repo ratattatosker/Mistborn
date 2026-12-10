@@ -42,13 +42,28 @@ func try_rest(player: Node3D) -> bool:
 	var r := refuge_at(player.global_position)
 	if r == null:
 		return false
+	var shop := _shop()
+	if shop.is_open():
+		shop.close()  # G again leaves the contact
+		return true
 	_rest(player, r)
+	shop.restock()
+	shop.open()
 	rest_count += 1
 	rested.emit(r.refuge_name)
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	if sfx != null:
 		sfx.call("play", "rest")
 	return true
+
+var _contact: MistbornContactShop
+
+func _shop() -> MistbornContactShop:
+	if _contact == null:
+		_contact = MistbornContactShop.new()
+		_contact.name = "ContactShop"
+		add_child(_contact)
+	return _contact
 
 func respawn_player(player: Node3D) -> void:
 	if player == null:

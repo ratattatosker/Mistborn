@@ -27,8 +27,9 @@ const KINDS: Array[StringName] = [&"pewter", &"tin", STEEL_IRON]
 const SLOT_COUNT := 3
 const KIND_NAMES := {&"pewter": "Peltre", &"tin": "Estaño", STEEL_IRON: "Acero y Hierro"}
 ## How many of each flask you can carry (upgrades raise every cap by one).
-@export var max_per_kind: int = 10
-@export var max_per_kind_cap: int = 20
+## Director 2026-12-10: 6 of each kind, 10 with upgrades.
+@export var max_per_kind: int = 6
+@export var max_per_kind_cap: int = 10
 @export var start_stock := {&"pewter": 4, &"tin": 2, STEEL_IRON: 2}
 @export_range(0.0, 1.0, 0.05) var pewter_heal_fraction: float = 0.40
 @export var drink_duration: float = 1.1
@@ -36,6 +37,8 @@ const KIND_NAMES := {&"pewter": "Peltre", &"tin": "Estaño", STEEL_IRON: "Acero 
 @export_range(0.05, 1.0, 0.05) var drink_move_multiplier: float = 0.35
 
 var stock := {}
+## Metal dust (doses), bought from the contact; made into flasks at a refuge (economy 2026-12-10).
+var dust := {}
 ## Total flasks carried (all kinds).
 var charges: int:
 	get:
@@ -84,7 +87,28 @@ func add_charge(kind: StringName = &"pewter") -> bool:
 	set_stock(kind, get_stock(kind) + 1)
 	return true
 
-## Rare upgrade: every flask cap +1 (up to 20) and one more Pewter flask.
+func get_dust(kind: StringName) -> int:
+	return int(dust.get(kind, 0))
+
+func add_dust(kind: StringName, count: int = 1) -> bool:
+	if get_dust(kind) + count > max_per_kind:
+		return false
+	dust[kind] = get_dust(kind) + count
+	return true
+
+## At a refuge: every dose of dust becomes a flask while there is room. Returns flasks made.
+func craft_all() -> int:
+	var made := 0
+	for kind in KINDS:
+		while get_dust(kind) > 0 and get_stock(kind) < max_per_kind:
+			dust[kind] = get_dust(kind) - 1
+			stock[kind] = get_stock(kind) + 1
+			made += 1
+	if made > 0:
+		charges_changed.emit(charges, max_charges)
+	return made
+
+## Rare upgrade: every flask cap +1 (up to 10) and one more Pewter flask.
 func upgrade() -> void:
 	max_per_kind = mini(max_per_kind + 1, max_per_kind_cap)
 	add_charge(&"pewter")

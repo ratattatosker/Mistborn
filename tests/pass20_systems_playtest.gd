@@ -525,7 +525,37 @@ func _test_flask() -> void:
 	_flask.set_stock(&"tin", 2)
 	_metals.refill_all()
 	_vitals.health = _vitals.max_health
+	await _test_economy()
 	await _test_steel_iron_cost()
+
+## Economy (director 2026-12-10): buy vials and dust from the contact with the coins Steel
+## throws; dust becomes flasks at a refuge; caps 6; a downed guard's purse is yours.
+func _test_economy() -> void:
+	var trav := _player.get_node("Traversal") as MistbornTraversalController
+	var shop := MistbornContactShop.new()
+	add_child(shop)
+	await _frames(1)
+	var coins0 := trav.get_coin_count()
+	_flask.set_stock(&"tin", 0)
+	var bought := shop.buy(1)  # Tin vial, 10
+	var dust := shop.buy(4)  # Tin dust, 5
+	var coins1 := trav.get_coin_count()
+	var crafted := shop.craft()
+	var spent_ok := trav.infinite_test_coins or coins0 - coins1 == 15
+	_flask.set_stock(&"pewter", 6)
+	var full_refused := not shop.buy(0)
+	_expect(bought and dust and crafted == 1 and _flask.get_stock(&"tin") == 2 and spent_ok and full_refused and _flask.max_per_kind == 6, "FL06_buy_vials_and_dust_with_coins_and_make_flasks", {"coins": [coins0, coins1], "tin": _flask.get_stock(&"tin"), "crafted": crafted})
+	shop.queue_free()
+	var guard := MistbornGuard.new()
+	add_child(guard)
+	guard.global_position = _player.global_position + Vector3(1.0, 0, 0)
+	await _frames(2)
+	guard._knock_out()
+	var c0 := trav.get_coin_count()
+	await _frames(3)
+	var gained := trav.get_coin_count() - c0
+	_expect(guard.purse_taken and (trav.infinite_test_coins or (gained >= 8 and gained <= 15)), "FL07_a_downed_guard_s_purse_is_yours_once", {"gained": gained, "purse": guard.purse, "down": guard.is_down(), "enabled": guard._enabled, "d": guard.global_position.distance_to(_player.global_position)})
+	guard.queue_free()
 
 ## S-HI-07 (director 2026-12-10): burning Steel costs 0.2 u/s, using it 1.0 u/s + 0.5 per
 ## press; empty Steel does not push; the shared flask fills Steel and Iron.

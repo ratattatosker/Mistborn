@@ -616,6 +616,24 @@ func _lateral_off_fire(hit_point: Vector3) -> float:
 	return flat.length()
 
 ## Killed by a coin: he falls where he stands and stays there (bodies: S-PE-05).
+## Economy (director 2026-12-10): every guard carries 8–15 coins. Walk up to him once he is
+## down and you take them. Taken for good: dying does not refill purses (no farming).
+var purse := -1
+var purse_taken := false
+
+func _take_purse() -> void:
+	if purse_taken:
+		return
+	var player := _get_player()
+	if player == null or player.global_position.distance_to(global_position) > 1.4:
+		return
+	if purse < 0:
+		purse = randi_range(8, 15)
+	var wallet := player.get_node_or_null("Traversal")
+	if wallet != null and wallet.has_method("add_coins"):
+		wallet.call("add_coins", purse)
+		purse_taken = true
+
 func _die() -> void:
 	kills += 1
 	_fall(&"dead")
@@ -852,6 +870,7 @@ func _physics_body(real_delta: float) -> void:
 		rig.advance(real_delta)
 	if _enabled and (is_down() or state == &"held"):
 		_check_player_death()  # the dead and the knocked out stand up again too
+		_take_purse()
 	if not _enabled or is_down() or state == &"held":
 		return
 	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
