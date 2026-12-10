@@ -98,5 +98,32 @@ func _run() -> void:
 	var close_us := MistbornGuard.cost_us / 300.0
 	print("PASS21_CITY_COST | guards_us_per_frame spawn=%.1f next_to_a_patrol=%.1f" % [near_us, close_us])
 	_check("guards_cost_under_half_a_millisecond", near_us < 500.0 and close_us < 500.0, [near_us, close_us])
+	# S-AC-11: an aimed coin breaks a lamp's glass; light drops; the first guard relights it, dimmer.
+	var lamp: Vector3 = _city.get_nearest_lamps(boulevard.global_position, 1)[0]
+	var under := Vector3(lamp.x, 0.5, lamp.z)
+	var lit := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
+	_player.global_position = lamp + Vector3(0, -5.5, 8)
+	_player.velocity = Vector3.ZERO
+	await _frames(2)
+	var traversal := _player.get_node("Traversal") as MistbornTraversalController
+	traversal.throw_aimed_coin(lamp)
+	var broke := false
+	for i in range(60):
+		await get_tree().physics_frame
+		if _city.lamps_broken > 0:
+			broke = true
+			break
+	var dark := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
+	_check("coin_breaks_a_lamp_and_light_drops", broke and dark < lit - 0.1, [lit, dark])
+	_player.global_position = Vector3(0, 0.25, 46)
+	boulevard.call("_begin_investigate", under, true)
+	var relit := false
+	for i in range(60 * 40):
+		await get_tree().physics_frame
+		if _city.lamps_relit > 0:
+			relit = true
+			break
+	var after := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
+	_check("guard_relights_the_lamp_dimmer", relit and is_equal_approx(_city.get_lamp_scale(lamp), 0.6), [dark, after, lit, String(boulevard.get_state())])
 	print("PASS21_CITY_RESULT passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

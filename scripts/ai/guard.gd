@@ -121,6 +121,7 @@ var _search_hold := 0.0
 var _search_leg_left := 5.0
 ## S-HI-06: al buscar, mira de vez en cuando a la farola o posadero más cercano (≤15 m).
 var _glance_left := 10.0
+var _relight_left := 6.0
 var _glance_point := Vector3.INF
 var glances := 0
 var _strike_t := -1.0
@@ -611,8 +612,21 @@ func _physics_body(real_delta: float) -> void:
 					_wake_target = null
 					_begin_body_search(global_position)
 			elif _flat_distance(focus_point) < 1.2 and _wake_target == null:
-				_pick_up_coins(focus_point)
-				_begin_search(focus_point)
+				# S-AC-11: the first guard at a broken lamp hangs his lantern on it in 6 s.
+				var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+				var lamp: Vector3 = city.call("get_broken_lamp_near", focus_point, 4.0) if city != null and city.has_method("get_broken_lamp_near") else Vector3.INF
+				if lamp != Vector3.INF:
+					gait = &"look"
+					_relight_left -= delta
+					if _relight_left <= 0.0:
+						city.call("relight_lamp", lamp)
+						_relight_left = 6.0
+						_pick_up_coins(focus_point)
+						_begin_search(focus_point)
+				else:
+					_relight_left = 6.0
+					_pick_up_coins(focus_point)
+					_begin_search(focus_point)
 			else:
 				move = _steer(focus_point, delta)
 		&"search":

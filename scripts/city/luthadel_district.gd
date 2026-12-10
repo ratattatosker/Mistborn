@@ -95,6 +95,12 @@ var _visibility_budget := Vector3(INF, INF, INF)
 var _night := false
 var _nearest_cache: Array[Vector3] = []
 var _nearest_cache_pos := Vector3(INF, INF, INF)
+## S-AC-11: lamps a coin broke (scale 0) or a guard relit with his lantern (0.6 = 6 m of 10).
+const RELIT_SCALE := 0.6
+var _lamp_scale := {}
+var _lamp_covers := {}
+var lamps_broken := 0
+var lamps_relit := 0
 var _lamp_boost := 1.0
 var refuges: Array[Node] = []
 var test_people: Array[Node] = []
@@ -1521,7 +1527,7 @@ func _update_light_pool() -> void:
 	var best_d: Array[float] = []
 	for i in range(_lamp_positions.size()):
 		var d := _lamp_positions[i].distance_squared_to(cam)
-		if d > 3600.0:
+		if d > 3600.0 or _lamp_scale.get(_lamp_positions[i], 1.0) == 0.0:
 			continue
 		if best.size() < wanted:
 			best.append(i)
@@ -1540,7 +1546,7 @@ func _update_light_pool() -> void:
 			light.global_position = _lamp_positions[best[i]]
 			light.visible = true
 			light.light_energy = (2.2 if _night else 1.4) * _lamp_boost
-			light.omni_range = 14.0 if _night else 12.0
+			light.omni_range = (14.0 if _night else 12.0) * float(_lamp_scale.get(_lamp_positions[best[i]], 1.0))
 		else:
 			light.visible = false
 
@@ -1665,6 +1671,61 @@ func is_in_canal(pos: Vector3) -> bool:
 static func canal_contains_local(local: Vector3) -> bool:
 	return local.z > CANAL_Z0 and local.z < CANAL_Z1 and local.y < WATER_Y + 0.4
 
+func get_lamp_scale(lamp: Vector3) -> float:
+	return float(_lamp_scale.get(lamp, 1.0))
+
+## S-AC-11: a coin breaks the glass of the lamp at <= max_d. Returns the lamp, or Vector3.INF.
+func break_lamp_near(point: Vector3, max_d: float) -> Vector3:
+	var lamp := _lamp_near(point, max_d, false)
+	if lamp == Vector3.INF:
+		return lamp
+	_lamp_scale[lamp] = 0.0
+	lamps_broken += 1
+	var cover := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.62, 0.68, 0.62)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.05, 0.05, 0.05)
+	box.material = mat
+	cover.mesh = box
+	cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cover)
+	cover.global_position = lamp + Vector3.UP * 0.15
+	_lamp_covers[lamp] = cover
+	_lamp_changed()
+	return lamp
+
+func get_broken_lamp_near(point: Vector3, max_d: float) -> Vector3:
+	return _lamp_near(point, max_d, true)
+
+## The first guard to come relights it once, dimmer, for the rest of the night.
+func relight_lamp(lamp: Vector3) -> void:
+	if _lamp_scale.get(lamp, 1.0) != 0.0:
+		return
+	_lamp_scale[lamp] = RELIT_SCALE
+	lamps_relit += 1
+	var cover: Node = _lamp_covers.get(lamp)
+	if cover != null:
+		cover.queue_free()
+	_lamp_covers.erase(lamp)
+	_lamp_changed()
+
+func _lamp_near(point: Vector3, max_d: float, broken: bool) -> Vector3:
+	var best := Vector3.INF
+	var best_d := max_d * max_d
+	for p in _lamp_positions:
+		if (_lamp_scale.get(p, 1.0) == 0.0) != broken:
+			continue
+		var d := Vector2(p.x - point.x, p.z - point.z).length_squared() if broken else p.distance_squared_to(point)
+		if d <= best_d:
+			best_d = d
+			best = p
+	return best
+
+func _lamp_changed() -> void:
+	_nearest_cache_pos = Vector3(INF, INF, INF)
+	_update_light_pool()
+
 func get_nearest_lamps(pos: Vector3, count: int) -> Array[Vector3]:
 	if pos.distance_squared_to(_nearest_cache_pos) > 9.0 or _nearest_cache.size() < count:
 		_nearest_cache_pos = pos
@@ -1672,7 +1733,7 @@ func get_nearest_lamps(pos: Vector3, count: int) -> Array[Vector3]:
 		var dist: Array[float] = []
 		for i in range(_lamp_positions.size()):
 			var d := _lamp_positions[i].distance_squared_to(pos)
-			if d > 6400.0:
+			if d > 6400.0 or _lamp_scale.get(_lamp_positions[i], 1.0) == 0.0:
 				continue
 			if idx.size() < 8:
 				idx.append(i)

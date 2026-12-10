@@ -34,6 +34,8 @@ var _base_gravity_scale: float = 1.0
 var _base_linear_damp: float = 0.15
 var _base_angular_damp: float = 1.25
 var _shot := false
+## Only an aimed coin (click) breaks lamps; Q never does (S-AC-11).
+var _aimed := false
 @export var auto_collect_on_contact: bool = true
 @export var pickup_radius: float = 0.82
 @export var pickup_center_height: float = 0.90
@@ -281,6 +283,7 @@ func begin_aimed_shot(origin: Vector3, direction: Vector3, max_distance: float) 
 	begin_steel_special_drop(0.0, direction)
 	_projectile_active = false
 	_shot = true
+	_aimed = true
 	var world := get_world_3d()
 	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD
 	if world == null:
@@ -370,6 +373,12 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 				sound_at = thrower.global_position
 				sound_source = thrower
 		bus.call("emit_sound", sound_at, noise_radius(impact_speed), &"coin", sound_source)
+		# S-AC-11: a thrown coin breaks the glass of a lamp (heard at 15 m).
+		var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+		if _aimed and city != null and city.has_method("break_lamp_near"):
+			var lamp: Vector3 = city.call("break_lamp_near", global_position, 1.0)
+			if lamp != Vector3.INF:
+				bus.call("emit_sound", lamp, 15.0, &"glass", sound_source)
 	if collider_variant is CharacterBody3D and (collider_variant as Node).has_method("receive_coin_hit"):
 		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized(), hit_position if hit_position is Vector3 else global_position)
 	if collider_variant is MistbornTargetable:
@@ -501,6 +510,7 @@ func get_debug_state() -> Dictionary:
 
 func prepare_for_pool() -> void:
 	_shot = false
+	_aimed = false
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE
@@ -532,6 +542,7 @@ func prepare_for_pool() -> void:
 
 func prepare_for_world() -> void:
 	_shot = false
+	_aimed = false
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE

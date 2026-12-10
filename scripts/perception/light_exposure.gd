@@ -38,7 +38,8 @@ static func at(tree: SceneTree, world: World3D, point: Vector3, exclude: Array[R
 	if city != null and city.has_method("get_nearest_lamps"):
 		var lamps: Array[Vector3] = city.call("get_nearest_lamps", point, LAMP_COUNT)
 		for lamp in lamps:
-			light += lamp_contribution(lamp.distance_to(point), _occluded(world, lamp, point, exclude))
+			var scale: float = city.call("get_lamp_scale", lamp) if city.has_method("get_lamp_scale") else 1.0
+			light += lamp_contribution(lamp.distance_to(point) / maxf(scale, 0.01), _occluded(world, lamp, point, exclude))
 	for g in tree.get_nodes_in_group("mistborn_guard"):
 		var guard := g as Node3D
 		if guard == null or not guard.visible or (guard.has_method("is_down") and bool(guard.call("is_down"))):
