@@ -72,24 +72,22 @@ Reglas que salen de ahí para «curar gasta Peltre»:
 Acero y Hierro siguen infinitos en el código: hacerlos finitos (0,2 u/s encendidos, 1,0 u/s usándolos, 0,5 u
 por pulsación, según `02_HIERRO.md`) toca toda la travesía y va en un paso propio.
 
-**Frascos:**
-- Bolsa de **10** cargas al empezar, máximo **20** (Elden Ring 4 → 14, Dark Souls 5 → 20, Bloodborne 20).
-- 3 ranuras: **Peltre** (fija), **Mezcla** (todos los metales salvo el Peltre) y una a elegir (Estaño por defecto).
-- Reparto en el refugio: Peltre 40 % redondeado arriba, el resto alterna → 10 = Peltre 4, Mezcla 3, Estaño 3.
-- **Todo frasco llena su barra al máximo.** El de Peltre además cura el 40 % de la vida.
-- Duración por refugio: 4 frascos de Peltre ≈ 16 min más de Peltre; 6 de Estaño o Mezcla ≈ 84 min de Estaño.
+**Frascos** (revisado por el director el 2026-12-10, manda sobre la primera propuesta de bolsa común y Mezcla):
+- Un frasco por metal; Acero y Hierro comparten uno.
+- El refugio no los rellena: habrá una economía, por investigar.
+- Provisional: se empieza con Peltre 4, Estaño 2, Acero y Hierro 2; tope 10 de cada uno (mejoras hasta 20).
+- Todo frasco llena su barra al máximo. El de Peltre además cura el 40 % de la vida.
 
-**Curación natural (sustituye a «el Peltre no cura»):**
-- Hasta el 30 % de la vida: gratis, 1,5 de vida/s tras 6 s sin daño, con o sin Peltre.
-- Por encima del 30 %: solo con el Peltre encendido y con Peltre en la barra; 2 de vida/s tras 5 s sin daño;
-  cuesta 0,5 u de Peltre por punto de vida. Curar del 30 % al 100 % cuesta 35 u y tarda 35 s.
-- Con el Peltre apagado o vacío: se para en el 30 %.
-- «Al límite» (golpe letal con Peltre encendido) no cura: de ahí sales con el frasco de Peltre.
+**Curación** (revisado por el director el 2026-12-10: sin Peltre no te recuperas, así que se quita el tramo gratis
+que proponían Deus Ex HR y Bycer):
+- Solo con el Peltre encendido y con Peltre en la barra: 2 de vida/s tras 5 s sin daño, 0,5 u de Peltre por punto.
+- Con el Peltre apagado o vacío no hay curación. Lo que evita la espiral sin salida es el frasco de Peltre.
+- «Al límite» no cura.
 - La barra de Peltre muestra en rojo tenue lo que costará curarse del todo.
 
 ## 4. Sin verificar / pendiente
 - Ninguna cifra canónica de frascos ni de duración: los números son de diseño, ordenados según el canon.
 - El Peltre como el metal básico que más rápido arde, y el Cobre como el que más dura: solo resúmenes (403).
 - Acero y Hierro finitos: pendiente.
-- Con Mezcla en una ranura, el frasco de un solo metal (Estaño) hace menos; sirve cuando haya más metales.
+- Riesgo: sin Peltre y sin frascos de Peltre, la vida no vuelve hasta morir o descansar. Hay que medirlo al jugar.
 - Nada de esto se ha jugado.

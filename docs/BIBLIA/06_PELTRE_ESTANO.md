@@ -8,10 +8,9 @@ Todos los números son iniciales.
 - **S-PE-01 — Estado que se enciende en la rueda.** Encendido: andar ×1,3, correr ×1,5, salto hasta 3,7 m, daño
   recibido ×0,7, equilibrio en cornisas y vigas. Gasto (regla de la rueda): 0,4 u/s encendido (el metal básico que más
   rápido arde, canon); correr +0,5 u/s; cada derribo o golpe cargado 2 u; cargar un cuerpo +0,3 u/s. **Curación
-  natural pagada con Peltre** (decisión del director, 2026-12-10; sustituye a «el Peltre no cura»): hasta el 30 % de
-  la vida se cura gratis (1,5/s tras 6 s sin daño); por encima, solo con el Peltre encendido y con Peltre en la
-  barra, 2 de vida/s tras 5 s sin daño a 0,5 u de Peltre por punto (del 30 % al 100 %: 35 u, 35 s). Con el Peltre
-  apagado o vacío se para en el 30 %. «Al límite» no cura. La barra de Peltre muestra lo que costará curarse.
+  solo con Peltre** (decisión del director, 2026-12-10; sustituye a «el Peltre no cura»): con el Peltre encendido y
+  con Peltre en la barra, 2 de vida/s tras 5 s sin daño, a 0,5 u de Peltre por punto (curar 70 puntos: 35 u, 35 s).
+  **Sin Peltre no te recuperas.** «Al límite» no cura. La barra de Peltre muestra lo que costará curarse.
   Investigación: `research_notes/Peltre frente a juegos de éxito/frascos_duraciones_y_curacion.md`.
 - **S-PE-02 — Sin arrastre (decisión del director).** Se eliminan tensión, arrastre y derrumbe. El coste del Peltre
   es el ruido de correr (pasos de 24 m frente a 18 m; andar igual que sin Peltre, 8 m), visible con Estaño
@@ -31,8 +30,9 @@ Todos los números son iniciales.
   3 veces), tirador (lo resuelve el Acero). Golpe cargado 0,5 s. Regla: el combate abierto cuesta más que el
   sigilo; contra 4 o más, la salida esperada es huir. Golpe en picado y Aplastar: S-AC-12.
 - **S-PE-05 — Derribo silencioso y cuerpos (R30).** Guardia que no te ha detectado, por detrás o desde arriba.
-  Alcance 1,5 m (2,0 m con Peltre). Estrangular: 3,0 s sin Peltre, 1,2 s con Peltre, ruido 2 m. Golpe seco: 0,6 s,
-  ruido 10 m (6 m con Peltre). Derribo aéreo (solo Peltre, desde ≥ 2,5 m): 0,8 s, ruido 4 m. Cadena: +1 guardia a
+  Alcance 1,5 m (2,0 m con Peltre). **Un solo derribo** (director 2026-12-10: se fusionan
+  estrangular y golpe seco): una pulsación de F, 1,5 s (0,8 s con Peltre), ruido 4 m. Sin mantener y sin azar: en
+  sigilo el jugador sabe cuánto ruido hará antes de pulsar. Derribo aéreo (solo Peltre, desde ≥ 2,5 m): 0,8 s, ruido 4 m. Cadena: +1 guardia a
   ≤ 3 m (máximo 2). Todo guardia con línea de visión a ≤ 15 m lo ve; si te ven a mitad, se cancela y el guardia
   pasa a alerta. Las manos no matan.
   Cuerpos persistentes toda la noche (inconscientes y muertos); los inconscientes no despiertan solos; un guardia que
@@ -41,11 +41,11 @@ Todos los números son iniciales.
   Escondites: contenedores (2 cuerpos), oscuridad total, canal, tejados fuera de patrulla. Detección del cuerpo con
   la regla de luz y cono del jugador quieto. Cuerpo encontrado: búsqueda 45 s en 20 m; si es muerto, alarma
   (S-AC-10). Tecla del cuerpo: F (S-UI-07). Contraataque: R (S-UI-07).
-- **S-PE-06 — Frascos: bolsa común de cargas (R41).** 10 cargas al empezar, máximo 20 (director 2026-12-10: 4 era
-  demasiado poco); reparto solo en los refugios (Peltre 40 %, el resto alterna: 10 = 4/3/3). 3 ranuras: Peltre
-  (fija), Mezcla (todos los metales salvo el Peltre; canon: copos de varios metales en alcohol) y una a elegir
-  (Estaño por defecto). **Todo frasco llena su barra al máximo.** El de Peltre además cura el 40 % de la vida al
-  terminar de beber (1,1 s, movimiento ×0,35). Mejoras por cargas (raro) y por
+- **S-PE-06 — Frascos: uno por metal (R41).** Decisión del director (2026-12-10): **cada metal tiene su frasco**;
+  Acero y Hierro comparten uno. Habrá una economía: **descansar en un refugio no rellena los frascos** (cómo se
+  reponen está por investigar). Provisional: se empieza con Peltre 4, Estaño 2, Acero y Hierro 2; tope 10 de cada
+  uno (las mejoras lo suben de 1 en 1 hasta 20). **Todo frasco llena su barra al máximo.** El de Peltre además cura
+  el 40 % de la vida al terminar de beber (1,1 s, movimiento ×0,35). Frascos sueltos en la ciudad: +1 de su metal. Mejoras por cargas (raro) y por
   potencia (común). Frascos sueltos en la ciudad: +1 carga. Se beben desde la rueda: frasco marcado + R o clic izq. (como Red Dead
   Redemption 2; decisión del director, 2026-12-09); no hay tecla de beber. Sustituye al frasco único de +45 a todos.
 

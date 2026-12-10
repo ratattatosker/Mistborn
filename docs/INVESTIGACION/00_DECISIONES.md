@@ -192,18 +192,20 @@ Referentes acordados para Acero (y base para los demás):
 
 ## Ronda del 2026-12-10: frascos, duraciones y curación (manda sobre todo lo anterior)
 
-- **Frascos:** 4 en total es demasiado poco. Bolsa de 10 (máximo 20); ranuras Peltre, Mezcla (todos los metales,
-  como pedía el director) y una a elegir. **Todo frasco llena la barra al máximo.**
+- **Frascos:** 4 en total es demasiado poco. **Un frasco por metal**; Acero y Hierro comparten uno. Habrá una
+  economía: el refugio **no** rellena los frascos (a priori; está por investigar). **Todo frasco llena la barra al
+  máximo.**
 - **Duraciones según el canon:** el Peltre es el que más rápido arde (0,4 u/s, ≈ 4 min); el Estaño de los que más
   duran (0,12 u/s, ≈ 14 min). Acero y Hierro siguen infinitos de momento.
-- **Curación natural que gasta Peltre en proporción** (sustituye a «el Peltre no cura»): gratis hasta el 30 %; por
-  encima, 0,5 u de Peltre por punto de vida, solo con Peltre encendido y tras 5 s sin daño.
+- **Curación que gasta Peltre en proporción** (sustituye a «el Peltre no cura»): 0,5 u de Peltre por punto de vida,
+  solo con Peltre encendido y tras 5 s sin daño. **Sin Peltre no te recuperas.**
 - **Derribo:** desde cualquier lado mientras el guardia no te haya detectado; la luz cuenta. Agachado no te
   «nota» a 2 m.
 - **Cuerpos:** la velocidad depende del peso y del Peltre. Cargado levita, arrastrado va por el suelo.
 - **Despertar:** el despertado grita (25 m), los dos buscan 45 s y la zona queda atenta 2 min.
 - **Interfaz estilo Assassin's Creed:** maqueta aprobada en lo general; pendiente de programar.
-- **Estrangular frente a golpe seco:** pendiente de la decisión del director (fusionar o mantener los dos).
+- **Estrangular y golpe seco se fusionan** en un solo derribo (el director delegó la elección): una pulsación de F,
+  1,5 s (0,8 s con Peltre), ruido 4 m.
 
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
