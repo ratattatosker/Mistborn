@@ -97,6 +97,11 @@ var _search_radius := 6.0
 ## Coin zones, metres above the feet (the helmet starts at the neck).
 const HEAD_MIN_HEIGHT := 1.48
 const HEAD_RADIUS := 0.16
+const ARM_MIN_LATERAL := 0.20
+## S-AC-10: life 100; the helmet takes the first coin to the head.
+var health := 100.0
+var helmet_on := true
+var _helm: Node3D
 const LEGS_MAX_HEIGHT := 0.85
 ## Audit 2026-12-08 (S-AC-07): Steel on the guard's armour throws him, Iron drags him to
 ## you. He weighs less than the player, so he is the one who moves (S-AC-01); pinned
@@ -178,7 +183,7 @@ func _dress() -> void:
 	helm.height = 0.18
 	helm.radial_segments = 10
 	helm.rings = 4
-	rig.add_prop(&"neck", helm, Vector3(0, 0.19, 0), Color(0.33, 0.32, 0.30))
+	_helm = rig.add_prop(&"neck", helm, Vector3(0, 0.19, 0), Color(0.33, 0.32, 0.30))
 	var club := CylinderMesh.new()
 	club.top_radius = 0.035
 	club.bottom_radius = 0.025
@@ -242,6 +247,10 @@ func reset_to_post() -> void:
 	_punch_chain = 0
 	if _club != null:
 		_club.visible = true
+	health = 100.0
+	helmet_on = true
+	if _helm != null:
+		_helm.visible = true
 	if _enabled:
 		collision_layer = 8
 	_set_state(&"patrol")
@@ -295,15 +304,40 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	if not _enabled or is_down():
 		return
 	var zone := coin_hit_zone(hit_point)
-	if zone == &"head":
+	# S-AC-10: damage 40 (<= 15 m) to 30 (35 m), times the zone.
+	var player := _get_player()
+	var d := player.global_position.distance_to(global_position) if player != null else 15.0
+	var dmg := lerpf(40.0, 30.0, clampf((d - 15.0) / 20.0, 0.0, 1.0))
+	var stagger := 0.0
+	match zone:
+		&"head":
+			if not helmet_on:
+				_die()
+				_emit(global_position + Vector3.UP, 6.0, &"body")
+				return
+			helmet_on = false  # the helmet flies off; the next coin to the head kills
+			if _helm != null:
+				_helm.visible = false
+			stagger = 2.0
+		&"torso":
+			stagger = 0.3  # the breastplate: the coin bounces off
+		&"arm":
+			health -= dmg * 0.5
+			disarmed = true
+			if _club != null:
+				_club.visible = false
+			stagger = 0.6
+		&"legs":
+			health -= dmg * 0.75
+			stagger = 1.5
+	if health <= 0.0:
 		_die()
+		_emit(global_position + Vector3.UP, 6.0, &"body")
 		return
 	stuns += 1
-	_stun_left = clampf(speed * 0.08, 1.2, 3.0)
-	if zone == &"legs":
-		_stun_left = minf(_stun_left, 1.0)
+	_stun_left = stagger
 	_strike_t = -1.0
-	velocity = Vector3(direction.x, 0.0, direction.z).normalized() * minf(speed * 0.12, 4.0)
+	velocity = Vector3(direction.x, 0.0, direction.z).normalized() * minf(speed * 0.12, 4.0) * (0.3 if zone == &"torso" else 1.0)
 	awareness = maxf(awareness, 0.85)
 	focus_point = global_position - Vector3(direction.x, 0.0, direction.z).normalized() * 8.0
 	_set_state(&"stunned")
@@ -318,18 +352,22 @@ func coin_hit_zone(hit_point: Vector3) -> StringName:
 	# The coin hits the body capsule's surface, so measure how far off the line of fire
 	# (shooter -> guard's axis) the hit is, not how far from the axis.
 	if height >= HEAD_MIN_HEIGHT:
-		var flat := Vector2(hit_point.x - global_position.x, hit_point.z - global_position.z)
-		var lateral := flat.length()
-		var player := _get_player()
-		if player != null:
-			var to_p := Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z)
-			if to_p.length() > 0.5:
-				lateral = absf(flat.cross(to_p.normalized()))
-		if lateral <= HEAD_RADIUS:
+		if _lateral_off_fire(hit_point) <= HEAD_RADIUS:
 			return &"head"
 	if height < LEGS_MAX_HEIGHT:
 		return &"legs"
+	if _lateral_off_fire(hit_point) > ARM_MIN_LATERAL:
+		return &"arm"
 	return &"torso"
+
+func _lateral_off_fire(hit_point: Vector3) -> float:
+	var flat := Vector2(hit_point.x - global_position.x, hit_point.z - global_position.z)
+	var player := _get_player()
+	if player != null:
+		var to_p := Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z)
+		if to_p.length() > 0.5:
+			return absf(flat.cross(to_p.normalized()))
+	return flat.length()
 
 ## Killed by a coin: he falls where he stands and stays there (bodies: S-PE-05).
 func _die() -> void:

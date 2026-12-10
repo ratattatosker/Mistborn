@@ -339,16 +339,27 @@ func _test_lose_sight_search_return() -> void:
 func _test_coin_hit_stuns() -> void:
 	await _reset(BASE + Vector3(30, 0.1, 30))
 	var g := _guard(BASE)
+	# S-AC-10: the breastplate only staggers him 0.3 s; a leg drops him 1.5 s (x0.75 of 30-40).
 	g.receive_coin_hit(30.0, Vector3(0, 0, 1))
 	var stunned := g.get_state() == &"stunned"
 	var t := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
-	_expect(stunned and t > 1.0 and g.get_state() == &"investigate" and g.stuns == 1, "GD16_fast_coin_knocks_guard_down", {"t": t, "after": String(g.get_state())})
+	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 0.5, 0))
+	var t_leg := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
+	_expect(stunned and t < 0.6 and t_leg > 1.2 and g.health >= 70.0 and g.health < 100.0 and g.stuns == 2, "GD16_breastplate_staggers_leg_drops", {"t": t, "t_leg": t_leg, "health": g.health})
 	# Director 2026-12-10: a coin on the shoulder is not a head shot; a dead guard leaves no indicator.
 	var shoulder := g.coin_hit_zone(g.global_position + Vector3(0.156, 1.5, -0.156))  # 0.22 m off the line of fire (player is at +X+Z)
 	var head := g.coin_hit_zone(g.global_position + Vector3(0.05, 1.65, 0.0))
+	# Arm: half damage and he drops his cudgel.
+	var h_before_arm := g.health
+	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0.156, 1.2, -0.156))
+	var arm_ok := g.disarmed and g.health < h_before_arm
+	await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
+	# First coin to the head takes the helmet; the second kills.
 	g.awareness = 0.9
 	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 1.65, 0))
-	_expect(shoulder == &"torso" and head == &"head" and g.is_dead() and g.get_awareness() == 0.0, "GD16b_head_is_the_helmet_and_the_dead_stop_watching", {"shoulder": shoulder, "head": head, "awareness": g.get_awareness()})
+	var helmet_off := not g.helmet_on and not g.is_dead()
+	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 1.65, 0))
+	_expect(shoulder == &"arm" and head == &"head" and arm_ok and helmet_off and g.is_dead() and g.get_awareness() == 0.0, "GD16b_arm_disarms_helmet_then_head_kills_and_the_dead_stop_watching", {"shoulder": shoulder, "head": head, "arm": arm_ok, "helmet_off": helmet_off, "awareness": g.get_awareness()})
 
 func _test_death_resets_guards() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -8))

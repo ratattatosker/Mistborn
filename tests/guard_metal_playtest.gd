@@ -148,7 +148,7 @@ func _test_reticle_aim_without_lock() -> void:
 	await _clear()
 
 ## E-3 (S-AC-09): right click held aims (FOV 30°); left click puts a coin on the exact
-## point under the crosshair. Damage by zone: head kills, torso knocks down.
+## point under the crosshair. Damage by zone (S-AC-10): a bare head kills, the breastplate only staggers.
 func _test_aimed_coin_zones() -> void:
 	var focus := _player.get_node("Focus") as MistbornAllomanticFocusController
 	var traversal := _player.get_node("Traversal") as MistbornTraversalController
@@ -159,6 +159,7 @@ func _test_aimed_coin_zones() -> void:
 		await _reset(BASE + Vector3(30, 0.1, 0))
 		# Hold him still on his post: the head is only ~0.5 m wide.
 		guard.set_physics_process(false)
+		guard.helmet_on = false  # bare head; the helmet is GD16c
 		Input.action_press("combat_aim")
 		await _wait(0.6)
 		var height := 1.62 if zone == &"head" else 1.15
@@ -175,7 +176,7 @@ func _test_aimed_coin_zones() -> void:
 	var torso: Dictionary = results[&"torso"]
 	_expect(float(head["fov"]) < 36.0 and bool(head["aiming"]), "GM6_right_click_aims_with_a_narrow_lens", head)
 	_expect(String(head["seen"]) == "head" and String(head["state"]) == "dead" and int(head["kills"]) == 1 and int(head["thrown"]) == 1, "GM7_coin_on_the_head_kills", head)
-	_expect(String(torso["seen"]) == "torso" and String(torso["state"]) == "stunned" and int(torso["kills"]) == 0 and int(torso["thrown"]) == 1, "GM8_coin_on_the_torso_knocks_down_without_killing", torso)
+	_expect(String(torso["seen"]) == "torso" and int(torso["stuns"]) == 1 and int(torso["kills"]) == 0 and int(torso["thrown"]) == 1, "GM8_coin_on_the_breastplate_staggers_without_killing", torso)
 
 func _test_coin_needs_aim() -> void:
 	var guard := await _guard(BASE + Vector3(60, 0.1, -8))
