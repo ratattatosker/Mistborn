@@ -25,6 +25,7 @@ func _run() -> void:
 	if quality != "" and get_node_or_null("/root/GameSettings") != null:
 		get_node("/root/GameSettings").set_value("quality", int(quality), false)
 	_city = CITY.instantiate()
+	_city.set("play_intro", false)
 	add_child(_city)
 	for i in range(200):
 		await get_tree().process_frame

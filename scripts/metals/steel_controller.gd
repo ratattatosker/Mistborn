@@ -583,6 +583,13 @@ func _kick_player(target: MistbornTargetable, speed: float) -> void:
 	_player.apply_allomantic_kick(reaction, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
 	# S-AC-13: a push off an anchor is only the thrust, heard at 4 m (no coin ring).
 	pushes_heard += 1
+	# Demo feel: a whoosh and a jolt sell the push (cosmetic; silent headless).
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "mist_wind", -4.0, 1.6)
+	var rig := get_viewport().get_camera_3d()
+	if rig != null and rig.get_parent() != null and rig.get_parent().has_method("add_shake"):
+		rig.get_parent().call("add_shake", 0.25)
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
 		bus.call("emit_sound", _player.global_position, 4.0, &"push", _player)

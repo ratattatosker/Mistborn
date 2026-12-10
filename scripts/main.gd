@@ -44,6 +44,9 @@ var _quality_manager: MistbornQualityManager
 
 var _renderer_switch_pending := false
 
+## Demo opening camera (off in screenshot probes).
+@export var play_intro := true
+
 func _ready() -> void:
 	InputSetup.ensure_defaults()
 	var settings := get_node_or_null("/root/GameSettings")
@@ -55,6 +58,8 @@ func _ready() -> void:
 	RendererSwitcher.save_preference(active_renderer_at_start)
 	_player = $Player as MistbornPlayerController
 	_apply_user_input()
+	if play_intro and DisplayServer.get_name() != "headless":
+		_play_intro.call_deferred()
 	_build_world_time_controller()
 	# Pass 20: acoustic events, feedback sounds and rest/respawn exist before
 	# anything that emits or listens is built.
@@ -661,3 +666,28 @@ func _apply_user_input() -> void:
 	var rig := _player.get_node_or_null("CameraRig")
 	if rig != null:
 		rig.set("aim_sensitivity_scale", 0.46 * clampf(float(settings.get_value("aim_sensitivity")), 0.25, 4.0))
+
+
+## Demo opening: a camera high over the misty city glides down to the player (3.5 s).
+## Cosmetic only: input and simulation run as usual; skipped headless.
+func _play_intro() -> void:
+	await get_tree().process_frame
+	var game_cam := get_viewport().get_camera_3d()
+	if game_cam == null:
+		return
+	var intro := Camera3D.new()
+	intro.fov = game_cam.fov
+	add_child(intro)
+	var end := game_cam.global_transform
+	var start_pos := end.origin + Vector3.UP * 42.0 + end.basis.z * 38.0
+	intro.global_transform = Transform3D(Basis.IDENTITY, start_pos).looking_at(end.origin + Vector3.UP * 4.0 - end.basis.z * 30.0)
+	intro.make_current()
+	var from := intro.global_transform
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		var e := smoothstep(0.0, 1.0, t)
+		var target := game_cam.global_transform
+		intro.global_transform = from.interpolate_with(target, e), 0.0, 1.0, 3.5)
+	await tw.finished
+	game_cam.make_current()
+	intro.queue_free()

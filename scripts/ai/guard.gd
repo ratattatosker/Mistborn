@@ -637,6 +637,17 @@ func _take_purse() -> void:
 func _die() -> void:
 	kills += 1
 	_fall(&"dead")
+	_impact_slowmo()
+
+## Demo feel: 0.3 s of slow motion on a kill or a crush (skipped headless: tests keep real time).
+func _impact_slowmo() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
+	if wt == null:
+		return
+	wt.call("request_lease", &"impact_slowmo", 0.25, 0.4)
+	get_tree().create_timer(0.3, true, false, true).timeout.connect(func(): if is_instance_valid(wt): wt.call("release_lease", &"impact_slowmo"))
 
 ## Knocked out by hand (S-PE-04/05): down for the night; hands never kill.
 func _knock_out() -> void:
@@ -831,6 +842,7 @@ func try_crush() -> bool:
 		focus_point = player.global_position if player != null else global_position
 		_set_state(&"stunned")
 		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+		_impact_slowmo()
 	_stun_left = maxf(_stun_left, 2.5)
 	velocity = Vector3.ZERO
 	return true

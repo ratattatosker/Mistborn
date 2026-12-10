@@ -82,6 +82,17 @@ func _run() -> void:
 		if not get_viewport().get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			solid += 1
 	_check("roof_chimneys_have_collision", chimneys > 0 and solid == chimneys, {"chimneys": chimneys, "solid": solid})
+	# Demo: one halo per lamp in a single MultiMesh; a broken lamp's halo shrinks to nothing.
+	var lamps: Array = _city.get("_lamp_positions")
+	var halos: MultiMeshInstance3D = _city.get("_halos")
+	var halo_ok := halos != null and halos.multimesh.instance_count == lamps.size() and lamps.size() > 0
+	if halo_ok:
+		var scales: Dictionary = _city.get("_lamp_scale")
+		scales[lamps[0]] = 0.0
+		halo_ok = float(_city.call("halo_scale", 0)) < 0.01
+		scales.erase(lamps[0])
+		halo_ok = halo_ok and float(_city.call("halo_scale", 0)) > 0.9
+	_check("lamp_halos_follow_lamps", halo_ok, {"lamps": lamps.size()})
 	_check("manhole_covers_on_the_streets", covers.size() >= 200 and near_lamp == 0 and share >= 0.9, {"covers": covers.size(), "near_lamp": near_lamp, "street_samples": street, "within_30m": snappedf(share, 0.01)})
 	var start := {}
 	var start_idx := {}

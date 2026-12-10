@@ -63,7 +63,7 @@ extends Node3D
 
 @export_category("Allomantic Kick")
 ## Extra FOV (vertical degrees) while metal is accelerating you hard. Scaled by speed.
-@export_range(0.0, 4.0, 0.25) var power_kick_fov_degrees: float = 1.25
+@export_range(0.0, 4.0, 0.25) var power_kick_fov_degrees: float = 3.0
 @export_range(8.0, 40.0, 1.0) var power_kick_reference_acceleration: float = 22.0
 @export_range(1.0, 20.0, 0.5) var power_kick_smoothing: float = 4.0
 

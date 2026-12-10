@@ -249,6 +249,7 @@ func build() -> void:
 	_build_clock_tower()
 	_build_walls()
 	_build_manholes()
+	_build_lamp_halos()
 	if build_far_filler:
 		_build_far_filler()
 	_build_pass20_content()
@@ -1800,6 +1801,52 @@ func _check_player_death() -> void:
 func _lamp_changed() -> void:
 	_nearest_cache_pos = Vector3(INF, INF, INF)
 	_update_light_pool()
+	_update_lamp_halos()
+
+## Old-game trick: a soft glow sprite per lamp instead of a real light (one draw call for all).
+var _halos: MultiMeshInstance3D
+func _build_lamp_halos() -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.2, 3.2)
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz),0,0,0), vec4(0,length(MODEL_MATRIX[1].xyz),0,0), vec4(0,0,1,0), vec4(0,0,0,1));
+}
+void fragment() {
+	float d = length(UV - 0.5) * 2.0;
+	float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.2);
+	ALBEDO = vec3(1.0, 0.68, 0.32) * a * 0.55;
+}"""
+	mat.shader = sh
+	quad.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = quad
+	mm.instance_count = _lamp_positions.size()
+	_halos = MultiMeshInstance3D.new()
+	_halos.name = "LampHalos"
+	_halos.multimesh = mm
+	_halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_halos)
+	_update_lamp_halos()
+
+func _update_lamp_halos() -> void:
+	if _halos == null:
+		return
+	var mm := _halos.multimesh
+	for i in range(_lamp_positions.size()):
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * halo_scale(i)), to_local(_lamp_positions[i])))
+
+## Halo size of lamp i: full when lit, small when relit dimmer, none when broken.
+func halo_scale(i: int) -> float:
+	return maxf(float(_lamp_scale.get(_lamp_positions[i], 1.0)), 0.001)
+
+func get_halo_count() -> int:
+	return 0 if _halos == null else _halos.multimesh.instance_count
 
 func get_nearest_lamps(pos: Vector3, count: int) -> Array[Vector3]:
 	if pos.distance_squared_to(_nearest_cache_pos) > 9.0 or _nearest_cache.size() < count:
