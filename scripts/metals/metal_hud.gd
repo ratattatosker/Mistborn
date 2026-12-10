@@ -157,7 +157,8 @@ func _update_gauges(delta: float) -> void:
 		var changed := absf(amount - float(g[0])) > 0.0001
 		g[1] = 0.0 if changed else float(g[1]) + delta
 		g[0] = amount
-		var want := 1.0 if metals.is_burning(metal) and float(g[1]) < GAUGE_LINGER else 0.0
+		# Shown while the amount changes (burning, using Steel/Iron, drinking), then fades.
+		var want := 1.0 if float(g[1]) < GAUGE_LINGER else 0.0
 		# Pewter also shows while healing would cost something (the dim tail).
 		if metal == &"pewter" and metals.is_burning(metal) and _player.get_vitals().get_pewter_heal_cost() > 0.01:
 			want = 1.0

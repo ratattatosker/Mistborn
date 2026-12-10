@@ -416,6 +416,11 @@ func _physics_process(delta: float) -> void:
 		_pewter.physics_step(sim_delta)
 	if _metals != null:
 		_metals.physics_step(sim_delta)
+		# S-HI-07: using Steel/Iron costs more than burning them.
+		if _steel != null:
+			_metals.charge_use(&"steel", _steel.is_active(), sim_delta)
+		if _iron != null:
+			_metals.charge_use(&"iron", _iron.is_active(), sim_delta)
 	if _vitals != null:
 		_vitals.physics_step(sim_delta)
 	if _flask != null:

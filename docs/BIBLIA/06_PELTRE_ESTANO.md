@@ -84,8 +84,8 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
 | S-PE-02 | **Hecho el 2026-12-09:** sin avivar, sin arrastre, sin derrumbe y sin curación; gasto 0,3 u/s y +0,5 u/s al correr; agotarlo con la vida < 30 % frena ×0,8 durante 2 s. R ya no lo enciende (rueda). Antes: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
 | S-PE-03 | Hecho, rehecho el 2026-12-08 por decisión del director: **aterrizaje con moneda**. Espacio×2 cuya segunda pulsación cae en los últimos 0,35 s antes de un aterrizaje que dolería: la moneda corta la caída a 5 m/s y ese aterrizaje no hace daño, no gasta Peltre y no hace tropezar, con o sin Peltre. Una sola pulsación no suelta moneda. Círculo de tiempo sobre el anillo (blanco = ahora). La Z ya no hace nada. Sin voltereta. |
 | S-PE-04 | Pendiente (pasada de combate, junto con S-AC-07). Rehecho en `04_PELTRE.md`. |
-| S-PE-05 | Pendiente: derribos, cuerpos persistentes, carga y escondites (`04_PELTRE.md`). |
-| S-PE-06 | Pendiente: bolsa de cargas y ranuras de frasco (`04_PELTRE.md`). |
+| S-PE-05 | Hecho (2026-12-10): derribo único con F, cuerpos persistentes, cargar/arrastrar según peso y Peltre, esconder en el canal y en la oscuridad, despertar. Pendiente: contenedores. |
+| S-PE-06 | Hecho (2026-12-10): un frasco por metal (Acero y Hierro comparten), llenan al máximo, se beben en la rueda. Pendiente: elegir la ranura y la economía (cómo se consiguen). |
 | S-ES-01 a S-ES-06 | Pendiente (revisados el 2026-12-09, `docs/INVESTIGACION/03_ESTANO.md`). Hoy: siluetas a ≤ 110 m a través de paredes; escuchar en F; riesgo por luz solo al avivar (nunca ocurre). |
 | S-ES-03 | Hecho: un farol de frente o un ruido fuerte cerca te aturden (blanco o imagen doble, pitido, 1–2 s, inmunidad de 3 s). Pendiente: enemigos que lo usan a propósito. |
 Detalle: `docs/PASS_24_BIBLIA_PELTRE_ESTANO.md`.

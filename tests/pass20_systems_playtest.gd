@@ -525,6 +525,31 @@ func _test_flask() -> void:
 	_flask.set_stock(&"tin", 2)
 	_metals.refill_all()
 	_vitals.health = _vitals.max_health
+	await _test_steel_iron_cost()
+
+## S-HI-07 (director 2026-12-10): burning Steel costs 0.2 u/s, using it 1.0 u/s + 0.5 per
+## press; empty Steel does not push; the shared flask fills Steel and Iron.
+func _test_steel_iron_cost() -> void:
+	_metals.set_amount(&"steel", 50.0)
+	_metals.charge_use(&"steel", false, 0.1)
+	_metals.charge_use(&"steel", true, 1.0)
+	_metals.charge_use(&"steel", true, 1.0)
+	var used := 50.0 - _metals.get_amount(&"steel")
+	_metals.charge_use(&"steel", false, 0.1)
+	_metals.set_amount(&"steel", 0.0)
+	var steel := _player.get_node("Steel") as MistbornSteelController
+	Input.action_press("steel_push")
+	await _wait(0.3)
+	var pushed_empty := steel.is_active()
+	Input.action_release("steel_push")
+	await _frames(2)
+	_metals.set_amount(&"iron", 0.0)
+	_flask.set_stock(MistbornFlaskController.STEEL_IRON, 1)
+	var drank := _flask.try_drink(2)
+	await _wait(1.3)
+	_expect(absf(used - 2.5) < 0.01 and not pushed_empty and drank and _metals.get_amount(&"steel") > 99.5 and _metals.get_amount(&"iron") > 99.5,
+		"ST01_steel_iron_cost_and_shared_flask", {"used": used, "pushed_empty": pushed_empty, "steel": _metals.get_amount(&"steel"), "iron": _metals.get_amount(&"iron")})
+	_metals.refill_all()
 
 # ======================================================================= tin
 

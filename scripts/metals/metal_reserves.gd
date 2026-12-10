@@ -7,8 +7,9 @@ class_name MistbornMetalReserves
 ## Burning consumes `burn_rate` units/s, flaring `flare_rate`. When a metal runs
 ## out it stops burning by itself and `metal_ran_out` is emitted.
 ##
-## Iron and Steel are marked infinite for now (their feel is still being tuned);
-## switching `infinite` off for them later needs no other change.
+## Steel and Iron (director 2026-12-10, S-HI-07): burning them (their blue lines) costs a
+## little, using them costs more: `use_rate` u/s while a push or pull is live, plus
+## `press_cost` u per new push or pull (charge_use). Empty: Q/E and Space×2 do nothing.
 
 signal metal_ran_out(metal: StringName)
 signal burn_changed(metal: StringName, burning: bool)
@@ -18,8 +19,8 @@ signal burn_changed(metal: StringName, burning: bool)
 ## reserves but cannot be burned yet: nothing pretends to work.
 const METAL_ORDER: Array[StringName] = [&"steel", &"iron", &"pewter", &"tin", &"zinc", &"brass", &"copper", &"bronze"]
 const DEFAULTS := {
-	&"steel": {"capacity": 100.0, "burn_rate": 0.0, "flare_rate": 0.0, "infinite": true, "implemented": true},
-	&"iron": {"capacity": 100.0, "burn_rate": 0.0, "flare_rate": 0.0, "infinite": true, "implemented": true},
+	&"steel": {"capacity": 100.0, "burn_rate": 0.2, "flare_rate": 0.2, "infinite": false, "implemented": true},
+	&"iron": {"capacity": 100.0, "burn_rate": 0.2, "flare_rate": 0.2, "infinite": false, "implemented": true},
 	# Canon ranking (2026-12-10 research): copper > tin > bronze > iron/steel/zinc/brass
 	# > pewter (fastest of the eight basics). Pewter 0.4 u/s ≈ 4 min; Tin 0.12 ≈ 14 min.
 	&"pewter": {"capacity": 100.0, "burn_rate": 0.4, "flare_rate": 0.4, "infinite": false, "implemented": true},
@@ -30,7 +31,14 @@ const DEFAULTS := {
 	&"bronze": {"capacity": 100.0, "burn_rate": 0.15, "flare_rate": 0.15, "infinite": false, "implemented": false},
 }
 
+## Using Steel or Iron (on top of burning them): u/s while live, and u per new action.
+@export var use_rate := 1.0
+@export var press_cost := 0.5
+## Test scenes: Steel and Iron never run out (like infinite test coins).
+@export var infinite_steel_iron := false
+
 var _metals: Dictionary = {}
+var _was_using: Dictionary = {}
 
 func _ready() -> void:
 	for metal in DEFAULTS.keys():
@@ -40,7 +48,7 @@ func _ready() -> void:
 			"capacity": float(d["capacity"]),
 			"burn_rate": float(d["burn_rate"]),
 			"flare_rate": float(d["flare_rate"]),
-			"infinite": bool(d["infinite"]),
+			"infinite": bool(d["infinite"]) or (infinite_steel_iron and (metal == &"steel" or metal == &"iron")),
 			"implemented": bool(d["implemented"]),
 			"burning": false,
 			"flaring": false,
@@ -124,6 +132,19 @@ func all_refillable_full() -> bool:
 			return false
 	return true
 
+## True when Steel/Iron (or any metal) has something left to use.
+func can_use(metal: StringName) -> bool:
+	return _metals.has(metal) and (bool(_metals[metal]["infinite"]) or float(_metals[metal]["amount"]) > 0.0)
+
+## Steel/Iron use cost, called every physics step with whether the action is live.
+func charge_use(metal: StringName, using: bool, delta: float) -> void:
+	if using:
+		var cost := use_rate * delta
+		if not bool(_was_using.get(metal, false)):
+			cost += press_cost
+		consume(metal, cost)
+	_was_using[metal] = using
+
 ## Discrete or extra cost (e.g. Pewter burned to heal). Returns what was paid.
 func consume(metal: StringName, amount: float) -> float:
 	if not _metals.has(metal) or amount <= 0.0:
@@ -131,12 +152,14 @@ func consume(metal: StringName, amount: float) -> float:
 	var m: Dictionary = _metals[metal]
 	if bool(m["infinite"]):
 		return amount
-	var paid := minf(amount, float(m["amount"]))
-	m["amount"] = float(m["amount"]) - paid
-	if float(m["amount"]) <= 0.0 and bool(m["burning"]):
-		m["burning"] = false
-		m["flaring"] = false
-		burn_changed.emit(metal, false)
+	var before := float(m["amount"])
+	var paid := minf(amount, before)
+	m["amount"] = before - paid
+	if float(m["amount"]) <= 0.0 and before > 0.0:
+		if bool(m["burning"]):
+			m["burning"] = false
+			m["flaring"] = false
+			burn_changed.emit(metal, false)
 		metal_ran_out.emit(metal)
 	return paid
 

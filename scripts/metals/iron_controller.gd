@@ -76,6 +76,10 @@ func physics_step(delta: float) -> void:
 		return
 
 	var button_down: bool = Input.is_action_pressed("iron_pull")
+	# S-HI-07: no Iron left, no pull.
+	var metals := _player.get_node_or_null("Metals") as MistbornMetalReserves
+	if button_down and metals != null and not metals.can_use(&"iron"):
+		button_down = false
 	# Pass 20: a key first pressed while the metal wheel is open is ignored (MW-17).
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null
 	if button_down and router != null and bool(router.call("is_action_blocked", &"iron_pull")):

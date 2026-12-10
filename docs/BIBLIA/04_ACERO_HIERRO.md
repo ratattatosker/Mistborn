@@ -136,6 +136,9 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
 ## S-HI-07 — Gasto y entradas del Hierro
 - Encendido en la rueda: 0,2 u/s y muestra la vista. Tirar: 1,0 u/s más 0,5 u por pulsación.
   Valores de partida; se equilibran con el Acero en `05_CONTROLES.md`.
+- **Hecho (2026-12-10), igual para el Acero** (empujar con Q, Espacio×2 y empujar abajo): sin metal, Q/E y la
+  moneda bajo los pies no hacen nada. Barra llena (100 u): ~100 s de empuje continuo o ~8 min solo encendido.
+  El frasco «Acero y Hierro» llena los dos. `metal_reserves.gd` (`charge_use`, `can_use`).
 - E = travesía (elección asistida, S-AC-02). Clic derecho mantenido + E = acción sobre la pieza apuntada.
   El clic derecho deja de ser `iron_pull`.
 
@@ -260,5 +263,6 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 | S-AC-07 | Parcial: empujar la armadura derriba (guardia de 70 kg, una sola pieza). Pendiente: S-AC-10 y S-AC-12. |
 | S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa y zumbido mientras actúa. La capa procedural se **eliminó** (director, 2026-12-09). |
 | S-AC-09 a S-AC-14 | Pendiente. |
-| S-HI-01 a S-HI-07 | Pendiente (revisados el 2026-12-09, `02_HIERRO.md`). Hoy: tirón radial a 26 m/s sin frenada, sin péndulo; llegada por Pass 22; objetos ligeros sin captura; guardias arrastrados hasta 0,6 m. |
+| S-HI-07 | Hecho el gasto (2026-12-10); las entradas, con E-3. |
+| S-HI-01 a S-HI-06 | Pendiente (revisados el 2026-12-09, `02_HIERRO.md`). Hoy: tirón radial a 26 m/s sin frenada, sin péndulo; llegada por Pass 22; objetos ligeros sin captura; guardias arrastrados hasta 0,6 m. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.

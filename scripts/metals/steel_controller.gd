@@ -232,6 +232,9 @@ func physics_step(delta: float) -> void:
 		_stop()
 		return
 	var button_down: bool = Input.is_action_pressed("steel_push")
+	# S-HI-07: no Steel left, no push.
+	if button_down and not _has_steel():
+		button_down = false
 	# Pass 20: a key first pressed while the metal wheel is open is ignored (MW-17).
 	var router := _player.get_node_or_null("Allomancy") if _player != null else null
 	if button_down and router != null and bool(router.call("is_action_blocked", &"steel_push")):
@@ -784,7 +787,7 @@ func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vec
 ## coins are only dropped by Space×2 (begin_coin_push). Replaces a running Q push or an
 ## older coin push. The same force resolver as Q does all the physics.
 func begin_push_below() -> bool:
-	if _player == null or _targeting == null:
+	if _player == null or _targeting == null or not _has_steel():
 		return false
 	if _active:
 		_stop()
@@ -907,8 +910,12 @@ func _coin_push_reaction() -> Vector3:
 	var world_dir: Vector3 = _player.call("_get_world_move_direction", input_vec) as Vector3
 	return AIM_MODEL.push_below_reaction(world_dir, push_below_max_tilt_degrees)
 
+func _has_steel() -> bool:
+	var metals := _player.get_node_or_null("Metals") as MistbornMetalReserves if _player != null else null
+	return metals == null or metals.can_use(&"steel")
+
 func try_special_coin_interaction() -> bool:
-	if _player == null:
+	if _player == null or not _has_steel():
 		return false
 	# Space×2 is itself the input that starts this special Steelpush. Unlike Q/E,
 	# it must not require either normal Allomancy key to be held.
