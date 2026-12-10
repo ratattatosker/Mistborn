@@ -34,6 +34,11 @@ signal timed_landing(with_pewter: bool, impact_speed: float)
 @export_category("Natural healing (no pewter)")
 @export var regen_delay: float = 6.0
 @export var regen_per_second: float = 1.5
+## Healing is free only up to this fraction of max health; above it, it costs Pewter
+## (no death spiral with an empty bar, no free full heal by waiting).
+@export_range(0.0, 1.0, 0.05) var free_regen_cap: float = 0.30
+## Seconds without damage before Pewter healing starts (no healing mid-fight).
+@export var pewter_heal_delay: float = 5.0
 @export_category("Critical (al límite)")
 @export var critical_floor: float = 1.0
 @export var critical_exit_health: float = 25.0
@@ -314,10 +319,6 @@ func apply_damage(amount: float) -> void:
 		health -= amount
 	damaged.emit(amount, health)
 
-func _tin_suppresses_pain() -> bool:
-	var tin := _player.get_node_or_null("Tin") if _player != null else null
-	return tin != null and bool(tin.call("suppresses_pain"))
-
 func _pewter_flowing() -> bool:
 	return _pewter != null and _pewter.is_burning() and _metals != null and _metals.get_amount(&"pewter") > 0.0
 
@@ -369,19 +370,20 @@ func physics_step(delta: float) -> void:
 			return
 		_metals.consume(&"pewter", critical_pewter_drain * delta)
 	# Healing.
-	if health < max_health:
+	if health < max_health and not _critical:
+		var floor_hp := max_health * free_regen_cap
 		var rate := _pewter.get_heal_rate() if _pewter != null else 0.0
-		# Flaring tin dulls the pain: pewter healing starts at once.
-		var delay := 0.0 if _tin_suppresses_pain() else 1.0
-		if rate > 0.0 and _since_damage >= delay and _metals != null:
+		if rate > 0.0 and _since_damage >= pewter_heal_delay and _metals != null and _metals.get_amount(&"pewter") > 0.0:
 			var want := minf(rate * delta, max_health - health)
-			var cost := want * _pewter.pewter_per_health
-			var paid := _metals.consume(&"pewter", cost)
-			var healed := want * (paid / cost) if cost > 0.0 else 0.0
+			# Only the part above the free floor is paid.
+			var paid_part := clampf(health + want - maxf(health, floor_hp), 0.0, want)
+			var cost := paid_part * _pewter.pewter_per_health
+			var paid := _metals.consume(&"pewter", cost) if cost > 0.0 else 0.0
+			var healed := (want - paid_part) + (paid_part * (paid / cost) if cost > 0.0 else 0.0)
 			health = minf(health + healed, max_health)
 			pewter_spent_healing += paid
-		elif rate <= 0.0 and not _critical and _since_damage >= regen_delay:
-			health = minf(health + regen_per_second * delta, max_health)
+		elif health < floor_hp and _since_damage >= regen_delay:
+			health = minf(health + regen_per_second * delta, floor_hp)
 	if _critical and health >= critical_exit_health:
 		_set_critical(false)
 	# Remember a calm grounded spot (fallback respawn when no refuge exists).
@@ -395,6 +397,13 @@ func physics_step(delta: float) -> void:
 			_has_safe_point = true
 	else:
 		_safe_timer = 0.0
+
+## Pewter that healing back to full would cost now (HUD shows it on the Pewter bar).
+func get_pewter_heal_cost() -> float:
+	if _pewter == null:
+		return 0.0
+	var paid_hp := maxf(max_health - maxf(health, max_health * free_regen_cap), 0.0)
+	return paid_hp * _pewter.pewter_per_health
 
 ## S-PE-06: the Pewter flask heals a fraction of max health at once. Returns the amount healed.
 func heal_fraction(fraction: float) -> float:

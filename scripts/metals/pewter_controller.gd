@@ -28,7 +28,10 @@ const METAL := &"pewter"
 @export_category("Cost of use (u/s on top of the burn rate)")
 @export var sprint_extra_per_second: float = 0.5
 ## Kept for compatibility with PlayerVitals; Pewter no longer heals.
-@export var pewter_per_health: float = 0.35
+@export var pewter_per_health: float = 0.5
+## Natural healing while Pewter burns (director 2026-12-10): HP/s, paid with Pewter
+## above the free floor (player_vitals.free_regen_cap).
+@export var heal_per_second: float = 2.0
 @export_category("Falls (safe impact speed, m/s)")
 ## Pass 25 (beta feedback: less fall damage with the heavier gravity): 13/27/45 -> 19/40/60.
 ## Without Pewter that is a ~12 m drop at 15 m/s² (before: ~8.6 m at 9.81).
@@ -153,9 +156,9 @@ func get_strength_multiplier() -> float:
 func get_damage_taken_multiplier() -> float:
 	return damage_taken_multiplier if is_burning() else 1.0
 
-## Director 2026-12-09: Pewter does not heal.
+## Director 2026-12-10: natural healing runs on burning Pewter (the bar drops as you heal).
 func get_heal_rate() -> float:
-	return 0.0
+	return heal_per_second if is_burning() else 0.0
 
 func can_sprint() -> bool:
 	return true

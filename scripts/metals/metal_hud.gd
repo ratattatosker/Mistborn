@@ -167,6 +167,11 @@ func _on_draw() -> void:
 		_draw.draw_string(font, Vector2(x, y - 6.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(col, alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0, 6.0), Color(0, 0, 0, 0.45 * alpha))
 		_draw.draw_rect(Rect2(x, y, 230.0 * frac, 6.0), Color(col, alpha))
+		if metal == &"pewter":
+			# What healing back to full will cost, shown before it happens (dimmer tail).
+			var ghost := minf(vitals.get_pewter_heal_cost() / maxf(metals.get_capacity(&"pewter"), 0.001), frac)
+			if ghost > 0.0:
+				_draw.draw_rect(Rect2(x + 230.0 * (frac - ghost), y, 230.0 * ghost, 6.0), Color(HEALTH_COL, 0.55 * alpha))
 		y -= 26.0
 	# Health (only when hurt).
 	if vitals.get_health_fraction() < 0.999 or vitals.is_critical():

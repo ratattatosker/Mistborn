@@ -20,12 +20,14 @@ const METAL_ORDER: Array[StringName] = [&"steel", &"iron", &"pewter", &"tin", &"
 const DEFAULTS := {
 	&"steel": {"capacity": 100.0, "burn_rate": 0.0, "flare_rate": 0.0, "infinite": true, "implemented": true},
 	&"iron": {"capacity": 100.0, "burn_rate": 0.0, "flare_rate": 0.0, "infinite": true, "implemented": true},
-	&"pewter": {"capacity": 100.0, "burn_rate": 0.3, "flare_rate": 0.3, "infinite": false, "implemented": true},
-	&"tin": {"capacity": 100.0, "burn_rate": 0.4, "flare_rate": 2.4, "infinite": false, "implemented": true},
-	&"zinc": {"capacity": 100.0, "burn_rate": 0.8, "flare_rate": 3.0, "infinite": false, "implemented": false},
-	&"brass": {"capacity": 100.0, "burn_rate": 0.8, "flare_rate": 3.0, "infinite": false, "implemented": false},
-	&"copper": {"capacity": 100.0, "burn_rate": 0.5, "flare_rate": 2.0, "infinite": false, "implemented": false},
-	&"bronze": {"capacity": 100.0, "burn_rate": 0.5, "flare_rate": 2.0, "infinite": false, "implemented": false},
+	# Canon ranking (2026-12-10 research): copper > tin > bronze > iron/steel/zinc/brass
+	# > pewter (fastest of the eight basics). Pewter 0.4 u/s ≈ 4 min; Tin 0.12 ≈ 14 min.
+	&"pewter": {"capacity": 100.0, "burn_rate": 0.4, "flare_rate": 0.4, "infinite": false, "implemented": true},
+	&"tin": {"capacity": 100.0, "burn_rate": 0.12, "flare_rate": 0.12, "infinite": false, "implemented": true},
+	&"zinc": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": false},
+	&"brass": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": false},
+	&"copper": {"capacity": 100.0, "burn_rate": 0.08, "flare_rate": 0.08, "infinite": false, "implemented": false},
+	&"bronze": {"capacity": 100.0, "burn_rate": 0.15, "flare_rate": 0.15, "infinite": false, "implemented": false},
 }
 
 var _metals: Dictionary = {}
@@ -54,6 +56,9 @@ func get_fraction(metal: StringName) -> float:
 	if not _metals.has(metal):
 		return 0.0
 	return float(_metals[metal]["amount"]) / maxf(float(_metals[metal]["capacity"]), 0.001)
+
+func get_capacity(metal: StringName) -> float:
+	return float(_metals[metal]["capacity"]) if _metals.has(metal) else 0.0
 
 func is_implemented(metal: StringName) -> bool:
 	return _metals.has(metal) and bool(_metals[metal]["implemented"])

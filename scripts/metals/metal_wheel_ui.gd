@@ -125,12 +125,11 @@ func _draw_flasks(center: Vector2, k: float, font: Font) -> void:
 	for slot in range(3):
 		var p := _router.flask_slot_position(slot, center)
 		var n: int = int(flask.call("get_slot_charges", slot))
-		var metal: StringName = flask.call("get_slot_metal", slot)
 		var hovered := hover == slot
 		var col := Color(0.55, 0.75, 0.98, k) if n > 0 else Color(0.4, 0.4, 0.42, k)
 		_draw.draw_circle(p, 26.0, Color(0.06, 0.06, 0.08, 0.92 * k))
 		_draw.draw_arc(p, 26.0, 0.0, TAU, 24, Color(1, 1, 1, k) if hovered else col, 3.0 if hovered else 1.5)
-		var name := _router.get_metal_name(metal)
+		var name := String(flask.call("slot_name", slot))
 		var nw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		_draw.draw_string(font, p + Vector2(-nw * 0.5, -2.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 		var cnt := "×%d" % n
