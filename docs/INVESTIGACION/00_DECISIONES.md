@@ -243,6 +243,12 @@ Manda sobre lo anterior.
 - **Animaciones:** tu golpe (Punch_Jab), contraataque y derribo (Punch_Cross); porrazo del guardia
   (Sword_Attack), golpe recibido (Hit_Chest) y caída (Death01).
 
+## Ronda del 2026-12-10, madrugada
+- «PESADO»: no pasa nada; más adelante el personaje dirá que el enemigo es demasiado pesado.
+- Buscador: 9.º guardia, en el Barrio noble.
+- Sangre: los demás guardias siguen el rastro.
+- Economía de frascos: investigación hecha (`research_notes/Economía de frascos/economia_frascos.md`), pendiente de decisión.
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).
