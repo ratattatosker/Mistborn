@@ -52,7 +52,7 @@ var _special_coin_ground_force_tick_count: int = 0
 ## Drift further than this from above your metals and you lose the balance.
 @export_range(10.0, 70.0, 1.0) var hover_max_tilt_degrees: float = 40.0
 ## Coin Jump at hover level 1: balance height above the coin (Space held = keep floating).
-@export_range(4.0, 30.0, 0.5) var coin_hover_zenith: float = 14.0
+@export_range(4.0, 45.0, 0.5) var coin_hover_zenith: float = 28.0
 var _coin_push_vertical_only: bool = false
 
 @export_category("Dynamic pushes (director 2026-12-08)")
@@ -730,8 +730,8 @@ func _step_coin_hover(coin: MistbornCoin, target: MistbornTargetable, delta: flo
 	_hover_tick_count += 1
 	return "ON"
 
-## Director 2026-12-10: in the air a push leans toward where the camera looks, at most
-## steel_camera_steer_degrees off the metal's line (pushes are as steerable as pulls).
+## Director 2026-12-10: in the air a push turns toward where the camera looks (heading only),
+## at most steel_camera_steer_degrees off the metal's line (pushes are as steerable as pulls).
 func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vector3:
 	var reaction := _assisted_steel_reaction(target)
 	if reaction.length_squared() <= 0.0001 or _player.is_on_floor() or steel_camera_steer_degrees <= 0.0:
@@ -739,7 +739,15 @@ func _get_mechanical_steel_reaction_direction(target: MistbornTargetable) -> Vec
 	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
 	if camera == null:
 		return reaction
-	return steer_toward(reaction, -camera.global_transform.basis.z, deg_to_rad(steel_camera_steer_degrees))
+	# Heading only: the push turns toward the camera's yaw but keeps its lift (tilting it
+	# toward the horizon would cost height and drop you between anchors).
+	var flat := Vector3(reaction.x, 0.0, reaction.z)
+	var look := -camera.global_transform.basis.z
+	look.y = 0.0
+	if flat.length() < 0.05 or look.length_squared() < 0.0001:
+		return reaction
+	var turned := steer_toward(flat, look, deg_to_rad(steel_camera_steer_degrees)) * flat.length()
+	return Vector3(turned.x, reaction.y, turned.z).normalized()
 
 ## `dir` turned toward `look` by at most `max_angle` (unchanged when `look` points away).
 static func steer_toward(dir: Vector3, look: Vector3, max_angle: float) -> Vector3:

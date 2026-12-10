@@ -1411,7 +1411,7 @@ func _test_steel_coin_interaction() -> Dictionary:
 	var velocity_after_second_sustain := _player.velocity.y
 	# The support fades over the Steel controller's space_push_support_seconds; it must
 	# still be acting on this fixed target for most of that window while it stays in range.
-	var support_ticks := int(float(steel.get("space_push_support_seconds")) * float(Engine.physics_ticks_per_second) * 0.75)
+	var support_ticks := mini(int(float(steel.get("space_push_support_seconds")) * float(Engine.physics_ticks_per_second) * 0.75), 30)  # the window below is 36 ticks
 	for _frame in range(36):
 		await get_tree().physics_frame
 		velocity_after_second_sustain = _player.velocity.y

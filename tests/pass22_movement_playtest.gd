@@ -318,15 +318,15 @@ func _test_pewter_reflex() -> void:
 	_metals.set_amount(&"pewter", 100.0)
 	await _drop(30.0)
 	var spent := 100.0 - _metals.get_amount(&"pewter")
-	_expect(_vitals.last_damage == 0.0 and _vitals.reflex_count > 0 and spent > 5.0 and spent < 40.0, "P1_reflex_pays_a_dangerous_landing_with_pewter", {"damage": _vitals.last_damage, "pewter_spent": spent, "impact": _vitals.last_impact_speed})
+	_expect(_vitals.last_damage == 0.0 and _vitals.reflex_count > 0 and spent > 2.0 and spent < 10.0, "P1_reflex_pays_a_dangerous_landing_with_pewter", {"damage": _vitals.last_damage, "pewter_spent": spent, "impact": _vitals.last_impact_speed})
 	var stumbled := _vitals.is_stumbling()
 	_expect(not stumbled, "P2_a_fully_absorbed_landing_does_not_stumble", {})
 	await _drop(20.0, 0.0)
 	var full := _vitals.last_damage
-	await _drop(20.0, 4.0)
+	await _drop(20.0, 1.0)
 	var partial := _vitals.last_damage
-	# 4 pewter pays 2 m/s of the excess: 8 HP at Pass 25's 4 HP per m/s.
-	_expect(partial > 0.0 and partial < full - 5.0, "P3_little_pewter_absorbs_only_part", {"damage_no_pewter": full, "damage_4_pewter": partial})
+	# 1 pewter pays ~2.2 m/s of the excess (0.45 u per m/s, director 2026-12-10): ~9 HP at 4 HP per m/s.
+	_expect(partial > 0.0 and partial < full - 5.0, "P3_little_pewter_absorbs_only_part", {"damage_no_pewter": full, "damage_1_pewter": partial})
 	_settings.set_value("pewter_reflex", false, false)
 	_metals.set_amount(&"pewter", 100.0)
 	_vitals.health = _vitals.max_health
