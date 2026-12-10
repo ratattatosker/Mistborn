@@ -36,3 +36,7 @@ Pilares: P05, P06. Referencias: R01, R04, R18, R19. Problemas: V06–V10.
 | S-CAM-06 | Hecho: anillo de aterrizaje con color por daño. |
 | S-CAM-07 | Hecho: vista inclinada −38° en caídas de más de 2 s. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md` (partes 2 y 3). Interruptor: `bible_camera_override` en CameraRig (−1 = sigue `Player.bible_controls`).
+
+## Pase de demo (2026-12-10)
+- Entrada: al cargar, una cámara alta sobre la ciudad baja hasta el jugador en 3,5 s. El juego no se para. Se desactiva con `play_intro` en `main.gd` (las sondas de capturas la apagan).
+- Halos de farola: un sprite aditivo por farola (1037) en un solo MultiMesh, el truco de los juegos antiguos en lugar de una luz real por farola. Rota la farola, su halo desaparece; reencendida, vuelve más pequeño. Sin medir en la HD 620.
