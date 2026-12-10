@@ -225,6 +225,24 @@ Referentes acordados para Acero (y base para los demás):
 - Paleta de pocos colores con significado; rueda al mismo estilo; zona y pistas al nuevo estilo; icono de perfil;
   detección igual con el estilo nuevo; depuración oculta salvo F3.
 
+## Ronda del 2026-12-10, tarde: tras jugar (Acero y Hierro primero)
+Manda sobre lo anterior.
+- **Salto con moneda:** cuanto más se mantiene Espacio, más alto: un toque ≈ 14 m; 0,5 s ≈ 24 m; 1 s ≈ 32 m;
+  2 s ≈ 43 m; máximo ≈ 44 m. Golpe 30 m/s, apoyo 0,75 del peso que se desvanece en 2,8 s (la velocidad nunca
+  sube tras el golpe: no es un jetpack).
+- **Acero en el aire:** el empuje gira su rumbo hacia donde mira la cámara, hasta 35° de la línea del metal, sin perder altura (solo cambia la dirección horizontal).
+- **Alcance de Acero y Hierro:** 35 → 50 m (mantener hasta 57 m). La curva de fuerza conserva su forma de 35 m.
+- **Peltre y caídas:** el Peltre de la reserva (encendido o no; los frascos no cuentan) paga la caída por encima
+  de ~12 m: 45 m ≈ 8 u. Lo que no alcanza, es daño. Sin Peltre: daño desde ~12 m.
+- **Fallos:** el hombro ya no cuenta como cabeza (se mide la distancia a la línea de tiro); un guardia caído
+  deja de vigilar (su aviso desaparece).
+- **Estaño:** siluetas blanco cálido a la vista hasta 60 m; a través de paredes solo escuchando, quien hizo ruido
+  (≤ 25 m, máx. 4). Deslizador «Bruma con Estaño» 0–1 en Opciones (por defecto 0,07).
+- **Civiles:** si te ven pelear, lanzar una moneda o cargar un cuerpo, gritan (los guardias a ≤ 25 m acuden) y
+  huyen 8 s. No pelean.
+- **Animaciones:** tu golpe (Punch_Jab), contraataque y derribo (Punch_Cross); porrazo del guardia
+  (Sword_Attack), golpe recibido (Hit_Chest) y caída (Death01).
+
 ## Métricas
 - Fija: **menos de 1 objetivo no deseado por minuto.**
 - Acero: distracciones limpias **≥ 80 %** (aceptada el 2026-12-09).

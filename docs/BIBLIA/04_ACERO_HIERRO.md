@@ -257,12 +257,13 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 | S-AC-01 | Hecho: el intent no depende de la inclinación de la cámara (elevación fija + ±15°). |
 | S-AC-02 | Parcial: hay intención, rueda, LEJOS/TAPADO y objetivo fijo. La ponderación 40/30/20/10 nunca existió; faltan el anillo de destino, el umbral y las listas por entrada. |
 | S-AC-03 | Hecho: línea fina, TÚ/METAL, arco de trayectoria con Foco. |
-| S-AC-04 | Hecho con Espacio×2 (MOVIMIENTO_DINAMICO). Pendiente: la moneda cuesta y se queda en el mundo. |
+| S-AC-04 | Hecho con Espacio×2. 2026-12-10: altura según cuánto se mantiene (≈ 14 m a ≈ 44 m); en el aire el rumbo del empuje gira hacia la cámara (≤ 35°, sin perder altura); alcance 50 m. Pendiente: la moneda del salto aún desaparece (la apuntada ya se queda en el mundo). |
 | S-AC-05 | Parcial: 100 monedas en el código, pero la del Espacio×2 vuelve a la bolsa a los 0,6 s. |
 | S-AC-06 | Freno de capa **retirado** (director, 2026-12-08: la capa de bruma es solo visual). Agacharse va en C. Empujón lateral y picado de Hierro ya los cubren la intención y la física. |
 | S-AC-07 | Parcial: empujar la armadura derriba (guardia de 70 kg, una sola pieza). Pendiente: S-AC-10 y S-AC-12. |
 | S-AC-08 | Hecho: pausa de impacto, temblor, clang por masa y zumbido mientras actúa. La capa procedural se **eliminó** (director, 2026-12-09). |
-| S-AC-09 a S-AC-14 | Pendiente. |
+| S-AC-09 a S-AC-13 | Pendiente salvo lo ya hecho en combate (moneda por zona; la cabeza se mide desde la línea de tiro, 2026-12-10). |
+| S-AC-14 | Hecho (2026-12-10): anillo de ruido al apuntar (radio real, ámbar si hay un guardia dentro), expansión 0,4 s al chocar, lanzamiento visto atribuido al jugador, el guardia que investiga recoge la moneda, una moneda sola ya atrae (conciencia ≥ 0,4). |
 | S-HI-07 | Hecho el gasto (2026-12-10); las entradas, con E-3. |
 | S-HI-01 a S-HI-06 | Pendiente (revisados el 2026-12-09, `02_HIERRO.md`). Hoy: tirón radial a 26 m/s sin frenada, sin péndulo; llegada por Pass 22; objetos ligeros sin captura; guardias arrastrados hasta 0,6 m. |
 Detalle: `docs/PASS_23_BIBLIA_ACERO_HIERRO.md`. Interruptor: `Player.bible_controls`.
