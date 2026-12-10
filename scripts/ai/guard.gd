@@ -935,8 +935,10 @@ func _physics_body(real_delta: float) -> void:
 			if gait == &"run":
 				move = _steer(last_known, delta)
 				speed = chase_speed
+				if leg_hits >= 2:
+					gait = &"walk"  # two leg wounds: a slow limping walk, no run cycle
 		&"surrender":
-			gait = &"idle"  # hands down, he will not fight again tonight
+			gait = &"crouch"  # kneels, hands down: he will not fight again tonight
 		&"stunned":
 			gait = &"stagger"
 			_stun_left -= delta
