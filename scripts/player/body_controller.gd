@@ -154,6 +154,9 @@ func _begin_takedown(guard: Node3D) -> void:
 	var aerial := _pewter_on() and not _player.is_on_floor() and _height_above(guard) >= aerial_min_height
 	_kind = &"aerial" if aerial else &"ground"
 	guard.call("grab")
+	var visual := _player.get_node_or_null("Visual")
+	if visual != null and visual.has_method("play_action"):
+		visual.call("play_action", "HEAVY_ATTACK")
 
 func _step_takedown(delta: float) -> void:
 	if _victim == null or not is_instance_valid(_victim) or not bool(_victim.call("is_held")):

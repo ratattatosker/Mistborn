@@ -49,6 +49,14 @@ var suspicion_count := 0
 var _person_lod_accum := 0.0
 var _draw_distance := 110.0
 var _player_ref: Node3D
+## Director 2026-12-10: a civilian who sees you fight, throw a coin or carry a body screams
+## (guards within 25 m come) and runs away. Never fights.
+const PANIC_RANGE := 20.0
+const PANIC_SECONDS := 8.0
+const SCREAM_LOUDNESS := 25.0
+var panics := 0
+var _watch_left := 0.0
+var _coins_seen := -1
 
 func _ready() -> void:
 	add_to_group("tin_detectable")
@@ -150,7 +158,17 @@ func _physics_process(real_delta: float) -> void:
 		return
 	var prev_phase := rig.get_phase()
 	var move := Vector3.ZERO
+	_watch_left -= delta
+	if _watch_left <= 0.0 and state != &"flee":
+		_watch_left = 0.3
+		_check_panic()
 	match state:
+		&"flee":
+			_state_left -= delta
+			var p := _player_ref.global_position if _player_ref != null and is_instance_valid(_player_ref) else global_position
+			move = Vector3(global_position.x - p.x, 0.0, global_position.z - p.z).normalized()
+			if _state_left <= 0.0:
+				state = &"patrol"
 		&"patrol":
 			move = _patrol_step()
 		&"pause", &"rummage":
@@ -170,7 +188,7 @@ func _physics_process(real_delta: float) -> void:
 				rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(delta * 5.0, 1.0))
 			if _state_left <= 0.0:
 				state = &"patrol"
-	var speed: float = {"walk": 1.4, "run": 3.8, "crouch": 0.9}[style]
+	var speed: float = 3.8 if state == &"flee" else {"walk": 1.4, "run": 3.8, "crouch": 0.9}[style]
 	velocity.x = move.x * speed
 	velocity.z = move.z * speed
 	if not is_on_floor():
@@ -183,7 +201,7 @@ func _physics_process(real_delta: float) -> void:
 	velocity = v
 	if move.length() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z), minf(delta * 6.0, 1.0))
-		rig.gait = StringName(style)
+		rig.gait = &"run" if state == &"flee" else StringName(style)
 	elif state == &"rummage":
 		rig.gait = &"rummage"
 	elif state == &"suspicious":
@@ -203,6 +221,45 @@ func _physics_process(real_delta: float) -> void:
 	if _voice_left <= 0.0:
 		_voice_left = _rng.randf_range(18.0, 40.0)
 		_emit(global_position + Vector3.UP * 1.5, 13.0, &"voice")
+
+func _check_panic() -> void:
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as Node3D
+	var player := _player_ref as CharacterBody3D
+	if player == null:
+		return
+	var traversal := player.get_node_or_null("Traversal")
+	var thrown := int(traversal.get("aimed_coins_thrown")) if traversal != null else 0
+	var threw := _coins_seen >= 0 and thrown > _coins_seen
+	_coins_seen = thrown
+	var body := player.get_node_or_null("Body")
+	var carrying := body != null and bool(body.call("is_carrying"))
+	if not (threw or carrying or _fight_near(player)) or not _sees(player):
+		return
+	state = &"flee"
+	_state_left = PANIC_SECONDS
+	panics += 1
+	_emit(global_position + Vector3.UP * 1.6, SCREAM_LOUDNESS, &"scream")
+
+func _fight_near(player: Node3D) -> bool:
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		if bool(g.call("is_in_combat")) and (g as Node3D).global_position.distance_to(player.global_position) < 15.0:
+			return true
+	return false
+
+func _sees(player: CharacterBody3D) -> bool:
+	var eye := global_position + Vector3.UP * 1.6
+	var to := player.global_position + Vector3.UP - eye
+	var reach := PANIC_RANGE * (0.45 + 0.55 * MistbornGuard.player_visibility(player))
+	if to.length() > reach:
+		return false
+	var fwd := -global_transform.basis.z
+	if rad_to_deg(Vector3(fwd.x, 0.0, fwd.z).angle_to(Vector3(to.x, 0.0, to.z))) > 70.0:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(eye, eye + to)
+	q.collision_mask = 1
+	q.exclude = [get_rid(), player.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func _patrol_step() -> Vector3:
 	if patrol.size() < 2:

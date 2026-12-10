@@ -78,7 +78,13 @@ func try_punch() -> bool:
 	punches += 1
 	var needed := punches_to_knock_out_pewter if _pewter_on() else punches_to_knock_out
 	guard.call("receive_punch", _player.global_position, needed, punch_chain_seconds)
+	_animate("LIGHT_ATTACK")
 	return true
+
+func _animate(key: String) -> void:
+	var visual := _player.get_node_or_null("Visual")
+	if visual != null and visual.has_method("play_action"):
+		visual.call("play_action", key)
 
 ## The guard whose swing you can counter right now (icon on), or null.
 func counterable_guard() -> Node3D:
@@ -105,4 +111,5 @@ func try_counter() -> bool:
 		return false
 	counters += 1
 	guard.call("receive_counter", _pewter_on())
+	_animate("HEAVY_ATTACK")
 	return true

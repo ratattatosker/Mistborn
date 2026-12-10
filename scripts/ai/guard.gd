@@ -73,6 +73,7 @@ var bodies_found := 0
 var wakes_given := 0
 ## S-AC-14: coins this guard picked up where he went to look.
 var coins_picked := 0
+var _down_anim_left := 0.0
 ## Seconds a guard needs beside an unconscious body to wake him.
 const WAKE_SECONDS := 5.0
 ## A dead body found: search this long, this wide.
@@ -259,7 +260,11 @@ func on_sound_perceived(perception: Dictionary) -> void:
 			_begin_investigate(estimate, true)
 		return
 	if src != null and src is Node and (src as Node).is_in_group("mistborn_test_person"):
-		return  # Civilians' noises are part of the night.
+		if kind == &"scream" and state != &"combat":
+			# A civilian screamed (director 2026-12-10): come and look, hurried.
+			awareness = maxf(awareness, 0.5)
+			_begin_investigate(estimate, true)
+		return  # Civilians' other noises are part of the night.
 	var from_player := src != null and src == _get_player()
 	if not from_player and kind != &"impact" and kind != &"object" and kind != &"coin":
 		return
@@ -305,9 +310,18 @@ func coin_hit_zone(hit_point: Vector3) -> StringName:
 		return &"torso"
 	var height := hit_point.y - global_position.y
 	# The head is the helmet, not a height slab: shoulders are as high but ~0.2 m to the side.
-	var off_axis := Vector2(hit_point.x - global_position.x, hit_point.z - global_position.z).length()
-	if height >= HEAD_MIN_HEIGHT and off_axis <= HEAD_RADIUS:
-		return &"head"
+	# The coin hits the body capsule's surface, so measure how far off the line of fire
+	# (shooter -> guard's axis) the hit is, not how far from the axis.
+	if height >= HEAD_MIN_HEIGHT:
+		var flat := Vector2(hit_point.x - global_position.x, hit_point.z - global_position.z)
+		var lateral := flat.length()
+		var player := _get_player()
+		if player != null:
+			var to_p := Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z)
+			if to_p.length() > 0.5:
+				lateral = absf(flat.cross(to_p.normalized()))
+		if lateral <= HEAD_RADIUS:
+			return &"head"
 	if height < LEGS_MAX_HEIGHT:
 		return &"legs"
 	return &"torso"
@@ -331,7 +345,11 @@ func _fall(down_state: StringName) -> void:
 	sees_player = false
 	awareness = 0.0  # a guard on the ground no longer watches you (no lingering indicator)
 	_set_state(down_state)
-	rig.rotation.x = -PI * 0.5
+	if rig.uses_shared_model():
+		rig.gait = &"down"  # Death01 plays out (advanced below while down)
+		_down_anim_left = 3.0
+	else:
+		rig.rotation.x = -PI * 0.5
 	collision_layer = 0
 	_indicator.visible = false
 
@@ -389,6 +407,7 @@ func wake_up() -> void:
 	if state != &"unconscious":
 		return
 	rig.rotation.x = 0.0
+	rig.gait = &"idle"
 	if _enabled:
 		collision_layer = 8
 	carried = false
@@ -498,6 +517,9 @@ func _physics_body(real_delta: float) -> void:
 	if _settings_left <= 0.0:
 		_settings_left = 0.5
 		_apply_enabled_setting()
+	if is_down() and _down_anim_left > 0.0:
+		_down_anim_left -= real_delta
+		rig.advance(real_delta)
 	if not _enabled or is_down() or state == &"held":
 		return
 	# Far guards (beyond what you can see or hear) think and move at 5 Hz in

@@ -57,6 +57,7 @@ extends Node3D
 ## no fallback figure is created and gameplay sockets are skipped.
 @export var npc_mode: bool = false
 
+var _action_left := 0.0
 var _character_instance: Node3D
 var _model_facing_root: Node3D
 var _skeleton: Skeleton3D
@@ -133,6 +134,7 @@ const ANIMATION_MAP := {
 	"SWIM_MOVING": ["Swim_Fwd", "Swim_Fwd_Loop"],
 	"LIGHT_ATTACK": ["Punch_Jab"],
 	"HEAVY_ATTACK": ["Punch_Cross"],
+	"SWORD_ATTACK": ["Sword_Attack"],
 	"HIT_CHEST": ["Hit_Chest"],
 	"HIT_HEAD": ["Hit_Head"],
 	"DEATH": ["Death01"],
@@ -162,7 +164,7 @@ const KEY_FALLBACKS := {
 ## Godot imports UAL1 clips (no "_Loop"/"-loop" suffix) as LOOP_NONE.
 const LOOPING_KEYS := ["IDLE", "WALK", "JOG", "SPRINT", "CROUCH_IDLE", "CROUCH_MOVING", "SWIM_IDLE", "SWIM_MOVING", "SPELL_IDLE"]
 ## One-shot keys: play once and hold/return. AIRBORNE is decided by inspection.
-const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "LIGHT_ATTACK", "HEAVY_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT"]
+const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT"]
 ## Procedural clips used only when the model has no authored clip for the key.
 const PROCEDURAL_FALLBACKS := {
 	"IDLE": "Idle", "WALK": "Walk", "JOG": "Walk", "SPRINT": "Run",
@@ -619,6 +621,9 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 		_air_time = 0.0
 	if not grounded:
 		_air_time += step
+	if _action_left > 0.0:
+		_action_left -= step  # a combat one-shot (play_action) plays out before locomotion resumes
+		return
 
 	match _phase:
 		VisualPhase.GROUND, VisualPhase.LANDING:
@@ -700,13 +705,19 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 				_play_key("INTERACT", 0.2, not entering)
 			_set_clip_speed(1.0)
 		&"strike":
-			_play_key("HEAVY_ATTACK", 0.1)
-			var length := _clip_length("HEAVY_ATTACK")
+			# Guards swing their club (Sword_Attack); Punch_Cross if the model lacks it.
+			var key := "SWORD_ATTACK" if _clip_length("SWORD_ATTACK") > 0.0 else "HEAVY_ATTACK"
+			_play_key(key, 0.1)
+			var length := _clip_length(key)
 			if length > 0.0:
 				var p := clampf(strike_phase, 0.0, 1.0)
 				var t := (p / 0.7) * strike_impact_fraction if p < 0.7 else lerpf(strike_impact_fraction, 1.0, (p - 0.7) / 0.3)
 				_animation_player.seek(t * length, false)
 			_set_clip_speed(0.0)
+		&"down":
+			if entering:
+				_play_key("DEATH", 0.1, true)
+			_set_clip_speed(1.0)
 		&"stagger":
 			if entering:
 				_play_key("HIT_CHEST", 0.08, true)
@@ -772,9 +783,10 @@ func get_power_pose_weight() -> float:
 
 ## Play a mapped one-shot (e.g. "HIT_HEAD") for future systems. Not bound to input.
 func play_action(key: String) -> bool:
-	if not ANIMATION_MAP.has(key):
+	if not ANIMATION_MAP.has(key) or not _play_key(key, 0.1, true):
 		return false
-	return _play_key(key, 0.1, true)
+	_action_left = _clip_length(key) * 0.85
+	return true
 
 ## Bone attachment for props (helmet, club, lantern) on the shared skinned model.
 func get_bone_attachment(slot: StringName) -> Node3D:

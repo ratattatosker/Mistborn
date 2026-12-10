@@ -55,6 +55,7 @@ func _run() -> void:
 	await _test_noise_investigation()
 	await _test_coin_distraction()
 	await _test_coin_pickup_and_seen_throw()
+	await _test_civilian_flees_and_screams()
 	await _test_alarm_brings_others()
 	await _test_strike_hits()
 	await _test_strike_can_be_dodged()
@@ -253,6 +254,25 @@ func _test_coin_pickup_and_seen_throw() -> void:
 	_expect(seen and c2.has_meta("seen_thrower"), "GD09c_seen_throw_is_detected", {"seen": seen})
 	c2.free()
 
+## Director 2026-12-10: a civilian who sees you throw a coin screams and runs; a guard comes.
+func _test_civilian_flees_and_screams() -> void:
+	await _reset(BASE + Vector3(0, 0.1, 8))
+	var person = preload("res://scripts/perception/test_person.gd").new()
+	person.set("patrol", [])
+	_main.add_child(person)
+	_fixtures.append(person)
+	person.global_position = BASE  # faces -Z by default: turn him toward the player (+Z)
+	person.rotation.y = PI
+	var g := _guard(BASE + Vector3(-14, 0, -12), 0.0)  # facing away (-Z), > 20 m from the coin
+	await _wait(0.5)
+	var traversal := _player.get_node("Traversal") as MistbornTraversalController
+	traversal.throw_aimed_coin(BASE + Vector3(14, 0.0, 14))
+	await _wait(0.3)
+	var came := g.get_state() == &"investigate"  # the scream, not the coin: he was > 20 m from it
+	await _wait(0.5)
+	var fled: bool = person.get("state") == &"flee" and int(person.get("panics")) == 1
+	_expect(fled and came, "GD09d_civilian_sees_a_throw_screams_and_flees", {"state": String(person.get("state")), "guard": String(g.get_state())})
+
 func _test_alarm_brings_others() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -8))
 	var g := _guard(BASE)
@@ -324,7 +344,7 @@ func _test_coin_hit_stuns() -> void:
 	var t := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
 	_expect(stunned and t > 1.0 and g.get_state() == &"investigate" and g.stuns == 1, "GD16_fast_coin_knocks_guard_down", {"t": t, "after": String(g.get_state())})
 	# Director 2026-12-10: a coin on the shoulder is not a head shot; a dead guard leaves no indicator.
-	var shoulder := g.coin_hit_zone(g.global_position + Vector3(0.22, 1.5, 0.0))
+	var shoulder := g.coin_hit_zone(g.global_position + Vector3(0.156, 1.5, -0.156))  # 0.22 m off the line of fire (player is at +X+Z)
 	var head := g.coin_hit_zone(g.global_position + Vector3(0.05, 1.65, 0.0))
 	g.awareness = 0.9
 	g.receive_coin_hit(30.0, Vector3(0, 0, 1), g.global_position + Vector3(0, 1.65, 0))
