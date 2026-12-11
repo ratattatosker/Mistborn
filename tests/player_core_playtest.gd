@@ -869,14 +869,14 @@ func _test_grounded_strafe_keeps_camera_heading() -> Dictionary:
 	var camera_forward := -_camera.global_basis.z
 	camera_forward.y = 0.0
 	camera_forward = camera_forward.normalized()
-	var alignment := facing.dot(camera_forward)
-	var lateral_alignment := absf(facing.dot(Vector3.RIGHT))
-	var passed := alignment > 0.995 and lateral_alignment < 0.10
+	# Director 2026-12-11: the body turns to where it walks; only aiming faces the camera.
+	var travel_alignment := facing.dot(Vector3.RIGHT)
+	var passed := travel_alignment > 0.995
 	return _result(
 		"PLAYER_GROUNDED_STRAFE_CAMERA_FACING",
 		passed,
-		"Grounded A/D strafe while the avatar keeps the camera heading; no continuous yaw feedback." if passed else "Grounded strafe rotated the avatar away from the camera heading.",
-		{"camera_alignment": alignment, "lateral_alignment": lateral_alignment}
+		"Grounded A/D turns the avatar toward its travel direction." if passed else "Avatar did not turn toward its travel direction.",
+		{"travel_alignment": travel_alignment, "camera_alignment": facing.dot(camera_forward)}
 	)
 
 func _test_wasd_does_not_rotate_player_root() -> Dictionary:
@@ -974,7 +974,7 @@ func _test_turning() -> Dictionary:
 		_camera.set_playtest_look(0.0, -12.0)
 	_player._last_move_input = Vector2(1.0, 0.0)
 	_player.velocity = Vector3(0.0, 0.0, 4.0)
-	_player.call("_update_rotation", 1.0 / 60.0)
+	_player.call("_update_rotation", 1.0)
 	var visual := _player.get_node_or_null("Visual") as Node3D
 	if visual == null or _camera == null:
 		return _result("PLAYER_CORE_TURNING", false, "Visual/camera missing.", {})
@@ -984,7 +984,9 @@ func _test_turning() -> Dictionary:
 	var camera_forward := -_camera.global_basis.z
 	camera_forward.y = 0.0
 	camera_forward = camera_forward.normalized()
-	var alignment_before := facing.dot(camera_forward)
+	var alignment_before := facing.dot(Vector3.BACK)
+	# Standing still, a camera turn must not spin the body (director 2026-12-11).
+	_player.velocity = Vector3.ZERO
 	_camera.set_playtest_look(90.0, -12.0)
 	_player.call("_update_rotation", 0.25)
 	facing = -visual.global_basis.z
@@ -993,9 +995,9 @@ func _test_turning() -> Dictionary:
 	camera_forward = -_camera.global_basis.z
 	camera_forward.y = 0.0
 	camera_forward = camera_forward.normalized()
-	var alignment_after := facing.dot(camera_forward)
-	var passed := alignment_before > 0.88 and alignment_after > 0.88
-	return _result("PLAYER_CORE_TURNING", passed, "Avatar follows deliberate camera yaw, not WASD direction." if passed else "Avatar did not follow the camera heading correctly.", {"alignment_initial": alignment_before, "alignment_after_camera_turn": alignment_after})
+	var alignment_after := facing.dot(Vector3.BACK)
+	var passed := alignment_before > 0.995 and alignment_after > 0.995
+	return _result("PLAYER_CORE_TURNING", passed, "Avatar turns toward travel and keeps its facing when idle." if passed else "Avatar facing did not follow travel or spun with the idle camera.", {"alignment_initial": alignment_before, "alignment_after_camera_turn": alignment_after, "camera_alignment": facing.dot(camera_forward)})
 
 func _test_jump() -> Dictionary:
 	await _reset_player(GROUND_POS)
