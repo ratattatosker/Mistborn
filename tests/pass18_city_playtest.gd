@@ -34,7 +34,8 @@ func _run() -> void:
 	var stats := _city.get_build_stats()
 	_check("city_built", int(stats["buildings"]) > 1500 and int(stats["anchors"]) > 1000, str(stats))
 	_check("build_time_reasonable", float(stats["build_ms"]) < 4000.0, "%.0f ms" % float(stats["build_ms"]))
-	_check("spawn_on_ground", _player.is_on_floor() and absf(_player.global_position.y) < 0.6, str(_player.global_position))
+	# Director 2026-12-11: the game starts on a roof (START), standing on it.
+	_check("spawn_on_ground", _player.is_on_floor() and _player.global_position.distance_to(_city.START) < 1.0, str(_player.global_position))
 
 	# Metal coverage for the flight loop: from the air there must be usable metal in range.
 	var anchors: Array[Vector3] = []

@@ -196,7 +196,7 @@ func _ready() -> void:
 	if _player != null:
 		_player.global_position = START
 		_player.velocity = Vector3.ZERO
-		_player.global_rotation.y = START_YAW
+		_player.global_rotation.y = 0.0
 		var rig := _player.get_node_or_null("CameraRig")
 		if rig != null and rig.has_method("reset_for_playtest"):
 			rig.call("reset_for_playtest", rad_to_deg(START_YAW))
