@@ -48,6 +48,10 @@ func _run() -> void:
 	flask.set_stock(&"pewter", 0)
 	metals.set_amount(&"pewter", 5.0)
 	_player.get_vitals().health = 40.0
+	await _frames(3)
+	var hurt_sat := float(atmosphere.get("hurt_saturation"))
+	var hurt_adj := atmosphere.get_environment().adjustment_enabled
+	_check("hurt_desaturates_the_world", hurt_sat < 0.85 and hurt_adj, hurt_sat)
 	var crate := get_tree().get_first_node_in_group("mistborn_breakable") as MistbornBreakableProp
 	crate.smash()
 	var rested := service.try_rest(_player)

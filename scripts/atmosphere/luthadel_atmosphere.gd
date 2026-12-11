@@ -168,6 +168,7 @@ func _apply_ambience_state() -> void:
 	if _environment == null:
 		return
 	var env := _environment
+	hurt_saturation = 2.0  # re-apply the hurt tint on top of the new ambience
 	var night := ambience == AMBIENCE_MIST
 	if _mist != null:
 		_mist.call("set_enabled", night)
@@ -266,6 +267,21 @@ func _update_perception(_delta: float) -> void:
 		city_lamps.call("set_lamp_boost", 1.0 + (tin_mult - 1.0) * 1.5 + glare * 2.0)
 	if _mist != null:
 		_mist.call("set_glare", glare)
+	_update_hurt_saturation()
+
+## Hurt: the world loses its colour below 60 % health (down to 35 % saturation at 0).
+## Free: it rides the tonemap pass that already runs; off again once healed at night.
+var hurt_saturation := 1.0
+func _update_hurt_saturation() -> void:
+	var vitals := _player_ref.get_node_or_null("Vitals") if _player_ref != null else null
+	var frac := float(vitals.call("get_health_fraction")) if vitals != null else 1.0
+	var k := 1.0 - 0.65 * clampf((0.6 - frac) / 0.6, 0.0, 1.0)
+	if is_equal_approx(k, hurt_saturation):
+		return
+	hurt_saturation = k
+	var night := ambience == AMBIENCE_MIST
+	_environment.adjustment_enabled = (not night) or k < 0.999
+	_environment.adjustment_saturation = (saturation if not night else 1.0) * k
 
 func _get_city() -> Node:
 	if _city_ref == null or not is_instance_valid(_city_ref):
