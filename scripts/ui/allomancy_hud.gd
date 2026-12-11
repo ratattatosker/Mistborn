@@ -226,8 +226,8 @@ func _process(delta: float) -> void:
 				double = amount
 	_drag_amount = move_toward(_drag_amount, drag_target, delta / 0.8)
 	if _fx_material != null:
-		# Sight grade is lighter while Focus already owns the screen.
-		_fx_material.set_shader_parameter("sight_amount", _sight_amount * (1.0 - _focus_amount * 0.5))
+		# Sight no longer grades the world (director 2026-12-11): only the blue lines show.
+		_fx_material.set_shader_parameter("sight_amount", 0.0)
 		_fx_material.set_shader_parameter("focus_amount", _focus_amount)
 		_fx_material.set_shader_parameter("ripple_t", _ripple_t)
 		_fx_material.set_shader_parameter("drag_amount", _drag_amount)
@@ -237,7 +237,7 @@ func _process(delta: float) -> void:
 	if _fx_rect != null:
 		# Pass 18: the grade reads the screen texture (a full-screen copy + pass).
 		# Skip it entirely when nothing is showing: free FPS on iGPUs.
-		_fx_rect.visible = _sight_amount > 0.001 or _focus_amount > 0.001 or _drag_amount > 0.001 or white > 0.001 or double > 0.001
+		_fx_rect.visible = _focus_amount > 0.001 or _drag_amount > 0.001 or white > 0.001 or double > 0.001
 
 	_poll_mode_changes()
 	_toast_left = maxf(_toast_left - delta, 0.0)

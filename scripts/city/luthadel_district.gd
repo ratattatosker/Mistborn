@@ -47,14 +47,15 @@ const WALL_SOUTH_Z := 548.0
 const WALL_WEST_X := -548.0
 const WALL_THICK := 14.0
 const SPAWN := Vector3(0.0, 0.25, 46.0)
-## Director 2026-12-11: the game starts on a roof south of the plaza, looking north over it.
-const START := Vector3(50.0, 13.4, 139.0)
+## Director 2026-12-11: the game starts on a roof. Picked by a probe: a 17x17 m flat roof with
+## open sky in every direction (no wall within 39 m at eye height), facing Fortaleza Venture.
+const START := Vector3(160.0, 16.1, -75.0)
 ## Demo mission: the ledger sits in the yard of Fortaleza Venture.
 const MISSION_LEDGER := Vector3(-22.0, 0.95, -330.0)
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
 var mission: Node3D
-## Facing south: roofs, chimneys and a lit street below (the north view is a blank wall).
-const START_YAW := PI
+## Facing the mission keep (north-west), lit windows ahead.
+const START_YAW := deg_to_rad(36.0)
 
 const KIND_PAINT := BUILDER.KIND_PAINT
 const KIND_METAL := BUILDER.KIND_METAL
