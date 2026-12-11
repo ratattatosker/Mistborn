@@ -26,7 +26,6 @@ signal movement_state_changed(state: String)
 @export var air_coasting_deceleration: float = 0.75
 @export var turn_speed: float = 14.0
 @export var facing_velocity_threshold: float = 0.35
-@export var face_camera_when_grounded: bool = true
 
 @export_category("Jump / Gravity")
 ## Pass 25 (beta feedback: feel over realism): heavier world, higher jump.
@@ -1126,10 +1125,8 @@ func get_air_control_multiplier() -> float:
 	return lerpf(1.0, maxf(focus_air_steering_multiplier, 1.0), get_focus_assist_strength())
 
 func _update_rotation(delta: float) -> void:
-	# WASD is camera-relative. Ground locomotion does not feed lateral input back
-	# into avatar yaw, so holding A/D cannot make the character orbit or spin.
-	# The camera heading is the only grounded facing reference. In the air, face
-	# the carried travel vector only while an actual allomantic action is active.
+	# WASD is camera-relative and the camera never follows the body's yaw, so
+	# facing the travel direction cannot make the view orbit.
 	if _visual == null:
 		return
 	var desired_forward := Vector3.ZERO
@@ -1140,17 +1137,13 @@ func _update_rotation(delta: float) -> void:
 		if camera_forward.length_squared() > 0.0001:
 			camera_forward = camera_forward.normalized()
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
-	var allomantic_active := Input.is_action_pressed("steel_push") or Input.is_action_pressed("iron_pull")
-	if _steel != null and _steel.is_active():
-		allomantic_active = true
-	if _iron != null and _iron.is_active():
-		allomantic_active = true
-	if is_on_floor() and face_camera_when_grounded and camera_forward.length_squared() > 0.0001:
+	# Director 2026-12-11: the body turns to where it walks (third-person action style);
+	# it faces the camera only while aiming. Standing still keeps the last facing.
+	var aiming := _camera_rig != null and _camera_rig.has_method("_is_combat_aiming") and bool(_camera_rig.call("_is_combat_aiming"))
+	if aiming:
 		desired_forward = camera_forward
-	elif not is_on_floor() and allomantic_active and horizontal.length_squared() >= facing_velocity_threshold * facing_velocity_threshold:
+	elif horizontal.length_squared() >= facing_velocity_threshold * facing_velocity_threshold:
 		desired_forward = horizontal
-	elif camera_forward.length_squared() > 0.0001:
-		desired_forward = camera_forward
 	if desired_forward.length_squared() <= 0.0001:
 		return
 	desired_forward = desired_forward.normalized()
