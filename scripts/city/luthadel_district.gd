@@ -47,15 +47,16 @@ const WALL_SOUTH_Z := 548.0
 const WALL_WEST_X := -548.0
 const WALL_THICK := 14.0
 const SPAWN := Vector3(0.0, 0.25, 46.0)
-## Director 2026-12-11: the game starts on a roof. Picked by a probe: a 17x17 m flat roof with
-## open sky in every direction (no wall within 39 m at eye height), facing Fortaleza Venture.
-const START := Vector3(160.0, 16.1, -75.0)
+## Director 2026-12-11: the game starts on a roof. Picked by a probe: a large flat roof with a
+## parapet, level within 3 m and no wall within 25 m at eye height in 8 directions (the earlier
+## spot sat inside a sawtooth roof whose collision was a hidden slab).
+const START := Vector3(141.0, 21.5, -158.0)
 ## Demo mission: the ledger sits in the yard of Fortaleza Venture.
 const MISSION_LEDGER := Vector3(-22.0, 0.95, -330.0)
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
 var mission: Node3D
-## Facing the mission keep (north-west), lit windows ahead.
-const START_YAW := deg_to_rad(36.0)
+## Facing the city's lit roofs and spires.
+const START_YAW := deg_to_rad(180.0)
 
 const KIND_PAINT := BUILDER.KIND_PAINT
 const KIND_METAL := BUILDER.KIND_METAL
@@ -353,6 +354,22 @@ func _col_convex(points: PackedVector3Array) -> void:
 	shape.shape = convex
 	shape.position = c
 	_body_at(c).add_child(shape)
+
+## Convex collision matching CityMeshBuilder.gable (2026-12-11: several roofs only had
+## a box inside the visible roof, so you stood or spawned inside it).
+func _col_gable(base: Vector3, yaw: float, w: float, d: float, rise: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var x := b.x * (w * 0.5)
+	var z := b.z * (d * 0.5)
+	_col_convex(PackedVector3Array([base - x - z, base + x - z, base + x + z, base - x + z,
+		base - x + Vector3.UP * rise, base + x + Vector3.UP * rise]))
+
+## Convex collision matching CityMeshBuilder.pyramid.
+func _col_pyramid(base: Vector3, yaw: float, w: float, d: float, height: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var x := b.x * (w * 0.5)
+	var z := b.z * (d * 0.5)
+	_col_convex(PackedVector3Array([base - x - z, base + x - z, base + x + z, base - x + z, base + Vector3.UP * height]))
 
 func _col_cylinder(base: Vector3, radius: float, height: float) -> void:
 	var body := _body_at(base)
@@ -971,9 +988,9 @@ func _shed(c: Vector3, yaw: float, w: float, d: float, style: Dictionary) -> voi
 	for i in range(teeth):
 		var tc := c + b.x * (-w * 0.5 + tooth * (float(i) + 0.5)) + Vector3.UP * height
 		mass.gable(tc, yaw + PI * 0.5, d + 0.6, tooth, 3.2, _vary(_pick(style["roofs"])), wall)
+		_col_gable(tc, yaw + PI * 0.5, d, tooth, 3.2)
 		# Skylight strip (glow) on one slope.
 		detail.box(tc + b.x * (tooth * 0.18) + Vector3.UP * 1.7, Vector3(0.3, 0.5, d * 0.9), Color(1.0, 0.6, 0.3), KIND_GLOW if _rng.randf() < 0.5 else KIND_PAINT, yaw)
-	_col_box(c + Vector3.UP * (height + 1.6), Vector3(w, 0.4, d), b)
 	# Big doors and high windows on the long sides.
 	for side: float in [-1.0, 1.0]:
 		var n := b.z * side
@@ -1251,7 +1268,7 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 	_col_box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), b)
 	mass.box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), stone_dark, KIND_PAINT, yaw)
 	mass.pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s, slate)
-	_col_box(c + Vector3.UP * (th + 1.0 + 4.0 * s), Vector3(tw * 0.6, 8.0 * s, tw * 0.6), b)
+	_col_pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s)
 	_spire(c + Vector3.UP * (th + 1.0 + 16.0 * s), 9.0 * s, keep_name)
 	for side in range(4):
 		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
@@ -1332,7 +1349,7 @@ func _build_canton() -> void:
 	mass.box(t + Vector3.UP * 21.0, Vector3(10, 42, 10), stone, KIND_PAINT, 0.0, 0.75)
 	_col_box(t + Vector3.UP * 21.0, Vector3(10, 42, 10))
 	mass.pyramid(t + Vector3.UP * 42.0, 0.0, 11.0, 11.0, 9.0, Color(0.22, 0.22, 0.24))
-	_col_box(t + Vector3.UP * 44.0, Vector3(6, 4, 6))
+	_col_pyramid(t + Vector3.UP * 42.0, 0.0, 11.0, 11.0, 9.0)
 	for side in range(4):
 		var n := Vector3.BACK.rotated(Vector3.UP, PI * 0.5 * float(side))
 		detail.wall_rect(t + n * 5.04 + Vector3.UP * 36.0, n.cross(Vector3.UP), 1.6, 2.6, n, Color(0.10, 0.10, 0.12))
@@ -1350,7 +1367,7 @@ func _build_clock_tower() -> void:
 	_col_box(t + Vector3.UP * 24.0, Vector3(12, 48, 12))
 	mass.box(t + Vector3.UP * 48.6, Vector3(13.4, 1.2, 13.4), Color(0.48, 0.42, 0.36))
 	mass.pyramid(t + Vector3.UP * 49.2, 0.0, 12.0, 12.0, 10.0, Color(0.36, 0.22, 0.18))
-	_col_box(t + Vector3.UP * 51.0, Vector3(7, 4, 7))
+	_col_pyramid(t + Vector3.UP * 49.2, 0.0, 12.0, 12.0, 10.0)
 	for side in range(4):
 		var n := Vector3.BACK.rotated(Vector3.UP, PI * 0.5 * float(side))
 		var face := t + n * 6.05 + Vector3.UP * 40.0
@@ -1427,7 +1444,7 @@ func _wall_tower(c: Vector3, height: float) -> void:
 	_col_box(c + Vector3.UP * (height * 0.5), Vector3(18, height, 18))
 	mass.box(c + Vector3.UP * (height + 0.6), Vector3(19.5, 1.2, 19.5), Color(0.48, 0.45, 0.42))
 	mass.pyramid(c + Vector3.UP * (height + 1.2), 0.0, 17.0, 17.0, 7.0, Color(0.24, 0.24, 0.26))
-	_col_box(c + Vector3.UP * (height + 3.0), Vector3(11, 3.6, 11))
+	_col_pyramid(c + Vector3.UP * (height + 1.2), 0.0, 17.0, 17.0, 7.0)
 	_spire(c + Vector3.UP * (height + 8.2), 4.5, "Torre de la muralla")
 	for side in range(4):
 		var n := Vector3.BACK.rotated(Vector3.UP, PI * 0.5 * float(side))
@@ -1555,6 +1572,7 @@ func _build_far_filler() -> void:
 						mass.box(c + Vector3.UP * (h * 0.5), Vector3(w, h, d), _vary(_pick(walls)), KIND_PAINT, 0.0, 0.75)
 						mass.gable(c + Vector3.UP * h, 0.0 if w > d else PI * 0.5, maxf(w, d) + 0.6, minf(w, d) + 0.6, minf(w, d) * 0.3, Color(0.24, 0.22, 0.22), Color(0.36, 0.32, 0.29))
 						_col_box(c + Vector3.UP * (h * 0.5), Vector3(w, h, d))
+						_col_gable(c + Vector3.UP * h, 0.0 if w > d else PI * 0.5, maxf(w, d), minf(w, d), minf(w, d) * 0.3)
 						if _rng.randf() < 0.35:
 							var lc := c + Vector3(0, h * 0.6, -d * 0.5 - 0.05)
 							mass.wall_rect(lc, Vector3.RIGHT, 0.6, 0.8, Vector3.FORWARD, Color(1.0, 0.68, 0.38), KIND_GLOW)

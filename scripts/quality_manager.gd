@@ -97,7 +97,13 @@ func get_internal_resolution() -> Vector2i:
 	return Vector2i(int(window_size.x * viewport.scaling_3d_scale), int(window_size.y * viewport.scaling_3d_scale))
 
 func is_auto_resolution_active() -> bool:
-	return _enabled_auto and _settings != null and bool(_settings.get_value("auto_resolution")) and DisplayServer.get_name() != "headless"
+	return _enabled_auto and _scaling_helps() and _settings != null and bool(_settings.get_value("auto_resolution")) and DisplayServer.get_name() != "headless"
+
+## Director 2026-12-11 (HD 620): Alto at full resolution ran 8-9 FPS while Medio and
+## Bajo, at 0.8 and 0.6, ran 6-7. Compatibility's bilinear 3D scaling costs more than it
+## saves there, so that renderer always draws 3D at full resolution.
+static func _scaling_helps() -> bool:
+	return String(RenderingServer.get_current_rendering_method()) != "gl_compatibility"
 
 func get_average_frame_ms() -> float:
 	return _avg_ms
@@ -182,7 +188,7 @@ func _apply_scale_value(value: float) -> void:
 		return
 	viewport.msaa_3d = Viewport.MSAA_DISABLED
 	var renderer := String(RenderingServer.get_current_rendering_method())
-	viewport.scaling_3d_scale = clampf(value, 0.35, 1.0)
+	viewport.scaling_3d_scale = clampf(value, 0.35, 1.0) if _scaling_helps() else 1.0
 	if renderer == "forward_plus":
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		viewport.fsr_sharpness = 0.2
