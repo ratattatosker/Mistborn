@@ -2003,6 +2003,7 @@ func _build_pass20_content() -> void:
 		# A sentry stands in front of it facing the gate; a patrol crosses the yard.
 		["Keep_Ledger", [MISSION_LEDGER + Vector3(0, -MISSION_LEDGER.y, 5.0)], PI],
 		["Keep_Yard", [Vector3(-50, 0, -306), Vector3(-4, 0, -306)], 0.0],
+		["Keep_Coinshot", [Vector3(30, 0, -300), Vector3(30, 0, -345)], 0.0, &"lanzamonedas"],
 	]
 	for d in posts:
 		var guard := GUARD.new()

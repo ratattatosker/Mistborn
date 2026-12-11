@@ -539,6 +539,35 @@ func _test_guard_kinds() -> void:
 	_expect(drops >= 4 and watcher.blood_followed == 1 and on_trail, "GD25_a_wounded_guard_bleeds_and_another_follows_the_trail", {"drops": drops, "followed": watcher.blood_followed, "state": String(watcher.get_state())})
 	trail.clear()
 	_player.global_position = player_back
+	# Demo Coinshot: in combat it stands off and fires coins; a coin pushed back hits it.
+	var cs := GUARD.new() as MistbornGuard
+	cs.kind = &"lanzamonedas"
+	cs.patrol = [_player.global_position + Vector3(0, 0, -14)]
+	cs.position = cs.patrol[0] + Vector3.UP * 0.1
+	cs.rotation.y = PI  # facing the player
+	_main.add_child(cs)
+	_fixtures.append(cs)
+	await _frames(2)
+	cs.awareness = 1.0
+	cs.call("_set_state", &"combat")
+	var hp0: float = _player.get_vitals().health
+	var deaths0 := int(_player.get_vitals().get("death_count"))
+	await _wait(3.0)
+	var fired := cs.coins_fired
+	var hurt_player: bool = _player.get_vitals().health < hp0 or int(_player.get_vitals().get("death_count")) > deaths0
+	# Stop the duel before the return shot: no more incoming coins, player back to full.
+	cs.set_physics_process(false)
+	_player.get_vitals().health = hp0
+	await _wait(1.5)
+	var back_coin := MistbornEnemyCoin.new()
+	_main.add_child(back_coin)
+	back_coin.launch(cs.global_position + Vector3(0, 1.3, 6), cs.global_position + Vector3.UP * 1.3, cs)
+	back_coin.reflected = true
+	var cs_hp := cs.health
+	await _wait(0.5)
+	cs.set_physics_process(true)
+	_expect(fired >= 1 and cs.health < cs_hp, "GD26_a_coinshot_fires_and_a_returned_coin_hits_him", {"fired": fired, "hurt_player": hurt_player, "hp": cs.health, "outcome": cs.last_coin_outcome, "coin_alive": is_instance_valid(back_coin), "down": cs.is_down(), "deaths": int(_player.get_vitals().get("death_count")) - deaths0, "hp0": hp0})
+	_player.get_vitals().health = hp0
 
 func _test_skeleton_hit_zones() -> void:
 	# Hit zones on the animated skeleton: rays from the front at several heights.

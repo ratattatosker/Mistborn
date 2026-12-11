@@ -1,0 +1,83 @@
+class_name MistbornEnemyCoin
+extends Node3D
+## A coin fired by an enemy Coinshot (demo, director 2026-12-11). Flies straight; hurts the
+## player on contact. Pushing with Steel while it is within DEFLECT_RANGE sends it back at
+## whoever fired it (counter the push with a push).
+
+const SPEED := 42.0
+const DEFLECT_RANGE := 5.0
+const LIFETIME := 1.6
+
+var velocity := Vector3.ZERO
+var shooter: Node3D
+var damage := 14.0
+var reflected := false
+var _life := 0.0
+var _streak: MeshInstance3D
+
+func _ready() -> void:
+	add_to_group("mistborn_enemy_coin")
+	_streak = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.02, 0.02, 1.2)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1.0, 0.75, 0.35)
+	box.material = m
+	_streak.mesh = box
+	_streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_streak)
+
+func launch(from: Vector3, target: Vector3, by: Node3D) -> void:
+	global_position = from
+	shooter = by
+	velocity = (target - from).normalized() * SPEED
+	_orient()
+
+func _orient() -> void:
+	var dir := velocity.normalized()
+	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
+	global_basis = Basis.looking_at(dir, up)
+
+func _physics_process(delta: float) -> void:
+	_life += delta
+	if _life > LIFETIME:
+		queue_free()
+		return
+	var player := get_tree().get_first_node_in_group("mistborn_player") as Node3D
+	if not reflected and player != null and _player_pushing(player) and global_position.distance_to(player.global_position + Vector3.UP) <= DEFLECT_RANGE and shooter != null and is_instance_valid(shooter):
+		reflected = true
+		velocity = (shooter.global_position + Vector3.UP * 1.5 - global_position).normalized() * SPEED * 1.2
+		_orient()
+	var from := global_position
+	var to := from + velocity * delta
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask = 1
+	if player != null:
+		q.exclude = [(player as CollisionObject3D).get_rid()] if player is CollisionObject3D else []
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	# The player: a capsule ~1.8 m tall around its origin.
+	if not reflected and player != null and _segment_hits(from, to, player.global_position + Vector3.UP * 0.9, 0.55):
+		var vitals := player.get_node_or_null("Vitals")
+		if vitals != null and vitals.has_method("apply_damage"):
+			vitals.call("apply_damage", damage)
+		queue_free()
+		return
+	if reflected and shooter != null and is_instance_valid(shooter) and _segment_hits(from, to, shooter.global_position + Vector3.UP * 1.4, 0.6):
+		shooter.call("receive_coin_hit", 40.0, velocity, shooter.global_position + Vector3.UP * 1.3)
+		queue_free()
+		return
+	if not hit.is_empty():
+		queue_free()
+		return
+	global_position = to
+
+static func _segment_hits(a: Vector3, b: Vector3, c: Vector3, r: float) -> bool:
+	var ab := b - a
+	var t := clampf((c - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	return (a + ab * t).distance_to(c) <= r
+
+static func _player_pushing(player: Node) -> bool:
+	var steel := player.get_node_or_null("Steel")
+	return steel != null and steel.has_method("is_active") and bool(steel.call("is_active"))

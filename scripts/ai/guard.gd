@@ -97,6 +97,8 @@ const KINDS := {
 	&"ojo_estano": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 2.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.18, 0.20, 0.26)},
 	# S-ES-06: a Seeker (Bronze). Hears Allomancy: notices your Tin within 30 m (not with Copper).
 	&"buscador": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.36, 0.26, 0.12), "bronze": true},
+	# Demo (director 2026-12-11): an enemy Coinshot. Fires coins from range; push them back.
+	&"lanzamonedas": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 14.0, "chase": 4.6, "tint": Color(0.12, 0.14, 0.22), "coinshot": true},
 	&"bruto": {"mass": 120.0, "metal": false, "helmet": false, "health": 250.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
 }
 var _max_health := 100.0
@@ -1077,6 +1079,15 @@ func _combat_step(delta: float) -> StringName:
 	var to := player.global_position - global_position
 	var flat := Vector2(to.x, to.z).length()
 	var above := to.y
+	if _profile().get("coinshot", false) and sees_player and to.length() <= COINSHOT_RANGE:
+		_face(player.global_position, delta, 6.0)
+		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+		_shot_cool -= delta
+		if _shot_cool <= 0.0:
+			_shot_cool = COINSHOT_INTERVAL
+			_fire_coin(player)
+		return &"alert"
 	if sees_player and not disarmed and flat <= strike_range and absf(above) < 1.3 and _strike_cool <= 0.0:
 		_strike_t = 0.0
 		rig.strike_phase = 0.0
@@ -1096,6 +1107,21 @@ func _combat_step(delta: float) -> StringName:
 		_face(player.global_position, delta, 6.0)
 		return &"alert"
 	return &"run"
+
+const COINSHOT_RANGE := 35.0
+const COINSHOT_INTERVAL := 1.8
+var _shot_cool := 0.8
+var coins_fired := 0
+
+func _fire_coin(player: Node3D) -> void:
+	coins_fired += 1
+	var coin := MistbornEnemyCoin.new()
+	coin.damage = float(_profile()["damage"])
+	get_parent().add_child(coin)
+	# A little spread: a moving target is not always hit.
+	var aim := player.global_position + Vector3.UP * 1.0 + Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.3), randf_range(-0.5, 0.5))
+	coin.launch(global_position + Vector3.UP * 1.5 + (aim - global_position).normalized() * 0.6, aim, self)
+	_emit(global_position + Vector3.UP * 1.5, 18.0, &"coin")
 
 func _try_hit(player: CharacterBody3D) -> void:
 	var to := player.global_position - global_position

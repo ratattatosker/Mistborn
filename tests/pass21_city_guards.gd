@@ -54,7 +54,7 @@ func _run() -> void:
 	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections"), summary)
 	_player.global_position = back
 	await _frames(3)
-	_check("eleven_guards_in_city", guards.size() == 11 and _city.guards.size() == 11, guards.size())
+	_check("twelve_guards_in_city", guards.size() == 12 and _city.guards.size() == 12, guards.size())
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
 	var covers := _city.manhole_positions
 	var near_lamp := 0
