@@ -298,3 +298,8 @@ Decisiones del director:
 - Calidad Media: la bruma baja de 6 a 4 pasos. Alta sigue con 8 y Baja con 4.
 - Glow: se queda en Media (solo Baja va sin glow).
 - Por defecto: Media con resolución automática, como hasta ahora.
+
+## Ronda del 2026-12-11
+- Inicio: la partida empieza siempre en un tejado (director: «tejado siempre»).
+- Ropa del jugador: **pendiente**. Prueba en Blender (túnica, pantalón, botas, guantes y capucha sacados del cuerpo del maniquí, con sus pesos): sigue las 43 animaciones, pero parece un traje o armadura de tela, sin pliegues, y el cuerpo asoma al moverse. Ropa de calidad pide modelado a mano o un personaje ya vestido. El script de la prueba no está en el repo.
+- Efectos para la demo: estela cálida tras las monedas rápidas, chispas cuando una moneda rebota en metal (coraza, casco) y salpicadura oscura cuando hiere, y ceniza también de noche (en el canon cae siempre sobre Luthadel).

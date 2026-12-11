@@ -387,6 +387,7 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 		zone = hit_zone_on_ray(hit_point - dir * 1.5, dir)
 	var outcome := coin_outcome(zone, dir)
 	last_coin_outcome = outcome
+	_impact_burst(hit_point if hit_point.is_finite() else global_position + Vector3.UP * 1.3, -dir, OUTCOMES[outcome]["mult"] == 0.0)
 	# Damage 40 (<= 15 m) to 30 (35 m), x the zone, +-5 % on non-lethal hits (2026-12-10,
 	# references: TLOU2 GDC 2024, GTA V weapon files, RDR2; danio_referentes.md).
 	var player := _get_player()
@@ -1477,3 +1478,39 @@ func _update_indicator() -> void:
 		_indicator.visible = true
 	else:
 		_indicator.visible = false
+
+## Demo: sparks when a coin rings off metal, a dark spray when it bites (one-shot, frees itself).
+func _impact_burst(at: Vector3, back: Vector3, metal: bool) -> void:
+	if DisplayServer.get_name() == "headless" or get_parent() == null:
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 14 if metal else 10
+	p.lifetime = 0.35 if metal else 0.5
+	p.local_coords = false
+	p.direction = back
+	p.spread = 35.0 if metal else 25.0
+	p.initial_velocity_min = 4.0 if metal else 1.5
+	p.initial_velocity_max = 9.0 if metal else 3.5
+	p.gravity = Vector3(0, -9.8, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.0
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.05, 0.05) if metal else Vector2(0.08, 0.08)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	if metal:
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.albedo_color = Color(1.0, 0.8, 0.45)
+	else:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.32, 0.02, 0.02, 0.85)
+	quad.material = mat
+	p.mesh = quad
+	get_parent().add_child(p)
+	p.global_position = at
+	p.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
+

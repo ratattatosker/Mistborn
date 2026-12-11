@@ -158,6 +158,41 @@ func _build_coin_visual() -> void:
 	_visual_mesh.material_override = material
 	_visual_mesh.rotation_degrees.x = 8.0
 	add_child(_visual_mesh)
+	_build_streak()
+
+## Demo: a warm streak behind a fast coin so a throw reads at a glance (shared mesh,
+## unshaded, hidden while slow: no cost for coins at rest).
+static var _streak_mesh: BoxMesh
+var _streak: MeshInstance3D
+func _build_streak() -> void:
+	if _streak_mesh == null:
+		_streak_mesh = BoxMesh.new()
+		_streak_mesh.size = Vector3(0.018, 0.018, 1.0)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.albedo_color = Color(1.0, 0.78, 0.4, 0.9)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_streak_mesh.material = m
+	_streak = MeshInstance3D.new()
+	_streak.name = "CoinStreak"
+	_streak.mesh = _streak_mesh
+	_streak.top_level = true
+	_streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_streak.visible = false
+	add_child(_streak)
+
+func _update_streak() -> void:
+	var v := linear_velocity
+	var speed := v.length()
+	var on := speed > 10.0 and visible
+	_streak.visible = on
+	if not on:
+		return
+	var dir := v / speed
+	var length := clampf(speed * 0.04, 0.4, 1.8)
+	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
+	_streak.global_transform = Transform3D(Basis.looking_at(dir, up).scaled(Vector3(1, 1, length)), global_position - dir * length * 0.5)
 
 func _physics_process(delta: float) -> void:
 	# World gameplay logic advances in scaled time. Focus keeps this value above
@@ -166,6 +201,8 @@ func _physics_process(delta: float) -> void:
 	_pickup_lock_left = maxf(_pickup_lock_left - world_delta, 0.0)
 	_process_projectile_collision(delta)
 	_process_auto_pickup()
+	if _streak != null:
+		_update_streak()
 
 func _process_auto_pickup() -> void:
 	if _steel_special_protected or not auto_collect_on_contact or not is_inside_tree() or not visible:

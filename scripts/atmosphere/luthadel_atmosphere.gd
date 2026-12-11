@@ -191,9 +191,10 @@ func _apply_ambience_state() -> void:
 		_sun.light_energy = 0.42
 		_sun.rotation_degrees = Vector3(-52.0, 32.0, 0.0)
 		_fill.visible = false
+		# Ash falls on Luthadel day and night (canon); in the mist it reads as drifting flakes.
 		if _ash != null:
-			_ash.emitting = false
-			_ash.visible = false
+			_ash.visible = true
+			_ash.emitting = true
 	else:
 		_sky_material.sky_top_color = sky_top_color
 		_sky_material.sky_horizon_color = sky_horizon_color
