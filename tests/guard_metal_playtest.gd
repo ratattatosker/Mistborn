@@ -206,23 +206,23 @@ func _test_punch() -> void:
 	guard.set_physics_process(false)
 	guard.call("_enter_combat", _player)
 	var states: Array[String] = []
-	for i in range(3):
+	var needed := guard.punches_needed(3)
+	for i in range(needed):
 		await _click()
 		await _wait(0.4)
 		states.append(String(guard.get_state()))
-	_expect(calm_ok and states[0] == "combat" and states[2] == "unconscious" and guard.kills == 0 and guard.knockouts == 1, "GM10_three_golpes_knock_out_a_hostile_guard_and_none_on_a_calm_one", {"calm_ok": calm_ok, "states": states, "kills": guard.kills})
+	_expect(needed > 3 and calm_ok and states[0] == "combat" and states[needed - 2] == "combat" and states[needed - 1] == "unconscious" and guard.kills == 0 and guard.knockouts == 1, "GM10_golpes_by_weight_knock_out_a_hostile_guard_and_none_on_a_calm_one", {"needed": needed, "calm_ok": calm_ok, "states": states, "kills": guard.kills})
 	await _clear()
 	guard = await _guard(BASE + Vector3(-60, 0.1, -1.8))
 	await _reset(BASE + Vector3(-60, 0.1, 0))
 	guard.set_physics_process(false)
 	guard.call("_enter_combat", _player)
 	metals.set_burning(&"pewter", true)
-	await _click()
-	await _wait(0.4)
-	await _click()
-	await _wait(0.2)
+	for i in range(guard.punches_needed(2)):
+		await _click()
+		await _wait(0.4)
 	metals.set_burning(&"pewter", false)
-	_expect(guard.get_state() == &"unconscious", "GM11_with_pewter_two_golpes_are_enough", {"state": String(guard.get_state())})
+	_expect(guard.get_state() == &"unconscious", "GM11_with_pewter_fewer_golpes_are_enough", {"state": String(guard.get_state())})
 	await _clear()
 
 ## S-PE-04: R counters inside the window before the hit (0.20 s; 0.30 s with Pewter).

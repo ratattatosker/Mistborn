@@ -305,3 +305,8 @@ Decisiones del director:
 - Efectos para la demo: estela cálida tras las monedas rápidas, chispas cuando una moneda rebota en metal (coraza, casco) y salpicadura oscura cuando hiere, y ceniza también de noche (en el canon cae siempre sobre Luthadel).
 - Misión de demo (director: «Adelante» a la lista de jugabilidad): robar el libro de cuentas de la Fortaleza Venture (marca dorada en el minimapa) y alejarse 80 m sin ningún guardia en combate. Al terminar, resumen con tiempo, detecciones, muertes y derribos. Morir la reinicia. Dos guardias nuevos vigilan el libro y el patio.
 - Lanzamonedas enemigo: en combate se queda a distancia (hasta 35 m) y dispara una moneda cada 1,8 s (14 de daño). Empujar con Acero una moneda que pasa a 5 m o menos la devuelve a quien la lanzó. Uno patrulla el patio de la Fortaleza Venture; la ciudad pasa a 12 guardias.
+- Ronda de pruebas del director (2026-12-11, tarde):
+  - Inicio: tejado plano de 17×17 m en (160, 16, −75), con cielo libre en las cuatro direcciones (sonda: ninguna pared a menos de 39 m a la altura de los ojos), mirando hacia la Fortaleza Venture.
+  - Visión de Acero: el mundo ya no se oscurece ni pierde color; solo aparecen las líneas azules.
+  - Golpes: el número para noquear escala con el peso del guardia (base 3, o 2 con Peltre, × peso/60 kg): soldado 5 (3 con Peltre), bruto 6 (4), vigía y alomántico 4 (3). Contraataque sin cambios.
+  - **Modos de combate (pendiente, director):** 1 = puños, 2 = dagas, 3 = monedas. Ocupan las teclas 1–3, hoy libres.

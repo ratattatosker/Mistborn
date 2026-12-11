@@ -754,11 +754,17 @@ func strike_time_to_hit() -> float:
 		return INF
 	return (0.7 - _strike_t) / 0.7 * strike_windup
 
+## Heavier men take more golpes (director 2026-12-11: "de un golpe mueren"). The player's
+## base count (3, or 2 with Pewter) scales by mass / 60 kg: soldier 5 (3), thug 6 (4).
+func punches_needed(base: int) -> int:
+	return int(ceil(base * clampf(float(_profile()["mass"]) / 60.0, 1.0, 2.5)))
+
 ## A golpe (left click, S-PE-04): cancels his swing and staggers him. `needed` golpes in a
 ## row (each within `chain_seconds` of the last) knock him out.
 func receive_punch(from: Vector3, needed: int, chain_seconds: float) -> void:
 	if not _enabled or is_down():
 		return
+	needed = punches_needed(needed)
 	punches_taken += 1
 	_cancel_swing()
 	var now := Time.get_ticks_msec()
