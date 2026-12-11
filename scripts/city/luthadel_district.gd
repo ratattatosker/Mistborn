@@ -47,6 +47,10 @@ const WALL_SOUTH_Z := 548.0
 const WALL_WEST_X := -548.0
 const WALL_THICK := 14.0
 const SPAWN := Vector3(0.0, 0.25, 46.0)
+## Director 2026-12-11: the game starts on a roof south of the plaza, looking north over it.
+const START := Vector3(50.0, 13.4, 139.0)
+## Facing south: roofs, chimneys and a lit street below (the north view is a blank wall).
+const START_YAW := PI
 
 const KIND_PAINT := BUILDER.KIND_PAINT
 const KIND_METAL := BUILDER.KIND_METAL
@@ -190,9 +194,12 @@ func _ready() -> void:
 		_build_ms, _building_count, _anchor_count, _lamp_positions.size(), _mass_instances.size(),
 		_detail_instances.size(), _prop_instances.size(), get_triangle_count()])
 	if _player != null:
-		_player.global_position = SPAWN
+		_player.global_position = START
 		_player.velocity = Vector3.ZERO
-		_player.global_rotation.y = 0.0
+		_player.global_rotation.y = START_YAW
+		var rig := _player.get_node_or_null("CameraRig")
+		if rig != null and rig.has_method("reset_for_playtest"):
+			rig.call("reset_for_playtest", rad_to_deg(START_YAW))
 	_build_toast()
 	var settings := get_node_or_null("/root/GameSettings")
 	# First start: offer the tutorial once (never in headless test runs).
