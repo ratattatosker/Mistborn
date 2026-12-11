@@ -1,0 +1,53 @@
+# Mistborn — guía del agente
+
+Juego de sigilo en Godot 4.7.2 (GDScript), renderer Forward+, equipo objetivo i3-7100U + Intel HD 620. El usuario es el director: responde siempre en español.
+
+## Presupuesto de tokens (máxima prioridad)
+
+Cada token cuenta; la potencia se conserva con lecturas precisas, no con lecturas amplias.
+
+- **Lee quirúrgico.** `grep -n` para ubicar y `sed -n A,Bp` para el rango; nunca un fichero grande entero. Los más grandes: `scripts/city/luthadel_district.gd` (~2000 líneas), `allomancy/targeting_controller.gd`, `ai/guard.gd`, `player/player_controller.gd`, `metals/steel_controller.gd`, `player/external_character.gd`.
+- **Edita en lote.** Varias sustituciones en uno o más ficheros: un solo `python3` con `assert s.count(a)==1` por sustitución. Un cambio de una línea: `sed -i`.
+- **Sin relecturas.** Lo editado no se vuelve a leer para comprobarlo; lo prueba el test.
+- **Tests mínimos al iterar.** Al iterar, corre solo la suite tocada. La regresión completa, una vez por tanda y en segundo plano.
+- **Salida filtrada.** Toda orden de Godot pasa por `grep -E` o `tail` con el patrón que importa (`SCRIPT ERROR`, `FAIL`, la etiqueta de la sonda).
+- **Preguntas agrupadas.** Las dudas del director, juntas en un `AskUserQuestion` de hasta 4 preguntas, antes de programar.
+- **Respuestas finales cortas:** qué cambió, riesgo, lo no hecho. Sin recapitular el proceso.
+- **Subagentes solo si el director los pide.**
+
+## Godot sin pantalla
+
+- Importar tras crear un script con `class_name`: `timeout 900 godot --headless --path . --import` (si sale «Could not parse global class», repetir).
+- Una suite: `timeout 600 godot --headless --path . res://tests/<suite>.tscn`; resultado en las líneas `"status": "FAIL"`.
+- Regresión (19 suites): `R=<scratchpad>/reglogNN; mkdir -p $R; LOG_DIR=$R timeout 1700 tools/run_regression.sh > $R/out.txt 2>&1`; última línea `REGRESSION failed=0 of 19`.
+- Capturas y fps: `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . -s sonda.gd` (Forward+ necesita `apt-get install -y mesa-vulkan-drivers`; Compatibility: añade `--rendering-driver opengl3`). Las cifras son de render por software: sirven para comparar, no para la HD 620.
+- **Sondas** (`extends SceneTree`, tipos explícitos: los warnings son errores) viven en el scratchpad, nunca en el repo.
+- Shaders que leen profundidad ya tienen ramas `#if CURRENT_RENDERER == RENDERER_COMPATIBILITY`; mantenlas al tocarlos.
+
+## Ritual de entrega (tras cada edición del repo)
+
+1. Commit y push a la rama de trabajo. Mensaje sin identificadores de modelo, con las líneas de atribución que indique el sistema.
+2. Regresión completa. Solo con `failed=0`: `git fetch -q origin main && git merge-base --is-ancestor origin/main HEAD && git push -q origin HEAD:main` (si `main` divergió, pregunta).
+3. Zips en la raíz y envío por chat (solo los de la última edición de la tanda):
+   ```
+   rm -f Mistborn_*.zip; S=$(git rev-parse --short HEAD)
+   git archive --format=zip -o Mistborn_DOCUMENTADO_$S.zip HEAD
+   git archive --format=zip -o Mistborn_JUEGO_$S.zip HEAD -- project.godot $(git ls-files assets scenes scripts | grep -v '\.md$' | grep -v 'scenes/player_core_playtest.tscn')
+   ```
+   DOCUMENTADO = repo entero; JUEGO = solo lo necesario para jugar.
+
+PR solo si se pide.
+
+## Diseño (manda sobre la biblia)
+
+- Decisiones del director: `docs/INVESTIGACION/00_DECISIONES.md`, la fuente de verdad; cada decisión nueva se añade ahí. La biblia (`docs/BIBLIA/`) se actualiza cuando cambia una regla de juego.
+- Prioridad: sigilo > combate > moverse.
+- Sin avivar ningún metal. Sin arrastre de Peltre.
+- Investigación = solo investigación; se programa con petición explícita. Webs con 403 (coppermind, fandom, pcgamingwiki): marcar «sin verificar».
+
+## Trampas conocidas
+
+- Teclas F4–F8 ya tienen acciones de depuración (`scripts/input_setup.gd`); libres: V, G, Z y 1–0 (1–4 = diagnóstico con F3 abierto; 1/2/3 reservadas a modos de combate pendientes).
+- `assets/characters/character.glb` lo reimporta el director: se usa tal cual, sin tocar sus materiales. Si falta, el juego avisa en pantalla.
+- Inicio de partida: `START`/`START_YAW` en `luthadel_district.gd`; al morir se reaparece en el refugio (`SPAWN`).
+- Medir antes de optimizar: la ciudad son cajas (~60 000 triángulos); el coste está en efectos de pantalla (bruma volumétrica, glow), no en geometría.
