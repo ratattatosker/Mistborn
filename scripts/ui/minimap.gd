@@ -176,7 +176,8 @@ func _draw_guards() -> void:
 		if ea <= 0.0:
 			continue
 		var col := MistbornHudStyle.COMBAT if combat else MistbornHudStyle.DANGER.lerp(MistbornHudStyle.COMBAT, clampf(a, 0.0, 1.0) * 0.5)
-		draw_circle(at, 3.6, Color(col, col.a * ea))
+		draw_circle(at, 5.6, Color(0, 0, 0, 0.6 * ea))
+		draw_circle(at, 4.4, Color(col, col.a * ea))
 	var listening := _player.get_node_or_null("Listening")
 	if listening != null and listening.has_method("is_listening") and bool(listening.call("is_listening")):
 		var traces: Dictionary = listening.call("get_traces")
@@ -196,9 +197,22 @@ func _draw_objectives() -> void:
 		if n == null:
 			continue
 		var at := _project(n.global_position)
-		if at.distance_to(c) > r * 0.86:
-			at = c + (at - c).normalized() * r * 0.86
-		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(4, 0), at + Vector2(0, 5), at + Vector2(-4, 0)]), MistbornHudStyle.GOLD)
+		var dist := Vector2(n.global_position.x - _player.global_position.x, n.global_position.z - _player.global_position.z).length()
+		var outside := at.distance_to(c) > r * 0.80
+		if outside:
+			at = c + (at - c).normalized() * r * 0.80
+		# Dark rim first so gold reads over roofs; off the map it becomes an arrow on the rim
+		# pointing at it, with the distance (director 2026-12-11: "no se entiende dónde están").
+		if outside:
+			var d := (at - c).normalized()
+			var sd := Vector2(-d.y, d.x)
+			var tri := PackedVector2Array([at + d * 8.0, at - d * 4.0 + sd * 6.0, at - d * 4.0 - sd * 6.0])
+			draw_colored_polygon(PackedVector2Array([tri[0] + d * 1.5, tri[1] + (sd - d) * 1.5, tri[2] - (sd + d) * 1.5]), Color(0, 0, 0, 0.6))
+			draw_colored_polygon(tri, MistbornHudStyle.GOLD)
+		else:
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -8.5), at + Vector2(7, 0), at + Vector2(0, 8.5), at + Vector2(-7, 0)]), Color(0, 0, 0, 0.6))
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -7), at + Vector2(5.5, 0), at + Vector2(0, 7), at + Vector2(-5.5, 0)]), MistbornHudStyle.GOLD)
+		MistbornHudStyle.text(self, at - (at - c).normalized() * 16.0 + Vector2(-12.0, 4.0), "%d m" % int(dist), 10, MistbornHudStyle.GOLD)
 
 func _draw_building(f: Dictionary) -> void:
 	var c: Vector3 = f["c"]
@@ -239,11 +253,8 @@ func _draw_player() -> void:
 		dir = Vector2.UP
 	dir = dir.normalized()
 	var side := Vector2(-dir.y, dir.x)
-	# A drop line to the ground shows how high you are (a roof, mid-flight).
-	var ground := _project(Vector3(p.x, 0.0, p.z))
-	if at.distance_to(ground) > 2.0:
-		draw_line(at, ground, Color(PLAYER, 0.45), 1.0)
-		draw_circle(ground, 2.0, Color(PLAYER, 0.45))
+	var outline := PackedVector2Array([at + dir * 11.0, at - dir * 7.5 + side * 7.0, at - dir * 7.5 - side * 7.0])
+	draw_colored_polygon(outline, Color(0, 0, 0, 0.65))
 	draw_colored_polygon(PackedVector2Array([at + dir * 9.0, at - dir * 6.0 + side * 5.5, at - dir * 6.0 - side * 5.5]), PLAYER)
 	draw_circle(at, 1.8, Color(0.04, 0.05, 0.055, 0.8))
 

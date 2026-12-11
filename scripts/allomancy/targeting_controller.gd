@@ -57,7 +57,7 @@ enum PowerAimPolicy {
 ## do not have to swing the camera down mid-jump.
 @export var magnet_underfoot_fallback: bool = true
 @export_range(10.0, 60.0, 1.0) var magnet_underfoot_cone_degrees: float = 35.0
-@export_range(4.0, 35.0, 0.5) var magnet_underfoot_max_distance: float = 22.0
+@export_range(4.0, 50.0, 0.5) var magnet_underfoot_max_distance: float = 50.0
 
 @export_category("Acquisition")
 @export var max_target_distance: float = FORCE_MODEL.SHARED_RANGE
@@ -1520,12 +1520,21 @@ func get_aim_intent_direction() -> Vector3:
 			-cam_basis.z,
 			cam_basis.x,
 			input_vec,
-			float(_player.get("steel_intent_elevation_degrees" if input_vec.length_squared() > 0.01 else "steel_intent_idle_elevation_degrees")),
+			float(_player.get("steel_intent_elevation_degrees" if input_vec.length_squared() > 0.01 else "steel_intent_idle_elevation_degrees")) + _air_elevation_bonus(),
 			float(_player.get("steel_intent_pitch_weight")),
 			float(_player.get("steel_intent_max_pitch_degrees")),
 			Input.is_action_pressed("crouch")
 		)
 	return AIM_MODEL.build_intent_direction(-cam_basis.z, cam_basis.x, input_vec)
+
+## Director 2026-12-11 ("caigo a la calle entre saltos"): in the air, Steel favours metal
+## that pushes you up (below and behind you) so a chain of pushes keeps its height; more
+## while falling.
+func _air_elevation_bonus() -> float:
+	if _player == null or _player.is_on_floor():
+		return 0.0
+	var falling := float((_player as CharacterBody3D).velocity.y) < -2.0
+	return 20.0 + (10.0 if falling else 0.0)
 
 func _allomantic_origin() -> Vector3:
 	if _player == null:
