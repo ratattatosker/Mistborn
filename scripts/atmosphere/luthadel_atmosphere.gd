@@ -1,7 +1,7 @@
 class_name LuthadelAtmosphere
 extends Node3D
 
-## Pass 15 — stylised / painterly Luthadel at ash-dusk.
+## Pass 15 — stylised / painterly Luthadel at dusk.
 ##
 ## Art direction (short version):
 ##  - A red-brown ash sky, a low ember sun as the key light and a cold blue sky fill.
@@ -9,8 +9,6 @@ extends Node3D
 ##  - Atmospheric perspective: distance fog the colour of the sky, plus a low height fog
 ##    that pools in the streets as mist. It also hides the far culling distance.
 ##  - Glow so lamps, windows and Allomantic threads bloom softly.
-##  - Ash constantly falling around the camera. It is registered with the world time
-##    controller, so Allomantic Focus freezes it in the air.
 ##  - Everything is cheap: no SDFGI/SSAO/volumetrics, shadows off by default (HD 620).
 
 @export_category("Sky & Light")
@@ -41,16 +39,11 @@ extends Node3D
 @export_range(0.5, 1.5, 0.01) var contrast: float = 1.07
 @export_range(0.5, 1.6, 0.01) var saturation: float = 1.02
 
-@export_category("Ash")
-@export var enable_ash: bool = true
-@export_range(50, 2000, 10) var ash_amount: int = 520
-@export var ash_box_size: Vector3 = Vector3(46.0, 22.0, 46.0)
-
 var _environment: Environment
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
-# Pass 20: ambience (0 = Atardecer de ceniza, 1 = Noche de bruma).
+# Pass 20: ambience (0 = Atardecer, 1 = Noche de bruma).
 const MIST_SCRIPT := preload("res://scripts/atmosphere/mist_volume.gd")
 const AMBIENCE_DUSK := 0
 const AMBIENCE_MIST := 1
@@ -60,9 +53,6 @@ var _preset: Dictionary = {}
 var _base_exposure := 1.0
 var _base_ambient := 0.55
 var _tin_level := -1
-var _ash: GPUParticles3D
-var _camera: Camera3D
-var _world_time_registered := false
 # Pass 22: cached group lookups (these ran several times per frame).
 var _player_ref: Node
 var _tin_ref: Node
@@ -72,29 +62,10 @@ func _ready() -> void:
 	add_to_group("quality_aware")
 	_build_environment()
 	_build_lights()
-	if enable_ash:
-		_build_ash()
 	_build_mist()
 
 func _process(delta: float) -> void:
 	_update_perception(delta)
-	if _ash == null:
-		return
-	if _camera == null or not is_instance_valid(_camera):
-		_camera = get_viewport().get_camera_3d()
-	if _camera != null:
-		# Emission box follows the camera; particles live in world space so they do not
-		# swing with the view.
-		_ash.global_position = _camera.global_position + Vector3.UP * 4.0
-	if not _world_time_registered:
-		var world_time := get_tree().get_first_node_in_group("mistborn_world_time_controller")
-		if world_time != null and world_time.has_method("register_affected_node"):
-			_world_time_registered = bool(world_time.call("register_affected_node", self))
-
-## Called by MistbornWorldTimeController: Focus slows the falling ash with the world.
-func set_world_time_scale(scale: float) -> void:
-	if _ash != null:
-		_ash.speed_scale = clampf(scale, 0.0, 1.0)
 
 func get_environment() -> Environment:
 	return _environment
@@ -106,10 +77,6 @@ func apply_quality(preset: Dictionary) -> void:
 	if _environment != null:
 		_environment.glow_enabled = enable_glow and bool(preset.get("glow", true))
 		_environment.fog_density = fog_density * float(preset.get("fog_density_scale", 1.0))
-	if _ash != null:
-		var amount := int(preset.get("ash_amount", ash_amount))
-		if _ash.amount != amount:
-			_ash.amount = amount
 	_preset = preset
 	if _mist != null:
 		_mist.call("apply_quality", preset)
@@ -191,10 +158,6 @@ func _apply_ambience_state() -> void:
 		_sun.light_energy = 0.42
 		_sun.rotation_degrees = Vector3(-52.0, 32.0, 0.0)
 		_fill.visible = false
-		# Ash falls on Luthadel day and night (canon); in the mist it reads as drifting flakes.
-		if _ash != null:
-			_ash.visible = true
-			_ash.emitting = true
 	else:
 		_sky_material.sky_top_color = sky_top_color
 		_sky_material.sky_horizon_color = sky_horizon_color
@@ -215,9 +178,6 @@ func _apply_ambience_state() -> void:
 		_sun.light_energy = sun_energy
 		_sun.rotation_degrees = sun_rotation_degrees
 		_fill.visible = true
-		if _ash != null:
-			_ash.visible = true
-			_ash.emitting = true
 	env.ambient_light_energy = _base_ambient
 	env.tonemap_exposure = _base_exposure
 	_apply_sun_shadows()
@@ -384,41 +344,3 @@ func _build_lights() -> void:
 	fill.light_specular = 0.15
 	fill.shadow_enabled = false
 	add_child(fill)
-
-func _build_ash() -> void:
-	_ash = GPUParticles3D.new()
-	_ash.name = "FallingAsh"
-	_ash.amount = ash_amount
-	_ash.lifetime = 14.0
-	_ash.preprocess = 14.0
-	_ash.local_coords = false
-	_ash.fixed_fps = 30
-	_ash.visibility_aabb = AABB(-ash_box_size * 0.5 - Vector3(0, 12, 0), ash_box_size + Vector3(0, 24, 0))
-	_ash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	var process := ParticleProcessMaterial.new()
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process.emission_box_extents = ash_box_size * 0.5
-	process.direction = Vector3(0.25, -1.0, 0.1)
-	process.spread = 18.0
-	process.initial_velocity_min = 0.35
-	process.initial_velocity_max = 1.1
-	process.gravity = Vector3(0.12, -0.35, 0.05)
-	process.angular_velocity_min = -90.0
-	process.angular_velocity_max = 90.0
-	process.scale_min = 0.5
-	process.scale_max = 1.4
-	process.turbulence_enabled = false
-	_ash.process_material = process
-
-	var flake := QuadMesh.new()
-	flake.size = Vector2(0.045, 0.045)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.albedo_color = Color(0.58, 0.52, 0.50, 0.75)
-	mat.disable_receive_shadows = true
-	flake.material = mat
-	_ash.draw_pass_1 = flake
-	add_child(_ash)

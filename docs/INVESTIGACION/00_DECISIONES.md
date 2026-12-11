@@ -318,3 +318,11 @@ Decisiones del director:
   - Menos señales (director: «la cantidad tan absurda de señales también es ruido visual»): marcadores de Acero/Hierro solo en el aire, apuntando, con la Visión o mientras Q/E actúan; arcos de detección solo para guardias fuera de pantalla; nombre de zona solo la primera vez; «Escuchar» en el panel solo las 3 primeras veces; fuera «F1 · controles».
   - Lanzar moneda: gesto de la mano, tintineo y estela dorada de la mano al punto de impacto.
   - Pendiente: el cuerpo del jugador semitransparente al apuntar no funciona en el renderer Compatibility (la transparencia de malla no tiene efecto); haría falta un material propio.
+
+## Ronda del 2026-12-11, rendimiento
+
+- Renderer: **Forward+** (antes Compatibility). Si el equipo no tiene Vulkan, Godot vuelve solo a Compatibility. F8 alterna entre los dos para comparar.
+- **Ceniza eliminada** por completo: ni partículas que caen ni ceniza depositada en tejados y calles.
+- **Distancia de dibujado** como deslizador en Opciones > Gráficos (×0,5 a ×2), multiplica los alcances del preset.
+- **LOD:** los personajes ya lo tienen (importación del GLB). En la ciudad se probó el LOD automático y no cambia nada: son cajas y el fotograma entero ronda 60 000 triángulos, así que no se aplicó.
+- Diagnóstico: con F3 abierto, las teclas 1–4 apagan bruma, halos, glow y luces de farola.

@@ -18,10 +18,11 @@ var _frame_times: PackedFloat32Array = PackedFloat32Array()
 var _frame_times_total := 0.0
 var _benchmark: Node
 var _last_benchmark_text := ""
-## Director 2026-12-11: with F3 open, F4-F8 switch one effect off at a time so the cost of
+## Director 2026-12-11: with F3 open, keys 1-4 switch one effect off (F4-F8 already belong to
+## debug actions in input_setup.gd) at a time so the cost of
 ## each can be read on the HD 620 itself. Diagnosis only; nothing is saved.
 const TOGGLES := [
-	[KEY_F4, "bruma"], [KEY_F5, "halos"], [KEY_F6, "ceniza"], [KEY_F7, "glow"], [KEY_F8, "luces"],
+	[KEY_1, "bruma"], [KEY_2, "halos"], [KEY_3, "glow"], [KEY_4, "luces"],
 ]
 var _off := {}
 var _toggle_down := {}
@@ -123,9 +124,6 @@ func _apply_toggles() -> void:
 	var halos := root.find_child("LampHalos", true, false) as Node3D
 	if halos != null:
 		halos.visible = not _off.get("halos", false)
-	var ash := root.find_child("FallingAsh", true, false) as Node3D
-	if ash != null:
-		ash.visible = not _off.get("ceniza", false)
 	var env := get_viewport().find_world_3d().environment if get_viewport().find_world_3d() != null else null
 	if env == null:
 		var we := root.find_child("WorldEnvironment", true, false) as WorldEnvironment
@@ -186,7 +184,7 @@ func build_report() -> String:
 	var parts := PackedStringArray()
 	for t in TOGGLES:
 		parts.append("%s %s %s" % [OS.get_keycode_string(t[0]), t[1], "NO" if _off.get(t[1], false) else "sí"])
-	text += "Apagar: " + " · ".join(parts.slice(0, 3)) + "\n        " + " · ".join(parts.slice(3)) + "\n"
+	text += "Apagar: " + " · ".join(parts.slice(0, 2)) + "\n        " + " · ".join(parts.slice(2)) + "\n"
 	text += "Resolución dinámica: %s\n" % auto_text
 	text += "F3 ocultar · F7 calidad · F9 benchmark · Esc opciones"
 	if not _last_benchmark_text.is_empty():

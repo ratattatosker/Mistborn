@@ -6,7 +6,6 @@ shader_type spatial;
 //      1.0 paint · 0.66 usable metal · 0.33 warm glow (windows, lanterns).
 //  * "Brush" variation: two world-space noise lookups (triplanar on walls, planar
 //    on floors) modulate the colour, so flat walls read as painted, not as boxes.
-//  * Ash settles on everything that faces up (roofs, ledges, streets).
 //  * Light is painted in two soft bands with a wrapped terminator; shadows are
 //    cooled by the blue sky fill light. Usable metal gets a cold rim + highlight
 //    so it is recognisable WITHOUT Allomantic Sight.
@@ -14,8 +13,6 @@ shader_type spatial;
 uniform sampler2D brush_noise : filter_linear_mipmap, repeat_enable;
 uniform float brush_scale = 0.11;
 uniform float brush_strength = 0.30;
-uniform vec4 ash_color : source_color = vec4(0.56, 0.53, 0.51, 1.0);
-uniform float ash_amount : hint_range(0.0, 1.0) = 0.55;
 uniform float glow_energy = 2.6;
 uniform vec4 metal_glint : source_color = vec4(0.55, 0.72, 1.0, 1.0);
 uniform float metal_glint_strength = 0.55;
@@ -52,11 +49,6 @@ void fragment() {
 	vec3 base = to_linear(COLOR.rgb);
 	base *= 1.0 + stroke * brush_strength * mix(1.0, 0.32, up_w);
 
-	// Ash on up-facing surfaces, broken up by the brush noise.
-	float ash = smoothstep(0.62, 0.95, world_nrm.y) * smoothstep(0.30, 0.62, n1 + 0.15) * ash_amount;
-	if (!is_glow && !is_metal) {
-		base = mix(base, to_linear(ash_color.rgb), ash);
-	}
 
 	ALBEDO = base;
 	ROUGHNESS = 0.92;

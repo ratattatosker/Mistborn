@@ -134,6 +134,7 @@ func _build() -> void:
 	_section(box, "GRÁFICOS")
 	_option_row(box, "quality", "Calidad", ["Bajo · 60 % (≤540p)", "Medio · 80 % (≤720p)", "Alto · 100 % (≤900p)"])
 	_check_row(box, "auto_resolution", "Resolución dinámica (solo baja si así ganas FPS)")
+	_slider_row(box, "draw_distance", "Distancia de dibujado (×)", 0.5, 2.0, 0.05)
 	_option_row(box, "target_fps", "Objetivo de FPS", ["30", "60"])
 	_check_row(box, "vsync", "Sincronización vertical (puede fijar 30 FPS en equipos justos)")
 	_check_row(box, "fullscreen", "Pantalla completa")
@@ -171,7 +172,7 @@ func _build() -> void:
 	_button(keys_row, "reset_keys", "Teclas por defecto", _on_reset_keys)
 
 	_section(box, "JUEGO")
-	_option_row(box, "ambience", "Ambiente (F10)", ["Atardecer de ceniza", "Noche de bruma"])
+	_option_row(box, "ambience", "Ambiente (F10)", ["Atardecer", "Noche de bruma"])
 	_check_row(box, "fall_damage", "Daño por caída (el Peltre te protege)")
 	_check_row(box, "pewter_reflex", "Reflejo de Peltre (un golpe fuerte gasta peltre antes que vida)")
 	_check_row(box, "steel_aim_on_release", "Acero al soltar (mantén Q para apuntar, suelta para empujar)")

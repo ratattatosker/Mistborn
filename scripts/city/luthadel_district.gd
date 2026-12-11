@@ -574,7 +574,7 @@ func _build_ground() -> void:
 			var outside := x0 >= HALF or z1 <= -HALF or z0 >= WALL_SOUTH_Z + WALL_THICK or x1 <= WALL_WEST_X - WALL_THICK
 			var color := Color(0.27, 0.25, 0.24) if not outside else Color(0.24, 0.22, 0.21)
 			if z0 > WALL_SOUTH_Z or x1 < WALL_WEST_X:
-				color = Color(0.33, 0.31, 0.30)  # ash plains outside the wall
+				color = Color(0.33, 0.31, 0.30)  # plains outside the wall
 			for part in _split_canal(z0, z1):
 				var c := Vector3((x0 + x1) * 0.5, 0.0, (part.x + part.y) * 0.5)
 				_mass_at(c).flat_rect(c, MASS_CELL * 0.5, (part.y - part.x) * 0.5, color)
@@ -1744,7 +1744,6 @@ func get_visibility_budget() -> Vector3:
 func set_night_mode(value: bool) -> void:
 	var changed := value != _night
 	_night = value
-	_material.set_shader_parameter("ash_amount", 0.25 if value else 0.55)
 	if changed and not _preset.is_empty():
 		apply_quality(_preset)
 	else:

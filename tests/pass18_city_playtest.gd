@@ -104,12 +104,6 @@ func _run() -> void:
 			lit += 1
 	_check("preset_low_lamp_lights", lit <= 2 and lit >= 1, "%d real lights" % lit)
 	var atmosphere := get_tree().get_first_node_in_group("quality_aware")
-	var ash_ok := false
-	for node in get_tree().get_nodes_in_group("quality_aware"):
-		if node is LuthadelAtmosphere:
-			var ash := node.get("_ash") as GPUParticles3D
-			ash_ok = ash != null and ash.amount == 160
-	_check("preset_low_ash", ash_ok)
 	settings.set_value("quality", 2, false)
 	await _frames(2)
 	_check("preset_high_detail_range", is_equal_approx(detail.visibility_range_end, 230.0))

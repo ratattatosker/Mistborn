@@ -35,7 +35,6 @@ const PRESETS: Array[Dictionary] = [
 		"shadows": false,
 		"shadow_distance": 0.0,
 		"glow": false,
-		"ash_amount": 160,
 		"lamp_lights": 2,
 		"detail_range": 120.0,
 		"prop_range": 70.0,
@@ -55,7 +54,6 @@ const PRESETS: Array[Dictionary] = [
 		"shadows": false,
 		"shadow_distance": 0.0,
 		"glow": true,
-		"ash_amount": 340,
 		"lamp_lights": 4,
 		"detail_range": 170.0,
 		"prop_range": 95.0,
@@ -75,7 +73,6 @@ const PRESETS: Array[Dictionary] = [
 		"shadows": true,
 		"shadow_distance": 60.0,
 		"glow": true,
-		"ash_amount": 560,
 		"lamp_lights": 6,
 		"detail_range": 230.0,
 		"prop_range": 130.0,
@@ -109,6 +106,8 @@ const DEFAULTS := {
 	"enhanced_listen": false,
 	# S-ES-01 (director 2026-12-10): mist left while Tin burns, 0 = none, 1 = as without Tin.
 	"tin_mist": 0.07,
+	# Director 2026-12-11: multiplies every draw range of the preset (Opciones > Gráficos).
+	"draw_distance": 1.0,
 	"enhanced_listen_range": 20.0,
 	"enhanced_listen_scan": 2.0,
 	"pewter_flare_on_sprint": false,
@@ -213,7 +212,11 @@ func get_quality_name() -> String:
 	return QUALITY_NAMES[get_quality()]
 
 func get_preset() -> Dictionary:
-	return PRESETS[get_quality()]
+	var preset: Dictionary = PRESETS[get_quality()].duplicate()
+	var k := clampf(float(values.get("draw_distance", 1.0)), 0.5, 2.0)
+	for key in ["detail_range", "prop_range", "far_range", "people_range"]:
+		preset[key] = float(preset[key]) * k
+	return preset
 
 ## 3D scale for the current window: the preset's fraction of the window, capped so
 ## the 3D never renders more than "max_height" lines.
