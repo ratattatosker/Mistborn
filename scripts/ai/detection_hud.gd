@@ -13,7 +13,7 @@ class_name MistbornDetectionHUD
 const SUSPECT := MistbornHudStyle.INK
 const SURE := MistbornHudStyle.DANGER
 const COMBAT := MistbornHudStyle.COMBAT
-const ARC_DEG := 26.0
+const ARC_DEG := 18.0
 
 var _draw: Control
 var shown := 0
@@ -49,7 +49,9 @@ func collect() -> Array:
 		if not combat and a < 0.12:
 			continue
 		var local := cam.global_transform.basis.inverse() * ((g as Node3D).global_position - cam.global_position)
-		out.append({"angle": atan2(local.x, -local.z), "fill": 1.0 if combat else a, "combat": combat})
+		var head := (g as Node3D).global_position + Vector3.UP * 1.6
+		var on_screen := not cam.is_position_behind(head) and get_viewport().get_visible_rect().has_point(cam.unproject_position(head))
+		out.append({"angle": atan2(local.x, -local.z), "fill": 1.0 if combat else a, "combat": combat, "on_screen": on_screen})
 	return out
 
 func _on_draw() -> void:
@@ -60,6 +62,9 @@ func _on_draw() -> void:
 	var center := size * 0.5
 	var radius := size.y * 0.16
 	for item in collect():
+		# Director 2026-12-11 (too many signs): a guard you can see needs no arc.
+		if bool(item.get("on_screen", false)):
+			continue
 		shown += 1
 		var mid := float(item["angle"]) - PI * 0.5  # 0 rad = up on screen
 		var half := deg_to_rad(ARC_DEG) * 0.5
@@ -67,9 +72,9 @@ func _on_draw() -> void:
 		var col: Color = COMBAT if bool(item["combat"]) else SUSPECT.lerp(SURE, fill)
 		# Dark backing, a pale empty track, and the filled part on top: it reads as
 		# a meter that fills, not as an object in the world.
-		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(0, 0, 0, 0.35), 6.0, true)
-		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(1, 1, 1, 0.16), 3.0, true)
-		_draw.draw_arc(center, radius, mid - half, mid - half + half * 2.0 * fill, 20, col, 3.0, true)
+		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(0, 0, 0, 0.30), 4.0, true)
+		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(1, 1, 1, 0.14), 2.0, true)
+		_draw.draw_arc(center, radius, mid - half, mid - half + half * 2.0 * fill, 20, col, 2.0, true)
 		# A small triangle on the outside points at the guard.
 		var dir := Vector2(cos(mid), sin(mid))
 		var side := Vector2(-dir.y, dir.x)

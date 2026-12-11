@@ -45,7 +45,9 @@ var _ring_t := 1.0
 var _aim_label_left := 0.0
 var _ripple_t := 1.0
 var _was_focus := false
-var _hint_left := 9.0
+## Director 2026-12-11: the "F1 · controles" line sat on top of the mission text; the
+## controls panel (top right) already shows the keys, so it no longer appears.
+var _hint_left := 0.0
 var _marker_positions: Dictionary = {}
 var _marker_fade: Dictionary = {}
 var _who_moves_cache: Dictionary = {}
@@ -319,11 +321,17 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 	if _targeting == null or _camera == null:
 		return result
 	var steel_target: MistbornTargetable = null
+	# Director 2026-12-11 (too many signs): on the ground, idle, no prediction markers.
+	# They show in the air, while aiming, with Sight on or while Q/E act.
+	var show_predictions := steel_on or iron_on or not _player.is_on_floor() \
+		or (_focus != null and _focus.is_combat_aiming()) or _targeting.is_sight_active()
 	# Bible S-AC-04: Empujar abajo (Space) shows its anchor like a live Steel push.
 	if _steel != null and _steel.has_method("is_pushing_below") and _steel.is_pushing_below():
 		var below := _steel.get_push_below_target()
 		if below != null:
 			result.append({"target": below, "key": "steel_below", "mode": 1, "label": "ESPACIO", "moves": _who_moves(below, &"steel")})
+	if not show_predictions:
+		return result
 	if steel_on and _steel.is_q_action_active():
 		var lines := _steel.get_live_line_targets()
 		steel_target = lines[0] as MistbornTargetable if not lines.is_empty() else null
@@ -375,6 +383,9 @@ func _who_moves(target: MistbornTargetable, action_name: StringName) -> int:
 ## (out of range) or crossed out (something in the way). No words (2026-12-10).
 func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array, dt: float) -> void:
 	if _player == null or not _player.bible_controls or _targeting == null:
+		return
+	# The "blocked metal" hatch only while it can matter (aiming or Sight on).
+	if not (_targeting.is_sight_active() or (_focus != null and _focus.is_combat_aiming())):
 		return
 	_reticle_status_left -= dt
 	if _reticle_status_left <= 0.0:

@@ -134,7 +134,24 @@ func throw_aimed_coin(aim_point: Vector3) -> MistbornCoin:
 			coin.queue_free()
 		return null
 	aimed_coins_thrown += 1
+	_throw_feedback(origin, coin.global_position)
 	return coin
+
+## The coin flick you see and hear: a hand gesture, a soft clink and a streak to the hit.
+func _throw_feedback(origin: Vector3, hit: Vector3) -> void:
+	var visual := _player.get_node_or_null("Visual")
+	var from := origin
+	if visual != null:
+		if visual.has_method("play_action") and not bool(visual.call("play_action", "SPELL_SHOOT")):
+			visual.call("play_action", "LIGHT_ATTACK")
+		if visual.has_method("get_bone_world"):
+			var hand: Vector3 = visual.call("get_bone_world", "hand_r")
+			if hand.is_finite():
+				from = hand
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "coin_clink", -8.0, 1.7)
+	MistbornCoinTracer.launch(_player.get_parent(), from, hit)
 
 ## Where the last aimed coin was sent (HUD: the noise ring expands there).
 var last_aimed_point := Vector3.ZERO

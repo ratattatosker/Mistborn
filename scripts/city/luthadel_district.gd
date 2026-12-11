@@ -96,6 +96,7 @@ var _regions: Array[Dictionary] = []
 var _toast_layer: CanvasLayer
 var _toast_label: Label
 var _toast_left := 0.0
+var _named_regions := {}
 var _current_region := ""
 var _region_timer := 0.0
 var _build_ms := 0.0
@@ -1686,7 +1687,7 @@ func _build_toast() -> void:
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# HUD style (2026-12-10): same place and timing, thinner and in the HUD font.
 	_toast_label.add_theme_font_override("font", MistbornHudStyle.font())
-	_toast_label.add_theme_font_size_override("font_size", 22)
+	_toast_label.add_theme_font_size_override("font_size", 17)
 	_toast_label.add_theme_color_override("font_color", MistbornHudStyle.INK)
 	_toast_label.add_theme_color_override("font_shadow_color", MistbornHudStyle.SHADOW)
 	_toast_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -1702,6 +1703,10 @@ func _update_region_toast() -> void:
 	if region == _current_region:
 		return
 	_current_region = region
+	# Director 2026-12-11 (too many signs): a district is named the first time only.
+	if _named_regions.has(region):
+		return
+	_named_regions[region] = true
 	_toast_label.text = region
 	_toast_left = 3.2
 

@@ -14,7 +14,7 @@ extends Control
 
 const REFRESH_INTERVAL := 0.1
 ## Metres from the player to the side edges of the map.
-const WORLD_HALF_WIDTH := 70.0
+const WORLD_HALF_WIDTH := 90.0
 ## How far buildings are gathered (m); beyond the corners of the map they are clipped anyway.
 const GATHER_RADIUS := 130.0
 ## Camera tilt from straight down (degrees): 0 = flat map, 90 = side view.

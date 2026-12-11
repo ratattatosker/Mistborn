@@ -28,6 +28,11 @@ var _t := 0.0
 ## key -> [action text, seconds shown] for the rows currently drawn.
 var _seen: Dictionary = {}
 
+## Times the "Escuchar" row shows before it is learned.
+const LISTEN_HINT_USES := 3
+var _listen_uses := 0
+var _was_listening := false
+
 func _ready() -> void:
 	layer = 26
 	_draw = Control.new()
@@ -85,6 +90,11 @@ func refresh() -> void:
 	var metals := p.get_node_or_null("Metals")
 	var pewter_on := metals != null and bool(metals.call("is_burning", &"pewter"))
 	var tin_on := metals != null and bool(metals.call("is_burning", &"tin"))
+	var listening_node := p.get_node_or_null("Listening")
+	var listening := listening_node != null and bool(listening_node.call("is_listening"))
+	if listening and not _was_listening:
+		_listen_uses += 1
+	_was_listening = listening
 	var on_floor := p.is_on_floor()
 	var aiming := focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming"))
 	var carrying := body != null and bool(body.call("is_carrying"))
@@ -145,9 +155,10 @@ func refresh() -> void:
 	# Ctrl.
 	if not on_floor:
 		_add("Ctrl", "Foco: elegir ancla", true)
-	elif tin_on:
+	elif tin_on and _listen_uses < LISTEN_HINT_USES:
+		# Director 2026-12-11: taught a few times, then it stops taking space.
 		_add("Ctrl", "Escuchar", true)
-	else:
+	elif not tin_on:
 		_add("Ctrl", "Escuchar (con Estaño)", false)
 	_add("Tab", "Rueda · metales y frascos", true)
 
