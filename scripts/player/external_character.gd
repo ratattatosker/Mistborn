@@ -176,6 +176,9 @@ static var _cached_asset_path: String = ""
 static var _asset_path_cached: bool = false
 static var _inspected_clips: Dictionary = {}
 static var _report_printed: bool = false
+## Ground speed (m/s) each locomotion clip shows at speed 1, measured once per clip from
+## the planted foot (director 2026-12-11: feet slid because clips ran at a fixed rate).
+static var _clip_ground_speed: Dictionary = {}
 
 func _ready() -> void:
 	_load_external_character()
@@ -238,7 +241,13 @@ func _load_external_character() -> void:
 	# the first visible pose is never a jump/land/combat frame.
 	_animation_player.autoplay = ""
 	_animation_player.stop()
+	for key in ["WALK", "JOG", "SPRINT", "CROUCH_MOVING"]:
+		_measure_ground_speed(_clip_for_key(key))
 	_play_key("IDLE", 0.0)
+	if npc_mode:
+		# Manual callback: apply the Idle pose now, so an NPC never shows the rest T-pose
+		# (Tin silhouettes) before its first advance().
+		_animation_player.advance(0.0)
 	if not npc_mode:
 		_create_gameplay_sockets()
 		_create_power_pose()
@@ -559,6 +568,41 @@ func _clip_length(key: String) -> float:
 		return 0.0
 	return _animation_player.get_animation(clip).length
 
+func _measure_ground_speed(clip: String) -> void:
+	if clip.is_empty() or _clip_ground_speed.has(clip) or _skeleton == null or not _animation_player.has_animation(clip):
+		return
+	var anim := _animation_player.get_animation(clip)
+	var bl := _skeleton.find_bone("ball_l")
+	var br := _skeleton.find_bone("ball_r")
+	if bl < 0 or br < 0 or anim.length <= 0.0:
+		return
+	var scale_m := _skeleton.global_basis.get_scale().x if _skeleton.is_inside_tree() else 1.0
+	_animation_player.play(clip, 0.0)
+	var n := 48
+	var prev := []
+	var travel := 0.0
+	for i in n + 1:
+		_animation_player.seek(anim.length * i / n, true)
+		var l := _skeleton.get_bone_global_pose(bl).origin
+		var r := _skeleton.get_bone_global_pose(br).origin
+		if i > 0:
+			# The lower foot carries the body: its slide is the ground speed.
+			var low_l: bool = prev[0].y < prev[1].y
+			var a: Vector3 = prev[0] if low_l else prev[1]
+			var b := l if low_l else r
+			travel += Vector2(b.x - a.x, b.z - a.z).length()
+		prev = [l, r]
+	_animation_player.stop()
+	if travel > 0.01:
+		_clip_ground_speed[clip] = travel * scale_m / anim.length
+
+## Playback rate so the clip's feet keep pace with `ground_speed`; `fallback` when unmeasured.
+func _rate_for(key: String, ground_speed: float, fallback: float) -> float:
+	var native: float = _clip_ground_speed.get(_clip_for_key(key), 0.0)
+	if native <= 0.05 or ground_speed <= 0.05:
+		return fallback
+	return clampf(ground_speed / native, 0.5, 2.0)
+
 func _set_clip_speed(value: float) -> void:
 	if _animation_player == null:
 		return
@@ -577,6 +621,11 @@ func _select_locomotion_key(state: String, horizontal_speed: float) -> String:
 	if not moving:
 		return "IDLE"
 	var jog_threshold := _ref_walk_speed * jog_speed_ratio
+	var walk_native: float = _clip_ground_speed.get(_clip_for_key("WALK"), 0.0)
+	var jog_native: float = _clip_ground_speed.get(_clip_for_key("JOG"), 0.0)
+	if walk_native > 0.05 and jog_native > walk_native:
+		# Switch where both clips need the same stretch (geometric mean of their speeds).
+		jog_threshold = sqrt(walk_native * jog_native)
 	if state == "SPRINT" and h > jog_threshold:
 		return "SPRINT"
 	if _loco_key == "SPRINT" and h > (_ref_walk_speed + _ref_sprint_speed) * 0.5 - hy:
@@ -595,11 +644,13 @@ func _apply_locomotion(state: String, horizontal_speed: float, delta: float, ble
 	_play_key(_loco_key, blend)
 	match _loco_key:
 		"WALK":
-			_set_clip_speed(clampf(horizontal_speed / maxf(_ref_walk_speed, 0.5), 0.85, 1.15))
+			_set_clip_speed(_rate_for("WALK", horizontal_speed, clampf(horizontal_speed / maxf(_ref_walk_speed, 0.5), 0.85, 1.15)))
 		"JOG":
-			_set_clip_speed(clampf(horizontal_speed / maxf(_ref_walk_speed * jog_speed_ratio * 1.1, 0.5), 0.9, 1.1))
+			_set_clip_speed(_rate_for("JOG", horizontal_speed, clampf(horizontal_speed / maxf(_ref_walk_speed * jog_speed_ratio * 1.1, 0.5), 0.9, 1.1)))
 		"SPRINT":
-			_set_clip_speed(clampf(horizontal_speed / maxf(_ref_sprint_speed, 0.5), 0.94, 1.06))
+			_set_clip_speed(_rate_for("SPRINT", horizontal_speed, clampf(horizontal_speed / maxf(_ref_sprint_speed, 0.5), 0.94, 1.06)))
+		"CROUCH_MOVING":
+			_set_clip_speed(_rate_for("CROUCH_MOVING", horizontal_speed, 1.0))
 		_:
 			_set_clip_speed(1.0)
 
@@ -692,13 +743,13 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 	match gait:
 		&"walk":
 			_play_key("WALK", 0.2)
-			_set_clip_speed(clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0)
+			_set_clip_speed(_rate_for("WALK", speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0))
 		&"run":
 			_play_key("JOG", 0.2)
-			_set_clip_speed(clampf(speed / 4.6, 0.85, 1.15) if speed > 0.05 else 1.0)
+			_set_clip_speed(_rate_for("JOG", speed, clampf(speed / 4.6, 0.85, 1.15) if speed > 0.05 else 1.0))
 		&"crouch":
 			_play_key("CROUCH_MOVING" if speed > 0.1 else "CROUCH_IDLE", 0.2)
-			_set_clip_speed(1.0)
+			_set_clip_speed(_rate_for("CROUCH_MOVING", speed, 1.0) if speed > 0.1 else 1.0)
 		&"rummage":
 			# Interact is a one-shot; repeat it only after it has finished.
 			if entering or _current_clip_finished():

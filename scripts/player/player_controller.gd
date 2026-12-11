@@ -229,6 +229,7 @@ var _tin: MistbornTinController
 var _listening: MistbornListeningController
 var _pre_move_velocity: Vector3 = Vector3.ZERO
 var _step_distance := 0.0
+var _foot_armed := [false, false]
 
 func _ready() -> void:
 	add_to_group("mistborn_player")
@@ -348,11 +349,8 @@ func _emit_footsteps(delta: float) -> void:
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z).length()
 	if horizontal < 0.4:
 		return
-	_step_distance += horizontal * delta
-	var stride := 1.15 if horizontal > 6.0 else 0.8
-	if _step_distance < stride:
+	if not _foot_planted(delta):
 		return
-	_step_distance = 0.0
 	var loudness := 8.0
 	if _is_crouching:
 		loudness = 2.5
@@ -361,6 +359,31 @@ func _emit_footsteps(delta: float) -> void:
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
 		bus.call("emit_sound", global_position + Vector3.UP * 0.1, loudness, &"footstep", self)
+
+## A step sounds when a foot of the animation reaches the ground (ball bone under 5 cm,
+## re-armed once it lifts over 9 cm), so sound and picture match at any speed (director
+## 2026-12-11). Without the animated model, every 0.8 m (1.15 m running).
+func _foot_planted(delta: float) -> bool:
+	var planted := false
+	if _visual != null and _visual.has_method("get_bone_world"):
+		for i in 2:
+			var p: Vector3 = _visual.call("get_bone_world", "ball_l" if i == 0 else "ball_r")
+			if not p.is_finite():
+				break
+			var h := p.y - global_position.y
+			if h > 0.09:
+				_foot_armed[i] = true
+			elif h < 0.05 and _foot_armed[i]:
+				_foot_armed[i] = false
+				planted = true
+		if _visual.call("get_bone_world", "ball_l").is_finite():
+			return planted
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z).length()
+	_step_distance += horizontal * delta
+	if _step_distance < (1.15 if horizontal > 6.0 else 0.8):
+		return false
+	_step_distance = 0.0
+	return true
 
 func get_metals() -> MistbornMetalReserves:
 	return _metals
