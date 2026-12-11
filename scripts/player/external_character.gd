@@ -17,7 +17,6 @@ extends Node3D
 			_model_facing_root.rotation.y = deg_to_rad(model_forward_offset_degrees)
 @export var auto_hide_when_missing: bool = true
 ## Pass 15: show a stylised mistcloak figure when no GLB is installed.
-@export var use_mistcloak_fallback: bool = true
 @export var auto_ground_model: bool = true
 
 @export_category("Animation Retargeting")
@@ -70,7 +69,6 @@ var _animation_player: AnimationPlayer
 var _animation_tree: AnimationTree
 var _animation_names: Array[StringName] = []
 var _time_scale: float = 1.0
-var _fallback_figure: Node3D
 
 ## Resolved gameplay key -> AnimationPlayer clip name (authored clips only).
 var _resolved_clips: Dictionary = {}
@@ -186,14 +184,10 @@ func _ready() -> void:
 func _load_external_character() -> void:
 	var path := _resolve_asset_path()
 	if path.is_empty():
-		if use_mistcloak_fallback and not npc_mode:
-			# Pass 15: never leave the player invisible. A stylised mistcloak figure is used
-			# until a GLB is placed in res://assets/characters/.
-			_fallback_figure = preload("res://scripts/player/mistcloak_figure.gd").new()
-			_fallback_figure.name = "MistcloakFallback"
-			add_child(_fallback_figure)
-			print("CHARACTER_FALLBACK | no GLB found, using stylised mistcloak figure")
-			return
+		if not npc_mode:
+			# Director 2026-12-11: no stand-in figure. Say plainly that the model is missing.
+			push_error("CHARACTER_MISSING | no GLB in res://assets/characters/")
+			_show_missing_model_notice()
 		if auto_hide_when_missing:
 			visible = false
 		return
@@ -260,6 +254,19 @@ func _load_external_character() -> void:
 		return
 	if auto_ground_model:
 		_ground_model_to_visual_floor()
+
+func _show_missing_model_notice() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	var label := Label.new()
+	label.text = "Falta el modelo del personaje: assets/characters/character.glb\nReimporta el proyecto (Proyecto > Recargar proyecto actual)."
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+	label.position = Vector2(24, 24)
+	layer.add_child(label)
+	add_child(layer)
 
 func _resolve_asset_path() -> String:
 	if _asset_path_cached and preferred_asset == SEARCH_PATHS[0]:
@@ -1210,8 +1217,6 @@ func set_movement_state(state: String, horizontal_speed: float, vertical_speed: 
 ## Pass 15: Focus bullet-time slows the character's animation together with its motion.
 func set_time_scale(scale: float) -> void:
 	_time_scale = clampf(scale, 0.0, 4.0)
-	if _fallback_figure != null and is_instance_valid(_fallback_figure):
-		_fallback_figure.call("set_time_scale", _time_scale)
 	if _animation_player == null or not is_instance_valid(_animation_player):
 		return
 	# Clip speed is re-applied every update with the time scale; this keeps a

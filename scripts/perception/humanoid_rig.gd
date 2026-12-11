@@ -56,7 +56,6 @@ func _try_build_shared_model() -> void:
 	var candidate := EXTERNAL_CHARACTER.new() as MistbornExternalCharacter
 	candidate.name = "SharedModel"
 	candidate.npc_mode = true
-	candidate.use_mistcloak_fallback = false
 	candidate.auto_hide_when_missing = false
 	add_child(candidate)
 	if candidate.get_character_instance() == null:
