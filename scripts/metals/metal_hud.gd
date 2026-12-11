@@ -35,6 +35,7 @@ var _coins_left := 0.0
 var _hurt := 0.0
 
 func _ready() -> void:
+	add_to_group("mistborn_metal_hud")
 	layer = 27
 	_draw = Control.new()
 	_draw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

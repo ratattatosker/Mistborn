@@ -38,7 +38,23 @@ func _run() -> void:
 	await _frames(150)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	var guards := get_tree().get_nodes_in_group("mistborn_guard")
-	_check("nine_guards_in_city", guards.size() == 9 and _city.guards.size() == 9, guards.size())
+	# Demo mission: steal the ledger, get 80 m away with nobody chasing you.
+	var mission = _city.get("mission")
+	var marked: bool = mission != null and get_tree().get_nodes_in_group("mistborn_objective").size() == 1
+	var back := _player.global_position
+	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.2, -0.8)
+	await _frames(3)
+	var stolen := String(mission.get("state")) == "escape" and get_tree().get_nodes_in_group("mistborn_objective").is_empty()
+	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.3, -120)
+	for i in range(180):
+		await _frames(1)
+		if String(mission.get("state")) == "done":
+			break
+	var summary: Dictionary = mission.get("last_summary")
+	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections"), summary)
+	_player.global_position = back
+	await _frames(3)
+	_check("eleven_guards_in_city", guards.size() == 11 and _city.guards.size() == 11, guards.size())
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
 	var covers := _city.manhole_positions
 	var near_lamp := 0
