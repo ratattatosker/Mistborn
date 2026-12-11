@@ -73,8 +73,9 @@ Pilares: P06, P10. Problemas: V11–V14.
   - **Rueda:** misma estructura con glifos, anillos finos y frascos como glifo + número (el nombre al marcarlos).
   - **Detección:** misma lógica TLOU2, arcos más finos y paleta nueva.
   - **Depuración:** coordenadas ocultas; el panel de rendimiento (F3) pasa arriba a la izquierda.
-  - Pendiente: glifos definitivos de cada metal (hoy formas provisionales), desaturar con el daño (pide leer la
-    pantalla: coste en la HD 620).
+  - Desaturar con el daño: hecho (2026-12-11) sin leer la pantalla, con el ajuste de saturación del entorno, que va
+    en el pase de tonemap que ya existe. Por debajo del 60 % de vida baja hasta el 35 % de saturación a 0 de vida.
+  - Pendiente: glifos definitivos de cada metal (hoy formas provisionales).
 
 Estado (2026-12-09, regresión 19/19): **hecho** de S-UI-07 — Ctrl nunca aviva; Ctrl en el suelo con Estaño escucha,
 si no es el Foco (el modo se fija al pulsar); la rueda enciende y apaga el metal marcado y Acero/Hierro encendidos
