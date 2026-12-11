@@ -99,10 +99,13 @@ extends Node3D
 @export_range(0.0, 1.5, 0.05) var bible_focus_shoulder: float = 0.9
 @export_range(0.0, 0.6, 0.02) var bible_focus_height_bonus: float = 0.12
 ## E-3 Foco de combate (right click held, S-CAM-01): close over the shoulder, narrow lens,
-## slower mouse in proportion (×0.46 ≈ tan 15° / tan 30°) so the aim feels the same.
-@export_range(15.0, 60.0, 1.0) var aim_fov: float = 30.0
-@export_range(1.2, 4.0, 0.05) var aim_distance: float = 2.2
-@export_range(0.2, 1.0, 0.01) var aim_sensitivity_scale: float = 0.46
+## slower mouse in proportion (×0.66 ≈ tan 21° / tan 30°) so the aim feels the same.
+## Director 2026-12-11: 30° and 2.2 m made him dizzy; now 42° and 3 m, eased over 0.25 s.
+@export_range(15.0, 60.0, 1.0) var aim_fov: float = 42.0
+@export_range(1.2, 4.0, 0.05) var aim_distance: float = 3.0
+@export_range(0.2, 1.0, 0.01) var aim_sensitivity_scale: float = 0.66
+## Aiming sits further off the shoulder so the body leaves the middle of the screen.
+@export_range(0.0, 1.5, 0.05) var aim_shoulder: float = 1.15
 
 ## S-AC-08: largest shake offset (m) at full trauma; scaled by speed_effects_scale.
 @export_range(0.0, 0.2, 0.005) var shake_max_offset: float = 0.06
@@ -310,7 +313,7 @@ func _process(delta: float) -> void:
 	_focus_blend = move_toward(_focus_blend, 1.0 if focus_now else 0.0, delta / 0.18)
 	var focus_ease := _focus_blend * _focus_blend * (3.0 - 2.0 * _focus_blend)
 	target_fov -= focus_fov_zoom * focus_ease
-	_aim_blend = move_toward(_aim_blend, 1.0 if _is_combat_aiming() else 0.0, delta / 0.15)
+	_aim_blend = move_toward(_aim_blend, 1.0 if _is_combat_aiming() else 0.0, delta / 0.25)
 	var aim_ease := _aim_blend * _aim_blend * (3.0 - 2.0 * _aim_blend)
 	target_fov = lerpf(target_fov, aim_fov, aim_ease)
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-fov_smoothing * delta))
@@ -369,7 +372,7 @@ func _process(delta: float) -> void:
 	if aim_ease > 0.0:
 		var full_aim_distance := base_distance + distance_bonus
 		distance_bonus = lerpf(full_aim_distance, aim_distance, aim_ease) - base_distance
-		desired_shoulder = lerpf(desired_shoulder, bible_focus_shoulder, aim_ease)
+		desired_shoulder = lerpf(desired_shoulder, aim_shoulder, aim_ease)
 	_current_shoulder = lerpf(_current_shoulder, desired_shoulder, 1.0 - exp(-3.0 * delta))
 	var desired_distance := _solve_camera_distance(base_distance + distance_bonus, _current_shoulder)
 	# Pull in fast when something blocks the camera; ease back out slowly.

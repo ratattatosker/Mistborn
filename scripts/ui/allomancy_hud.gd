@@ -461,9 +461,13 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 		_aim_label = String(hit.get("label", AIM_ZONE_LABELS.get(zone, "MONEDA · RUIDO" if not hit.is_empty() else "")))
 		_aim_point = hit.get("position", Vector3.INF)
 		_aim_heard = _aim_point != Vector3.INF and _guard_within(_aim_point, MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED))
-	if _aim_point != Vector3.INF:
-		var ring_col := Color(S.DANGER, 0.75) if _aim_heard else Color(COL_INK, 0.45)
-		_draw_ground_ring(canvas, _aim_point, MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED), ring_col)
+	# Where the coin lands: a small ring on the exact point (the noise ring across the ground
+	# was too big to read; director 2026-12-11). Amber when a guard would hear it.
+	if _aim_point != Vector3.INF and _camera != null and not _camera.is_position_behind(_aim_point):
+		var p := _camera.unproject_position(_aim_point)
+		var ring_col := Color(S.DANGER, 0.9) if _aim_heard else Color(COL_INK, 0.7)
+		canvas.draw_arc(p, 4.0, 0.0, TAU, 16, Color(0, 0, 0, 0.4), 2.5, true)
+		canvas.draw_arc(p, 4.0, 0.0, TAU, 16, ring_col, 1.2, true)
 	if _aim_label == "":
 		return
 	# Four readings (danio_referentes.md): lethal red, disarm/drop amber, bounce/miss dim, wound ink.

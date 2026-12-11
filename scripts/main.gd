@@ -665,7 +665,7 @@ func _apply_user_input() -> void:
 		melee.set("counter_window_pewter", 0.30 * k)
 	var rig := _player.get_node_or_null("CameraRig")
 	if rig != null:
-		rig.set("aim_sensitivity_scale", 0.46 * clampf(float(settings.get_value("aim_sensitivity")), 0.25, 4.0))
+		rig.set("aim_sensitivity_scale", 0.66 * clampf(float(settings.get_value("aim_sensitivity")), 0.25, 4.0))
 
 
 ## Demo opening: a camera high over the misty city glides down to the player (3.5 s).

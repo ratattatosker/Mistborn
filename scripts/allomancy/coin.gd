@@ -144,11 +144,13 @@ func _build_physical_collision() -> void:
 func _build_coin_visual() -> void:
 	_visual_mesh = MeshInstance3D.new()
 	_visual_mesh.name = "CoinVisual"
+	# Drawn at the size of a real coin (director 2026-12-11: the old 32 cm disc read as a
+	# plate). The collision keeps coin_radius so pickup and anchoring are unchanged.
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = coin_radius
-	mesh.bottom_radius = coin_radius
-	mesh.height = coin_thickness
-	mesh.radial_segments = 24
+	mesh.top_radius = 0.022
+	mesh.bottom_radius = 0.022
+	mesh.height = 0.005
+	mesh.radial_segments = 12
 	_visual_mesh.mesh = mesh
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(0.88, 0.68, 0.20, 1.0)
@@ -167,7 +169,7 @@ var _streak: MeshInstance3D
 func _build_streak() -> void:
 	if _streak_mesh == null:
 		_streak_mesh = BoxMesh.new()
-		_streak_mesh.size = Vector3(0.018, 0.018, 1.0)
+		_streak_mesh.size = Vector3(0.008, 0.008, 1.0)
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
