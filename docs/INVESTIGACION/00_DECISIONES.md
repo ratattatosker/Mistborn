@@ -315,3 +315,6 @@ Decisiones del director:
   - Apuntado: FOV 42° y cámara a 3 m más al hombro (30° y 2,2 m mareaban); fuera el anillo de ruido sobre el suelo; un aro pequeño marca el punto exacto de impacto; la moneda se dibuja de 4,4 cm (antes 32 cm).
   - Acero en el aire: la elección por intención sube 20° (30° cayendo) para preferir metal que empuje hacia arriba; metal bajo los pies buscado hasta 50 m.
   - Minimapa: iconos más grandes con borde oscuro; objetivo fuera del mapa como flecha en el borde con su distancia.
+  - Menos señales (director: «la cantidad tan absurda de señales también es ruido visual»): marcadores de Acero/Hierro solo en el aire, apuntando, con la Visión o mientras Q/E actúan; arcos de detección solo para guardias fuera de pantalla; nombre de zona solo la primera vez; «Escuchar» en el panel solo las 3 primeras veces; fuera «F1 · controles».
+  - Lanzar moneda: gesto de la mano, tintineo y estela dorada de la mano al punto de impacto.
+  - Pendiente: el cuerpo del jugador semitransparente al apuntar no funciona en el renderer Compatibility (la transparencia de malla no tiene efecto); haría falta un material propio.
