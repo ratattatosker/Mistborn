@@ -310,3 +310,8 @@ Decisiones del director:
   - Visión de Acero: el mundo ya no se oscurece ni pierde color; solo aparecen las líneas azules.
   - Golpes: el número para noquear escala con el peso del guardia (base 3, o 2 con Peltre, × peso/60 kg): soldado 5 (3 con Peltre), bruto 6 (4), vigía y alomántico 4 (3). Contraataque sin cambios.
   - **Modos de combate (pendiente, director):** 1 = puños, 2 = dagas, 3 = monedas. Ocupan las teclas 1–3, hoy libres.
+  - Pasos: cada clip de locomoción mide al cargar la velocidad de sus pies (caminar 0,91 m/s, trote 3,04, sprint 4,41, agachado 0,71) y se reproduce a la velocidad del cuerpo (×0,5–×2); el sonido del paso sale cuando el pie de la animación toca el suelo. Agachado (2,5 m/s) queda topado en ×2: los pies aún patinan un poco.
+  - Silueta del Estaño: los NPC aplican la pose de reposo al crearse (no más T-pose).
+  - Apuntado: FOV 42° y cámara a 3 m más al hombro (30° y 2,2 m mareaban); fuera el anillo de ruido sobre el suelo; un aro pequeño marca el punto exacto de impacto; la moneda se dibuja de 4,4 cm (antes 32 cm).
+  - Acero en el aire: la elección por intención sube 20° (30° cayendo) para preferir metal que empuje hacia arriba; metal bajo los pies buscado hasta 50 m.
+  - Minimapa: iconos más grandes con borde oscuro; objetivo fuera del mapa como flecha en el borde con su distancia.

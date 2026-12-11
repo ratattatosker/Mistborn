@@ -145,7 +145,7 @@ func _test_reticle_aim_without_lock() -> void:
 	_expect(guard.allomantic_knockdowns == 0 and bool(guard.armour.get_meta("allomantic_too_heavy", false)), "GM5_reticle_on_the_armour_and_Q_reaches_him_but_he_is_too_heavy", {"pitch": pitch, "knockdowns": guard.allomantic_knockdowns, "state": String(guard.get_state())})
 	await _clear()
 
-## E-3 (S-AC-09): right click held aims (FOV 30°); left click puts a coin on the exact
+## E-3 (S-AC-09): right click held aims (FOV 42°, director 2026-12-11); left click puts a coin on the exact
 ## point under the crosshair. Damage by zone (S-AC-10): a bare head kills, the breastplate only staggers.
 func _test_aimed_coin_zones() -> void:
 	var focus := _player.get_node("Focus") as MistbornAllomanticFocusController
@@ -172,7 +172,7 @@ func _test_aimed_coin_zones() -> void:
 		await _clear()
 	var head: Dictionary = results[&"head"]
 	var torso: Dictionary = results[&"torso"]
-	_expect(float(head["fov"]) < 36.0 and bool(head["aiming"]), "GM6_right_click_aims_with_a_narrow_lens", head)
+	_expect(float(head["fov"]) < 46.0 and bool(head["aiming"]), "GM6_right_click_aims_with_a_narrow_lens", head)
 	_expect(String(head["seen"]) == "head" and String(head["state"]) == "dead" and int(head["kills"]) == 1 and int(head["thrown"]) == 1, "GM7_coin_on_the_head_kills", head)
 	_expect(String(torso["seen"]) in ["chest", "belly"] and int(torso["stuns"]) == 1 and int(torso["kills"]) == 0 and int(torso["thrown"]) == 1, "GM8_coin_on_the_breastplate_staggers_without_killing", torso)
 
@@ -403,8 +403,12 @@ func _aim_at(guard: MistbornGuard, height: float) -> StringName:
 	guard.global_position = Vector3(spot.x, guard.global_position.y, spot.z)
 	var zone := &""
 	for i in range(4):
-		# He shifts a little on his post: keep him on the line before each correction.
-		guard.global_position = Vector3(cam.global_position.x + (spot.x - cam.global_position.x), guard.global_position.y, spot.z)
+		# He shifts a little on his post, and the camera slides out to the aim shoulder:
+		# keep him on the current line of sight before each correction.
+		forward = -cam.global_transform.basis.z
+		forward.y = 0.0
+		spot = cam.global_position + forward.normalized() * 9.0
+		guard.global_position = Vector3(spot.x, guard.global_position.y, spot.z)
 		var to := guard.global_position + Vector3.UP * height - cam.global_position
 		var pitch := rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
 		rig.set_playtest_look(0.0, pitch)
