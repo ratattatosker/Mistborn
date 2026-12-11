@@ -516,6 +516,9 @@ func _test_guard_kinds() -> void:
 	hurt.position = hurt.patrol[0] + Vector3.UP * 0.1
 	_main.add_child(hurt)
 	_fixtures.append(hurt)
+	# The player steps far away: the watcher must follow the blood, not spot you (was flaky).
+	var player_back := _player.global_position
+	_player.global_position += Vector3(0, 0, 160)
 	var watcher := GUARD.new() as MistbornGuard
 	watcher.patrol = [hurt.patrol[0] + Vector3(-3, 0, 0)]
 	watcher.position = watcher.patrol[0] + Vector3.UP * 0.1
@@ -535,6 +538,7 @@ func _test_guard_kinds() -> void:
 			on_trail = true
 	_expect(drops >= 4 and watcher.blood_followed == 1 and on_trail, "GD25_a_wounded_guard_bleeds_and_another_follows_the_trail", {"drops": drops, "followed": watcher.blood_followed, "state": String(watcher.get_state())})
 	trail.clear()
+	_player.global_position = player_back
 
 func _test_skeleton_hit_zones() -> void:
 	# Hit zones on the animated skeleton: rays from the front at several heights.
