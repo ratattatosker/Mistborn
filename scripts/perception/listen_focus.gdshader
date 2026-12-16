@@ -5,7 +5,7 @@ shader_type canvas_item;
 // warm echoes behind walls read better and the player knows the mode is on.
 // Drawn on a CanvasLayer below the HUD: only the 3D image is touched.
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float amount : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {

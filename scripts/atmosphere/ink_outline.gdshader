@@ -37,6 +37,9 @@ void vertex() {
 void fragment() {
 	vec2 px = width_px / VIEWPORT_SIZE;
 	float dc = view_depth(SCREEN_UV, INV_PROJECTION_MATRIX);
+	if (dc > fade_end) {
+		discard;  // past the fade the line is zero: skip the other seven taps (sky, far city)
+	}
 	float d1 = view_depth(SCREEN_UV + vec2(px.x, 0.0), INV_PROJECTION_MATRIX);
 	float d2 = view_depth(SCREEN_UV - vec2(px.x, 0.0), INV_PROJECTION_MATRIX);
 	float d3 = view_depth(SCREEN_UV + vec2(0.0, px.y), INV_PROJECTION_MATRIX);

@@ -81,6 +81,16 @@ func _build_painterly() -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = PAINTERLY_SHADER
+	var nt := NoiseTexture2D.new()
+	var nz := FastNoiseLite.new()
+	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	nz.frequency = 0.035
+	nz.seed = 31
+	nt.noise = nz
+	nt.width = 256
+	nt.height = 256
+	nt.seamless = true
+	mat.set_shader_parameter("noise_tex", nt)
 	rect.material = mat
 	layer.add_child(rect)
 	_painterly = rect

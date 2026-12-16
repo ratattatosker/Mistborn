@@ -163,6 +163,16 @@ func _run() -> void:
 				if nv != null:
 					nv.set("visible", p[2] == "1")
 				print("SHOW ", p[1], " -> ", nv != null)
+			"env":
+				# env PROPIEDAD 0|1: cambia un ajuste del Environment (p. ej. glow_enabled, volumetric_fog_enabled)
+				var we: WorldEnvironment = get_root().find_child("LuthadelEnvironment", true, false) as WorldEnvironment
+				if we != null:
+					we.environment.set(p[1], p[2] == "1")
+				print("ENV ", p[1], " -> ", we != null)
+			"info":
+				# info ETIQUETA: triángulos, llamadas de dibujo y objetos del último fotograma
+				var rs := RenderingServer
+				print("INFO ", p[1] if p.size() > 1 else "", " tris=", rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " objs=", rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), " cpu_ms=", snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01), " fis_ms=", snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.01))
 			"fps":
 				# fps S ETIQUETA: media de fotogramas por segundo durante S segundos
 				var f0: int = Engine.get_frames_drawn()

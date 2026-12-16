@@ -33,3 +33,5 @@ Los guiones y las capturas van al scratchpad, nunca al repositorio.
 | `fps S ETIQUETA` | Media de fotogramas por segundo durante S segundos. |
 
 Con `near_guard 12` y `mouse 2400 0`, la cámara mira la calle del guardia de las Fundiciones.
+
+Medir rendimiento: `env PROPIEDAD 0|1` cambia un ajuste del Environment (por ejemplo `glow_enabled`), e `info ETIQUETA` imprime triángulos, llamadas de dibujo, objetos y los milisegundos de proceso y de física del último fotograma. Con `fps S ETIQUETA` y `show NODO 0|1` se aísla el coste de cada pase (Painterly, InkOutline, PaintStrokes, MistVolume, LampHalos, CityMeshes).

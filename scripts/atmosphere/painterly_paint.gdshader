@@ -7,7 +7,7 @@ shader_type spatial;
 
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_mix;
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float radius_px = 6.0;
 uniform float warp_px = 4.0;
 uniform float sharpness = 8.0;
@@ -39,16 +39,18 @@ void fragment() {
 		vec2 dir = vec2(q == 1 || q == 3 ? 1.0 : -1.0, q >= 2 ? 1.0 : -1.0);
 		vec3 m = vec3(0.0);
 		vec3 m2 = vec3(0.0);
-		for (int y = 0; y < 3; y++) {
-			for (int x = 0; x < 3; x++) {
-				vec2 o = vec2(float(x), float(y)) * 0.5 * r * dir;
+		// 2x2 bilinear taps per quadrant (16 in all, was 36): each tap already
+		// averages its neighbourhood, so the quadrant mean barely changes.
+		for (int y = 0; y < 2; y++) {
+			for (int x = 0; x < 2; x++) {
+				vec2 o = (vec2(float(x), float(y)) * 0.5 + 0.25) * r * dir;
 				vec3 c = texture(screen_tex, uv + o * px).rgb;
 				m += c;
 				m2 += c * c;
 			}
 		}
-		m /= 9.0;
-		vec3 v = abs(m2 / 9.0 - m * m);
+		m *= 0.25;
+		vec3 v = abs(m2 * 0.25 - m * m);
 		float w = 1.0 / (1.0 + pow((v.r + v.g + v.b) * 1000.0, sharpness * 0.125));
 		acc += m * w;
 		wsum += w;
