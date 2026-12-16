@@ -1325,12 +1325,14 @@ func _test_steel_coin_interaction() -> Dictionary:
 	Input.action_press("jump")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	# 2026-12-16 (director: "poderoso, instantáneo"): the coin jump out of a ground jump is
+	# all kick, with no held support, so its coin gets no force ticks; the bounce (second
+	# coin below) keeps the fading support.
 	var coin: MistbornCoin = null
 	for child in _player.get_parent().get_children():
 		if child is MistbornCoin and bool(child.get_debug_state().get("steel_special_response_pending", false)):
-			if int(child.get_debug_state().get("steel_special_force_ticks", 0)) > 0:
-				coin = child
-				break
+			coin = child
+			break
 	var special_exists := coin != null
 	var first_descent_ticks := int(coin.get_debug_state().get("steel_special_force_ticks", 0)) if coin != null else 0
 	var first_ground_ticks_initial := int(coin.get_debug_state().get("steel_special_ground_force_ticks", 0)) if coin != null else 0
@@ -1349,27 +1351,16 @@ func _test_steel_coin_interaction() -> Dictionary:
 			coin_state_name == "FLIGHT_STEEL"
 			and bool(steel_state_for_coin.get("coin_active", false))
 			and str(steel_state_for_coin.get("special_coin_force_model", "")) == "shared_sustained_steelpush"
-			and int(steel_state_for_coin.get("special_coin_force_tick_count", 0)) > 0
 		)
-	var first_response_received := false
 	var velocity_at_first_response := _player.velocity.y
-	# The special action is hold-to-sustain. Keep Space down through coin impact;
-	# releasing immediately after spawn only tests one airborne tick, not the
-	# supported-mass response that makes Coin Jump work.
-	for _frame in range(90):
-		await get_tree().physics_frame
-		var response_count := int(steel.get_debug_state().get("special_coin_interaction_count", 0))
-		if response_count > responses_before:
-			first_response_received = true
-			velocity_at_first_response = _player.velocity.y
-			break
+	var first_response_received := velocity_at_first_response >= 0.8 * float(steel.get("coin_kick_speed"))
 	var velocity_after_sustain := _player.velocity.y
-	for _frame in range(6):
+	for _frame in range(30):
 		await get_tree().physics_frame
 		velocity_after_sustain = _player.velocity.y
 	var first_ground_ticks := int(coin.get_debug_state().get("steel_special_ground_force_ticks", 0)) if coin != null and is_instance_valid(coin) else 0
-	var free_fall_loss := _player.get_effective_gravity_acceleration() * 6.0 / float(Engine.physics_ticks_per_second)
-	var first_sustained_response := first_response_received and first_ground_ticks > first_ground_ticks_initial and velocity_after_sustain > velocity_at_first_response - free_fall_loss + 0.25
+	# All kick: the rise only brakes after it (no support keeping the speed up).
+	var first_sustained_response := first_response_received and velocity_after_sustain < velocity_at_first_response - 1.0
 	Input.action_release("jump")
 	await get_tree().physics_frame
 	for _frame in range(4):
@@ -1439,7 +1430,7 @@ func _test_steel_coin_interaction() -> Dictionary:
 		and velocity_at_second_response > velocity_before_second_response - frame_fall * 0.98
 	)
 
-	var passed := special_exists and first_descent_ticks > 0 and not_a_separate_state and first_sustained_response and second_coin_created and second_descent_ticks > 0 and second_sustained_response
+	var passed := special_exists and not_a_separate_state and first_sustained_response and second_coin_created and second_descent_ticks > 0 and second_sustained_response
 	return _result(
 		"ALLOMANCY_STEEL_COIN_INTERACTION",
 		passed,
