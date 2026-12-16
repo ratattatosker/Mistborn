@@ -45,6 +45,9 @@ uniform float glare = 0.0;              // Tin flare looking at a lamp
 // Zero density up to near_clear_distance, full density near_fade_length later.
 uniform float near_clear_distance = 0.6;
 uniform float near_fade_length = 2.5;
+// Director 2026-12-16: full-strength per-pixel jitter reads as a screen-door grid (no TAA here).
+// 0 = no jitter (no visible banding in the city at 8 steps), 1 = the old grid.
+uniform float jitter_strength : hint_range(0.0, 1.0) = 0.0;
 
 float interleaved_gradient_noise(vec2 p) {
 	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
@@ -116,7 +119,7 @@ void fragment() {
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	vec3 ray = normalize((INV_VIEW_MATRIX * vec4(view_dir, 0.0)).xyz);
 	float march_end = min(scene_d, march_range);
-	float jitter = interleaved_gradient_noise(FRAGCOORD.xy);
+	float jitter = 0.5 + (interleaved_gradient_noise(FRAGCOORD.xy) - 0.5) * jitter_strength;
 	float T = 1.0;
 	vec3 acc = vec3(0.0);
 	float prev_t = 0.0;

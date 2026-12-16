@@ -326,3 +326,11 @@ Decisiones del director:
 - **Distancia de dibujado** como deslizador en Opciones > Gráficos (×0,5 a ×2), multiplica los alcances del preset.
 - **LOD:** los personajes ya lo tienen (importación del GLB). En la ciudad se probó el LOD automático y no cambia nada: son cajas y el fotograma entero ronda 60 000 triángulos, así que no se aplicó.
 - Diagnóstico: con F3 abierto, las teclas 1–4 apagan bruma, halos, glow y luces de farola.
+
+## Ronda del 2026-12-16: ruido visual y Godot 4.8
+
+- Director: «YO SÉ QUE ESTOY CAMINANDO»; los anillos de tus propios ruidos (pasos, aterrizajes) ya no se dibujan, con o sin Estaño. Con Estaño solo quedan los anillos de ruidos fuertes ajenos a menos de 40 m.
+- El anillo de impacto de una moneda solo aparece si hay un guardia dentro de su radio (es decir, si el ruido sirve de algo).
+- El panel de controles ya no dice «Corriendo · te oyen a 18–24 m»: solo «Correr».
+- Bruma: fuera el tramado por píxel (`jitter_strength = 0`). Se veía como una rejilla sobre toda la imagen (sin TAA nada lo suavizaba); sin él no se aprecian bandas en la ciudad.
+- Motor: Godot 4.8 (estable desde el 2026-12-10), por Trail3D para las estelas de monedas y acero.

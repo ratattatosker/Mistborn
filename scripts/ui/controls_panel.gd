@@ -111,7 +111,7 @@ func refresh() -> void:
 	elif not on_floor:
 		_add("Shift", "—", false)
 	else:
-		_add("Shift", "Corriendo · te oyen a 18–24 m" if _high else "Correr", true, _high)
+		_add("Shift", "Correr", true)
 	# Space.
 	if carrying:
 		_add("Espacio", "No se salta con un cuerpo", false)

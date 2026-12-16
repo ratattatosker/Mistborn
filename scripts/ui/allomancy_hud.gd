@@ -517,7 +517,8 @@ func _guard_within(at: Vector3, r: float) -> bool:
 			return true
 	return false
 
-## S-ES-05: with Tin lit, each recent noise of yours (and loud ones >= 25 near you) grows to its real radius in 0.6 s.
+## S-ES-05: with Tin lit, loud noises (>= 25) of others near you grow to their real radius in 0.6 s.
+## Director 2026-12-16: your own noise (steps, landings) draws no ring; you already know you made it.
 func _draw_tin_sound_rings(canvas: Control) -> void:
 	var tin: MistbornTinController = _player.call("get_tin") if _player != null and _player.has_method("get_tin") else null
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
@@ -529,19 +530,19 @@ func _draw_tin_sound_rings(canvas: Control) -> void:
 		if t >= 1.0:
 			continue
 		var at: Vector3 = e["pos"]
-		if not bool(e["own"]) and at.distance_to(_player.global_position) > 40.0:
+		if bool(e["own"]) or at.distance_to(_player.global_position) > 40.0:
 			continue
-		var col := COL_INK if bool(e["own"]) else COL_EMBER
-		_draw_ground_ring(canvas, at, float(e["radius"]) * t, Color(col, 0.7 * (1.0 - t)))
+		_draw_ground_ring(canvas, at, float(e["radius"]) * t, Color(COL_EMBER, 0.7 * (1.0 - t)))
 
-## After a throw, the noise ring grows from the impact for 0.4 s.
+## After a throw, the noise ring grows from the impact for 0.4 s, only when a guard is inside it (director 2026-12-16).
 func _draw_throw_ring(canvas: Control, dt: float) -> void:
 	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController if _player != null else null
 	if traversal == null:
 		return
 	if _coins_seen >= 0 and traversal.aimed_coins_thrown > _coins_seen:
 		_ring_at = traversal.last_aimed_point
-		_ring_t = 0.0
+		var full := MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED)
+		_ring_t = 0.0 if _guard_within(_ring_at, full) else 1.0
 	_coins_seen = traversal.aimed_coins_thrown
 	if _ring_t >= 1.0:
 		return
