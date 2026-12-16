@@ -62,6 +62,7 @@ func _run() -> void:
 	await _test_cloak_brake()
 	await _test_wheel_cycles_best_metals()
 	await _test_motes_lead_the_camera()
+	await _test_destination_pick()
 	print("BIBLE_STEEL_IRON_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -243,6 +244,33 @@ func _test_motes_lead_the_camera() -> void:
 	_expect(feel != null and motes != null and motes.emitting and ahead > 6.0 and feel.get_motes_level() > 0.5,
 		"B12_mist_motes_are_born_ahead_at_speed", {"ahead": ahead, "level": feel.get_motes_level() if feel != null else -1.0})
 	await _wait_landed(8.0)
+
+## B13 (director 2026-12-16: "cuando quiero ir hacia un lugar pulsando Q, no se elige un
+## anclaje apropiado"): with the crosshair on a place, Steel takes the anchor whose push
+## passes closest to it, and the choice follows the place you look at.
+func _test_destination_pick() -> void:
+	_clear_anchors()
+	var base := BIBLE_BASE + Vector3(70, 0, 0)
+	var low := _anchor("BibleDestLow", base + Vector3(0, 0.3, 4))
+	var high := _anchor("BibleDestHigh", base + Vector3(0, 7.0, 9))
+	_box(base + Vector3(0, 4.0, -24), Vector3(12, 8, 6))
+	var out := {}
+	for pitch in [8.0, -14.0]:
+		await _reset(base + Vector3(0, 0.2, 0), 0.0, pitch)
+		await _wait(0.3)
+		var pick := _targeting.get_predicted_action_target(&"steel")
+		var dest: Vector3 = _targeting.last_destination
+		var steel_space := _player.get_world_3d().direct_space_state
+		var miss_low := float(_targeting.call("_push_miss", _steel, low.get_allomantic_action_point(&"steel", _player.global_position, true), steel_space))
+		var miss_high := float(_targeting.call("_push_miss", _steel, high.get_allomantic_action_point(&"steel", _player.global_position, true), steel_space))
+		var best := low if miss_low <= miss_high else high
+		out[str(pitch)] = {"pick": str(pick.name) if pick != null else "", "best": str(best.name), "dest": str(dest), "miss_low": miss_low, "miss_high": miss_high}
+	var ok := true
+	for k in out:
+		var r: Dictionary = out[k]
+		ok = ok and r["pick"] == r["best"] and r["dest"] != str(Vector3.INF)
+	_expect(ok, "B13_steel_picks_the_anchor_that_carries_you_closest_to_where_you_look", out)
+	_clear_anchors()
 
 func _test_wheel_cycles_best_metals() -> void:
 	_clear_anchors()

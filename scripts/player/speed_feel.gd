@@ -22,6 +22,10 @@ var _rig: Node3D
 var _wind: AudioStreamPlayer
 var _hum: AudioStreamPlayer
 var _motes: CPUParticles3D
+## 2026-12-16 (director: "no me ayuda a seguir la trayectoria"): a faint blue Trail3D behind
+## you while you fly fast, so you can read the arc you just drew.
+var _trail: Trail3D
+const TRAIL_SPEED := 12.0
 var _headless := false
 var _wind_level := 0.0
 var _hum_level := 0.0
@@ -33,6 +37,19 @@ func _ready() -> void:
 	_wind = _make_loop("mist_wind")
 	_hum = _make_loop("power_hum")
 	_build_motes()
+	if not _headless and _player != null:
+		_trail = Trail3D.new()
+		_trail.lifetime = 0.7
+		_trail.width = 0.07
+		_trail.material_mode = LineBase3D.MATERIAL_MODE_ADD
+		var g := Gradient.new()
+		g.set_color(0, Color(0.35, 0.78, 1.0, 0.0))
+		g.set_color(1, Color(0.35, 0.78, 1.0, 0.45))
+		_trail.color_gradient = g
+		_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_trail.position = Vector3.UP * 1.0
+		_trail.emitting = false
+		_player.add_child.call_deferred(_trail)
 
 func _make_loop(id: String) -> AudioStreamPlayer:
 	var path := "res://assets/audio/%s.wav" % id
@@ -133,12 +150,19 @@ func _process(delta: float) -> void:
 		if _motes.emitting != mote_on:
 			_motes.emitting = mote_on
 		_motes.color = Color(1, 1, 1, clampf((speed - motes_start_speed) / 18.0, 0.15, 1.0) if mote_on else 0.0)
+	if _trail != null:
+		var fly := on and speed >= TRAIL_SPEED and not _player.is_on_floor()
+		if _trail.emitting != fly:
+			_trail.emitting = fly
 	# Power hum.
 	var kind := StringName("")
 	if on:
 		var steel := _player.get_node_or_null("Steel") as MistbornSteelController
 		var iron := _player.get_node_or_null("Iron") as MistbornIronController
-		if steel != null and steel.is_active():
+		# 2026-12-16 (director: "suena como un motor"): no hum during a coin jump or bounce
+		# (Space/Z held); its own sound comes later.
+		var space_push := Input.is_action_pressed("jump") or Input.is_action_pressed("coin_jump")
+		if steel != null and steel.is_active() and not space_push:
 			kind = &"steel"
 		elif iron != null and iron.is_active():
 			kind = &"iron"

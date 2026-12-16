@@ -212,7 +212,7 @@ Referentes acordados para Acero (y base para los demás):
 - **Minimapa 3D como Watch Dogs** (S-UI-11): hecho. Estaba desactivado en Luthadel desde el pase 21.
 - **Techos sin colisión:** los de cuatro aguas (343) tenían una caja oculta que se hundía 0,5–1,5 m bajo el tejado
   visible. Ahora llevan losa + pirámide convexa. Chimeneas y detalles siguen sin colisión (menor).
-- **Salto con moneda «como un jetpack»:** el empuje venía del apoyo sostenido (70 % del peso, 1 s). Ahora golpe
+- **Salto con moneda «como un jetpack»** (sustituido el 2026-12-16, ver «Ronda del 2026-12-16 (3)»): el empuje venía del apoyo sostenido (70 % del peso, 1 s). Ahora golpe
   24 m/s y apoyo 35 % durante 0,4 s; +9 m/s horizontales (S-AC-04).
 
 ## Ronda del 2026-12-10: limpieza de la interfaz (S-UI-12)
@@ -360,3 +360,21 @@ El director: «SIENTO TODO EL COMBATE MUY MAL». Respuestas a las preguntas de c
   - La estela de la moneda es ahora un Trail3D azul eléctrico. Sustituye a la estela dorada.
   - La ayuda de apuntado funciona como el magnetismo de bala de Halo y Gears: si fallas por menos de 3° a un guardia, la moneda va a su pecho. La cámara nunca se mueve sola, para no marear.
   - La ayuda se puede quitar en Opciones → «Ayuda de apuntado (moneda)».
+
+## Ronda del 2026-12-16 (3): salto con moneda y Acero
+
+- **Salto con moneda** (director: «que se sienta poderoso, instantáneo, no con velocidad constante»):
+  - Todo es la patada inicial (30 m/s). Mantener Z ya no da apoyo sostenido; ese apoyo era lo que daba la sensación de velocidad constante.
+  - La subida frena con gravedad ×1,6, y ×3,2 si sueltas Z o Espacio. Arriba flota un momento (gravedad ×0,5 mientras la velocidad vertical está por debajo de 3 m/s) y luego cae.
+  - Medido en la ciudad: 24 → 17 → 11 → 4 m/s en un segundo; cumbre a unos 17 m manteniendo la tecla y a unos 9 m con un toque.
+  - Sustituye a «cuanto más mantienes, más alto, hasta ~45 m».
+  - La cámara da una sacudida al despegar. Ya no suena el zumbido; el director pondrá el sonido.
+- **Acero, elegir el anclaje según adónde quieres ir** (director: «cuando quiero ir hacia un lugar pulsando Q, no se elige un anclaje apropiado»):
+  - Si la mira está sobre un sitio a 6–60 m, el Acero predice el empuje de cada uno de los 4 mejores candidatos por intención (con el mismo modelo que el arco de predicción) y elige el que te deja más cerca de ese sitio.
+  - Para cambiar de anclaje, el nuevo tiene que dejarte al menos 2 m más cerca.
+  - Si la mira no está sobre nada, la elección por intención funciona como antes.
+- **Ver adónde vas y no perder el impulso:**
+  - Mientras Q empuja, se ve el arco punteado de lo que queda del empuje, terminado en el anillo de aterrizaje. Antes solo salía con Ctrl o al apuntar con la opción «Acero al soltar».
+  - En vuelo a más de 12 m/s te sigue una estela azul tenue (Trail3D).
+  - Pendiente: que la cámara se coloque detrás de la dirección de vuelo. No se ha hecho, para no marear, hasta que el director lo pruebe.
+- **Elevación del empuje:** no se ha forzado. El director pidió investigar si quedaba realista. En el canon, la altura sale de empujar metal que está por debajo de ti (Vin y Kelsier empujan monedas o anclajes bajo los pies). La elección por destino ya prefiere ese metal cuando miras hacia arriba, así que de momento no se añade una elevación artificial.

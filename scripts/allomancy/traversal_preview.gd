@@ -108,6 +108,11 @@ func _arc_request() -> Dictionary:
 	var focusing := focus != null and focus.has_method("is_active") and bool(focus.call("is_active"))
 	var steel := _player.get_node_or_null("Steel") as MistbornSteelController
 	var aiming := steel != null and steel.is_aiming_for_release()
+	# 2026-12-16 (director: "no me ayuda a seguir la trayectoria"): while Q pushes, the arc
+	# shows what is left of the push, so you can follow (and correct) where it takes you.
+	var anchor := steel.get_push_anchor() if steel != null else null
+	if anchor != null and anchor.would_player_receive_response(&"steel", _player):
+		return {"action": &"steel", "point": anchor.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor()), "hold": steel.get_hold_time()}
 	if not focusing and not aiming:
 		return {}
 	var targeting := _player.get_node_or_null("Targeting") as MistbornTargetingController
@@ -147,11 +152,11 @@ func _recompute() -> void:
 		max_predict_seconds,
 		StringName(request.get("action", &"")),
 		request.get("point", Vector3.ZERO),
-		arc_push_seconds,
+		maxf(_dynamic_model(StringName(request.get("action", &"")), float(request.get("hold", -1.0))).get("sustain_end", arc_push_seconds), 0.0) if request.has("hold") else arc_push_seconds,
 		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH,
 		1.0 if show_arc and _player.call("_is_flight_fast_fall_enabled") else -1.0,
 		_player.steel_chain_momentum_grace if StringName(request.get("action", &"")) == &"steel" else _player.iron_chain_momentum_grace,
-		_dynamic_model(StringName(request.get("action", &"")))
+		_dynamic_model(StringName(request.get("action", &"")), float(request.get("hold", -1.0)))
 	)
 	var space := _player.get_world_3d().direct_space_state
 	var kept := PackedVector3Array()
@@ -174,11 +179,14 @@ func _recompute() -> void:
 		_arc_points = kept
 
 ## The same kick / held push / zip the player will get (director 2026-12-08).
-func _dynamic_model(action: StringName) -> Dictionary:
+## `hold` >= 0: a push already running that long (no kick; the fade is shifted to now).
+func _dynamic_model(action: StringName, hold: float = -1.0) -> Dictionary:
 	if action == &"steel":
 		var steel := _player.get_node_or_null("Steel") as MistbornSteelController
 		if steel == null:
 			return {}
+		if hold >= 0.0:
+			return {"kick": 0.0, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds - hold, "sustain_end": steel.steel_sustain_end_seconds - hold}
 		return {"kick": steel.steel_kick_speed, "kick_max_dv": _player.kick_max_delta_v, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds, "sustain_end": steel.steel_sustain_end_seconds}
 	if action == &"iron":
 		var iron := _player.get_node_or_null("Iron") as MistbornIronController

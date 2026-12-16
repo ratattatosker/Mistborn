@@ -865,6 +865,9 @@ func begin_coin_push(vertical_only: bool = false, parry: bool = false) -> bool:
 			var distance := _player.get_allomantic_origin().distance_to(target.get_allomantic_action_point(&"steel", _player.global_position, false))
 			var speed := coin_kick_speed if vertical_only else coin_bounce_kick_speed
 			_player.apply_allomantic_kick(Vector3.UP, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
+			var rig := get_viewport().get_camera_3d()
+			if vertical_only and rig != null and rig.get_parent() != null and rig.get_parent().has_method("add_shake"):
+				rig.get_parent().call("add_shake", 0.35)
 		return true
 	return false
 
@@ -1064,6 +1067,10 @@ func _process_special_coin_interactions(delta: float) -> void:
 		else:
 			state["hold"] = float(state.get("hold", 0.0)) + delta
 			var scale := _space_support_scale(target, _coin_push_reaction(), float(state["hold"])) if grounded else _dual_key_scale()
+			if _coin_push_vertical_only and grounded:
+				# 2026-12-16 (director: "poderoso, instantáneo, no con velocidad constante"):
+				# the coin jump is all kick; no held lift (the player's coin-jump arc does the rest).
+				scale = 0.0
 			acted = scale > 0.0 and _apply_sustained_steelpush(target, delta, _coin_push_reaction(), scale)
 			player_received = bool(target.get_meta("allomantic_player_receives_response", false))
 		if acted:
@@ -1196,6 +1203,13 @@ func is_active() -> bool:
 	# A spawned coin is a real ongoing Steelpush action too, so other movement
 	# systems and traversal-state reporting must see it as active Steel.
 	return _active or not _special_coin_interactions.is_empty() or is_pushing_below()
+
+## The anchor a running Q push acts on and how long Q has been held (HUD path preview).
+func get_push_anchor() -> MistbornTargetable:
+	return _last_target if _active and _last_target != null and is_instance_valid(_last_target) else null
+
+func get_hold_time() -> float:
+	return _hold_time
 
 func is_q_action_active() -> bool:
 	# Player air-control continuity must distinguish a normal Q chain from Coin Jump.

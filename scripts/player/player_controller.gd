@@ -145,6 +145,13 @@ var _jump_charge: float = 0.0
 ## Space pushes (coin jump, coin bounce): letting go while still rising multiplies gravity
 ## until the apex. A tap is a short hop; holding goes higher (a variable-height jump).
 @export_range(1.0, 3.0, 0.05) var space_release_rise_gravity_scale: float = 2.0
+## 2026-12-16 (director: the coin jump must feel "poderoso, instantáneo, no con velocidad
+## constante"): the kick does all the work, then the rise brakes hard (this gravity scale,
+## doubled once Space/Z is let go), floats a moment at the apex and falls.
+@export_range(1.0, 3.0, 0.05) var coin_jump_rise_gravity_scale: float = 1.6
+@export_range(0.0, 8.0, 0.5) var coin_jump_apex_hang_speed: float = 3.0
+@export_range(0.1, 1.0, 0.05) var coin_jump_apex_gravity_scale: float = 0.5
+var _coin_jump_arc := false
 ## Iron pulls you like a zip line, not like a spring: your speed along the line goes to
 ## iron_zip_speed at iron_zip_acceleration, sideways drift (and gravity's sag) is damped at
 ## iron_zip_side_damping, and you brake so you stop iron_zip_stop_distance from the metal
@@ -575,6 +582,7 @@ func _update_ground_state(_delta: float) -> void:
 		_flight_since_takeoff = false
 		_air_gravity_scale = 1.0
 		_space_rise_cut = false
+		_coin_jump_arc = false
 		if velocity.y <= 0.0:
 			_jump_arc_active = false
 		_coyote_left = coyote_time * (_pewter.get_reflex_multiplier() if _pewter != null else 1.0)
@@ -618,7 +626,15 @@ func _apply_flight_gravity(delta: float) -> void:
 			target_scale = 1.0
 		_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
 	var scale := _air_gravity_scale
-	if _space_rise_cut:
+	if _coin_jump_arc:
+		if velocity.y > coin_jump_apex_hang_speed:
+			var held := Input.is_action_pressed("jump") or Input.is_action_pressed("coin_jump")
+			scale = coin_jump_rise_gravity_scale * (1.0 if held else space_release_rise_gravity_scale)
+		elif velocity.y > -coin_jump_apex_hang_speed:
+			scale = coin_jump_apex_gravity_scale
+		else:
+			_coin_jump_arc = false
+	elif _space_rise_cut:
 		# A Space push let go while rising: heavier until the apex (variable jump height).
 		if velocity.y <= 0.0 or steel_active or iron_active:
 			_space_rise_cut = false
@@ -890,6 +906,7 @@ func _start_coin_push() -> bool:
 	coin_brake_count += 1
 	if from_ground_jump and _steel.is_coin_push_anchored():
 		_launch_from_space_push(true)
+		_coin_jump_arc = true
 	if parry:
 		coin_parry_count += 1
 		_coin_parry_left = coin_parry_hold_seconds

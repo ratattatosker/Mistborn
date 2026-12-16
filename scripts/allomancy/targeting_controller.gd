@@ -2,6 +2,7 @@ class_name MistbornTargetingController
 extends Node
 
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
+const TRAJECTORY = preload("res://scripts/allomancy/trajectory_model.gd")
 
 const SIGHT_LINES_SHADER: Shader = preload("res://scripts/allomancy/allomantic_sight_lines.gdshader")
 const AIM_MODEL = preload("res://scripts/allomancy/allomantic_aim_model.gd")
@@ -1626,6 +1627,78 @@ func _is_intent_target_physically_usable(target: MistbornTargetable, action_name
 	# Only metal that can actually move YOU is useful for travel (anchors, coins on the ground).
 	return target.would_player_receive_response(action_name, _player)
 
+## 2026-12-16 (director: "cuando quiero ir hacia un lugar pulsando Q, no se elige un anclaje
+## apropiado"): when the crosshair rests on a place 6–60 m away, Steel takes, among the best
+## few intent candidates, the anchor whose predicted push (trajectory_model.gd) passes
+## closest to that place. A new anchor must come 2 m closer to replace the current one.
+@export var steel_destination_enabled: bool = true
+const DESTINATION_MIN := 6.0
+const DESTINATION_MAX := 60.0
+const DESTINATION_CANDIDATES := 4
+var last_destination := Vector3.INF
+var last_destination_miss := INF
+var _dest_pick: MistbornTargetable
+
+func _steel_destination() -> Vector3:
+	var from := _camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - _camera.global_basis.z * (DESTINATION_MAX + 8.0), 1)
+	q.exclude = [_player.get_rid()]
+	var hit := _camera.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return Vector3.INF
+	var d := (hit["position"] as Vector3).distance_to(_player.global_position)
+	return hit["position"] if d >= DESTINATION_MIN and d <= DESTINATION_MAX else Vector3.INF
+
+func _pick_by_destination(ranked: Array, origin: Vector3) -> MistbornTargetable:
+	last_destination = _steel_destination()
+	last_destination_miss = INF
+	var steel := _player.get_node_or_null("Steel") as MistbornSteelController
+	if not last_destination.is_finite() or ranked.is_empty() or steel == null:
+		return null
+	var space := _camera.get_world_3d().direct_space_state
+	var top := float(ranked[0][0])
+	var best: MistbornTargetable = null
+	var best_miss := INF
+	var current_miss := INF
+	var checks := 0
+	for entry in ranked:
+		if checks >= DESTINATION_CANDIDATES or float(entry[0]) < top * 0.3:
+			break
+		var c := entry[1] as MistbornTargetable
+		if not _is_intent_target_physically_usable(c, &"steel", origin):
+			continue
+		checks += 1
+		var point := c.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
+		var m := _push_miss(steel, point, space)
+		if c == _dest_pick:
+			current_miss = m
+		if m < best_miss:
+			best_miss = m
+			best = c
+	if best != null and best != _dest_pick and is_instance_valid(_dest_pick) and current_miss < best_miss + 2.0:
+		best = _dest_pick
+		best_miss = current_miss
+	_dest_pick = best
+	last_destination_miss = best_miss
+	return best
+
+## Closest a fresh Q push off `point` carries you to last_destination (same model as the
+## TraversalPreview arc; the path stops at the first wall or floor, checked every 0.2 s).
+func _push_miss(steel: MistbornSteelController, point: Vector3, space: PhysicsDirectSpaceState3D) -> float:
+	var pts := TRAJECTORY.simulate(_player.global_position, _player.velocity, _player.gravity, _player.flight_gravity_scale, _player.air_drag_coefficient, 0.05, 2.0, &"steel", point, steel.steel_sustain_end_seconds, FORCE_MODEL.HERO_STRENGTH, 1.0, 0.0, {"kick": steel.steel_kick_speed, "kick_max_dv": _player.kick_max_delta_v, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds, "sustain_end": steel.steel_sustain_end_seconds})
+	var best := INF
+	var checked := pts[0]
+	for i in range(1, pts.size()):
+		if i % 4 == 0 or i == pts.size() - 1:
+			var q := PhysicsRayQueryParameters3D.create(checked + Vector3.UP * 0.2, pts[i] + Vector3.UP * 0.2, 1)
+			q.exclude = [_player.get_rid()]
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty():
+				return minf(best, (hit["position"] as Vector3).distance_to(last_destination))
+			checked = pts[i]
+		best = minf(best, pts[i].distance_to(last_destination))
+	return best
+
 ## The intent pick. Ranking is cheap (dot products); only the best few candidates pay for
 ## line-of-sight and mass checks. The previous pick is kept unless a candidate is clearly
 ## better (intent_switch_hysteresis), so the choice does not flicker as the camera moves.
@@ -1659,6 +1732,11 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 		if utility > 0.0:
 			ranked.append([utility, target])
 	ranked.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	if action_name == &"steel" and exclude.is_empty() and steel_destination_enabled:
+		var by_place := _pick_by_destination(ranked, origin)
+		if by_place != null:
+			_intent_pick[String(action_name)] = by_place
+			return by_place
 	var best: MistbornTargetable = null
 	var best_utility := 0.0
 	var checks := 0

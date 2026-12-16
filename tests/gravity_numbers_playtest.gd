@@ -146,9 +146,10 @@ func _test_coin_jump_is_a_kick_not_a_jetpack() -> void:
 	var d1 := heights[1] - heights[0]
 	var d2 := heights[2] - heights[1]
 	var d3 := heights[3] - heights[2]
-	# Director 2026-12-10: the longer you hold, the higher, up to ~45 m (tap ~14 m).
-	var rising := d1 > 0.0 and d2 > 0.0 and d3 > 0.0 and heights[4] >= heights[3]
-	_expect(heights[0] > 10.0 and rising and heights[4] > 40.0 and heights[4] < 55.0 and peak >= 0.85 * _steel.coin_kick_speed and speedup < 0.1, "GN4_coin_jump_is_a_kick_with_a_fading_hold", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup})
+	# Director 2026-12-16 ("poderoso, instantáneo, no con velocidad constante"): all kick, a
+	# hard-braking rise; a tap ~9 m, holding Z until the apex ~17 m (it no longer adds lift).
+	var rising := d1 > 0.0 and d2 > 0.0 and d3 >= 0.0 and heights[4] >= heights[3] - 0.05
+	_expect(heights[0] > 8.0 and rising and heights[4] > 14.0 and heights[4] < 24.0 and peak >= 0.85 * _steel.coin_kick_speed and speedup < 0.1, "GN4_coin_jump_is_an_instant_kick_that_brakes", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup})
 
 func _test_flight_fall_uses_full_gravity(settings: Node) -> void:
 	var fast := await _flight_fall_scale()
