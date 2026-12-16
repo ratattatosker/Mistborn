@@ -228,7 +228,7 @@ def main() -> int:
 
     godot = find_godot(args.godot)
     if not godot:
-        print("ERROR: Godot 4.7.x executable not found. Use --godot or set GODOT_BIN.", file=sys.stderr)
+        print("ERROR: Godot 4.8.x executable not found. Use --godot or set GODOT_BIN.", file=sys.stderr)
         return 2
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
@@ -237,8 +237,8 @@ def main() -> int:
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-    if not engine_version.startswith("4.7"):
-        print(f"ERROR: Project expects Godot 4.7.x; detected {engine_version!r}", file=sys.stderr)
+    if not engine_version.startswith("4.8"):
+        print(f"ERROR: Project expects Godot 4.8.x; detected {engine_version!r}", file=sys.stderr)
         return 2
 
     agent = RuntimeAgent(args.timeout, screenshots=not args.no_screenshots)

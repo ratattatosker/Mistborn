@@ -1667,7 +1667,7 @@ func _write_report() -> void:
 		"suite": "MISTBORN_PLAYER_CORE_V1",
 		"started_at": _started_at,
 		"finished_at": Time.get_datetime_string_from_system(true),
-		"engine_expected": "Godot 4.7.x",
+		"engine_expected": "Godot 4.8.x",
 		"environment": "Luthadel runtime + isolated elevated test platform",
 		"tests": _results,
 		"summary": {
