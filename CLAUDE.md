@@ -6,6 +6,7 @@ Juego de sigilo en Godot 4.7.2 (GDScript), renderer Forward+, equipo objetivo i3
 
 Cada token cuenta; la potencia se conserva con lecturas precisas, no con lecturas amplias.
 
+- **Antes de escribir algo nuevo, mira `docs/MAPA_SISTEMAS.md`** (dónde vive cada sistema). Si añades un sistema, añádelo al mapa.
 - **Lee quirúrgico.** `grep -n` para ubicar y `sed -n A,Bp` para el rango; nunca un fichero grande entero. Los más grandes: `scripts/city/luthadel_district.gd` (~2000 líneas), `allomancy/targeting_controller.gd`, `ai/guard.gd`, `player/player_controller.gd`, `metals/steel_controller.gd`, `player/external_character.gd`.
 - **Edita en lote.** Varias sustituciones en uno o más ficheros: un solo `python3` con `assert s.count(a)==1` por sustitución. Un cambio de una línea: `sed -i`.
 - **Sin relecturas.** Lo editado no se vuelve a leer para comprobarlo; lo prueba el test.
@@ -19,9 +20,10 @@ Cada token cuenta; la potencia se conserva con lecturas precisas, no con lectura
 
 - Motor: **4.7.2**. Godot 4.8 está aplazado (director, 2026-12-16): `grep -rn GODOT48 scripts` muestra lo que se activa al migrar (Trail3D) y el commit `7193455` es la migración a rehacer.
 - Importar tras crear un script con `class_name`: `timeout 900 godot --headless --path . --import` (si sale «Could not parse global class», repetir).
-- Una suite: `timeout 600 godot --headless --path . res://tests/<suite>.tscn`; resultado en las líneas `"status": "FAIL"`.
+- Una suite: `tools/t.sh <suite>` (la busca en `tests/` o `scenes/`, pone el tiempo de espera y deja solo fallos y resultado; el log va a `$LOG`).
 - Regresión (19 suites): `R=<scratchpad>/reglogNN; mkdir -p $R; LOG_DIR=$R timeout 1700 tools/run_regression.sh > $R/out.txt 2>&1`; última línea `REGRESSION failed=0 of 19`.
 - Capturas y fps: `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . -s sonda.gd` (Forward+ necesita `apt-get install -y mesa-vulkan-drivers`; Compatibility: añade `--rendering-driver opengl3`). Las cifras son de render por software: sirven para comparar, no para la HD 620.
+- Partida a ciegas con capturas: `tools/arnes/` (`LEEME.md`); guiones y capturas al scratchpad. Hojas de capturas con `tools/arnes/hoja.py` (máx. 1280 px).
 - **Sondas** (`extends SceneTree`, tipos explícitos: los warnings son errores) viven en el scratchpad, nunca en el repo.
 - Shaders que leen profundidad ya tienen ramas `#if CURRENT_RENDERER == RENDERER_COMPATIBILITY`; mantenlas al tocarlos.
 

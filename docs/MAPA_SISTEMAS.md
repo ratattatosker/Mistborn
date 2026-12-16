@@ -1,0 +1,43 @@
+# Mapa de sistemas
+
+Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya un sitio (el 2026-12-16 se escribió dos veces un predictor de trayectorias que ya existía). Rutas bajo `scripts/` salvo que se diga otra cosa.
+
+## Jugador y cámara
+- Movimiento, salto, gravedad de vuelo, salto con moneda (arco: `_coin_jump_arc`), patadas (`apply_allomantic_kick`): `player/player_controller.gd`.
+- Cámara, sacudida (`add_shake`), creación del arco de predicción: `player/camera_rig.gd`.
+- Viento, motas, zumbido de Acero/Hierro, estela del jugador (`GODOT48`): `player/speed_feel.gd`.
+- Golpe y contraataque del jugador (`counterable_guard`, `try_counter`): `player/melee_controller.gd`.
+- Modelo y animaciones del personaje (`play_action`, `drive_npc_gait`): `player/external_character.gd`.
+- Vida, daño, caídas, aterrizaje con moneda: `metals/player_vitals.gd`.
+
+## Alomancia
+- Acero: empuje con Q, patada, fuerza sostenida, haz/trípode/**COMPUESTO** (`_select_composite`), salto con moneda (`begin_coin_push`): `metals/steel_controller.gd`.
+- Hierro: `metals/iron_controller.gd`. Peltre: `metals/pewter_controller.gd`. Estaño: `metals/tin_controller.gd`. Reservas: `metals/metal_reserves.gd`.
+- Qué metal se elige (intención, destino `_pick_by_destination`, retícula, candidatos del compuesto): `allomancy/targeting_controller.gd`.
+- Física de la fuerza (alcance, `range_factor`, `player_acceleration`): `allomancy/allomantic_force_model.gd`.
+- Dirección deseada (`build_bible_intent_direction`) y puntuación por intención: `allomancy/allomantic_aim_model.gd`.
+- **Predicción de trayectorias** (único simulador): `allomancy/trajectory_model.gd`. Arco punteado y anillo de aterrizaje en pantalla: `allomancy/traversal_preview.gd`.
+- Flotar sobre varios metales: `allomancy/allomantic_hover_model.gd`.
+- Monedas: lanzamiento apuntado y gasto (`throw_aimed_coin`), `allomancy/traversal_controller.gd`; la moneda, `allomancy/coin.gd`; su trazo, `allomancy/coin_tracer.gd`.
+- Apuntado de combate (clic derecho), ayuda de apuntado (`_assist_dir`): `allomancy/allomantic_focus_controller.gd`.
+- Metal con el que se puede interactuar (masa, punto de acción): `allomancy/targetable.gd`.
+
+## Guardias y sigilo
+- Guardia: percepción, estados, combate, aguante (`_wear_poise`), zonas de impacto de moneda (`OUTCOMES`), tipos (`KINDS`): `ai/guard.gd`.
+- Cuerpo humano procedural y reacción a un golpe (`flinch`): `perception/humanoid_rig.gd`; base de las personas: `perception/test_person.gd`.
+- Ruido (`emit_sound`): `perception/sound_bus.gd`. Escuchar: `perception/listening_controller.gd`. Luz sobre el jugador: `perception/light_exposure.gd`.
+- Arcos de detección y barras de vida de los guardias: `ai/detection_hud.gd`.
+
+## Interfaz
+- Marcadores de Acero/Hierro, retícula, anillos de ruido, etiqueta de apuntado: `ui/allomancy_hud.gd`.
+- Barras de metal, barra de vida del jugador, bordes rojos: `metals/metal_hud.gd`.
+- Panel de teclas: `ui/controls_panel.gd`. Opciones: `ui/options_menu.gd` (valores por defecto en `game_settings.gd`). Estilo y colores: `ui/hud_style.gd`.
+- Teclas: `input_setup.gd`.
+
+## Mundo
+- Ciudad, inicio (`START`), refugio (`SPAWN`): `city/luthadel_district.gd`. Bruma: `atmosphere/mist_volume.gd(shader)`.
+- Montaje de la escena y ajustes aplicados en vivo: `main.gd`.
+
+## Herramientas (fuera de `scripts/`)
+- Una suite con salida mínima: `tools/t.sh <suite>`. Regresión: `tools/run_regression.sh`.
+- Partida a ciegas con capturas: `tools/arnes/` (ver su `LEEME.md`).
