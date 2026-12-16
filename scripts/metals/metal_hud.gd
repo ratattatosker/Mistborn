@@ -126,6 +126,7 @@ func _process(delta: float) -> void:
 	if _player != null and _player.get_vitals() != null:
 		var vitals := _player.get_vitals()
 		_hurt = move_toward(_hurt, 1.0 - vitals.get_health_fraction(), delta * 1.5)
+		_update_health_bar(vitals, delta)
 		if vitals.is_critical():
 			_heartbeat_left -= delta
 			if _heartbeat_left <= 0.0:
@@ -181,6 +182,7 @@ func _on_draw() -> void:
 	var size := _draw.size
 	var vitals := _player.get_vitals()
 	_draw_health_edges(size, vitals)
+	_draw_health_bar(vitals)
 	var metals := _player.get_metals()
 	var right := size.x - 32.0
 	var y := size.y - 36.0
@@ -220,6 +222,41 @@ func _on_draw() -> void:
 		var a := clampf(_message_left / 0.6, 0.0, 1.0)
 		var w := S.text_width(_message, 15)
 		S.text(_draw, Vector2((size.x - w) * 0.5, size.y - 30.0), _message, 15, Color(S.INK, a))
+
+## 2026-12-16 (director: "no veo la vida que me queda"): a thin bar top left (Dark Souls),
+## shown only in a fight, while hurt or just after a hit, and faded out otherwise
+## (Assassin's Creed). Its width follows max health; the part just lost drains late.
+const HP_BAR_W := 2.2  # px per point of max health
+var _hp_alpha := 0.0
+var _hp_chip := 1.0
+var _hp_last := 1.0
+var _hp_hit_ms := -100000
+
+func _update_health_bar(vitals: MistbornPlayerVitals, delta: float) -> void:
+	var frac := vitals.get_health_fraction()
+	var now := Time.get_ticks_msec()
+	if frac < _hp_last - 0.001:
+		_hp_hit_ms = now
+	_hp_last = frac
+	if now - _hp_hit_ms > 700:
+		_hp_chip = move_toward(_hp_chip, frac, delta * 0.5)
+	_hp_chip = maxf(_hp_chip, frac)
+	var fight := false
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		if bool(g.call("is_in_combat")):
+			fight = true
+			break
+	var want := fight or frac < 0.999 or now - _hp_hit_ms < 4000
+	_hp_alpha = move_toward(_hp_alpha, 1.0 if want else 0.0, delta * (3.0 if want else 0.8))
+
+func _draw_health_bar(vitals: MistbornPlayerVitals) -> void:
+	if _hp_alpha <= 0.01:
+		return
+	var w := vitals.max_health * HP_BAR_W
+	var r := Rect2(32.0, 30.0, w, 6.0)
+	_draw.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.5 * _hp_alpha))
+	_draw.draw_rect(Rect2(r.position, Vector2(w * _hp_chip, r.size.y)), Color(1.0, 0.86, 0.62, 0.7 * _hp_alpha))
+	_draw.draw_rect(Rect2(r.position, Vector2(w * vitals.get_health_fraction(), r.size.y)), Color(S.COMBAT, _hp_alpha))
 
 ## Damage as red screen edges (no bar). Cheap: drawn arcs, no screen read.
 func _draw_health_edges(size: Vector2, vitals: MistbornPlayerVitals) -> void:

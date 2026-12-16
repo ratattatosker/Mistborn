@@ -389,6 +389,16 @@ func _test_coin_hit_stuns() -> void:
 	_shoot(s, "thigh_l", "calf_l", back)
 	await _wait(1.5)
 	_expect(s.surrendered and String(s.get_state()) == "surrender", "GD23_disarmed_and_badly_hurt_he_surrenders", {"state": String(s.get_state()), "hp": s.health})
+	# 2026-12-16 poise: in a fight a coin on the breastplate only makes him flinch; the third
+	# breaks his poise and staggers him. A hit he never saw coming always staggers (GD16).
+	var f := _guard(BASE + Vector3(18, 0, 0))
+	await _frames(2)
+	f.call("_enter_combat", _player)
+	_shoot(f, "chest", "neck", back)
+	var flinch_only := String(f.get_state()) == "combat" and f.flinches == 1 and f.stuns == 0
+	_shoot(f, "chest", "neck", back)
+	_shoot(f, "chest", "neck", back)
+	_expect(flinch_only and String(f.get_state()) == "stunned" and f.stuns == 1 and f.flinches == 2, "GD24_in_a_fight_hits_wear_poise_and_only_a_break_staggers", {"state": String(f.get_state()), "stuns": f.stuns, "flinches": f.flinches, "poise": f.poise, "outcome": String(f.last_coin_outcome)})
 
 ## A coin to the middle of the segment between two joints of `g`, travelling along `dir`.
 func _shoot(g: MistbornGuard, a: String, b: String, dir: Vector3) -> void:

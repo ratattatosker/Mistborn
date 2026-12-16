@@ -16,8 +16,8 @@ extends Node
 @export var punches_to_knock_out_pewter: int = 2
 @export var punch_chain_seconds: float = 3.0
 @export var punch_cooldown: float = 0.35
-@export var counter_window: float = 0.20
-@export var counter_window_pewter: float = 0.30
+@export var counter_window: float = 0.35
+@export var counter_window_pewter: float = 0.45
 ## Without a counterable swing, R does nothing for this long (no mashing through).
 @export var counter_miss_lockout: float = 0.5
 

@@ -114,6 +114,7 @@ const DEFAULTS := {
 	# Pass 21
 	"guards_enabled": true,
 	"detection_indicators": true,
+	"aim_assist": true,
 	# Pass 22
 	"pewter_reflex": true,
 	"steel_aim_on_release": false,
@@ -250,5 +251,5 @@ func _sanitize() -> void:
 	values["enhanced_listen_range"] = clampf(float(values["enhanced_listen_range"]), 10.0, 30.0)
 	values["enhanced_listen_scan"] = clampf(float(values["enhanced_listen_scan"]), 1.0, 5.0)
 	values["tutorial_best_time"] = maxf(float(values["tutorial_best_time"]), 0.0)
-	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "show_controls", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "pewter_reflex", "steel_aim_on_release", "flight_fast_fall", "tutorial_done", "tutorial_offered"]:
+	for key in ["auto_resolution", "vsync", "fullscreen", "invert_y", "show_perf", "show_controls", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "aim_assist", "pewter_reflex", "steel_aim_on_release", "flight_fast_fall", "tutorial_done", "tutorial_offered"]:
 		values[key] = bool(values[key])

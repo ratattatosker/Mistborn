@@ -183,6 +183,7 @@ func _build() -> void:
 	_slider_row(box, "enhanced_listen_scan", "Intervalo del pitido", 1.0, 5.0, 0.5)
 	_check_row(box, "guards_enabled", "Guardias en la ciudad")
 	_check_row(box, "detection_indicators", "Indicadores de detección")
+	_check_row(box, "aim_assist", "Ayuda de apuntado (moneda)")
 
 	# Tutorial: start it from the city; inside it, skip a lesson or leave.
 	var tutorial_row := HBoxContainer.new()

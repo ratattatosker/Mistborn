@@ -24,7 +24,7 @@ Todos los números son iniciales.
   Flag» se refiere al **combate general del juego**, no solo al Peltre, y el referente es el **Black Flag de 2013**
   (el único que ha jugado). Los números de abajo son el punto de partida ajustado al sigilo; con Peltre los
   contraataques derriban y sin él desarman. Aviso 0,6 s antes del golpe enemigo; ventana de
-  contraataque 0,30 s con Peltre y 0,20 s sin él. Con Peltre el contraataque deja inconsciente a un soldado; sin
+  contraataque 0,45 s con Peltre y 0,35 s sin él (2026-12-16). Con Peltre el contraataque deja inconsciente a un soldado; sin
   Peltre, lo desarma. Cadena de hasta 2 remates a ≤ 4 m. Como mucho 2 enemigos atacan a la vez. Tipos: soldado
   (se contraataca), bruto (no; esquivar o 2 golpes cargados), capitán (corta la cadena, bloquea un combo repetido
   3 veces), tirador (lo resuelve el Acero). Golpe cargado 0,5 s. Regla: el combate abierto cuesta más que el

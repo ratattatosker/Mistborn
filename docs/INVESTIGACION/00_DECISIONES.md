@@ -334,3 +334,29 @@ Decisiones del director:
 - El panel de controles ya no dice «Corriendo · te oyen a 18–24 m»: solo «Correr».
 - Bruma: fuera el tramado por píxel (`jitter_strength = 0`). Se veía como una rejilla sobre toda la imagen (sin TAA nada lo suavizaba); sin él no se aprecian bandas en la ciudad.
 - Motor: Godot 4.8 (estable desde el 2026-12-10), por Trail3D para las estelas de monedas y acero.
+
+## Ronda del 2026-12-16 (2): combate legible
+
+El director: «SIENTO TODO EL COMBATE MUY MAL». Respuestas a las preguntas de combate y lo que se eligió a partir de ellas.
+
+- **Vida** («estilo Souls o Assassin's Creed, elige la mejor referencia para cada cosa»):
+  - La del jugador es una barra fina arriba a la izquierda, como en Dark Souls. Su ancho sigue a la vida máxima. Solo se muestra en combate, herido o justo tras un golpe, y se desvanece después, como en Assassin's Creed.
+  - La del guardia es una barra corta sobre la cabeza, como en Dark Souls. Aparece mientras pelea contigo o durante 6 s tras recibir un golpe, a menos de 30 m.
+  - En ambas barras, el trozo recién perdido queda en claro y se vacía con retraso.
+  - Esto sustituye a «vida por bordes de pantalla». Los bordes rojos se quedan como aviso de daño y de vida crítica.
+- **Ritmo** («estilo Arkham»):
+  - El guardia corre para acercarse y camina los últimos 6 m (2,2 m/s).
+  - La preparación del porrazo pasa de 0,55 s a 0,85 s, con la R visible todo ese tiempo.
+  - La R se agranda y se aclara justo cuando pulsarla funciona.
+  - La ventana de contraataque pasa de 0,20 s a 0,35 s, y a 0,45 s con Peltre. El multiplicador de Opciones se mantiene.
+  - Un contraataque sin Peltre lo desarma y lo deja abierto 1,6 s.
+- **Reacción** («no cada ataque lo tambalea, combate dinámico; investiga y elige»): aguante (*poise*) de Dark Souls y Elden Ring.
+  - En combate, cada golpe gasta aguante: 100 en un guardia, 220 en un bruto. Un puñetazo gasta 40 y una moneda 45; el bruto recibe menos.
+  - Mientras el aguante aguanta, el golpe le hace daño y se echa un instante hacia atrás, pero sigue peleando y no pierde el porrazo que preparaba.
+  - Al romperse el aguante, se tambalea y pierde el porrazo.
+  - El aguante se rellena tras 2,5 s sin recibir golpes.
+  - Siempre tambalean: un golpe que no vio venir (fuera de combate), el contraataque y las monedas a pierna, rodilla, casco o mano. Así, apuntar a sitios concretos sigue teniendo sentido.
+- **Moneda** («estela visible, ayuda de apuntado, la estela será azul eléctrico»):
+  - La estela de la moneda es ahora un Trail3D azul eléctrico. Sustituye a la estela dorada.
+  - La ayuda de apuntado funciona como el magnetismo de bala de Halo y Gears: si fallas por menos de 3° a un guardia, la moneda va a su pecho. La cámara nunca se mueve sola, para no marear.
+  - La ayuda se puede quitar en Opciones → «Ayuda de apuntado (moneda)».

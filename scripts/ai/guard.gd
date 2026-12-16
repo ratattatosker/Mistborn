@@ -45,7 +45,8 @@ const FAR_DISTANCE := 90.0
 @export var chase_speed: float = 4.6
 @export var strike_damage: float = 22.0
 @export var strike_range: float = 1.7
-@export var strike_windup: float = 0.55
+## 2026-12-16 (Arkham pacing): a wind-up you can read; the R icon shows for all of it.
+@export var strike_windup: float = 0.85
 @export var strike_cooldown: float = 1.2
 @export var search_seconds: float = 12.0
 @export var lose_sight_seconds: float = 2.5
@@ -65,6 +66,20 @@ var counters_taken := 0
 var disarmed := false
 var _club: Node3D
 var _stagger_left := 0.0
+## Poise (director 2026-12-16: "no me gustaría que cada ataque lo tambalee"; reference:
+## Dark Souls / Elden Ring poise). In a fight each hit wears it down and he only staggers
+## when it breaks; it refills after a few seconds unhit. A hit he never saw coming, a
+## counter and a leg, helmet or hand shot always stagger.
+const POISE_REFILL_DELAY := 2.5
+const POISE_REFILL_RATE := 40.0
+const PUNCH_POISE := 40.0
+const COIN_POISE := 45.0
+var poise := 100.0
+var _max_poise := 100.0
+var _poise_quiet := 0.0
+var flinches := 0
+## Time.get_ticks_msec() of the last hit he took (HUD: his health bar shows for a while).
+var last_hit_ms := -100000
 var _punch_chain := 0
 var _last_punch_ms := -100000
 ## S-PE-05 bodies.
@@ -99,7 +114,7 @@ const KINDS := {
 	&"buscador": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.36, 0.26, 0.12), "bronze": true},
 	# Demo (director 2026-12-11): an enemy Coinshot. Fires coins from range; push them back.
 	&"lanzamonedas": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 14.0, "chase": 4.6, "tint": Color(0.12, 0.14, 0.22), "coinshot": true},
-	&"bruto": {"mass": 120.0, "metal": false, "helmet": false, "health": 250.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
+	&"bruto": {"mass": 120.0, "poise": 220.0, "metal": false, "helmet": false, "health": 250.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
 }
 var _max_health := 100.0
 var _has_shield := false
@@ -188,6 +203,8 @@ func _ready() -> void:
 	helmet_on = prof["helmet"]
 	strike_damage = prof["damage"]
 	chase_speed = prof["chase"]
+	_max_poise = float(prof.get("poise", 100.0))
+	poise = _max_poise
 	_has_shield = prof.get("shield", false)
 	super._ready()
 	_check_player_death.call_deferred()  # baseline now, so a guard downed at once still resets
@@ -278,6 +295,7 @@ func reset_to_post() -> void:
 	leg_hits = 0
 	_bruto_head_left = 0.0
 	chase_speed = float(_profile()["chase"])
+	poise = _max_poise
 	global_position = _home_position
 	rotation.y = _home_rotation
 	velocity = Vector3.ZERO
@@ -437,6 +455,12 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	if health <= 0.0:
 		_die()
 		_emit(global_position + Vector3.UP, 6.0, &"body")
+		return
+	last_hit_ms = Time.get_ticks_msec()
+	var always: bool = outcome in [&"helmet", &"thigh", &"knee", &"disarm", &"disarm_hand"]
+	if state == &"combat" and not always and not _wear_poise(COIN_POISE * (0.5 if kind == &"bruto" else 1.0)):
+		# Poise holds: he flinches and keeps fighting (his swing is not cancelled).
+		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 		return
 	stuns += 1
 	_stun_left = stagger
@@ -748,7 +772,7 @@ func is_hostile() -> bool:
 	return _enabled and state == &"combat"
 
 ## Seconds until his current swing lands; INF when he is not winding up. The icon shows
-## over his head for the whole wind-up (≈0.55 s); R counters inside the last part.
+## over his head for the whole wind-up (≈0.85 s); R counters inside the last part.
 func strike_time_to_hit() -> float:
 	if not _enabled or state != &"combat" or _strike_t < 0.0 or _strike_t >= 0.7 or has_meta("_swung"):
 		return INF
@@ -766,7 +790,10 @@ func receive_punch(from: Vector3, needed: int, chain_seconds: float) -> void:
 		return
 	needed = punches_needed(needed)
 	punches_taken += 1
-	_cancel_swing()
+	last_hit_ms = Time.get_ticks_msec()
+	var broke := state != &"combat" or _wear_poise(PUNCH_POISE * (0.55 if kind == &"bruto" else 1.0))
+	if broke:
+		_cancel_swing()
 	var now := Time.get_ticks_msec()
 	if now - _last_punch_ms > int(chain_seconds * 1000.0):
 		_punch_chain = 0
@@ -776,17 +803,39 @@ func receive_punch(from: Vector3, needed: int, chain_seconds: float) -> void:
 	if _punch_chain >= needed:
 		_knock_out()
 		return
-	_stagger_left = 0.5
 	var away := global_position - from
 	away.y = 0.0
+	if not broke:
+		return
+	_stagger_left = 0.9
 	if away.length_squared() > 0.0001:
 		velocity = away.normalized() * 2.0
+
+## Takes `amount` off his poise. True when it breaks (and refills for the next round);
+## false is a flinch: a short lean back, no stagger.
+func _wear_poise(amount: float) -> bool:
+	_poise_quiet = POISE_REFILL_DELAY
+	poise -= amount
+	if poise > 0.0:
+		flinches += 1
+		rig.flinch = 1.0
+		return false
+	poise = _max_poise
+	return true
+
+func get_health_fraction() -> float:
+	return clampf(health / maxf(_max_health, 0.001), 0.0, 1.0)
+
+func get_poise_fraction() -> float:
+	return clampf(poise / maxf(_max_poise, 0.001), 0.0, 1.0)
 
 ## A counter (R in the window, S-PE-04): with Pewter he is knocked out; without, disarmed.
 func receive_counter(with_pewter: bool) -> void:
 	if not _enabled or is_down():
 		return
 	counters_taken += 1
+	last_hit_ms = Time.get_ticks_msec()
+	poise = _max_poise
 	_cancel_swing()
 	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
 	if with_pewter:
@@ -795,7 +844,7 @@ func receive_counter(with_pewter: bool) -> void:
 	disarmed = true
 	if _club != null:
 		_club.visible = false
-	_stagger_left = 0.8
+	_stagger_left = 1.6  # Arkham: a clean counter leaves him open
 
 func _cancel_swing() -> void:
 	_strike_t = -1.0
@@ -1012,6 +1061,10 @@ func _physics_body(real_delta: float) -> void:
 			if gait == &"run":
 				move = _steer(last_known, delta)
 				speed = chase_speed
+				if _flat_distance(last_known) < 6.0:
+					# Arkham pacing: he sprints to close in, then walks the last metres.
+					speed = minf(chase_speed, 2.2)
+					gait = &"walk"
 				if leg_hits >= 2:
 					gait = &"walk"  # two leg wounds: a slow limping walk, no run cycle
 		&"surrender":
@@ -1063,6 +1116,9 @@ func _combat_step(delta: float) -> StringName:
 		last_known = player.global_position
 	else:
 		_unseen_for += delta
+	_poise_quiet -= delta
+	if _poise_quiet <= 0.0:
+		poise = move_toward(poise, _max_poise, POISE_REFILL_RATE * delta)
 	if _stagger_left > 0.0:
 		_stagger_left -= delta
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
@@ -1497,10 +1553,13 @@ func _update_indicator() -> void:
 	if strike_time_to_hit() < INF:
 		# Counter icon (S-PE-04): R, brighter once the swing is about to land.
 		_indicator.text = "R"
-		var hot := strike_time_to_hit() <= 0.30
-		_indicator.modulate = Color(1.0, 0.9, 0.3) if hot else Color(1.0, 0.6, 0.2)
+		# Hot = inside the counter window (0.35 s by default): press R now.
+		var hot := strike_time_to_hit() <= 0.35
+		_indicator.modulate = Color(1.0, 0.95, 0.4) if hot else Color(1.0, 0.6, 0.2)
+		_indicator.scale = Vector3.ONE * (1.5 if hot else 1.0)
 		_indicator.visible = true
 	elif state == &"combat":
+		_indicator.scale = Vector3.ONE
 		_indicator.text = "!"
 		_indicator.modulate = Color(1.0, 0.22, 0.15)
 		_indicator.visible = true

@@ -661,8 +661,8 @@ func _apply_user_input() -> void:
 	var melee := _player.get_node_or_null("Melee")
 	if melee != null:
 		var k := clampf(float(settings.get_value("counter_window")), 1.0, 2.0)
-		melee.set("counter_window", 0.20 * k)
-		melee.set("counter_window_pewter", 0.30 * k)
+		melee.set("counter_window", 0.35 * k)
+		melee.set("counter_window_pewter", 0.45 * k)
 	var rig := _player.get_node_or_null("CameraRig")
 	if rig != null:
 		rig.set("aim_sensitivity_scale", 0.66 * clampf(float(settings.get_value("aim_sensitivity")), 0.25, 4.0))

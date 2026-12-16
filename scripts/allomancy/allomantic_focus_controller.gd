@@ -61,25 +61,63 @@ func get_aim_hit() -> Dictionary:
 	if camera == null or not camera.is_inside_tree():
 		return {}
 	var from := camera.global_position
-	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_basis.z * aim_range)
-	query.collision_mask = 1 | 2 | 8
-	query.collide_with_areas = false
-	query.exclude = [_player.get_rid()]
-	var hit := camera.get_world_3d().direct_space_state.intersect_ray(query)
+	var dir := -camera.global_basis.z
+	var hit := _aim_ray(camera, from, dir)
+	var collider: Object = hit.get("collider")
+	if (collider == null or not collider.has_method("hit_zone_on_ray")) and _aim_assist_on():
+		# Aim assist (director 2026-12-16; bullet magnetism, Halo / Gears): a shot that only
+		# just misses a guard bends to his chest. The camera never moves on its own.
+		var bent := _assist_dir(from, dir)
+		if bent != dir:
+			var again := _aim_ray(camera, from, bent)
+			if again.get("collider") != null and (again["collider"] as Object).has_method("hit_zone_on_ray"):
+				hit = again
+				dir = bent
+				collider = hit["collider"]
 	if hit.is_empty():
 		return {}
-	var collider: Object = hit.get("collider")
 	var zone := &""
 	var at: Vector3 = hit["position"]
 	if collider != null and collider.has_method("hit_zone_on_ray"):
 		# Zones on the guard's skeleton: aim the coin at the exact bone the crosshair is on.
-		zone = collider.call("hit_zone_on_ray", from, -camera.global_basis.z)
+		zone = collider.call("hit_zone_on_ray", from, dir)
 		var p: Vector3 = collider.get("last_zone_point")
 		if p.is_finite():
 			at = p
-		var outcome: StringName = collider.call("coin_outcome", zone, -camera.global_basis.z)
+		var outcome: StringName = collider.call("coin_outcome", zone, dir)
 		return {"position": at, "collider": collider, "zone": zone, "outcome": outcome, "label": String(collider.OUTCOMES[outcome]["label"])}
 	return {"position": at, "collider": collider, "zone": zone}
+
+## Within this angle of a guard's chest a missed shot bends onto him.
+const ASSIST_DEG := 3.0
+
+func _aim_ray(camera: Camera3D, from: Vector3, dir: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, from + dir * aim_range)
+	query.collision_mask = 1 | 2 | 8
+	query.collide_with_areas = false
+	query.exclude = [_player.get_rid()]
+	return camera.get_world_3d().direct_space_state.intersect_ray(query)
+
+func _aim_assist_on() -> bool:
+	var settings := get_node_or_null("/root/GameSettings")
+	return settings == null or bool(settings.call("get_value", "aim_assist"))
+
+## The direction to the chest of the guard nearest the crosshair within ASSIST_DEG, or `dir`.
+func _assist_dir(from: Vector3, dir: Vector3) -> Vector3:
+	var best := dir
+	var best_a := deg_to_rad(ASSIST_DEG)
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var guard := g as Node3D
+		if not guard.visible or bool(guard.call("is_down")):
+			continue
+		var to := guard.global_position + Vector3.UP * 1.25 - from
+		if to.length() > aim_range:
+			continue
+		var a := dir.angle_to(to)
+		if a < best_a:
+			best_a = a
+			best = to.normalized()
+	return best
 
 ## Left click while aiming: a coin to the exact point under the crosshair.
 func throw_aimed_coin() -> bool:
