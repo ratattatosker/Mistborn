@@ -181,6 +181,13 @@ func set_tin_overlay(material: Material) -> void:
 	for p in _parts:
 		p.material_overlay = material
 
+## Tin echo (director 2026-12-16): how fresh the last sound heard from this body is (1 = now, 0 = gone)
+## and the seconds since that sound, which drives the pulse that runs up the body.
+func set_tin_echo(echo: float, since: float) -> void:
+	for p in _parts:
+		p.set_instance_shader_parameter(&"echo", echo)
+		p.set_instance_shader_parameter(&"since", since)
+
 func get_mesh_parts() -> Array[MeshInstance3D]:
 	return _parts
 

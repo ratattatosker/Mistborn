@@ -25,7 +25,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 ## Guardias y sigilo
 - Guardia: percepción, estados, combate, aguante (`_wear_poise`), zonas de impacto de moneda (`OUTCOMES`), tipos (`KINDS`): `ai/guard.gd`.
 - Cuerpo humano procedural y reacción a un golpe (`flinch`): `perception/humanoid_rig.gd`; base de las personas: `perception/test_person.gd`.
-- Ruido (`emit_sound`): `perception/sound_bus.gd`. Escuchar: `perception/listening_controller.gd`. Luz sobre el jugador: `perception/light_exposure.gd`.
+- Ruido (`emit_sound`): `perception/sound_bus.gd`. Escuchar (quieto con Estaño) y su desaturación: `perception/listening_controller.gd`, `listen_focus.gdshader`. Ecos de lo oído tras las paredes (`_update_ears`): `metals/tin_controller.gd` + `perception/tin_silhouette.gdshader`. Luz sobre el jugador: `perception/light_exposure.gd`.
 - Arcos de detección y barras de vida de los guardias: `ai/detection_hud.gd`.
 
 ## Interfaz

@@ -294,8 +294,8 @@ func _test_contextual_v_and_ctrl() -> void:
 	Input.action_release("allomantic_focus")
 	await _wait(0.1)
 	_expect(tin_on and sight_untouched, "CTX01_wheel_burns_selected_metal_not_sight", {})
-	# Director 2026-12-09: Ctrl on the ground with Tin burning listens; it never flares.
-	_expect(not tin_flaring and not focus_with_tin and listening, "CTX02_Ctrl_on_ground_with_tin_listens", {"listening": listening})
+	# Director 2026-12-16: listening is standing still; Ctrl with Tin is the Focus and never flares.
+	_expect(not tin_flaring and focus_with_tin, "CTX02_Ctrl_with_tin_is_focus", {"listening": listening, "focus": focus_with_tin})
 	_expect(focus_with_steel, "CTX03_Ctrl_is_focus_without_tin", {})
 	Input.action_press("iron_pull")
 	_router.select_metal(&"tin")
@@ -602,7 +602,8 @@ func _test_tin_levels_and_consumption() -> void:
 	# Director 2026-12-08: no flaring Tin; Ctrl leaves it at the burning level and cost.
 	_expect(lvl1 == 1 and lvl2 == 1 and _tin.get_level() == 0, "TIN01_two_levels_ctrl_does_not_flare", {})
 	# Canon 2026-12-10: Tin is one of the longest-lasting metals (0.12 u/s ≈ 14 min).
-	_expect(absf(burn - 0.12) < 0.04 and absf(flare - 0.12) < 0.04, "TIN02_consumption_burn_only", {"burn_1s": burn, "with_ctrl_1s": flare})
+	# (Ctrl is the Focus now, which slows time: only the plain burn rate is checked.)
+	_expect(absf(burn - 0.12) < 0.04 and flare <= 0.16, "TIN02_consumption_burn_only", {"burn_1s": burn, "with_ctrl_1s": flare})
 	_expect(_tin.mist_density_burning <= 0.08, "TIN03_burning_clears_the_mist", {"burning": _tin.mist_density_burning})
 	_router.select_metal(&"steel")
 

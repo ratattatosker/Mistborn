@@ -156,10 +156,8 @@ func refresh() -> void:
 	if not on_floor:
 		_add("Ctrl", "Foco: elegir ancla", true)
 	elif tin_on and _listen_uses < LISTEN_HINT_USES:
-		# Director 2026-12-11: taught a few times, then it stops taking space.
-		_add("Ctrl", "Escuchar", true)
-	elif not tin_on:
-		_add("Ctrl", "Escuchar (con Estaño)", false)
+		# Director 2026-12-16: listening is standing still with Tin; taught a few times.
+		_add("Quieto", "Escuchar: oyes más lejos", true)
 	_add("Tab", "Rueda · metales y frascos", true)
 
 ## S-UI-08: the panel shows the key bound now, not the default.

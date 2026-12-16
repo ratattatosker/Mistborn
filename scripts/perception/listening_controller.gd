@@ -18,11 +18,20 @@ class_name MistbornListeningController
 
 const ECHO_SHADER := preload("res://scripts/perception/sound_echo.gdshader")
 const MAX_ECHOES := 12
+const FOCUS_SHADER := preload("res://scripts/perception/listen_focus.gdshader")
 
 @export var trace_seconds: float = 2.5
 @export var listen_hearing_multiplier: float = 1.6
 @export var listen_precision_multiplier: float = 1.5
 @export_range(0.1, 1.0, 0.05) var listen_move_multiplier: float = 0.45
+## Director 2026-12-16: with Tin burning, standing still on the ground this long is listening.
+@export var still_listen_seconds: float = 0.35
+## The old ground marks at sound origins (off: Tin's body echoes show who was heard).
+@export var show_echo_marks: bool = false
+var _still_for := 0.0
+var _focus_rect: ColorRect
+var _focus := 0.0
+var _held_key := false
 
 var _player: CharacterBody3D
 var _listening := false
@@ -97,7 +106,7 @@ func is_listening() -> bool:
 	return _listening
 
 func get_movement_multiplier() -> float:
-	return listen_move_multiplier if _listening else 1.0
+	return listen_move_multiplier if _listening and _held_key else 1.0
 
 func get_traces() -> Dictionary:
 	return _traces
@@ -118,6 +127,15 @@ func physics_step(delta: float) -> void:
 		held = not bool(router.call("is_action_blocked", &"allomantic_focus"))
 	if held and router != null and bool(router.call("is_action_blocked", &"listen")):
 		held = false
+	_held_key = held
+	var tin := _tin()
+	var flat_speed := Vector2(_player.velocity.x, _player.velocity.z).length() if _player != null else 0.0
+	if tin != null and int(tin.call("get_level")) > 0 and _player.is_on_floor() and flat_speed < 0.3:
+		_still_for += delta
+	else:
+		_still_for = 0.0
+	if _still_for >= still_listen_seconds:
+		held = true
 	if held != _listening:
 		_listening = held
 		_scan_left = 0.0
@@ -135,6 +153,16 @@ func physics_step(delta: float) -> void:
 			_scan_left = _scan_interval()
 			_scan()
 	_update_echoes()
+	_update_focus(delta)
+
+## Listening look: fades in over ~0.4 s, out faster; hidden (no cost) when off.
+func _update_focus(delta: float) -> void:
+	if _focus_rect == null:
+		return
+	_focus = move_toward(_focus, 1.0 if _listening else 0.0, delta * (2.5 if _listening else 5.0))
+	_focus_rect.visible = _focus > 0.001
+	if _focus_rect.visible:
+		(_focus_rect.material as ShaderMaterial).set_shader_parameter("amount", _focus)
 
 func _settings() -> Node:
 	return get_node_or_null("/root/GameSettings")
@@ -195,6 +223,17 @@ func _build_visuals() -> void:
 	if ResourceLoader.exists("res://assets/audio/listen_ping.wav"):
 		_ping.stream = load("res://assets/audio/listen_ping.wav")
 	add_child(_ping)
+	var focus_layer := CanvasLayer.new()
+	focus_layer.layer = -5  # under the HUD: only the 3D image
+	add_child(focus_layer)
+	_focus_rect = ColorRect.new()
+	_focus_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_focus_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fm := ShaderMaterial.new()
+	fm.shader = FOCUS_SHADER
+	_focus_rect.material = fm
+	_focus_rect.visible = false
+	focus_layer.add_child(_focus_rect)
 	_layer = CanvasLayer.new()
 	_layer.layer = 23
 	add_child(_layer)
@@ -206,7 +245,7 @@ func _build_visuals() -> void:
 
 func _update_echoes() -> void:
 	var i := 0
-	if _listening:
+	if _listening and show_echo_marks:
 		for id in _traces.keys():
 			if i >= _echoes.size():
 				break
@@ -228,7 +267,7 @@ func _update_echoes() -> void:
 
 ## Vignette while listening + direction arcs for sounds behind/off screen.
 func _draw_overlay() -> void:
-	if not _listening:
+	if not _listening or not show_echo_marks:
 		return
 	var size := _overlay.size
 	var center := size * 0.5

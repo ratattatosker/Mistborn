@@ -86,9 +86,8 @@ func ctrl_means_listen() -> bool:
 	return _ctrl_listen_now()
 
 func _ctrl_listen_now() -> bool:
-	if _metals == null or not _metals.is_burning(&"tin"):
-		return false
-	return _player != null and _player.is_on_floor()
+	# Director 2026-12-16: listening is standing still with Tin burning; Ctrl is always the Focus.
+	return false
 
 ## V only ever means Sight now (and has no default key).
 func v_means_sight() -> bool:

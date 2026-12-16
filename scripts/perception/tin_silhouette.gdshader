@@ -19,6 +19,18 @@ uniform float exposure_compensation = 1.0;
 uniform float depth_bias = 0.08;
 uniform float outline_alpha = 1.0;
 uniform float visible_tint_alpha = 0.18;
+// Director 2026-12-16: behind walls Tin shows only what it HEARS. `echo` (1 = just heard,
+// 0 = forgotten) fades the ghost; `since` (s since the sound) runs a bright band up the body.
+instance uniform float echo = 0.0;
+instance uniform float since = 99.0;
+uniform float pulse_rise_seconds = 0.45;
+uniform float body_height = 1.9;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 float scene_view_z(vec2 uv, mat4 inv_proj) {
 	float raw = texture(depth_tex, uv).r;
@@ -39,6 +51,16 @@ void fragment() {
 		float rim = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 		ALPHA = max(smoothstep(0.55, 0.9, rim) * outline_alpha, visible_tint_alpha);
 	} else {
-		ALPHA = fill_alpha;
+		float rim = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+		float e = echo * echo;
+		// Ghost: a soft body with a glowing edge (no fine detail: it would shimmer at distance).
+		float ghost = e * (0.34 + 0.4 * pow(rim, 1.6));
+		// Pulse: a band that climbs the body as the sound arrives, then is gone.
+		float h = (world_pos.y - NODE_POSITION_WORLD.y) / body_height;
+		float t = since / pulse_rise_seconds;
+		float band = exp(-pow((h - t) * 7.0, 2.0)) * (1.0 - smoothstep(0.7, 1.2, t));
+		float flash = (1.0 - smoothstep(0.0, 0.25, since)) * 0.35;
+		ALPHA = clamp(ghost + (band * 0.8 + flash) * step(since, 2.0) * echo, 0.0, 1.0) * fill_alpha;
+		ALBEDO = mix(ALBEDO, vec3(1.0), clamp(band + flash, 0.0, 1.0) * 0.6) / max(exposure_compensation, 0.001);
 	}
 }

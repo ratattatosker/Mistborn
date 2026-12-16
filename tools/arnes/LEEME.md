@@ -23,5 +23,11 @@ Los guiones y las capturas van al scratchpad, nunca al repositorio.
 | `trace S` | Durante S segundos imprime `TRAZA t ts y vy vh` (tiempo de física). |
 | `slowmo X` | `Engine.time_scale = X`. |
 | `tracer` | Lanza una estela de moneda delante de la cámara. |
+| `burn METAL` | Empieza a quemar ese metal (`tin`, `steel`…). |
+| `behind_guard D` | A D m del guardia más cercano, en el suelo, con un muro entre ambos. |
+| `aim` | Gira la cámara hasta centrar al guardia más cercano (aunque esté tras un muro). |
+| `hold_guard S` | El guardia más cercano se queda quieto S segundos. |
+| `put_guard M` | Lleva al guardia M m más allá del muro que mira la cámara y lo congela (para fotografiarlo). |
+| `tin` | Imprime el estado del Estaño respecto al guardia más cercano. |
 
 Con `near_guard 12` y `mouse 2400 0`, la cámara mira la calle del guardia de las Fundiciones.

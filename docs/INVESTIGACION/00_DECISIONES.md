@@ -393,3 +393,11 @@ El director: «SIENTO TODO EL COMBATE MUY MAL». Respuestas a las preguntas de c
   - Sustituye al haz, que solo sumaba metales que empujaban hacia el mismo lado. El trípode para flotar sigue teniendo prioridad cuando se forma.
   - El arco de predicción durante el empuje usa la suma de todas las líneas.
   - Pendiente: que las líneas se dibujen más gruesas según la fuerza de cada una (no se ha hecho para no añadir ruido visual).
+
+## 2026-12-16 (5) — Estaño y Escuchar fusionados: canon con jugabilidad
+
+- El Estaño no ve a través de las paredes: **oye**. Detrás de una pared, una persona solo aparece como el eco de su último sonido, que se apaga en 7 s (4 s corriendo). Sustituye a la decisión del 2026-12-08 de ver siluetas a través de las paredes.
+- Pasos hasta 75 m; respiración hasta 20 m (35 m escuchando); a menos de 6 m siempre se oye. El ruido de fondo acorta los alcances.
+- Escuchar es quedarse quieto con el Estaño (0,35 s), sin tecla. Ctrl queda siempre para el Foco.
+- Aspecto: fantasma blanco cálido con borde luminoso y un destello que sube por el cuerpo con cada sonido; al escuchar, la imagen se desatura un poco y los bordes se oscurecen (referencia: modo escucha de The Last of Us Part II).
+- Fuera las marcas de suelo en el origen de cada sonido al escuchar (ruido visual).

@@ -69,12 +69,18 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
   accesibilidad ×0,35. Las personas a la vista, hasta 60 m, llevan un contorno **blanco cálido (#F2E6C8)**
   con un 18 % de tinte; **nunca a través de paredes** sin escuchar; el azul queda solo para el metal.
   Lectura de la ciudad para planear rutas (P06). Aprobado por el director el 2026-12-09.
-- **S-ES-02 — Escuchar (como TLOU2, R25; aprobado por el director el 2026-12-09).** Con Estaño ardiendo, **Ctrl mantenido en el suelo** escucha
-  (en el aire, Ctrl es el Foco de travesía). Escuchando: movimiento ×0,45, sin correr; se corta al atacar,
-  recibir daño o ser descubierto. A través de paredes aparece solo **quien ha hecho ruido** en los últimos
-  2,5 s a ≤ 25 m (opción 10–30 m), máximo 4; al soltar quedan 4 s como eco. Huellas de sonido en la
-  posición estimada (con error), como hoy. Gasto: +0,6 u/s sobre los 0,12 u/s del Estaño encendido (canon: de los que más duran, ≈ 14 min).
-  Accesibilidad: alternar y escucha mejorada (barrido de 1–5 s, tono por altura).
+- **S-ES-02 — El Estaño oye; escuchar es quedarse quieto (director, 2026-12-16; sustituye a la versión con Ctrl del 2026-12-09).**
+  Canon: el Estaño no ve a través de las paredes, **oye** (Vin espía conversaciones; Fantasma oye latidos y pasos).
+  - A la vista: contorno blanco cálido, como antes, hasta 75 m.
+  - Detrás de las paredes, cada persona aparece solo como el **eco de su último sonido**: un fantasma blanco cálido
+    que se enciende con un destello que sube por el cuerpo y se apaga en 7 s (4 s si corres).
+    - Pasos (caminando): se oyen hasta 75 m, cada 0,55 s.
+    - Respiración (quieto): cada ~3 s, hasta 20 m; 35 m si escuchas.
+    - A menos de 6 m se oye siempre: nadie te sorprende pegado a ti.
+    - El ruido de fondo (canales, fundiciones) acorta esos alcances en su zona.
+  - **Escuchar** = quieto en el suelo con el Estaño ardiendo, 0,35 s. Sin tecla: Ctrl es siempre el Foco.
+    Escuchando, la imagen pierde algo de color y oscurece los bordes (como TLOU2) y el oído llega más lejos.
+  - Accesibilidad: la escucha mejorada (barrido de 1–5 s, tono por altura) sigue igual.
 - **S-ES-03 — Riesgo en el mundo, sin avivar (R17, R24).** Quemando: sonoridad ≥ 35 a ≤ sonoridad × 0,25
   aturde 1 s. Escuchando: sonoridad ≥ 25 a ≤ sonoridad × 0,5 aturde 2 s. Una luz fuerte nueva a ≤ 8 m
   que entra en pantalla deslumbra 0,8 s (exposición ×3 → ×1,6) sin quitar el control. Aturdido: sin

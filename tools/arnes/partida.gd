@@ -50,6 +50,113 @@ func _run() -> void:
 				var f: Vector3 = -cam.global_basis.z
 				var r: Vector3 = cam.global_basis.x
 				MistbornCoinTracer.launch(get_first_node_in_group("mistborn_player").get_parent(), cam.global_position + f * 2.0 + r * 0.6 - Vector3.UP * 0.4, cam.global_position + f * 30.0 - r * 3.0)
+			"burn":
+				# burn METAL: empieza a quemar ese metal (tin, steel, iron, pewter)
+				var plb: Node = get_first_node_in_group("mistborn_player")
+				var res: Node = plb.find_child("*Reserves*", true, false) if plb.find_child("*Reserves*", true, false) != null else plb.find_child("Metals", true, false)
+				print("BURN ", p[1], " -> ", res.call("set_burning", StringName(p[1]), true) if res != null else "sin reservas")
+			"behind_guard":
+				# behind_guard D: a D m del guardia más cercano, en el suelo, con un muro entre ambos; mirándolo
+				var plw: Node3D = get_first_node_in_group("mistborn_player") as Node3D
+				var space := plw.get_world_3d().direct_space_state
+				var gbest: Node3D = null
+				for g in get_nodes_in_group("mistborn_guard"):
+					var gg: Node3D = g as Node3D
+					if gbest == null or gg.global_position.distance_to(plw.global_position) < gbest.global_position.distance_to(plw.global_position):
+						gbest = gg
+				var found := false
+				var why := [0, 0, 0]
+				for k in range(48):
+					var ang: float = TAU * float(k) / 48.0
+					var cand: Vector3 = gbest.global_position + Vector3(cos(ang), 0, sin(ang)) * float(p[1])
+					var down := PhysicsRayQueryParameters3D.create(cand + Vector3.UP * 3.0, cand + Vector3.DOWN * 3.0, 1)
+					var h: Dictionary = space.intersect_ray(down)
+					if h.is_empty() or absf((h["position"] as Vector3).y - gbest.global_position.y) > 0.6:
+						why[0] += 1
+						continue
+					var up := PhysicsRayQueryParameters3D.create(cand + Vector3.UP * 0.5, cand + Vector3.UP * 3.0, 1)
+					if not space.intersect_ray(up).is_empty():
+						why[1] += 1
+						continue
+					var eye: Vector3 = (h["position"] as Vector3) + Vector3.UP * 1.6
+					# Tapado desde el ojo y desde donde suele ir la cámara (más alta y a los lados).
+					var open_view := false
+					for off: Vector3 in [Vector3.ZERO, Vector3(0, 1.8, 0), Vector3(1.5, 1.2, 0), Vector3(-1.5, 1.2, 0), Vector3(0, 1.2, 1.5), Vector3(0, 1.2, -1.5)]:
+						var los := PhysicsRayQueryParameters3D.create(eye + off, gbest.global_position + Vector3.UP * 1.2, 1)
+						var hit_l: Dictionary = space.intersect_ray(los)
+						if hit_l.is_empty() or hit_l["collider"] == gbest:
+							open_view = true
+					if open_view:
+						why[2] += 1
+						continue
+					plw.global_position = (h["position"] as Vector3) + Vector3.UP * 0.1
+					var lk: Vector3 = gbest.global_position
+					lk.y = plw.global_position.y
+					plw.look_at(lk, Vector3.UP)
+					_aim_camera(plw, gbest.global_position)
+					found = true
+					print("DETRAS guardia ", gbest.global_position, " jugador ", plw.global_position)
+					break
+				if not found:
+					print("DETRAS sin sitio a ", p[1], " m (suelo, techo, a la vista) ", why, " guardia ", gbest.global_position)
+			"tin":
+				# tin: estado del Estaño respecto al guardia más cercano
+				var plt: Node3D = get_first_node_in_group("mistborn_player") as Node3D
+				var tin: Node = plt.get_node_or_null("Tin")
+				var gt: Node3D = null
+				for g in get_nodes_in_group("mistborn_guard"):
+					if gt == null or (g as Node3D).global_position.distance_to(plt.global_position) < gt.global_position.distance_to(plt.global_position):
+						gt = g as Node3D
+				var part: MeshInstance3D = (gt.get("rig").call("get_mesh_parts") as Array)[0]
+				print("TIN aturdido ", tin.call("is_stunned"), " ears ", (tin.get("_ears") as Dictionary).size(), " nivel ", tin.call("get_level"), " revelados ", tin.get("revealed_count"), " oido ", tin.call("is_heard", gt), " d ", gt.global_position.distance_to(plt.global_position), " echo ", part.get_instance_shader_parameter(&"echo"), " overlay ", part.material_overlay, " pantalla ", get_root().get_camera_3d().unproject_position(gt.global_position + Vector3.UP), " detras_cam ", get_root().get_camera_3d().is_position_behind(gt.global_position), " partes_visibles ", part.is_visible_in_tree(), " rango ", part.visibility_range_end)
+			"aim":
+				# aim: gira la cámara hasta centrar en pantalla al guardia más cercano (aunque esté tras un muro)
+				var pla: Node3D = get_first_node_in_group("mistborn_player") as Node3D
+				var ga: Node3D = null
+				for g in get_nodes_in_group("mistborn_guard"):
+					if ga == null or (g as Node3D).global_position.distance_to(pla.global_position) < ga.global_position.distance_to(pla.global_position):
+						ga = g as Node3D
+				var rig: Node = pla.get_node_or_null("CameraRig")
+				var yaw: float = rad_to_deg(float(rig.get("_yaw")))
+				for i in range(12):
+					await _wait(0.1)
+					var cam := get_root().get_camera_3d()
+					var sx: float = cam.unproject_position(ga.global_position + Vector3.UP).x / float(get_root().get_visible_rect().size.x)
+					yaw -= (sx - 0.5) * 70.0
+					rig.call("set_playtest_look", yaw, -6.0)
+			"hold_guard":
+				# hold_guard S: el guardia más cercano se queda quieto S segundos (estado «pause»)
+				var plh: Node3D = get_first_node_in_group("mistborn_player") as Node3D
+				var gh: Node3D = null
+				for g in get_nodes_in_group("mistborn_guard"):
+					if gh == null or (g as Node3D).global_position.distance_to(plh.global_position) < gh.global_position.distance_to(plh.global_position):
+						gh = g as Node3D
+				gh.call("_set_state", &"pause")
+				gh.set("_state_left", float(p[1]))
+			"put_guard":
+				# put_guard M: lleva al guardia más cercano M m más allá del primer muro que mira la cámara
+				var plp: Node3D = get_first_node_in_group("mistborn_player") as Node3D
+				var gp: Node3D = null
+				for g in get_nodes_in_group("mistborn_guard"):
+					if gp == null or (g as Node3D).global_position.distance_to(plp.global_position) < gp.global_position.distance_to(plp.global_position):
+						gp = g as Node3D
+				var camp := get_root().get_camera_3d()
+				var fwd: Vector3 = -camp.global_transform.basis.z
+				fwd.y = 0.0
+				fwd = fwd.normalized()
+				var sp := plp.get_world_3d().direct_space_state
+				var from: Vector3 = plp.global_position + Vector3.UP * 1.2
+				var wh: Dictionary = sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + fwd * 40.0, 1, [plp.get_rid()]))
+				if wh.is_empty():
+					print("PUT sin muro delante")
+				else:
+					var tgt: Vector3 = (wh["position"] as Vector3) + fwd * float(p[1])
+					var dn: Dictionary = sp.intersect_ray(PhysicsRayQueryParameters3D.create(tgt + Vector3.UP * 0.5, tgt + Vector3.DOWN * 3.0, 1))
+					gp.global_position = (dn["position"] as Vector3) if not dn.is_empty() else tgt
+					gp.call("_set_state", &"pause")
+					gp.set("_state_left", 90.0)
+					gp.set_physics_process(false)  # congelado: no te oye ni se mueve (solo para fotografiarlo)
+					print("PUT guardia en ", gp.global_position, " muro a ", (wh["position"] as Vector3).distance_to(from))
 			"near_guard":
 				# near_guard D: coloca al jugador a D m del guardia más cercano al punto de inicio, mirándolo
 				var pl: Node3D = get_first_node_in_group("mistborn_player") as Node3D
@@ -67,6 +174,7 @@ func _run() -> void:
 				var look: Vector3 = best.global_position
 				look.y = pl.global_position.y
 				pl.look_at(look, Vector3.UP)
+				_aim_camera(pl, best.global_position)
 				print("GUARDIA en ", best.global_position, " jugador en ", pl.global_position)
 			"trace":
 				# trace SEG: imprime altura y velocidad del jugador cada 0.05 s
@@ -90,3 +198,10 @@ func _run() -> void:
 					await _wait(float(p[3]))
 	print("JUEGO_FIN")
 	quit()
+
+## La cámara (no solo el cuerpo) mira hacia `at`.
+func _aim_camera(pl: Node3D, at: Vector3) -> void:
+	var rig: Node = pl.get_node_or_null("CameraRig")
+	var d: Vector3 = at - pl.global_position
+	if rig != null and rig.has_method("set_playtest_look"):
+		rig.call("set_playtest_look", rad_to_deg(atan2(-d.x, -d.z)), -8.0)

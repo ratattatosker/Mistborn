@@ -100,6 +100,10 @@ func set_tin_overlay(material: Material) -> void:
 	if rig != null:
 		rig.set_tin_overlay(material)
 
+func set_tin_echo(echo: float, since: float) -> void:
+	if rig != null:
+		rig.set_tin_echo(echo, since)
+
 func set_draw_distance(value: float) -> void:
 	_draw_distance = value
 	if rig != null:

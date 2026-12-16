@@ -14,6 +14,6 @@ elif [ -f "tests/$S.gd" ]; then ARGS=(-s "tests/$S.gd")
 else echo "no existe la suite: $S"; exit 2; fi
 timeout "$T" "${GODOT:-godot}" --headless --path . "${ARGS[@]}" > "$LOG" 2>&1
 rc=$?
-grep -E 'SCRIPT ERROR|Parse Error|\| FAIL \||"status": "FAIL"|_RESULT \||=== RESULT' -B1 -A1 "$LOG" | grep -vE '^--$|BENCHMARK|^PASS' | head -40
+grep -E 'SCRIPT ERROR|Parse Error|\| FAIL \||^FAIL \||"status": "FAIL"|_RESULT \||=== RESULT' -B1 -A1 "$LOG" | grep -vE '^--$|BENCHMARK|^PASS \|' | head -40
 [ "$rc" = 124 ] && echo "TIMEOUT ${T}s"
 echo "exit=$rc log=$LOG"
