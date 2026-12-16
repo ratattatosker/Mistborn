@@ -18,6 +18,13 @@ uniform vec4 metal_glint : source_color = vec4(0.55, 0.72, 1.0, 1.0);
 uniform float metal_glint_strength = 0.55;
 uniform float band_softness : hint_range(0.01, 0.5) = 0.16;
 uniform float wrap_amount : hint_range(0.0, 1.0) = 0.35;
+// Director 2026-12-16 (Arcane): painted weathering. Large warm/cool colour patches,
+// soot streaks running down the walls and a darker, cooler base where the ash settles.
+uniform vec3 patch_warm : source_color = vec3(1.08, 0.96, 0.84);
+uniform vec3 patch_cool : source_color = vec3(0.86, 0.96, 1.08);
+uniform float patch_strength = 0.8;
+uniform float streak_strength = 0.35;
+uniform float base_grime = 0.35;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -48,6 +55,18 @@ void fragment() {
 
 	vec3 base = to_linear(COLOR.rgb);
 	base *= 1.0 + stroke * brush_strength * mix(1.0, 0.32, up_w);
+	if (kind > 0.85) {
+		// Colour patches, a few metres across.
+		float pn = texture(brush_noise, world_pos.xz * 0.012 + world_pos.y * 0.004).r;
+		base *= mix(vec3(1.0), mix(patch_cool, patch_warm, smoothstep(0.3, 0.7, pn)), patch_strength);
+		// Soot streaks: noise stretched along the vertical on walls.
+		float sk = texture(brush_noise, vec2((an.x > an.z ? world_pos.z : world_pos.x) * 0.9, world_pos.y * 0.035)).r;
+		float streak = smoothstep(0.55, 0.85, sk) * (1.0 - up_w);
+		base *= 1.0 - streak * streak_strength;
+		// Ash at the foot of the walls.
+		float foot = (1.0 - smoothstep(0.0, 2.2, world_pos.y)) * (1.0 - up_w);
+		base = mix(base, base * vec3(0.62, 0.66, 0.74), foot * base_grime * 2.0);
+	}
 
 
 	ALBEDO = base;

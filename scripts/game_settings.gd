@@ -34,6 +34,7 @@ const PRESETS: Array[Dictionary] = [
 		"min_scale": 0.42,
 		"shadows": false,
 		"shadow_distance": 0.0,
+		"paint_strokes": false,  # Arcane strokes (painterly_paint): the costly full-screen pass
 		"glow": false,
 		"lamp_lights": 2,
 		"detail_range": 120.0,
@@ -53,6 +54,7 @@ const PRESETS: Array[Dictionary] = [
 		"min_scale": 0.50,
 		"shadows": false,
 		"shadow_distance": 0.0,
+		"paint_strokes": true,  # Arcane strokes (painterly_paint): the costly full-screen pass
 		"glow": true,
 		"lamp_lights": 4,
 		"detail_range": 170.0,
@@ -72,6 +74,7 @@ const PRESETS: Array[Dictionary] = [
 		"min_scale": 0.55,
 		"shadows": true,
 		"shadow_distance": 60.0,
+		"paint_strokes": true,  # Arcane strokes (painterly_paint): the costly full-screen pass
 		"glow": true,
 		"lamp_lights": 6,
 		"detail_range": 230.0,

@@ -38,6 +38,10 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Ciudad, inicio (`START`), refugio (`SPAWN`): `city/luthadel_district.gd`. Bruma: `atmosphere/mist_volume.gd` y `mist_volume.gdshader`.
 - Montaje de la escena y ajustes aplicados en vivo: `main.gd`.
 
+## Estilo visual (Arcane)
+- Pinceladas, tinta y color: `atmosphere/painterly_paint.gdshader`, `ink_outline.gdshader`, `painterly_post.gdshader`; se montan en `_build_painterly()` de `atmosphere/luthadel_atmosphere.gd`.
+- Material pintado de la ciudad (manchas, hollín): `city/city_painted.gdshader`. Luz de contorno del jugador: `player/camera_rig.gd` (`RimLight`).
+
 ## Herramientas (fuera de `scripts/`)
 - Una suite con salida mínima: `tools/t.sh <suite>`. Regresión: `tools/run_regression.sh`.
 - Partida a ciegas con capturas: `tools/arnes/` (ver su `LEEME.md`).

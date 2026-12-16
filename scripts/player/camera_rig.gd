@@ -139,9 +139,32 @@ var _focus_blend := 0.0
 var _aim_blend := 0.0
 var _follow_y := 1.55
 
+## Puts every mesh of the player on render layer 20, the only layer the rim light touches.
+func _tag_rim_layer(node: Node) -> void:
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).set_layer_mask_value(20, true)
+	for c in node.get_children():
+		if c != self:
+			_tag_rim_layer(c)
+
 func _ready() -> void:
 	_camera = $Camera3D
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	# Director 2026-12-16 (Arcane): a cool rim light in front of the player, facing the
+	# camera, outlines the silhouette so the character reads as the focus of the frame.
+	var rim := OmniLight3D.new()
+	rim.name = "RimLight"
+	rim.position = Vector3(0.6, 0.2, -1.3)  # rig origin is at follow_height (head)
+	rim.light_color = Color(0.55, 0.85, 1.0)
+	rim.light_energy = 3.0
+	rim.omni_range = 3.4
+	rim.omni_attenuation = 1.6
+	rim.shadow_enabled = false
+	rim.light_specular = 0.6
+	# Only the player's own meshes carry render layer 20: the light never pools on the street.
+	rim.light_cull_mask = 1 << 19
+	add_child(rim)
+	_tag_rim_layer.call_deferred(get_parent())
 	_camera.fov = base_fov
 	_player = get_parent() as CharacterBody3D
 	_current_distance = camera_distance

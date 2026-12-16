@@ -43,6 +43,11 @@ var _environment: Environment
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _sky_material: ProceduralSkyMaterial
+const PAINTERLY_SHADER := preload("res://scripts/atmosphere/painterly_post.gdshader")
+const INK_SHADER := preload("res://scripts/atmosphere/ink_outline.gdshader")
+const PAINT_SHADER := preload("res://scripts/atmosphere/painterly_paint.gdshader")
+var _painterly: ColorRect
+var _paint_strokes: MeshInstance3D
 # Pass 20: ambience (0 = Atardecer, 1 = Noche de bruma).
 const MIST_SCRIPT := preload("res://scripts/atmosphere/mist_volume.gd")
 const AMBIENCE_DUSK := 0
@@ -63,6 +68,49 @@ func _ready() -> void:
 	_build_environment()
 	_build_lights()
 	_build_mist()
+	_build_painterly()
+
+## Director 2026-12-16: painted look (Arcane). A full-screen pass under the HUD.
+func _build_painterly() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = -10
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.name = "Painterly"
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = PAINTERLY_SHADER
+	rect.material = mat
+	layer.add_child(rect)
+	_painterly = rect
+	var ink := ShaderMaterial.new()
+	ink.shader = INK_SHADER
+	ink.render_priority = -110  # before the mist (-100): far lines fade into it
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	var mi := MeshInstance3D.new()
+	mi.name = "InkOutline"
+	mi.mesh = quad
+	mi.material_override = ink
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = AABB(Vector3(-100000, -100000, -100000), Vector3(200000, 200000, 200000))
+	mi.extra_cull_margin = 16384.0
+	add_child(mi)
+	var paint := ShaderMaterial.new()
+	paint.shader = PAINT_SHADER
+	paint.render_priority = -120  # first: the solid scene becomes strokes
+	var pm := MeshInstance3D.new()
+	pm.name = "PaintStrokes"
+	pm.mesh = quad
+	pm.material_override = paint
+	pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pm.custom_aabb = mi.custom_aabb
+	pm.extra_cull_margin = 16384.0
+	add_child(pm)
+	_paint_strokes = pm
+	if not _preset.is_empty():
+		pm.visible = bool(_preset.get("paint_strokes", true))
 
 func _process(delta: float) -> void:
 	_update_perception(delta)
@@ -78,6 +126,8 @@ func apply_quality(preset: Dictionary) -> void:
 		_environment.glow_enabled = enable_glow and bool(preset.get("glow", true))
 		_environment.fog_density = fog_density * float(preset.get("fog_density_scale", 1.0))
 	_preset = preset
+	if _paint_strokes != null:
+		_paint_strokes.visible = bool(preset.get("paint_strokes", true))
 	if _mist != null:
 		_mist.call("apply_quality", preset)
 	_apply_ambience_state()
@@ -146,14 +196,15 @@ func _apply_ambience_state() -> void:
 		_sky_material.ground_bottom_color = Color(0.02, 0.02, 0.025)
 		env.fog_enabled = false
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.36, 0.42, 0.56)
+		env.ambient_light_color = Color(0.33, 0.43, 0.47)  # Arcane: teal night, not navy
 		_base_ambient = 0.55
 		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 		_base_exposure = 1.0
 		env.adjustment_enabled = false
-		env.glow_hdr_threshold = 1.05
-		env.glow_intensity = 0.9
-		env.glow_bloom = 0.06
+		# Arcane: lights bleed a soft halo into the night (lower threshold, more bloom).
+		env.glow_hdr_threshold = 0.85
+		env.glow_intensity = 1.25
+		env.glow_bloom = 0.14
 		_sun.light_color = Color(0.58, 0.66, 0.88)
 		_sun.light_energy = 0.42
 		_sun.rotation_degrees = Vector3(-52.0, 32.0, 0.0)

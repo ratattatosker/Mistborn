@@ -401,3 +401,15 @@ El director: «SIENTO TODO EL COMBATE MUY MAL». Respuestas a las preguntas de c
 - Escuchar es quedarse quieto con el Estaño (0,35 s), sin tecla. Ctrl queda siempre para el Foco.
 - Aspecto: fantasma blanco cálido con borde luminoso y un destello que sube por el cuerpo con cada sonido; al escuchar, la imagen se desatura un poco y los bordes se oscurecen (referencia: modo escucha de The Last of Us Part II).
 - Fuera las marcas de suelo en el origen de cada sonido al escuchar (ruido visual).
+
+## 2026-12-16 (6) — Dirección de arte: pictórico al estilo de Arcane
+
+- El director elige el estilo pictórico de Arcane (parecido en general, no solo en color) y pide iterar con capturas.
+- Tres pases a pantalla completa:
+  1. **Pinceladas** (`painterly_paint.gdshader`): filtro Kuwahara ponderado sobre la escena sólida, con bordes ondulados y los puntos de luz conservados. Es el pase caro: se apaga en calidad baja (`"paint_strokes"` en los presets).
+  2. **Tinta** (`ink_outline.gdshader`): contornos violeta oscuro a partir de la profundidad (siluetas) y las normales (pliegues, solo de cerca); se desvanecen con la distancia y la bruma los suaviza.
+  3. **Color y lienzo** (`painterly_post.gdshader`, bajo la interfaz): sombras verde azulado y violeta-magenta, luces naranja, más saturación, contraste nocturno, manchas de pintura y degradado de encuadre con viñeta.
+- Luz de contorno fría que solo ilumina al jugador (capa 20), para que sea el foco del plano.
+- Ciudad: manchas de color cálidas y frías, chorreones de hollín y pie de muro sucio en `city_painted.gdshader`.
+- Noche: ambiente verde azulado (antes azul marino), bruma más fría y más resplandor alrededor de las luces.
+- Coste medido en render por software (solo comparativo): 8,5 → 5,6 fps con todo; las pinceladas son ~60 % de ese coste.

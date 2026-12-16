@@ -157,6 +157,19 @@ func _run() -> void:
 					gp.set("_state_left", 90.0)
 					gp.set_physics_process(false)  # congelado: no te oye ni se mueve (solo para fotografiarlo)
 					print("PUT guardia en ", gp.global_position, " muro a ", (wh["position"] as Vector3).distance_to(from))
+			"show":
+				# show NODO 0|1: muestra u oculta el primer nodo con ese nombre (p. ej. Painterly, para comparar)
+				var nv: Node = get_root().find_child(p[1], true, false)
+				if nv != null:
+					nv.set("visible", p[2] == "1")
+				print("SHOW ", p[1], " -> ", nv != null)
+			"fps":
+				# fps S ETIQUETA: media de fotogramas por segundo durante S segundos
+				var f0: int = Engine.get_frames_drawn()
+				var t0: int = Time.get_ticks_msec()
+				await _wait(float(p[1]))
+				var fr: float = float(Engine.get_frames_drawn() - f0) * 1000.0 / float(Time.get_ticks_msec() - t0)
+				print("FPS ", p[2] if p.size() > 2 else "", " ", snappedf(fr, 0.1))
 			"near_guard":
 				# near_guard D: coloca al jugador a D m del guardia más cercano al punto de inicio, mirándolo
 				var pl: Node3D = get_first_node_in_group("mistborn_player") as Node3D

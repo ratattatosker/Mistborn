@@ -29,5 +29,7 @@ Los guiones y las capturas van al scratchpad, nunca al repositorio.
 | `hold_guard S` | El guardia más cercano se queda quieto S segundos. |
 | `put_guard M` | Lleva al guardia M m más allá del muro que mira la cámara y lo congela (para fotografiarlo). |
 | `tin` | Imprime el estado del Estaño respecto al guardia más cercano. |
+| `show NODO 0\|1` | Muestra u oculta un nodo por nombre (p. ej. `Painterly`, `InkOutline`, `PaintStrokes` para comparar). |
+| `fps S ETIQUETA` | Media de fotogramas por segundo durante S segundos. |
 
 Con `near_guard 12` y `mouse 2400 0`, la cámara mira la calle del guardia de las Fundiciones.
