@@ -64,11 +64,23 @@ static func simulate(
 				else:
 					var accel := FORCE_MODEL.player_acceleration(distance, strength)
 					accel *= FORCE_MODEL.soft_cap_factor(v.length())
+					var ramp_share := 1.0
 					if action_name == &"steel" and model.has("sustain"):
 						var full := float(model["sustain_full"])
 						var ramp := 1.0 if t <= full else clampf(1.0 - (t - full) / maxf(float(model["sustain_end"]) - full, 0.001), 0.0, 1.0)
-						accel *= float(model["sustain"]) * ramp
-					v += dir * accel * dt
+						ramp_share = float(model["sustain"]) * ramp
+					accel *= ramp_share
+					if action_name == &"steel" and model.has("lines"):
+						# COMPUESTO: the sum of every line's push, each with its share.
+						var sum := Vector3.ZERO
+						for line: Array in model["lines"]:
+							var away: Vector3 = p - (line[0] as Vector3)
+							var dl := away.length()
+							if dl > 0.3 and dl < FORCE_MODEL.HOLD_RANGE:
+								sum += away / dl * FORCE_MODEL.player_acceleration(dl, strength) * float(line[1])
+						v += sum * FORCE_MODEL.soft_cap_factor(v.length()) * ramp_share * dt
+					else:
+						v += dir * accel * dt
 		var g_scale := gravity_scale
 		if after_push_gravity_scale >= 0.0 and t >= push_time + after_push_grace:
 			g_scale = after_push_gravity_scale

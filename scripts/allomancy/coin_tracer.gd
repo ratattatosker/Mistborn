@@ -8,13 +8,16 @@ extends Node3D
 const SPEED := 90.0
 const COLOR := Color(0.35, 0.78, 1.0)
 const TRAIL_LIFETIME := 0.35
+## GODOT48: Trail3D only exists from Godot 4.8. Off while the project stays on 4.7.2
+## (director 2026-12-16); set true after migrating. Created by name so 4.7.2 still parses.
+const GODOT48_TRAILS := false
 static var _mesh: BoxMesh
 
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 var _t := 0.0
 var _head: MeshInstance3D
-var _trail: Trail3D
+var _trail: Node3D
 var _done_left := -1.0
 
 static func launch(parent: Node, from: Vector3, to: Vector3) -> void:
@@ -22,7 +25,7 @@ static func launch(parent: Node, from: Vector3, to: Vector3) -> void:
 		return
 	if _mesh == null:
 		_mesh = BoxMesh.new()
-		_mesh.size = Vector3(0.03, 0.03, 0.5)
+		_mesh.size = Vector3(0.03, 0.03, 0.5 if GODOT48_TRAILS else 1.6)
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -38,16 +41,17 @@ static func launch(parent: Node, from: Vector3, to: Vector3) -> void:
 	t._head.mesh = _mesh
 	t._head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	t.add_child(t._head)
-	t._trail = Trail3D.new()
-	t._trail.lifetime = TRAIL_LIFETIME
-	t._trail.width = 0.05
-	var g := Gradient.new()
-	g.set_color(0, Color(COLOR, 0.0))
-	g.set_color(1, COLOR)
-	t._trail.color_gradient = g
-	t._trail.material_mode = LineBase3D.MATERIAL_MODE_ADD
-	t._trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	t.add_child(t._trail)
+	if GODOT48_TRAILS and ClassDB.class_exists("Trail3D"):
+		t._trail = ClassDB.instantiate("Trail3D") as Node3D
+		t._trail.set("lifetime", TRAIL_LIFETIME)
+		t._trail.set("width", 0.05)
+		var g := Gradient.new()
+		g.set_color(0, Color(COLOR, 0.0))
+		g.set_color(1, COLOR)
+		t._trail.set("color_gradient", g)
+		t._trail.set("material_mode", 1)  # LineBase3D.MATERIAL_MODE_ADD
+		t._trail.set("cast_shadow", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		t.add_child(t._trail)
 	t._place()
 
 func _process(delta: float) -> void:
@@ -60,8 +64,9 @@ func _process(delta: float) -> void:
 	_place()
 	if _t >= 1.0:
 		_head.visible = false
-		_trail.emitting = false
-		_done_left = TRAIL_LIFETIME + 0.05
+		if _trail != null:
+			_trail.set("emitting", false)
+		_done_left = TRAIL_LIFETIME + 0.05 if _trail != null else 0.0
 
 func _place() -> void:
 	var dir := (_to - _from).normalized()

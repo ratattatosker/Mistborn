@@ -63,6 +63,7 @@ func _run() -> void:
 	await _test_wheel_cycles_best_metals()
 	await _test_motes_lead_the_camera()
 	await _test_destination_pick()
+	await _test_composite_push()
 	print("BIBLE_STEEL_IRON_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -270,6 +271,37 @@ func _test_destination_pick() -> void:
 		var r: Dictionary = out[k]
 		ok = ok and r["pick"] == r["best"] and r["dest"] != str(Vector3.INF)
 	_expect(ok, "B13_steel_picks_the_anchor_that_carries_you_closest_to_where_you_look", out)
+	_clear_anchors()
+
+## B14 (director 2026-12-16, composite push): with a lamp behind you at chest height (shoves
+## you flat) and a metal at your heels (throws you up steeply), Steel splits the force between
+## both: the sum climbs (lift from the metal below) instead of skimming the street.
+func _test_composite_push() -> void:
+	var out := {}
+	for composite in [false, true]:
+		_clear_anchors()
+		var base := BIBLE_BASE + Vector3(-70, 0, 40)
+		_anchor("BibleCompBehind", base + Vector3(0, 1.4, 7))
+		_anchor("BibleCompHeel", base + Vector3(0, 0.3, 0.35))
+		_box(base + Vector3(0, 6, -30), Vector3(1, 1, 1))  # keep the crosshair off the ground (no destination)
+		_steel.composite_enabled = composite
+		await _reset(base + Vector3(0, 0.2, 0), 0.0, 0.0)
+		await _wait(0.3)
+		var before := _steel.composite_count
+		Input.action_press("move_forward")
+		Input.action_press("steel_push")
+		await _wait(0.12)
+		var lines := _steel.get_live_line_targets().size()
+		var want := _elevation_deg(_targeting.get_aim_intent_direction())
+		var v := _player.velocity
+		Input.action_release("steel_push")
+		Input.action_release("move_forward")
+		out[str(composite)] = {"lines": lines, "composite": _steel.composite_count - before, "elev_deg": _elevation_deg(v), "want_deg": want, "speed": v.length()}
+		await _wait_landed(4.0)
+	_steel.composite_enabled = true
+	var off: Dictionary = out["false"]
+	var on: Dictionary = out["true"]
+	_expect(int(off["composite"]) == 0 and int(on["composite"]) == 1 and int(on["lines"]) >= 2 and float(on["elev_deg"]) > float(off["elev_deg"]) + 8.0 and float(on["speed"]) > 6.0, "B14_composite_push_splits_force_and_the_metal_below_lifts_you", out)
 	_clear_anchors()
 
 func _test_wheel_cycles_best_metals() -> void:

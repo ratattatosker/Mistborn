@@ -24,8 +24,10 @@ var _hum: AudioStreamPlayer
 var _motes: CPUParticles3D
 ## 2026-12-16 (director: "no me ayuda a seguir la trayectoria"): a faint blue Trail3D behind
 ## you while you fly fast, so you can read the arc you just drew.
-var _trail: Trail3D
+var _trail: Node3D
 const TRAIL_SPEED := 12.0
+## GODOT48: off while on Godot 4.7.2 (director 2026-12-16); true after migrating.
+const GODOT48_TRAILS := false
 var _headless := false
 var _wind_level := 0.0
 var _hum_level := 0.0
@@ -37,18 +39,18 @@ func _ready() -> void:
 	_wind = _make_loop("mist_wind")
 	_hum = _make_loop("power_hum")
 	_build_motes()
-	if not _headless and _player != null:
-		_trail = Trail3D.new()
-		_trail.lifetime = 0.7
-		_trail.width = 0.07
-		_trail.material_mode = LineBase3D.MATERIAL_MODE_ADD
+	if GODOT48_TRAILS and not _headless and _player != null and ClassDB.class_exists("Trail3D"):
+		_trail = ClassDB.instantiate("Trail3D") as Node3D
+		_trail.set("lifetime", 0.7)
+		_trail.set("width", 0.07)
+		_trail.set("material_mode", 1)  # LineBase3D.MATERIAL_MODE_ADD
 		var g := Gradient.new()
 		g.set_color(0, Color(0.35, 0.78, 1.0, 0.0))
 		g.set_color(1, Color(0.35, 0.78, 1.0, 0.45))
-		_trail.color_gradient = g
-		_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_trail.set("color_gradient", g)
+		_trail.set("cast_shadow", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		_trail.position = Vector3.UP * 1.0
-		_trail.emitting = false
+		_trail.set("emitting", false)
 		_player.add_child.call_deferred(_trail)
 
 func _make_loop(id: String) -> AudioStreamPlayer:
@@ -152,8 +154,8 @@ func _process(delta: float) -> void:
 		_motes.color = Color(1, 1, 1, clampf((speed - motes_start_speed) / 18.0, 0.15, 1.0) if mote_on else 0.0)
 	if _trail != null:
 		var fly := on and speed >= TRAIL_SPEED and not _player.is_on_floor()
-		if _trail.emitting != fly:
-			_trail.emitting = fly
+		if bool(_trail.get("emitting")) != fly:
+			_trail.set("emitting", fly)
 	# Power hum.
 	var kind := StringName("")
 	if on:

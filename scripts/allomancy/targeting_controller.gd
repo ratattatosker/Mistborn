@@ -1768,6 +1768,36 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 		_intent_pick.erase(key)
 	return best
 
+## COMPUESTO (2026-12-16): up to max_count metals in range that could move you and push you
+## at least a little toward `desired` (reaction · desired > 0.1), best first, with line of
+## sight. Unlike the intent pick, metals well off the intent (one below you) are allowed.
+func find_composite_candidates(desired: Vector3, exclude: Array, max_count: int) -> Array[MistbornTargetable]:
+	var result: Array[MistbornTargetable] = []
+	if _player == null:
+		return result
+	var origin := _allomantic_origin()
+	var ranked: Array = []
+	for t: MistbornTargetable in _get_targetables():
+		if exclude.has(t) or not t.selectable or not t.is_metallic or not t.steel_pushable:
+			continue
+		var point: Vector3 = t.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
+		var d := origin.distance_to(point)
+		if d < 0.5 or d > FORCE_MODEL.SHARED_RANGE:
+			continue
+		var dot := AIM_MODEL.reaction_direction(&"steel", origin, point).dot(desired)
+		if dot > 0.1:
+			ranked.append([dot * FORCE_MODEL.range_factor(d), t, point])
+	ranked.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	for e in ranked:
+		if result.size() >= max_count:
+			break
+		var t := e[1] as MistbornTargetable
+		if t.requires_line_of_sight and not has_line_of_sight_from(origin, t, e[2]):
+			continue
+		if t.would_player_receive_response(&"steel", _player):
+			result.append(t)
+	return result
+
 ## Pass 17: up to max_count extra Steel metals that push you the same way as `reaction`
 ## (within max_angle_degrees). Used to bundle lines into one cleaner, straighter push.
 func find_aligned_steel_targets(reaction: Vector3, exclude: Array, max_count: int, max_angle_degrees: float) -> Array[MistbornTargetable]:

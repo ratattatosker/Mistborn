@@ -186,7 +186,11 @@ func _dynamic_model(action: StringName, hold: float = -1.0) -> Dictionary:
 		if steel == null:
 			return {}
 		if hold >= 0.0:
-			return {"kick": 0.0, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds - hold, "sustain_end": steel.steel_sustain_end_seconds - hold}
+			var running := {"kick": 0.0, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds - hold, "sustain_end": steel.steel_sustain_end_seconds - hold}
+			var lines := steel.get_composite_lines()
+			if not lines.is_empty():
+				running["lines"] = lines
+			return running
 		return {"kick": steel.steel_kick_speed, "kick_max_dv": _player.kick_max_delta_v, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds, "sustain_end": steel.steel_sustain_end_seconds}
 	if action == &"iron":
 		var iron := _player.get_node_or_null("Iron") as MistbornIronController

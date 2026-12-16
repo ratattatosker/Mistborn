@@ -105,6 +105,16 @@ var _push_spent_count: int = 0
 var _special_coin_interactions: Array[Dictionary] = []
 var _extra_lines: Array[MistbornTargetable] = []
 var _extra_mode: String = ""
+@export_category("Composite push (2026-12-16)")
+## Director 2026-12-16 ("¿y si puede utilizar más de un anclaje con Steel?"; canon: Vin and
+## Kelsier steer by pushing several metals at once). COMPUESTO: when Q starts, Steel adds up
+## to 2 more anchors and splits one line's force among them so the SUM points where you
+## want to go (an anchor below gives the lift). Only if that beats the primary alone by
+## composite_min_gain_degrees. Replaces HAZ; the hover TRIPODE still wins when it forms.
+@export var composite_enabled: bool = true
+@export_range(0.0, 30.0, 1.0) var composite_min_gain_degrees: float = 6.0
+## Instance id -> share of the force (primary included); empty when not COMPUESTO.
+var _line_weights := {}
 var _hold_time: float = 0.0
 var _tripod_search_left: float = 0.0
 var _hover_active: bool = false
@@ -331,6 +341,7 @@ func physics_step(delta: float) -> void:
 		_tripod_search_left = 0.0
 		_extra_lines.clear()
 		_extra_mode = ""
+		_line_weights.clear()
 		_end_hover()
 		_last_target = initial_target
 		_last_block_reason = ""
@@ -338,6 +349,7 @@ func physics_step(delta: float) -> void:
 		steel_target_used.emit(initial_target)
 		# Director 2026-12-08: the push starts with a kick (what you had toward the metal is
 		# cancelled, you leave at the kick speed), then the held force below.
+		_select_composite(initial_target)
 		_kick_player(initial_target, steel_kick_speed)
 
 	var target: MistbornTargetable = _last_target
@@ -481,9 +493,12 @@ func _update_extra_lines(primary: MistbornTargetable, delta: float) -> void:
 	#           (a straighter push that survives one line going out of range).
 	# Both share one force budget, so neither makes you stronger.
 	_drop_unusable_extra_lines(primary)
+	if _extra_mode == "COMPUESTO" and _wanted_extra_mode(primary) != "TRIPODE":
+		return
 	if _player.is_on_floor():
 		# Extra lines are an airborne thing; on the floor Q behaves exactly like before.
 		_extra_lines.clear()
+		_line_weights.clear()
 		_extra_mode = ""
 		return
 	if _targeting == null or _hover_active:
@@ -495,6 +510,7 @@ func _update_extra_lines(primary: MistbornTargetable, delta: float) -> void:
 	var wanted := _wanted_extra_mode(primary)
 	if wanted != _extra_mode:
 		_extra_lines.clear()
+		_line_weights.clear()
 		_extra_mode = wanted
 	if wanted == "" or _extra_lines.size() >= 2:
 		return
@@ -575,6 +591,8 @@ func _kick_player(target: MistbornTargetable, speed: float) -> void:
 	if not target.would_player_receive_response(&"steel", _player) or target.is_crush_target(_player):
 		return
 	var reaction := _get_mechanical_steel_reaction_direction(target)
+	if not _line_weights.is_empty():
+		reaction = get_composite_direction()
 	# Metals all around you below (a tripod) push you straight up together, so the kick does
 	# not throw you off the balance. One metal pushes you straight away from it, as always.
 	if not _player.is_on_floor() and _tripod_surrounds(target):
@@ -624,11 +642,98 @@ func _apply_lines(primary: MistbornTargetable, delta: float) -> bool:
 	var scale := weight * _dual_key_scale()
 	if _receives(primary):
 		scale *= _player_sustain()
+	if not _line_weights.is_empty():
+		# COMPUESTO: each line gets its own share of one line's force.
+		var base := multi_line_total_budget * _dual_key_scale() * (_player_sustain() if _receives(primary) else 1.0)
+		var ok := _apply_sustained_steelpush(primary, delta, Vector3.ZERO, base * float(_line_weights.get(primary.get_instance_id(), 1.0)))
+		for t in _extra_lines:
+			if t != null and is_instance_valid(t):
+				_apply_sustained_steelpush(t, delta, Vector3.ZERO, base * float(_line_weights.get(t.get_instance_id(), 0.0)))
+		return ok
 	var acted := _apply_sustained_steelpush(primary, delta, Vector3.ZERO, scale)
 	for t in _extra_lines:
 		if t != null and is_instance_valid(t):
 			_apply_sustained_steelpush(t, delta, Vector3.ZERO, scale)
 	return acted
+
+## One line's reaction scaled by how hard it pushes at its distance.
+func _line_vector(t: MistbornTargetable, origin: Vector3) -> Vector3:
+	var point := t.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
+	return AIM_MODEL.reaction_direction(&"steel", origin, point) * FORCE_MODEL.range_factor(origin.distance_to(point))
+
+## How well a summed push `v` serves `desired`: direction first, then strength.
+static func _composite_score(v: Vector3, desired: Vector3) -> float:
+	return v.normalized().dot(desired) + 0.15 * v.length() if v.length_squared() > 0.000001 else -2.0
+
+## COMPUESTO choice: the primary plus 0–2 candidates, weights on a 0.1 grid summing to 1
+## (primary at least 0.2), maximising _composite_score toward the intent direction.
+func _select_composite(primary: MistbornTargetable) -> void:
+	_line_weights.clear()
+	if not composite_enabled or _targeting == null or not _receives(primary):
+		return
+	var desired := _targeting.get_aim_intent_direction().normalized()
+	var origin: Vector3 = _player.get_allomantic_origin()
+	var cands := _targeting.find_composite_candidates(desired, [primary], 5)
+	if cands.is_empty():
+		return
+	var v0 := _line_vector(primary, origin)
+	var vs: Array[Vector3] = []
+	for c in cands:
+		vs.append(_line_vector(c, origin))
+	var best := _composite_score(v0, desired)
+	var alone_dot := v0.normalized().dot(desired)
+	var pick: Array = []
+	for i in vs.size():
+		for j in range(i, vs.size()):
+			for a in range(2, 11):
+				for b in range(1, 11 - a + 1):
+					var c := 10 - a - b
+					if (j == i and c != 0) or (j != i and c < 1):
+						continue
+					var v := v0 * (a / 10.0) + vs[i] * (b / 10.0) + (vs[j] * (c / 10.0) if j != i else Vector3.ZERO)
+					var sc := _composite_score(v, desired)
+					if sc > best:
+						best = sc
+						pick = [a / 10.0, i, b / 10.0, j, c / 10.0]
+	if pick.is_empty():
+		return
+	var v_best := v0 * float(pick[0]) + vs[int(pick[1])] * float(pick[2]) + vs[int(pick[3])] * float(pick[4])
+	if int(pick[1]) == int(pick[3]):
+		v_best = v0 * float(pick[0]) + vs[int(pick[1])] * float(pick[2])
+	if rad_to_deg(acos(clampf(alone_dot, -1.0, 1.0)) - acos(clampf(v_best.normalized().dot(desired), -1.0, 1.0))) < composite_min_gain_degrees:
+		return
+	_extra_mode = "COMPUESTO"
+	_line_weights[primary.get_instance_id()] = float(pick[0])
+	_extra_lines.append(cands[int(pick[1])])
+	_line_weights[cands[int(pick[1])].get_instance_id()] = float(pick[2])
+	if int(pick[3]) != int(pick[1]):
+		_extra_lines.append(cands[int(pick[3])])
+		_line_weights[cands[int(pick[3])].get_instance_id()] = float(pick[4])
+	composite_count += 1
+
+var composite_count := 0
+
+## Unit direction of the summed COMPUESTO push (primary reaction when not composite).
+func get_composite_direction() -> Vector3:
+	var origin: Vector3 = _player.get_allomantic_origin()
+	var sum := Vector3.ZERO
+	for t in get_live_line_targets():
+		var w := float(_line_weights.get((t as MistbornTargetable).get_instance_id(), 0.0))
+		if w > 0.0:
+			sum += _line_vector(t, origin) * w
+	return sum.normalized() if sum.length_squared() > 0.000001 else _primary_reaction(_last_target)
+
+## [[point, weight], …] of a running COMPUESTO push (TraversalPreview arc); empty otherwise.
+func get_composite_lines() -> Array:
+	var out: Array = []
+	if _line_weights.is_empty():
+		return out
+	for t in get_live_line_targets():
+		var tt := t as MistbornTargetable
+		var w := float(_line_weights.get(tt.get_instance_id(), 0.0))
+		if w > 0.0:
+			out.append([tt.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor()), w])
+	return out
 
 func _line_points() -> Array:
 	var points: Array = []
@@ -1187,6 +1292,7 @@ func _stop(start_chain_grace: bool = false) -> void:
 	_set_active(false)
 	_extra_lines.clear()
 	_extra_mode = ""
+	_line_weights.clear()
 	_hold_time = 0.0
 	if _special_coin_interactions.is_empty():
 		_end_hover()

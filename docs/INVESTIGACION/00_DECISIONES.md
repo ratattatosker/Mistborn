@@ -378,3 +378,18 @@ El director: «SIENTO TODO EL COMBATE MUY MAL». Respuestas a las preguntas de c
   - En vuelo a más de 12 m/s te sigue una estela azul tenue (Trail3D).
   - Pendiente: que la cámara se coloque detrás de la dirección de vuelo. No se ha hecho, para no marear, hasta que el director lo pruebe.
 - **Elevación del empuje:** no se ha forzado. El director pidió investigar si quedaba realista. En el canon, la altura sale de empujar metal que está por debajo de ti (Vin y Kelsier empujan monedas o anclajes bajo los pies). La elección por destino ya prefiere ese metal cuando miras hacia arriba, así que de momento no se añade una elevación artificial.
+
+## Ronda del 2026-12-16 (4): Godot 4.8 aplazado; empuje compuesto
+
+- **Godot 4.8 aplazado** (director: «desactiva todo lo que tenga que ver con Godot 4.8 por ahora; déjalo marcado para activar luego»):
+  - El proyecto vuelve a 4.7.2; el commit `7193455` es la migración que habrá que rehacer.
+  - Las estelas Trail3D (de la moneda y del jugador) quedan apagadas con `GODOT48_TRAILS = false`. Para encontrarlas: `grep -rn GODOT48 scripts`.
+  - Mientras tanto, la moneda deja un trazo azul corto, sin estela.
+- **Empuje compuesto** (director: «¿y si puede utilizar más de un anclaje con Steel?»; en el canon, Vin y Kelsier se dirigen empujando varios metales a la vez):
+  - Al pulsar Q, el Acero añade hasta 2 anclajes y reparte entre todos la fuerza de una línea, para que la suma apunte a tu intención. La patada también sale en esa dirección.
+  - Solo se usa si mejora en al menos 6° la dirección del anclaje principal solo.
+  - La elevación sale de un metal por debajo de ti, como en los libros, sin inventar una elevación.
+  - Funciona también desde el suelo.
+  - Sustituye al haz, que solo sumaba metales que empujaban hacia el mismo lado. El trípode para flotar sigue teniendo prioridad cuando se forma.
+  - El arco de predicción durante el empuje usa la suma de todas las líneas.
+  - Pendiente: que las líneas se dibujen más gruesas según la fuerza de cada una (no se ha hecho para no añadir ruido visual).
