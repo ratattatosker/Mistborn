@@ -4,10 +4,10 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 
 ## Jugador y cámara
 - Movimiento, salto, gravedad de vuelo, salto con moneda (arco: `_coin_jump_arc`), patadas (`apply_allomantic_kick`): `player/player_controller.gd`.
-- Cámara, sacudida (`add_shake`), creación del arco de predicción: `player/camera_rig.gd`.
+- Cámara y creación del arco de predicción: `player/camera_rig.gd`. Sacudida (`add_shake`): `allomancy/allomantic_feel.gd`.
 - Viento, motas, zumbido de Acero/Hierro, estela del jugador (`GODOT48`): `player/speed_feel.gd`.
 - Golpe y contraataque del jugador (`counterable_guard`, `try_counter`): `player/melee_controller.gd`.
-- Modelo y animaciones del personaje (`play_action`, `drive_npc_gait`): `player/external_character.gd`.
+- Modelo del personaje y andar de los PNJ (`drive_npc_gait`): `player/external_character.gd`; animaciones (`play_action`): `player/body_controller.gd`.
 - Vida, daño, caídas, aterrizaje con moneda: `metals/player_vitals.gd`.
 
 ## Alomancia
@@ -35,7 +35,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Teclas: `input_setup.gd`.
 
 ## Mundo
-- Ciudad, inicio (`START`), refugio (`SPAWN`): `city/luthadel_district.gd`. Bruma: `atmosphere/mist_volume.gd(shader)`.
+- Ciudad, inicio (`START`), refugio (`SPAWN`): `city/luthadel_district.gd`. Bruma: `atmosphere/mist_volume.gd` y `mist_volume.gdshader`.
 - Montaje de la escena y ajustes aplicados en vivo: `main.gd`.
 
 ## Herramientas (fuera de `scripts/`)
