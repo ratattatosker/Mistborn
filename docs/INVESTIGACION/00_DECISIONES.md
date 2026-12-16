@@ -413,3 +413,7 @@ El director: «SIENTO TODO EL COMBATE MUY MAL». Respuestas a las preguntas de c
 - Ciudad: manchas de color cálidas y frías, chorreones de hollín y pie de muro sucio en `city_painted.gdshader`.
 - Noche: ambiente verde azulado (antes azul marino), bruma más fría y más resplandor alrededor de las luces.
 - Coste medido en render por software (solo comparativo): 8,5 → 5,6 fps con todo; las pinceladas son ~60 % de ese coste.
+
+## 2026-12-16 (7) — Arquitectura pintada
+
+El director autorizó modificar todo lo que tenga que ver con la arquitectura para acercar la ciudad a Arcane. Las paredes dejan de ser cajas lisas: el shader de la ciudad (`city_painted.gdshader`) pinta hiladas de sillares con un tono distinto en cada bloque, zonas de revoque caído donde asoma ladrillo con el borde del revoque más claro, e hiladas de tejas en los tejados inclinados. Todo ese detalle se desvanece entre 14 y 38 m para que las juntas no parpadeen a lo lejos. La geometría gana alféizares y dinteles en todas las ventanas, balcones de hierro pequeños (con colisión, se puede pisar en ellos) en algunas ventanas de las plantas altas, letreros colgantes sobre las tiendas y bajantes con embudo en las esquinas. Los adornos usan su propio generador aleatorio (`_deco`), así que añadirlos no mueve ningún edificio ni ningún anclaje de metal.

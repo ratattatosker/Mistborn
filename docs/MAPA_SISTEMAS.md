@@ -39,6 +39,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Montaje de la escena y ajustes aplicados en vivo: `main.gd`.
 
 ## Estilo visual (Arcane)
+- Arquitectura pintada: sillares, ladrillo bajo el revoque y tejas en `scripts/city/city_painted.gdshader`; alféizares, dinteles, balcones, letreros y bajantes en `_facade` de `scripts/city/luthadel_district.gd` (generador propio `_deco`).
 - Pinceladas, tinta y color: `atmosphere/painterly_paint.gdshader`, `ink_outline.gdshader`, `painterly_post.gdshader`; se montan en `_build_painterly()` de `atmosphere/luthadel_atmosphere.gd`.
 - Material pintado de la ciudad (manchas, hollín): `city/city_painted.gdshader`. Luz de contorno del jugador: `player/camera_rig.gd` (`RimLight`).
 

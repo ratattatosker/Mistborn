@@ -72,6 +72,8 @@ const WOOD := Color(0.30, 0.22, 0.16)
 @export var build_far_filler: bool = true
 
 var _rng := RandomNumberGenerator.new()
+# Facade ornaments draw from their own stream: adding one never moves a building or an anchor.
+var _deco := RandomNumberGenerator.new()
 var _material: ShaderMaterial
 var _water_material: ShaderMaterial
 var _noise_texture: NoiseTexture2D
@@ -241,6 +243,7 @@ func get_triangle_count() -> int:
 
 func build() -> void:
 	_rng.seed = seed_value
+	_deco.seed = seed_value + 7
 	building_footprints.clear()
 	_bin_spots.clear()
 	_make_materials()
@@ -713,6 +716,8 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 	var spacing := fw / float(bays)
 	var win: Vector2 = style["win"]
 	var door_bay := bays / 2
+	var fy := atan2(-n.x, -n.z)
+	var sign_col := Color(trim.r * 0.8 + 0.12, trim.g * 0.6 + 0.05, trim.b * 0.5, 1.0)
 	for f in range(floors):
 		for i in range(bays):
 			var off := -fw * 0.5 + spacing * (float(i) + 0.5)
@@ -728,11 +733,28 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 					detail.wall_rect(shop + n * 0.05, right, minf(spacing * 0.42, 1.6), 1.1, n, trim)
 					var lit_shop := _rng.randf() < float(style["lit"]) * 1.6
 					detail.wall_rect(shop + n * 0.08, right, minf(spacing * 0.36, 1.4), 0.95, n, _window_color(lit_shop), KIND_GLOW if lit_shop else KIND_PAINT)
+					if _deco.randf() < 0.4:
+						# Hanging shop sign on an iron bracket.
+						var sp := face + right * (off + spacing * 0.5 - 0.2)
+						detail.box(sp + n * 0.5 + Vector3.UP * 3.25, Vector3(0.05, 0.05, 1.0), IRON, KIND_PAINT, fy)
+						detail.box(sp + n * 0.6 + Vector3.UP * 2.85, Vector3(0.07, 0.6, 0.75), sign_col * (0.75 + _deco.randf() * 0.5), KIND_PAINT, fy, 0.9, false)
 					continue
 			var center := face + right * off + Vector3.UP * (fh * float(f) + fh * 0.56)
 			var lit := _rng.randf() < float(style["lit"])
 			detail.wall_rect(center + n * 0.04, right, win.x * 0.5 + 0.13, win.y * 0.5 + 0.15, n, trim)
 			detail.wall_rect(center + n * 0.07, right, win.x * 0.5, win.y * 0.5, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+			# Sill and lintel: depth for the ink outline, a shadow line under every window.
+			detail.box(center - Vector3.UP * (win.y * 0.5 + 0.2) + n * 0.1, Vector3(win.x + 0.4, 0.1, 0.22), trim, KIND_PAINT, fy, 0.9, false)
+			detail.box(center + Vector3.UP * (win.y * 0.5 + 0.22) + n * 0.07, Vector3(win.x + 0.46, 0.18, 0.16), trim, KIND_PAINT, fy, 0.9)
+			if f >= 1 and is_front and _deco.randf() < 0.12:
+				# Small iron balcony (walkable: it has collision).
+				var bc := center - Vector3.UP * (win.y * 0.5 + 0.28) + n * 0.4
+				var bw := win.x + 0.9
+				detail.box(bc, Vector3(bw, 0.14, 0.8), trim, KIND_PAINT, fy, 0.9, false)
+				_col_box(bc, Vector3(bw, 0.14, 0.8), Basis(Vector3.UP, fy))
+				detail.box(bc + n * 0.37 + Vector3.UP * 0.9, Vector3(bw, 0.05, 0.05), IRON, KIND_PAINT, fy)
+				for k in range(int(bw / 0.22) + 1):
+					detail.box(bc + n * 0.37 + right * (-bw * 0.5 + 0.22 * float(k)) + Vector3.UP * 0.45, Vector3(0.03, 0.85, 0.03), IRON, KIND_PAINT, fy)
 			if bool(style["shutters"]) and not lit and _rng.randf() < 0.35:
 				for side: float in [-1.0, 1.0]:
 					detail.wall_rect(center + right * (side * (win.x * 0.5 + 0.34)) + n * 0.06, right, 0.27, win.y * 0.5, n, _vary(WOOD))
@@ -740,6 +762,11 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 			detail.box(face + n * 0.12 + Vector3.UP * (fh * float(f)), Vector3(fw + 0.3, 0.2, 0.26), trim, KIND_PAINT, atan2(-n.x, -n.z), 0.95)
 	# Cornice.
 	var height := fh * float(floors) + 0.4
+	if _deco.randf() < 0.45:
+		# Drainpipe down one corner, with a funnel under the cornice.
+		var pp := face + n * 0.12 + right * ((fw * 0.5 - 0.25) * (1.0 if _deco.randf() < 0.5 else -1.0))
+		detail.box(pp + Vector3.UP * (height * 0.5 - 0.2), Vector3(0.12, height - 0.4, 0.12), IRON, KIND_PAINT, fy)
+		detail.box(pp + Vector3.UP * (height - 0.55), Vector3(0.28, 0.3, 0.28), IRON, KIND_PAINT, fy)
 	detail.box(face + n * 0.18 + Vector3.UP * (height - 0.2), Vector3(fw + 0.4, 0.36, 0.38), trim, KIND_PAINT, atan2(-n.x, -n.z), 0.95)
 	if is_front and float(style["wall_lanterns"]) > 0.0 and _rng.randf() < float(style["wall_lanterns"]):
 		_wall_lantern(face + right * (-fw * 0.5 + spacing * 0.5 + 1.2) + Vector3.UP * 3.6, n)
