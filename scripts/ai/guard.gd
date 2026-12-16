@@ -35,6 +35,9 @@ signal struck_player(damage: float)
 const SIGHT_INTERVAL := 0.1
 const FAR_STEP := 0.2
 const FAR_DISTANCE := 90.0
+const RIG_HALF_RATE_DISTANCE := 25.0
+var _rig_accum := 0.0
+var _rig_skip_next := false
 
 @export var sight_range_dusk: float = 38.0
 @export var sight_range_night: float = 26.0
@@ -1084,10 +1087,12 @@ func _physics_body(real_delta: float) -> void:
 		velocity.y -= 9.8 * delta
 	elif velocity.y <= 0.0:
 		velocity.y = -0.1
-	var v := velocity
-	velocity *= _world_scale * stretch
-	move_and_slide()
-	velocity = v
+	# A guard standing still on the ground has nothing to slide: skip the physics query.
+	if velocity.x != 0.0 or velocity.z != 0.0 or not is_on_floor() or _push_velocity != Vector3.ZERO:
+		var v := velocity
+		velocity *= _world_scale * stretch
+		move_and_slide()
+		velocity = v
 	if move.length() > 0.01:
 		if state != &"combat" or not sees_player:
 			_face(global_position + move, delta, 6.0)
@@ -1097,7 +1102,15 @@ func _physics_body(real_delta: float) -> void:
 	if player_far:
 		_update_indicator()
 		return
-	rig.advance(delta)
+	# Beyond RIG_HALF_RATE_DISTANCE the body animates at half rate: too small on screen to notice.
+	_rig_accum += delta
+	var player := _get_player()
+	if _rig_skip_next and player != null and player.global_position.distance_squared_to(global_position) > RIG_HALF_RATE_DISTANCE * RIG_HALF_RATE_DISTANCE:
+		_rig_skip_next = false
+	else:
+		_rig_skip_next = true
+		rig.advance(_rig_accum)
+		_rig_accum = 0.0
 	if move.length() > 0.01 and rig.foot_down(prev_phase):
 		_emit(global_position + Vector3.UP * 0.05, 15.0 if speed >= chase_speed else 7.0, &"footstep")
 	_breath_left -= delta
