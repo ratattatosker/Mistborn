@@ -179,19 +179,25 @@ var _strike_t := -1.0
 var _strike_cool := 0.0
 var _stun_left := 0.0
 var _watchful_left := 0.0
-## Emotional Allomancy (Brass soothes, Zinc riots; director 2026-12-17, conditions
-## after Vampire: the Requiem). A pulse charges `emotion_charge`; at 1 the guard takes
-## a named condition that lasts until it resolves (or its timer runs out).
+## Emotional Allomancy (Brass soothes, Zinc riots; director 2026-12-17, made canon the
+## same day). Canon: a Soother or Rioter only dampens or inflames what a man already
+## feels, and only while pushing; what lasts is what he decided while he felt it.
+## `emotion_charge` is the pressure on him now (it fades once the push stops); at 1
+## he takes the emotion, and loses it again when the pressure falls under 0.4.
 var emotion: StringName = &""
 var emotion_charge := 0.0
 var _emotion_kind: StringName = &""
-var _emotion_left := 0.0
+var _pushed := false
 var _flee_from := Vector3.ZERO
 var emotions_taken := 0
+## Times a forced (strong) push was felt by him: he knows something touched his mood.
+var pushes_felt := 0
 ## Composure: how hard each kind is to sway (0 easy .. 1 immune). Bruto: hot-headed,
 ## easy to enrage, hard to calm. Seeker and Mistkiller: trained against Allomancers.
 const COMPOSURE := {&"soldado": 0.3, &"matabrumas": 0.5, &"ojo_estano": 0.35, &"buscador": 0.6, &"lanzamonedas": 0.5, &"bruto": 0.25}
-const EMOTION_SECONDS := {&"calm": 20.0, &"rage": 14.0, &"fear": 10.0}
+## A rage sends him to the last thing he heard if it is this recent (ms) and this near.
+const RAGE_MEMORY_MS := 60000
+const RAGE_MEMORY_RANGE := 50.0
 var _hold_left := 0.0
 var _stuck_check := Vector3.ZERO
 var _stuck_timer := 0.0
@@ -300,71 +306,91 @@ func get_state() -> StringName:
 
 ## Puts the guard back at its post, calm (used on player death and by tests).
 var _resetting := false
-## One frame of Brass (soothe) or Zinc (riot). Canon: emotional Allomancy only
-## dampens or inflames what a man already feels, so Zinc reads his mood: a bored
-## guard flares into rage (he storms off to where you aim), an uneasy or fighting one
-## into panic (he runs from what troubled him). `amount` is burn seconds this frame.
-## A Seeker hears the pulses: he turns towards where they come from (no flaring: CLAUDE.md).
-## Returns the charge (0..1), or -1 if he cannot be swayed now.
-func apply_emotion_pulse(metal: StringName, amount: float, lure: Vector3, from: Vector3) -> float:
+## One frame of Brass (soothe) or Zinc (riot); `amount` is the pressure this frame.
+## Zinc reads his mood (canon: it inflames what is there): a bored guard flares into
+## rage, an uneasy or fighting one into panic. `strong` is a forced push (the player
+## concentrates on him): three times faster, but he feels it, as in the books, and
+## turns towards where it came from. A Seeker hears every pulse, soft or strong.
+## Returns the pressure (0..1), or -1 if he cannot be swayed now.
+func apply_emotion_pulse(metal: StringName, amount: float, strong: bool, from: Vector3) -> float:
 	if is_down() or state == &"surrender" or state == &"stunned" or state == &"held":
 		return -1.0
 	var uneasy := state in [&"suspicious", &"investigate", &"search", &"combat"]
 	var e: StringName = &"calm" if metal == &"brass" else (&"fear" if uneasy else &"rage")
-	if emotion == e:
-		_emotion_left = float(EMOTION_SECONDS[e])  # keeps it going while you burn
-		return 1.0
+	if emotion != &"" and emotion != e:
+		e = emotion  # already gripped: the push feeds what he feels now
 	if _emotion_kind != e:
 		_emotion_kind = e
 		emotion_charge = 0.0
+	_pushed = true
 	var comp := float(COMPOSURE.get(kind, 0.3))
 	if kind == &"bruto":
 		comp = 0.6 if e == &"calm" else 0.1
 	var mult := 0.35 if state == &"combat" else (0.7 if uneasy else 1.0)
-	emotion_charge = minf(emotion_charge + amount * (1.0 - comp) * mult, 1.0)
-	if kind == &"buscador" and state != &"combat":
-		awareness = minf(awareness + amount * 0.3, 0.6)
+	emotion_charge = minf(emotion_charge + amount * (1.0 - comp) * mult * (3.0 if strong else 1.0), 1.0)
+	if (strong or kind == &"buscador") and state != &"combat":
+		if strong and emotion_charge >= 1.0 and emotion == &"":
+			pushes_felt += 1
+		awareness = maxf(awareness, minf(awareness + amount * 0.6, 0.4))
 		focus_point = from
-	if emotion_charge >= 1.0:
-		_take_emotion(e, lure, from)
+	if emotion_charge >= 1.0 and emotion == &"":
+		_take_emotion(e)
 	return emotion_charge
 
-func _take_emotion(e: StringName, lure: Vector3, from: Vector3) -> void:
+func _take_emotion(e: StringName) -> void:
 	emotion = e
-	emotion_charge = 0.0
-	_emotion_left = float(EMOTION_SECONDS[e])
 	emotions_taken += 1
 	match e:
 		&"calm":
-			awareness = 0.0
+			# He talks himself out of it: whatever he was doing about his doubts, he drops.
 			_watchful_left = 0.0
 			if state == &"combat":
-				_begin_search(last_known)  # flared calm in a fight: he lowers the club, unsure
-				awareness = 0.3
+				_begin_search(last_known)
 			elif state in [&"suspicious", &"investigate", &"search"]:
 				_set_state(&"patrol")
 		&"rage":
-			# He storms off to where you were aiming: a lure he cannot resist.
-			_begin_investigate(lure, true)
+			# Hot-headed now: he storms off to the last thing he heard, or out of his round.
+			var to := global_position - global_basis.z * 10.0
+			if not _last_heard.is_empty() and Time.get_ticks_msec() - int(_last_heard.get("time", 0)) < RAGE_MEMORY_MS:
+				var heard: Vector3 = _last_heard["estimated_position"]
+				if heard.distance_to(global_position) < RAGE_MEMORY_RANGE:
+					to = heard
+			_begin_investigate(to, true)
 		&"fear":
 			# He runs from what troubled him (the point he was looking at), not from you.
 			_flee_from = focus_point if state != &"combat" else last_known
 			_state_left = 10.0
 			_set_state(&"flee")
 
+## Pressure fades once the push stops; the emotion goes with it. Decisions stay.
 func _step_emotion(delta: float) -> void:
-	if emotion == &"":
-		emotion_charge = maxf(emotion_charge - delta * 0.15, 0.0)  # an unfinished push fades
-		return
-	_emotion_left -= delta
+	if not _pushed:
+		emotion_charge = maxf(emotion_charge - delta * 0.3, 0.0)
+	_pushed = false
 	if emotion == &"calm":
-		awareness = maxf(awareness - delta * 0.3, 0.0)  # soothed: he talks himself out of it
-	if _emotion_left <= 0.0 or (emotion == &"rage" and state != &"investigate" and state != &"search") or (emotion == &"fear" and state != &"flee"):
+		awareness = minf(maxf(awareness - delta * 0.3, 0.0), 0.45)  # soothed: doubts stay small
+	if emotion != &"" and emotion_charge < 0.4:
 		emotion = &""
+	elif emotion == &"rage" and state != &"investigate" and state != &"search":
+		emotion = &""
+
+## Tin burning: the player reads his mood as a word over his head (sharpened senses);
+## without it, only his gait shows it. Cached: one lookup every half second.
+var _tin_seen := false
+var _tin_check_left := 0.0
+func _player_reads_moods(delta: float) -> bool:
+	_tin_check_left -= delta
+	if _tin_check_left <= 0.0:
+		_tin_check_left = 0.5
+		var p := get_tree().get_first_node_in_group("mistborn_player")
+		var m: Object = p.call("get_metals") if p != null and p.has_method("get_metals") else null
+		_tin_seen = m != null and bool(m.call("is_burning", &"tin"))
+	return _tin_seen
 
 func reset_to_post() -> void:
 	emotion = &""
 	emotion_charge = 0.0
+	_emotion_kind = &""
 	_bleeding = false
 	_followed_blood.clear()
 	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
@@ -1056,6 +1082,8 @@ func _physics_body(real_delta: float) -> void:
 		&"patrol":
 			move = _guard_patrol_step(delta)
 			gait = &"walk"
+			if emotion == &"calm":
+				speed = walk_speed * 0.7  # soothed: a slack, unhurried walk (read his body)
 			if awareness > 0.3:
 				_set_state(&"suspicious")
 				_hold_left = 2.5
@@ -1663,7 +1691,7 @@ func _update_indicator() -> void:
 		_indicator.modulate = Color(1.0, 0.95, 0.4) if hot else Color(1.0, 0.6, 0.2)
 		_indicator.scale = Vector3.ONE * (1.5 if hot else 1.0)
 		_indicator.visible = true
-	elif emotion != &"" or emotion_charge > 0.05:
+	elif (emotion != &"" or emotion_charge > 0.05) and _player_reads_moods(SIGHT_INTERVAL):
 		# Soothed / rioted: a word, not a symbol (calma, furia, miedo); while charging,
 		# the word fills in from faint to full.
 		var k := emotion if emotion != &"" else _emotion_kind

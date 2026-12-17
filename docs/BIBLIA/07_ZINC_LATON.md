@@ -20,16 +20,24 @@ Un buscador (Bronce) detecta su uso; un humeador (Cobre) lo oculta.
 - **S-ZI-05 — Sigilo social (R30).** Paciencia y observación: Latón para pasar
   desapercibido en fiestas nobles; Zinc para crear la distracción.
 
-## Implementado (2026-12-17)
+## Implementado (2026-12-17, versión canon)
 
-Con el Latón o el Cinc encendidos, el guardia más cercano a la mira (hasta 25 m, dentro de un cono de 12° y a la vista) recibe un empuje continuo sobre sus emociones. El empuje se carga poco a poco y, al completarse, el guardia toma un estado con nombre que se ve sobre su cabeza como una palabra: «calma», «furia» o «miedo» (mientras se carga, la palabra aparece tenue y se va llenando). Sobre la idea de las Condiciones de Vampiro: Réquiem, cada estado dura hasta que se resuelve o se agota su tiempo, y sigue mientras se siga quemando el metal sobre él.
+La primera versión se rehízo el mismo día para acercarla a los libros (`docs/LORE`): la Alomancia emocional toca sentimientos, no mentes; puede ser un toque suave sobre un grupo o un empujón forzado que la víctima nota; y dura mientras se empuja.
 
-Fiel al canon, la Alomancia emocional no crea emociones: apaga o enciende las que ya existen. Por eso el resultado depende del ánimo del guardia:
+**Zona y foco.** Con el Latón o el Cinc encendidos, todos los guardias a menos de 18 m reciben un empuje suave, que no notan y que se debilita con la distancia. El guardia que tienes en la mira (hasta 25 m, dentro de un cono de 12° y a la vista) recibe uno más fuerte: sobre un soldado tranquilo tarda unos 2,5 s. Si arden los dos metales, actúa solo el último que encendiste.
 
-- Latón sobre cualquier guardia: **calma** (20 s). Olvida su sospecha (la atención vuelve a cero y sigue bajando) y vuelve a su ronda. En combate cuesta mucho más y, si funciona, baja la porra y pasa a buscar, inseguro.
-- Cinc sobre un guardia tranquilo (ronda o pausa): el aburrimiento se vuelve **furia** (14 s). Sale corriendo hacia el punto que tenías en la mira y lo registra: un señuelo.
-- Cinc sobre un guardia inquieto (sospecha, investigación, búsqueda o combate): la inquietud se vuelve **miedo** (10 s). Huye de lo que le inquietaba unos segundos y luego se agacha, encogido.
+**Forzar.** Si además apuntas con clic derecho, el empujón sobre el guardia de la mira es forzado: tres veces más rápido, pero él lo siente, como en los libros. Se vuelve hacia de dónde vino y queda con algo de sospecha. Es la alternativa a avivar, que está prohibido.
 
-Aplomo: cada tipo de guardia resiste distinto (soldado 0,3; ojo de estaño 0,35; matabrumas y lanzamonedas 0,5; buscador 0,6). El bruto se enfurece con facilidad (0,1) pero cuesta calmarlo (0,6). Un guardia inquieto resiste más que uno tranquilo, y uno en combate mucho más. Sobre un soldado tranquilo, el efecto tarda unos 1,6 s.
+**Qué emoción.** El Cinc no fabrica una emoción concreta: enciende la que hay.
 
-Sin avivar (regla del director). Lo que delata al alomántico es el Buscador: siente los pulsos y se vuelve hacia de dónde vienen.
+- Latón: **calma**. Deja lo que estaba haciendo por sus dudas y vuelve a su ronda. Mientras dura, su sospecha no pasa de un «?» pequeño y anda más despacio. En combate cuesta mucho más y, si funciona, baja la porra y pasa a buscar.
+- Cinc sobre un guardia tranquilo: **furia**. Sale corriendo hacia lo último que oyó (si fue hace menos de un minuto y a menos de 50 m) o, si no oyó nada, abandona su ronda hacia delante.
+- Cinc sobre un guardia inquieto o en combate: **miedo**. Huye de lo que le inquietaba y luego se encoge.
+
+**Duración.** La emoción dura mientras empujas: al parar, la presión baja y la emoción se apaga en unos segundos. Lo que queda son sus decisiones: el guardia calmado ya volvió a su ronda, el furioso ya corre hacia el ruido y el asustado ya huyó.
+
+**Leer al guardia.** En los libros hay que leer a la persona con los ojos. Sin Estaño, solo se nota en su cuerpo: el calmado anda despacio, el furioso corre y el asustado huye y se encoge. Con el Estaño encendido (sentidos agudizados, conexión inventada para el juego) aparece además la palabra sobre su cabeza («calma», «furia», «miedo»), tenue mientras se carga.
+
+**Aplomo.** Soldado 0,3; ojo de estaño 0,35; matabrumas y lanzamonedas 0,5; buscador 0,6. El bruto se enfurece fácil (0,1) y se calma difícil (0,6). Un guardia inquieto resiste más y uno en combate mucho más.
+
+**Quién lo nota.** La víctima de un empujón forzado, y el Buscador, que oye todos los pulsos, suaves o forzados. Pendiente: la nube de cobre, que hará inmunes a quienes estén dentro.
