@@ -11,14 +11,14 @@ uniform vec3 shadow_tint : source_color = vec3(0.22, 0.42, 0.48);
 // Director 2026-12-17: no violet patches (they turned the mist into coloured clouds).
 uniform vec3 shadow_tint_b : source_color = vec3(0.26, 0.40, 0.46);
 uniform vec3 light_tint : source_color = vec3(1.0, 0.62, 0.44);
-uniform float tint_amount = 0.45;
-uniform float saturation = 1.4;
-uniform float contrast = 1.22;
-uniform float shadow_crush = 0.04;
+uniform float tint_amount = 0.18;  // director 2026-12-17: colour and contrast read as a filter; toned down
+uniform float saturation = 1.08;
+uniform float contrast = 1.06;
+uniform float shadow_crush = 0.0;
 uniform float grain_amount = 0.045;
-uniform vec3 top_tint : source_color = vec3(0.78, 0.86, 1.0);
-uniform vec3 low_tint : source_color = vec3(1.08, 0.96, 0.9);
-uniform float vignette = 0.35;
+uniform vec3 top_tint : source_color = vec3(0.93, 0.96, 1.0);
+uniform vec3 low_tint : source_color = vec3(1.02, 0.99, 0.97);
+uniform float vignette = 0.2;
 
 // Noise from a texture, not from sin() hashes: this pass runs at window resolution.
 uniform sampler2D noise_tex : filter_linear, repeat_enable;

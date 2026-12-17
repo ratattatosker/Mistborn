@@ -809,6 +809,13 @@ func is_dead() -> bool:
 	return state == &"dead"
 
 ## Dead or unconscious: lying on the ground, out of the fight.
+## Mission alarm (bell): everyone who is still up searches around `point`, wary for a minute.
+func raise_alarm(point: Vector3) -> void:
+	if is_down() or is_in_combat():
+		return
+	_watchful_left = 60.0
+	_begin_search(point)
+
 func is_down() -> bool:
 	return state == &"dead" or state == &"unconscious"
 

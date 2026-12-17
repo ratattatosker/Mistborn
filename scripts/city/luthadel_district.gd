@@ -52,7 +52,7 @@ const SPAWN := Vector3(0.0, 0.25, 46.0)
 ## spot sat inside a sawtooth roof whose collision was a hidden slab).
 const START := Vector3(141.0, 21.5, -158.0)
 ## Demo mission: the ledger sits in the yard of Fortaleza Venture.
-const MISSION_LEDGER := Vector3(-22.0, 0.95, -330.0)
+const MISSION_LEDGER := Vector3(-33.0, 0.95, -372.0)  # on the desk of the counting house
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
 var mission: Node3D
 ## Facing the city's lit roofs and spires.
@@ -262,6 +262,7 @@ func build() -> void:
 	for region in _regions:
 		_build_region(region)
 	_build_keeps()
+	_build_counting_house()
 	_build_canton()
 	_build_clock_tower()
 	_build_walls()
@@ -1349,6 +1350,72 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 	for side: float in [-1.0, 1.0]:
 		_lamp(fc + b.x * (side * 10.5) + front * 3.0, front)
 
+## Demo mission (director 2026-12-17): House Venture's counting house against the keep's
+## west face, 14 x 12 m. Four ways in, one per metal: the guarded west door (Brass/Zinc),
+## the skylight under an iron frame (Steel), the dark drain from the south with a patrol and
+## a niche to wait in (Tin), and the rotten service door with an iron bolt (Pewter/Iron).
+func _build_counting_house() -> void:
+	_building_count += 1
+	var c := Vector3(-37, 0, -370)
+	var stone := Color(0.60, 0.56, 0.50)
+	var dark := Color(0.42, 0.40, 0.37)
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	var h := 6.5
+	var solid := [
+		# West wall with the main door (z -371..-369, 2.6 m high).
+		[Vector3(-43.7, h * 0.5, -373.5), Vector3(0.6, h, 5.0), stone],
+		[Vector3(-43.7, h * 0.5, -366.5), Vector3(0.6, h, 5.0), stone],
+		[Vector3(-43.7, 2.6 + (h - 2.6) * 0.5, -370.0), Vector3(0.6, h - 2.6, 2.0), stone],
+		[Vector3(-30.3, h * 0.5, -370.0), Vector3(0.6, h, 12.0), stone],
+		# North wall with the service door (x -35..-33.5, 2.5 m high).
+		[Vector3(-39.5, h * 0.5, -375.7), Vector3(9.0, h, 0.6), stone],
+		[Vector3(-31.75, h * 0.5, -375.7), Vector3(3.5, h, 0.6), stone],
+		[Vector3(-34.25, 2.5 + (h - 2.5) * 0.5, -375.7), Vector3(1.5, h - 2.5, 0.6), stone],
+		# South wall with the drain mouth (x -43..-41, 2.2 m high).
+		[Vector3(-43.5, h * 0.5, -364.3), Vector3(1.0, h, 0.6), stone],
+		[Vector3(-35.5, h * 0.5, -364.3), Vector3(11.0, h, 0.6), stone],
+		[Vector3(-42.0, 2.2 + (h - 2.2) * 0.5, -364.3), Vector3(2.0, h - 2.2, 0.6), stone],
+		# Roof around a 2 x 2 m skylight at (-37, -370).
+		[Vector3(-41.0, h + 0.2, -370.0), Vector3(6.0, 0.4, 12.0), dark],
+		[Vector3(-33.0, h + 0.2, -370.0), Vector3(6.0, 0.4, 12.0), dark],
+		[Vector3(-37.0, h + 0.2, -373.5), Vector3(2.0, 0.4, 5.0), dark],
+		[Vector3(-37.0, h + 0.2, -366.5), Vector3(2.0, 0.4, 5.0), dark],
+		# Drain: 18 m covered channel to the south, niche on its east side at z -355..-353.
+		[Vector3(-43.2, 1.2, -355.0), Vector3(0.4, 2.4, 18.0), dark],
+		[Vector3(-40.8, 1.2, -359.5), Vector3(0.4, 2.4, 9.0), dark],
+		[Vector3(-40.8, 1.2, -349.5), Vector3(0.4, 2.4, 7.0), dark],
+		[Vector3(-38.9, 1.2, -354.0), Vector3(0.4, 2.4, 2.8), dark],
+		[Vector3(-39.85, 1.2, -355.2), Vector3(2.3, 2.4, 0.4), dark],
+		[Vector3(-39.85, 1.2, -352.8), Vector3(2.3, 2.4, 0.4), dark],
+		[Vector3(-42.0, 2.6, -355.0), Vector3(2.8, 0.4, 18.0), dark],
+		[Vector3(-39.75, 2.6, -354.0), Vector3(1.9, 0.4, 2.8), dark],
+	]
+	for w in solid:
+		mass.box(w[0], w[1], w[2], KIND_PAINT)
+		_col_box(w[0], w[1])
+	# Shelves of ledgers along the east wall.
+	detail.box(Vector3(-31.2, 1.2, -370.0), Vector3(1.0, 2.4, 8.0), Color(0.28, 0.20, 0.13), KIND_PAINT)
+	_col_box(Vector3(-31.2, 1.2, -370.0), Vector3(1.0, 2.4, 8.0))
+	# Skylight: an iron frame, the Steel anchor over the hole (no collision: you drop through).
+	for k in range(4):
+		var along := k < 2
+		var off := (1.05 if k % 2 == 0 else -1.05)
+		var p := Vector3(-37.0 + (0.0 if along else off), h + 0.45, -370.0 + (off if along else 0.0))
+		detail.box(p, Vector3(2.2, 0.1, 0.1) if along else Vector3(0.1, 0.1, 2.2), IRON, KIND_METAL)
+	_new_anchor("Claraboya", "Claraboya de hierro (Contaduría)", Vector3(-37.0, h + 0.45, -370.0), Vector3(2.4, 0.3, 2.4))
+	var door := BREAKABLE.new()
+	door.name = "Contaduria_PuertaServicio"
+	door.kind = "door"
+	door.position = Vector3(-34.25, 0.0, -375.7)
+	_metal_root.add_child(door)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.72, 0.42)
+	lamp.light_energy = 1.2
+	lamp.omni_range = 7.0
+	lamp.position = Vector3(-33.0, 2.6, -371.0)
+	add_child(lamp)
+
 func _spire(base: Vector3, height: float, keep_name: String) -> void:
 	var detail := _detail_at(base)
 	detail.cylinder(base, 0.32, 0.06, height, 8, IRON, KIND_METAL)
@@ -2051,7 +2118,12 @@ func _build_pass20_content() -> void:
 		["Noble_Seeker", [Vector3(-12, 0, -130), Vector3(-12, 0, -260)], 0.0, &"buscador"],
 		# Demo mission (director 2026-12-11): House Venture's ledger in the keep's yard.
 		# A sentry stands in front of it facing the gate; a patrol crosses the yard.
-		["Keep_Ledger", [MISSION_LEDGER + Vector3(0, -MISSION_LEDGER.y, 5.0)], PI],
+		# 2026-12-17: the ledger moved into the counting house. Two sentries at its door (they
+		# talk: the rumours), a Tineye on its roof, a patrol in the drain.
+		["Keep_Door_A", [Vector3(-46.0, 0, -368.8)], PI * 0.5],
+		["Keep_Door_B", [Vector3(-46.0, 0, -371.2)], PI * 0.5],
+		["Keep_Roof", [Vector3(-42.5, 6.9, -374.6), Vector3(-31.5, 6.9, -374.6)], 0.0, &"ojo_estano"],
+		["Keep_Drain", [Vector3(-42.0, 0, -348.0), Vector3(-42.0, 0, -362.5)], 0.0],
 		["Keep_Yard", [Vector3(-50, 0, -306), Vector3(-4, 0, -306)], 0.0],
 		["Keep_Coinshot", [Vector3(30, 0, -300), Vector3(30, 0, -345)], 0.0, &"lanzamonedas"],
 	]

@@ -55,6 +55,15 @@ func _run() -> void:
 				var plb: Node = get_first_node_in_group("mistborn_player")
 				var res: Node = plb.find_child("*Reserves*", true, false) if plb.find_child("*Reserves*", true, false) != null else plb.find_child("Metals", true, false)
 				print("BURN ", p[1], " -> ", res.call("set_burning", StringName(p[1]), true) if res != null else "sin reservas")
+			"tp":
+				# tp X Y Z LX LY LZ: pone al jugador en X,Y,Z mirando al punto LX,LY,LZ
+				var plt: Node3D = get_first_node_in_group("mistborn_player") as Node3D
+				plt.global_position = Vector3(float(p[1]), float(p[2]), float(p[3]))
+				var tgt := Vector3(float(p[4]), float(p[5]), float(p[6]))
+				var flat := tgt
+				flat.y = plt.global_position.y
+				plt.look_at(flat, Vector3.UP)
+				_aim_camera(plt, tgt)
 			"behind_guard":
 				# behind_guard D: a D m del guardia más cercano, en el suelo, con un muro entre ambos; mirándolo
 				var plw: Node3D = get_first_node_in_group("mistborn_player") as Node3D

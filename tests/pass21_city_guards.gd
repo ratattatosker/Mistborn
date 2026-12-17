@@ -42,19 +42,35 @@ func _run() -> void:
 	var mission = _city.get("mission")
 	var marked: bool = mission != null and get_tree().get_nodes_in_group("mistborn_objective").size() == 1
 	var back := _player.global_position
+	# 2026-12-17: the first rumour moves the gold mark from the keep's gate to the ledger.
+	var on_gate: bool = get_tree().get_nodes_in_group("mistborn_objective")[0].name == "PistaFortaleza"
+	mission.call("hear_next_rumor")
+	var objs := get_tree().get_nodes_in_group("mistborn_objective")
+	_check("mission_rumor_reveals_ledger", on_gate and objs.size() == 1 and objs[0].name == "LibroDeCuentas", objs)
+	# The service door: Iron on its bolt tears it out (the bolt weighs too much to move).
+	var door := _city.find_child("Contaduria_PuertaServicio", true, false)
+	for i in range(40):
+		if door != null:
+			door.call("receive_allomantic_force", Vector3.FORWARD, 0.0, 1.0 / 60.0)
+	_check("service_door_iron_pull_breaks", door != null and bool(door.get("broken")))
 	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.2, -0.8)
 	await _frames(3)
 	var stolen := String(mission.get("state")) == "escape" and get_tree().get_nodes_in_group("mistborn_objective").is_empty()
+	var searching := 0
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g.get("state") == &"search":
+			searching += 1
+	_check("mission_alarm_searches_and_reinforces", bool(mission.get("alarm_raised")) and searching >= 4 and _city.find_child("Guard_Refuerzo_1", true, false) != null, searching)
 	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.3, -120)
 	for i in range(180):
 		await _frames(1)
 		if String(mission.get("state")) == "done":
 			break
 	var summary: Dictionary = mission.get("last_summary")
-	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections"), summary)
+	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections") and summary.has("challenges"), summary)
 	_player.global_position = back
 	await _frames(3)
-	_check("twelve_guards_in_city", guards.size() == 12 and _city.guards.size() == 12, guards.size())
+	_check("fifteen_guards_in_city", guards.size() == 15 and _city.guards.size() == 15, guards.size())
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
 	var covers := _city.manhole_positions
 	var near_lamp := 0
@@ -124,7 +140,7 @@ func _run() -> void:
 	var stuck: Array = []
 	for g in guards:
 		var p := (g as Node3D).global_position
-		if p.y < -0.6 or p.y > 1.2:
+		if (p.y < -0.6 or p.y > 1.2) and not String(g.name).ends_with("_Roof"):  # the counting-house Tineye walks its roof
 			grounded = false
 			bad.append([g.name, p])
 		if (g.get("patrol") as Array).size() >= 2:
@@ -168,7 +184,10 @@ func _run() -> void:
 	await _frames(300)
 	var close_us := MistbornGuard.cost_us / 300.0
 	print("PASS21_CITY_COST | guards_us_per_frame spawn=%.1f next_to_a_patrol=%.1f" % [near_us, close_us])
-	_check("guards_cost_under_half_a_millisecond", near_us < 500.0 and close_us < 500.0, [near_us, close_us])
+	# Budget per guard: the old 0.5 ms for 12 guards (2026-12-17: the mission adds 3 posts and
+	# 2 reinforcements after the alarm).
+	var per_guard := 500.0 / 12.0 * float(get_tree().get_nodes_in_group("mistborn_guard").size())
+	_check("guards_cost_under_half_a_millisecond", near_us < per_guard and close_us < per_guard, [near_us, close_us, per_guard])
 	# S-AC-11: an aimed coin breaks a lamp's glass; light drops; the first guard relights it, dimmer.
 	var lamp: Vector3 = _city.get_nearest_lamps(boulevard.global_position, 1)[0]
 	var under := Vector3(lamp.x, 0.5, lamp.z)

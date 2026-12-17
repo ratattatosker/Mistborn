@@ -8,7 +8,7 @@ class_name MistbornBreakableProp
 ## Breaking is loud (a sound event the AI can hear) and costs strain (effort).
 ## Rest resets it.
 
-@export_enum("crate", "barrel") var kind: String = "crate"
+@export_enum("crate", "barrel", "door") var kind: String = "crate"
 @export var break_threshold: float = 20.0
 @export var size: float = 1.2
 
@@ -17,6 +17,14 @@ var _visual: MeshInstance3D
 var _shape: CollisionShape3D
 var _mat: StandardMaterial3D
 var _debris: Array[RigidBody3D] = []
+## Door (counting house, 2026-12-17): rotten wood with an iron bolt. Pewter breaks it like a
+## crate; Iron pulling the bolt for DOOR_PULL_SECONDS tears it out. The bolt is an anchor
+## that weighs too much to move, so the pull reaches `receive_allomantic_force`.
+const DOOR_SIZE := Vector3(1.5, 2.5, 0.3)
+const DOOR_PULL_SECONDS := 0.6
+const ARCH := preload("res://scripts/city/luthadel_architecture_library.gd")
+var _bolt: Node
+var _pull_time := 0.0
 
 func _ready() -> void:
 	add_to_group("mistborn_breakable")
@@ -28,7 +36,24 @@ func _ready() -> void:
 	_mat.albedo_color = Color(0.45, 0.33, 0.21) if kind == "crate" else Color(0.38, 0.27, 0.18)
 	_mat.roughness = 0.9
 	_visual = MeshInstance3D.new()
-	if kind == "crate":
+	if kind == "door":
+		_mat.albedo_color = Color(0.30, 0.22, 0.15)
+		var door := BoxMesh.new()
+		door.size = DOOR_SIZE
+		_visual.mesh = door
+		var bolt := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.5, 0.12, 0.1)
+		bolt.mesh = bm
+		var iron := StandardMaterial3D.new()
+		iron.albedo_color = Color(0.32, 0.32, 0.34)
+		iron.metallic = 0.8
+		bolt.material_override = iron
+		bolt.position = Vector3(0.35, 0.0, -DOOR_SIZE.z * 0.5 - 0.05)
+		_visual.add_child(bolt)
+		_bolt = ARCH.add_target(self, "Cerrojo_" + name, Vector3(0.35, 1.25, -0.25), Vector3(0.6, 0.3, 0.3))
+		_bolt.set("display_name", "Cerrojo de hierro")
+	elif kind == "crate":
 		var box := BoxMesh.new()
 		box.size = Vector3.ONE * size
 		_visual.mesh = box
@@ -39,10 +64,14 @@ func _ready() -> void:
 		cyl.height = size
 		_visual.mesh = cyl
 	_visual.material_override = _mat
-	_visual.position = Vector3.UP * size * 0.5
+	_visual.position = Vector3.UP * (DOOR_SIZE.y if kind == "door" else size) * 0.5
 	add_child(_visual)
 	_shape = CollisionShape3D.new()
-	if kind == "crate":
+	if kind == "door":
+		var ds := BoxShape3D.new()
+		ds.size = DOOR_SIZE
+		_shape.shape = ds
+	elif kind == "crate":
 		var bs := BoxShape3D.new()
 		bs.size = Vector3.ONE * size
 		_shape.shape = bs
@@ -51,8 +80,18 @@ func _ready() -> void:
 		cs.radius = size * 0.38
 		cs.height = size
 		_shape.shape = cs
-	_shape.position = Vector3.UP * size * 0.5
+	_shape.position = _visual.position
 	add_child(_shape)
+
+func is_too_heavy() -> bool:
+	return kind == "door"
+
+func receive_allomantic_force(_direction: Vector3, _force: float, delta: float) -> void:
+	if kind != "door" or broken:
+		return
+	_pull_time += delta
+	if _pull_time >= DOOR_PULL_SECONDS:
+		smash(get_tree().get_first_node_in_group("mistborn_player"))
 
 func on_player_impact(impact_speed: float, strength: float, _normal: Vector3, player: Node) -> void:
 	if broken:
@@ -77,6 +116,8 @@ func smash(player: Node = null) -> void:
 		var pewter := player.get_node_or_null("Pewter")
 		if pewter != null:
 			pewter.call("add_strain", 1.5)
+	if _bolt != null and _bolt.get_parent() == self:
+		remove_child(_bolt)  # a torn-out bolt is no anchor; back on rest
 	_spawn_debris()
 
 func _spawn_debris() -> void:
@@ -113,4 +154,7 @@ func on_rest_reset() -> void:
 	broken = false
 	_visual.visible = true
 	_shape.set_deferred("disabled", false)
+	_pull_time = 0.0
+	if _bolt != null and _bolt.get_parent() == null:
+		add_child(_bolt)
 	_clear_debris()
