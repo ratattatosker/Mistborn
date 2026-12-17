@@ -455,3 +455,90 @@ Tras revisar la primera versión contra los libros (más o menos un 60 % canon),
 - Buscador canon (director: «cualquier metal y tener en cuenta nube de cobre»): nota cualquier metal que quemes a menos de 30 m; Acero, Hierro y Peltre, a menos de 50 m. Con Cobre, nada.
 - Noble aplacador (director): nuevo tipo de enemigo, `aplacador`. Si sospecha de ti y estás a menos de 18 m (a través de paredes), te aplaca con Latón: andas y corres al 65 %. No pelea: en combate se queda a distancia aplacándote. El Cobre te protege. Uno pasea por el patio de la Fortaleza Venture; la ciudad pasa a 16 guardias.
 - Siguiente (director): «cuando terminemos la rueda, quiero que me hagas una lista muy muy muy extensa de preguntas» para pulir a la vez toda la IA enemiga y todos los metales.
+
+## Ronda del 2026-12-17/18 — microgestión de metales e IA (34 tandas de preguntas)
+El director pidió preguntas sobre todo lo que tiene que ver con los metales y la IA enemiga, incluso lo ya hecho, y pidió programar al terminar. Estas decisiones sustituyen a las anteriores donde choquen.
+
+### Progresión: árbol de habilidades
+- Árbol con una rama por pareja de metales. Los ocho metales funcionan desde el principio en su forma básica.
+- Puntos mixtos: usar un metal da puntos de su rama; maestros, libros y exploración dan puntos generales. Las misiones no dan puntos.
+- Hay más nodos que puntos en una partida (orientativo: un 60 %): cada partida es una build. Sin redistribución.
+- Los puntos se gastan meditando: quieto en un sitio seguro, sin guardias cerca.
+- Los árboles de Acero y Hierro se definen más adelante.
+
+### Bronce
+- Se ve una onda saliendo de cada alomántico que esté quemando, a través de las paredes y en toda la zona (como el escáner de Watch Dogs, solo para alomantes). La posición exacta se ve siempre.
+- Solo visual, sin sonido.
+- Nivel básico: solo el pulso, todos iguales. La escalera del árbol: ritmo por metal → color → nombre, más un nodo de intensidad (distinguir «quemando tranquilo» de «a punto de usar su poder»). Nadie aviva, tampoco los enemigos.
+- La progresión por segundos oyendo pulsos (60 s y 180 s) queda retirada.
+- Gasto: el canon no da cifras; se intuye bajo.
+
+### Cobre
+- Un vial dura una misión entera (más de 30 min), como los ahumadores del canon.
+- La nube es invisible; solo un icono indica que está activa. Radio canon: lo que cubre un edificio (sin verificar), 12 m de base.
+- Básico: oculta tus pulsos (también los de Latón y Cinc que uses con el Cobre encendido) y reduce el Latón y el Cinc enemigos a un tercio. Nodos: nube más grande e inmunidad completa.
+
+### Buscador
+- Simétrico al jugador: oye cualquier metal que quemes en toda la zona, salvo con Cobre.
+- Al oírte avisa a los demás e identifica el metal. Pelea como un soldado. Quema Bronce siempre.
+
+### Latón y Cinc (tuyos): estilo Watch Dogs 2
+- La rueda del ratón alterna la pareja externa activa: Acero/Hierro ↔ Latón/Cinc. Se quita el cambio manual de anclaje con la rueda.
+- Con Acero/Hierro y sin apuntar, 1–3 cambian el modo de combate. Con Latón/Cinc y apuntando (clic derecho), 1–4 son las acciones mentales sobre el guardia apuntado, mostradas en una pestaña contextual abajo a la derecha (que también dice la pareja activa y sirve para objetos).
+- Acciones: calmar sospecha, avivar curiosidad (va al último ruido; con una moneda de distracción va más rápido y más lejos), avivar miedo (huye, se esconde o grita según su moral) y apagar las ganas de pelear (según su moral: se rinde o solo duda).
+- El foco exige ver al guardia. La zona suave (Q aplaca, E enciende con Latón/Cinc activo) es un nodo del árbol.
+- Tiempo: canon, gradual (unos segundos). Precio fijo por acción: medio, 8–15 unidades, más si es fuerte.
+- Riesgos: el Buscador lo oye (salvo Cobre) y los efectos fuertes se notan y dejan al guardia receloso. Funcionan siempre, también en combate, con más o menos efecto según la IA.
+- Se retiran la palabra sobre la cabeza (las emociones se leen solo en el cuerpo) y el empujón forzado con clic derecho.
+
+### Estaño
+- Escuchar se quita: el Estaño es pasivo.
+- Básico: pasos a 25 m; los nodos llevan el alcance a 50 y 75 m y añaden la respiración.
+- Debilidades jugables: una luz fuerte cerca vela la imagen 1 s y quita las siluetas lejanas; un ruido fuerte cerca deja 2 s sin ecos y con un pitido. Apagar el Estaño a tiempo lo evita todo; un nodo lo reduce.
+- Rumores de la misión: con Estaño, a menos de 30 m; sin Estaño, a menos de 8 m.
+
+### Peltre
+- Deuda en lugar de «sin arrastre» (elegida tras el análisis pedido por el director): solo crece con esfuerzo duro y con los golpes recibidos, no con el tiempo encendido. Al apagarlo: poca deuda, nada; media, jadeo y algo más lento unos segundos; mucha, tambaleo de 2–3 s. Andar tranquilo con el Peltre encendido la va saldando.
+- Mejora el cuerpo entero (fuerza, equilibrio, aguante, dolor, curación), no solo la fuerza. El equilibrio en cornisas y vigas es básico con Peltre.
+- Ruido según lo que hagas: andar y aterrizar, más silencioso; correr a tope o golpear, igual o más.
+- Se nota en la postura, el paso y un leve cambio de imagen.
+- Nodos: aguante del dolor, curación rápida, reflejos, caídas altas (amortiguar una caída gasta Peltre; el nodo gasta menos), carga pesada y aguante.
+
+### Acero y Hierro
+- El arco de predicción y el anillo de aterrizaje se ven siempre al mantener Q.
+- Hierro básico: tirarte hacia un anclaje, traer objetos sueltos y quitar armas.
+
+### Monedas y economía
+- Las monedas son tu dinero: una bolsa con lo que tienes, de un solo tipo. Se ganan con trabajos, robando o quitándoselas a Lanzamonedas. Lanzarlas gasta dinero; las lanzadas se recogen (al pasar o con Hierro) y las perdidas se pierden.
+- En combate: daño según zona, distancia y armadura; mientras la empujas acelera y se guía un poco (canon), y si la sueltas cae. Ayuda suave al apuntar.
+- Tecla propia para lanzar una moneda de distracción.
+- Viales y metales al empezar una misión: pendiente de una investigación con propuesta.
+
+### Combate (lo más incómodo hoy según el director)
+- Modelo Arkham mejorado: combo con un botón, contraataque (R), alomancia dentro del combo (casco, porra), monedas dentro del combo y bloqueo. Te atacan uno o dos a la vez; los demás rodean y esperan.
+- Cada golpe: pausa de impacto, sacudida y sonido, y reacción del cuerpo en la zona golpeada.
+- Combate complejo: el daño depende de la zona del cuerpo y de la armadura. Los guardias bloquean y esquivan. El número de golpes se fija comparando otros juegos.
+- Fin de una pelea: inconsciente, rendición, huida o muerte. Lo que es letal en un consciente es letal en un inconsciente (moneda a la cabeza, golpe en el suelo).
+- Dagas de cristal (canon), letales y silenciosas, con un combo propio.
+- Tu vida: barra estilo Souls; se cura con Peltre y descansando. Al morir, punto de control.
+- Animaciones: libre elección de fuente mientras el zip siga por debajo de 20 MB.
+
+### IA enemiga
+- Estilo: legibilidad y justicia de Mark of the Ninja con las muchas soluciones y el castigo moderado de Dishonored (elección de Claude, pedida por el director). Rutas fijas con pequeñas variaciones.
+- Zonas restringidas (como Assassin's Creed o Watch Dogs), marcadas en el minimapa en rojo y en el mundo. Fuera, canon: los guardias ignoran a los nacidos de la bruma mientras no se metan con ellos.
+- Alerta de zona en 3 niveles (tranquila, inquieta, en alerta con campana y refuerzos) que baja sola con el tiempo.
+- Vista: la bruma densa corta más la vista. Miran arriba solo si sospechan. Conos de visión de todos los guardias cercanos en el minimapa.
+- Detección estilo Far Cry: una barra que se llena junto a la mira, apuntando al guardia, con color por estado, pulso de cámara y música al ser descubierto. Sustituye a «?» y «!».
+- Moral y refuerzos: la bajan ver alomancia, ver caer a compañeros, estar solo y el Cinc; la suben el grupo, un alomántico aliado y el Latón enemigo.
+- Coordinación: el que te ve grita y atrae a otros; te buscan repartidos; en combate te rodean; si la cosa escala, campana de zona.
+- Cuerpos: a un inconsciente lo despiertan y le preguntan; si te vio bien da información sobre ti, si no, solo cuenta lo que pasó. Con un muerto, solo busca quien lo encontró, sin información. Los inconscientes despiertan solos tras varios minutos.
+- Sin turnos de patrulla. Memoria durante la noche: el sitio donde te vieron, que eres alomántico, y puertas u objetos alterados.
+- Frases cortas en texto; sin voces grabadas. Una sola dificultad, cuidada.
+- Tipos:
+  - Inquisidores: se diseñarán, pero aún no entran en el juego.
+  - Matabrumas: armas sin metal y ataque en grupo, según el canon.
+  - Bruto: lanza objetos, salta alto y aguanta golpes.
+  - Lanzamonedas: se mueve con Acero, te empuja y se queda sin monedas.
+  - Ojo de estaño: ve en la bruma, se aturde con ruidos fuertes y se le puede deslumbrar.
+  - Noble aplacador: ya no te ralentiza. Calma tu urgencia (tu indicador de detección se ve menos) y calma a sus guardias (les sube la moral).
+- Los alománticos enemigos tienen metal limitado solo en combate.
