@@ -10,6 +10,7 @@ const WALL_GRAB = preload("res://scripts/metals/wall_grab.gd")
 const ROUTER = preload("res://scripts/metals/allomancy_router.gd")
 const FLASK = preload("res://scripts/metals/flask_controller.gd")
 const TIN = preload("res://scripts/metals/tin_controller.gd")
+const EMOTION = preload("res://scripts/metals/emotion_controller.gd")
 const LISTENING = preload("res://scripts/perception/listening_controller.gd")
 const MELEE = preload("res://scripts/player/melee_controller.gd")
 const BODY = preload("res://scripts/player/body_controller.gd")
@@ -290,6 +291,7 @@ func _build_body_systems() -> void:
 	_flask.setup(_metals)
 	_tin = _ensure_child("Tin", TIN) as MistbornTinController
 	_tin.setup(_metals)
+	(_ensure_child("Emotions", EMOTION) as MistbornEmotionController).setup(_metals)
 	_listening = _ensure_child("Listening", LISTENING) as MistbornListeningController
 	_ensure_child("Melee", MELEE)
 	_body = _ensure_child("Body", BODY) as MistbornBodyController

@@ -70,6 +70,8 @@ func _run() -> void:
 	await _test_listening_and_tin()
 	await _test_disable_setting()
 	await _test_patrol_moves_and_obstacles()
+	await _test_emotions()
+	await _test_coin_fan()
 	print("PASS21_GUARDS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -204,6 +206,55 @@ func _test_night_mist_limits_sight() -> void:
 
 # ---------------------------------------------------------------- hearing
 
+## Brass and Zinc (director 2026-12-17): the push charges, then the guard takes a
+## condition that follows from his mood (canon: they only dampen or inflame).
+func _push_until(g: MistbornGuard, metal: StringName, lure: Vector3, seconds: float) -> void:
+	var t := 0.0
+	while t < seconds and g.emotion == &"":
+		g.apply_emotion_pulse(metal, 1.0 / 60.0 / 1.12, lure, BASE + Vector3(0, 0.1, -10))
+		await _frames(1)
+		t += 1.0 / 60.0
+
+func _test_emotions() -> void:
+	# Brass on a suspicious guard: calm, back to his round, awareness gone.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	_box(BASE + Vector3(40, 2, 40), Vector3(0.5, 4, 30))
+	var g := _guard(BASE)
+	for i in range(3):
+		_bus.emit_sound(BASE + Vector3(0, 0.1, 5), 8.0, &"footstep", _player)
+		await _wait(0.3)
+	var was := String(g.get_state())
+	await _push_until(g, &"brass", Vector3.ZERO, 4.0)
+	_expect(g.emotion == &"calm" and g.get_awareness() < 0.05 and g.get_state() == &"patrol", "EM01_brass_soothes_a_suspicious_guard", {"before": was, "state": String(g.get_state()), "emotion": String(g.emotion)})
+	# Zinc on a bored guard: rage, he storms (runs) to the lure.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	g = _guard(BASE)
+	var lure := BASE + Vector3(12, 0.1, 0)
+	await _push_until(g, &"zinc", lure, 4.0)
+	var d0 := g.global_position.distance_to(lure)
+	await _wait(1.0)
+	var ran := d0 - g.global_position.distance_to(lure)
+	_expect(g.emotion == &"rage" and g.get_state() == &"investigate" and ran > 2.5, "EM02_zinc_enrages_a_bored_guard_who_storms_off", {"emotion": String(g.emotion), "state": String(g.get_state()), "ran_m": ran})
+	# Zinc on an uneasy guard: panic, he runs away from what troubled him.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	g = _guard(BASE)
+	var noise := BASE + Vector3(0, 0.1, 6)
+	for i in range(3):
+		_bus.emit_sound(noise, 8.0, &"footstep", _player)
+		await _wait(0.3)
+	await _push_until(g, &"zinc", lure, 4.0)
+	var n0 := g.global_position.distance_to(noise)
+	await _wait(1.5)
+	_expect(g.emotion == &"fear" and g.get_state() == &"flee" and g.global_position.distance_to(noise) > n0 + 2.0, "EM03_zinc_panics_an_uneasy_guard", {"emotion": String(g.emotion), "state": String(g.get_state()), "away_m": g.global_position.distance_to(noise) - n0})
+	# Composure: a Bruto takes longer to calm than a soldier.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	var s := _guard(BASE)
+	var b := _guard(BASE + Vector3(4, 0, 0))
+	b.kind = &"bruto"
+	var cs := s.apply_emotion_pulse(&"brass", 0.2, Vector3.ZERO, Vector3.ZERO)
+	var cb := b.apply_emotion_pulse(&"brass", 0.2, Vector3.ZERO, Vector3.ZERO)
+	_expect(cb < cs * 0.7, "EM04_composure_bruto_resists_soothing", {"soldier": cs, "bruto": cb})
+
 func _test_noise_investigation() -> void:
 	# The player is far away and hidden; only its noise reaches the guard (the
 	# bus attributes it to the player), so the guard can hear but never see.
@@ -337,6 +388,18 @@ func _test_lose_sight_search_return() -> void:
 	var t_search := await _wait_for(func(): return g.get_state() == &"search", 8.0)
 	var t_patrol := await _wait_for(func(): return g.get_state() == &"patrol", 8.0)
 	_expect(t_search > 0.0 and t_patrol > 0.0 and g.get_awareness() < 0.05, "GD15_lost_player_search_then_back_to_post", {"search": t_search, "patrol": t_patrol})
+
+## V while aiming: five coins in a fan, five coins spent (2026-12-17).
+func _test_coin_fan() -> void:
+	await _reset(BASE + Vector3(30, 0.1, 30))
+	var tr := _player.get_node("Traversal")
+	var focus := _player.get_node("Focus") as MistbornAllomanticFocusController
+	var before := int(tr.call("get_coin_count"))
+	var thrown0 := int(tr.get("aimed_coins_thrown"))
+	var n := focus.throw_coin_fan()
+	await _frames(2)
+	var spent := before - int(tr.call("get_coin_count"))
+	_expect(n == 5 and int(tr.get("aimed_coins_thrown")) - thrown0 == 5 and (spent == 5 or before > 900), "CF01_coin_fan_throws_five", {"thrown": n, "spent": spent, "before": before})
 
 func _test_coin_hit_stuns() -> void:
 	await _reset(BASE + Vector3(30, 0.1, 30))

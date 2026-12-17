@@ -25,8 +25,8 @@ const DEFAULTS := {
 	# > pewter (fastest of the eight basics). Pewter 0.4 u/s ≈ 4 min; Tin 0.12 ≈ 14 min.
 	&"pewter": {"capacity": 100.0, "burn_rate": 0.4, "flare_rate": 0.4, "infinite": false, "implemented": true},
 	&"tin": {"capacity": 100.0, "burn_rate": 0.12, "flare_rate": 0.12, "infinite": false, "implemented": true},
-	&"zinc": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": false},
-	&"brass": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": false},
+	&"zinc": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": true},
+	&"brass": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": true},
 	&"copper": {"capacity": 100.0, "burn_rate": 0.08, "flare_rate": 0.08, "infinite": false, "implemented": false},
 	&"bronze": {"capacity": 100.0, "burn_rate": 0.15, "flare_rate": 0.15, "infinite": false, "implemented": false},
 }

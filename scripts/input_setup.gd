@@ -58,6 +58,8 @@ static func ensure_defaults() -> void:
 	_add_key_action("toggle_ambience", KEY_F10)
 	# S-UI-08: Z = coin jump in one press (for players who cannot double-tap Space).
 	_replace_key_action("coin_jump", KEY_Z)
+	# 2026-12-17: V while aiming = a handful of coins (fan of five, Vin and Kelsier).
+	_replace_key_action("coin_fan", KEY_V)
 
 # ===================================================================== S-UI-08
 

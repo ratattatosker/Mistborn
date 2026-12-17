@@ -132,6 +132,7 @@ func refresh() -> void:
 	# Left click.
 	if aiming and not carrying:
 		_add("Clic izq.", "Lanzar moneda", true)
+		_add("V", "Puñado de monedas (5)", true)
 	elif hostile and not carrying:
 		_add("Clic izq.", "Golpe", true)
 	else:

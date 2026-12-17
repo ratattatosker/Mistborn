@@ -12,6 +12,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 
 ## Alomancia
 - Acero: empuje con Q, patada, fuerza sostenida, haz/trípode/**COMPUESTO** (`_select_composite`), salto con moneda (`begin_coin_push`): `metals/steel_controller.gd`.
+- Latón y Cinc (empuje emocional al guardia de la mira): `metals/emotion_controller.gd`; los estados calma/furia/miedo y el aplomo (`apply_emotion_pulse`, `COMPOSURE`): `ai/guard.gd`. Puñado de monedas (V apuntando, `throw_coin_fan`): `allomancy/allomantic_focus_controller.gd`.
 - Hierro: `metals/iron_controller.gd`. Peltre: `metals/pewter_controller.gd`. Estaño: `metals/tin_controller.gd`. Reservas: `metals/metal_reserves.gd`.
 - Qué metal se elige (intención, destino `_pick_by_destination`, retícula, candidatos del compuesto): `allomancy/targeting_controller.gd`.
 - Física de la fuerza (alcance, `range_factor`, `player_acceleration`): `allomancy/allomantic_force_model.gd`.

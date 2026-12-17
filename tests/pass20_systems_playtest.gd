@@ -308,7 +308,7 @@ func _test_contextual_v_and_ctrl() -> void:
 	_metals.stop_all_burning()
 
 func _test_inert_metal() -> void:
-	_router.select_metal(&"zinc")
+	_router.select_metal(&"copper")
 	var notices: Array = []
 	var cb := func(t: String) -> void: notices.append(t)
 	_router.notice.connect(cb)
@@ -316,7 +316,7 @@ func _test_inert_metal() -> void:
 	await _frames(2)
 	await _frames(1)
 	_router.notice.disconnect(cb)
-	_expect(not _metals.is_burning(&"zinc") and not notices.is_empty(), "MW21_inert_metals_say_so", {"notice": notices})
+	_expect(not _metals.is_burning(&"copper") and not notices.is_empty(), "MW21_inert_metals_say_so", {"notice": notices})
 	_router.select_metal(&"steel")
 
 # ==================================================================== pewter

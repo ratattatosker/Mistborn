@@ -39,6 +39,9 @@ func physics_step(_delta: float) -> void:
 	if _aiming and Input.is_action_just_pressed(coin_action):
 		if router == null or not bool(router.call("is_action_blocked", coin_action)):
 			throw_aimed_coin()
+	if _aiming and InputMap.has_action(&"coin_fan") and Input.is_action_just_pressed(&"coin_fan"):
+		if router == null or not bool(router.call("is_action_blocked", coin_action)):
+			throw_coin_fan()
 	var aim_slows := _aiming and _player != null and not _player.is_on_floor()
 	var player_scale := 1.0
 	if _player != null and bool(_player.get("focus_bullet_time_enabled")):
@@ -120,6 +123,32 @@ func _assist_dir(from: Vector3, dir: Vector3) -> Vector3:
 	return best
 
 ## Left click while aiming: a coin to the exact point under the crosshair.
+## A handful of coins (director 2026-12-17; Vin and Kelsier's spray): five coins in a
+## 20° horizontal fan around the crosshair. Each is an ordinary aimed coin (hit zones,
+## trail, one coin spent), so it trades precision for reach over a group.
+const FAN_OFFSETS_DEG: Array[float] = [-10.0, -5.0, 0.0, 5.0, 10.0]
+
+## Returns how many coins left the hand (fewer if the purse runs out).
+func throw_coin_fan() -> int:
+	var traversal := _player.get_node_or_null("Traversal") if _player != null else null
+	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D if _player != null else null
+	if traversal == null or camera == null:
+		return 0
+	var thrown := 0
+	var from := camera.global_position
+	for deg in FAN_OFFSETS_DEG:
+		var dir := (-camera.global_basis.z).rotated(camera.global_basis.y, deg_to_rad(deg))
+		var hit := _aim_ray(camera, from, dir)
+		var point: Vector3 = hit["position"] if not hit.is_empty() else from + dir * aim_range
+		if traversal.call("throw_aimed_coin", point) == null:
+			break
+		thrown += 1
+	if thrown > 0:
+		var rig := _player.get_node_or_null("CameraRig")
+		if rig != null and rig.has_method("add_shake"):
+			rig.call("add_shake", 0.25)
+	return thrown
+
 func throw_aimed_coin() -> bool:
 	var traversal := _player.get_node_or_null("Traversal") if _player != null else null
 	if traversal == null:
