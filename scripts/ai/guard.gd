@@ -814,6 +814,8 @@ func raise_alarm(point: Vector3) -> void:
 	if is_down() or is_in_combat():
 		return
 	_watchful_left = 60.0
+	if absf(global_position.y - point.y) > 2.5:
+		return  # a sentry on a roof stays at his post, wary: he cannot climb down
 	_begin_search(point)
 
 func is_down() -> bool:

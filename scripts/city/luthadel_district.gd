@@ -1409,12 +1409,6 @@ func _build_counting_house() -> void:
 	door.kind = "door"
 	door.position = Vector3(-34.25, 0.0, -375.7)
 	_metal_root.add_child(door)
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(1.0, 0.72, 0.42)
-	lamp.light_energy = 1.2
-	lamp.omni_range = 7.0
-	lamp.position = Vector3(-33.0, 2.6, -371.0)
-	add_child(lamp)
 
 func _spire(base: Vector3, height: float, keep_name: String) -> void:
 	var detail := _detail_at(base)

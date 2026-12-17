@@ -131,7 +131,14 @@ func _run() -> void:
 	for g in guards:
 		start[g] = (g as Node3D).global_position
 		start_idx[g] = int(g.get("_target_index"))
-	await _frames(60 * 20)
+	# A route under 15 m (roof, drain) can do a full lap in 20 s and end where it began:
+	# count any change of waypoint seen along the way.
+	var turned := {}
+	for k in range(20):
+		await _frames(60)
+		for g in guards:
+			if int(g.get("_target_index")) != int(start_idx[g]):
+				turned[g] = true
 	var grounded := true
 	var moved := 0
 	var advanced := 0
@@ -140,15 +147,20 @@ func _run() -> void:
 	var stuck: Array = []
 	for g in guards:
 		var p := (g as Node3D).global_position
-		if (p.y < -0.6 or p.y > 1.2) and not String(g.name).ends_with("_Roof"):  # the counting-house Tineye walks its roof
+		var floor_y := 6.9 if String(g.name).ends_with("_Roof") else 0.0  # the counting-house Tineye walks its roof
+		if p.y < floor_y - 0.6 or p.y > floor_y + 1.2:
 			grounded = false
 			bad.append([g.name, p])
 		if (g.get("patrol") as Array).size() >= 2:
 			patrollers += 1
-			if p.distance_to(start[g]) > 2.0:
+			# A short route (drain, roof) can bring its guard back near the start in 20 s.
+			if p.distance_to(start[g]) > 2.0 or turned.has(g):
 				moved += 1
 			# 20 s at walking pace ≈ 30 m minus pauses: at least 12 m along the route.
-			if p.distance_to(start[g]) > 12.0 or int(g.get("_target_index")) != int(start_idx[g]):
+			# A route under 15 m (roof, drain) can do a full lap in 20 s and end where it began.
+			var pts: Array = g.get("patrol")
+			var short_route := (pts[0] as Vector3).distance_to(pts[1]) < 15.0
+			if p.distance_to(start[g]) > 12.0 or int(g.get("_target_index")) != int(start_idx[g]) or (short_route and turned.has(g)):
 				advanced += 1
 			else:
 				stuck.append([g.name, snappedf(p.distance_to(start[g]), 0.1), String(g.call("get_state"))])
