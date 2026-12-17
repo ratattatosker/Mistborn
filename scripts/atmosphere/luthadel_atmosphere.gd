@@ -361,9 +361,11 @@ func _build_environment() -> void:
 	env.set_glow_level(0, 0.0)
 	env.set_glow_level(1, 1.0)
 	env.set_glow_level(2, 0.0)
-	env.set_glow_level(3, 0.7)
+	# Top level 3, not 5: Godot blurs every level up to the highest one in use, so the
+	# two widest blurs are gone; level 3 takes up their weight (2026-12-17, HD 620).
+	env.set_glow_level(3, 0.95)
 	env.set_glow_level(4, 0.0)
-	env.set_glow_level(5, 0.5)
+	env.set_glow_level(5, 0.0)
 	env.set_glow_level(6, 0.0)
 
 	env.adjustment_enabled = true

@@ -8,7 +8,8 @@ shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform vec3 shadow_tint : source_color = vec3(0.22, 0.42, 0.48);
-uniform vec3 shadow_tint_b : source_color = vec3(0.46, 0.24, 0.50);
+// Director 2026-12-17: no violet patches (they turned the mist into coloured clouds).
+uniform vec3 shadow_tint_b : source_color = vec3(0.26, 0.40, 0.46);
 uniform vec3 light_tint : source_color = vec3(1.0, 0.62, 0.44);
 uniform float tint_amount = 0.45;
 uniform float saturation = 1.4;
@@ -34,7 +35,11 @@ void fragment() {
 	vec3 tint = mix(shade, light_tint, smoothstep(0.08, 0.55, y0));
 	// Hue shift that keeps the brightness: toning, not darkening.
 	vec3 toned = tint / max(luma(tint), 0.05) * y0;
-	col = mix(col, toned, tint_amount);
+	// Grey pixels (the mist) keep most of their own colour: the mist stays white-grey.
+	vec3 src0 = col;
+	float chroma = max(max(src0.r, src0.g), src0.b) - min(min(src0.r, src0.g), src0.b);
+	float keep_grey = mix(0.2, 1.0, smoothstep(0.015, 0.08, chroma / max(y0, 0.05) * 0.25));
+	col = mix(col, toned, tint_amount * keep_grey);
 	float y1 = luma(col);
 	col = mix(vec3(y1), col, saturation);
 	// Contrast around a night mid-grey (0.22), not 0.5: most of a night frame sits below 0.5.
