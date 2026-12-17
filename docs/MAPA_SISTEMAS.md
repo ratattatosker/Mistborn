@@ -48,3 +48,4 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Una suite con salida mínima: `tools/t.sh <suite>`. Regresión: `tools/run_regression.sh`.
 - Partida a ciegas con capturas: `tools/arnes/` (ver su `LEEME.md`).
 - Misión del libro de cuentas: contaduría con cuatro entradas en `city/luthadel_district.gd` (`_build_counting_house`); rumores, alarma con refuerzos, entrada y retos en `mission/heist_mission.gd`; puerta rompible con Peltre o Hierro en `metals/breakable_prop.gd` (`kind = "door"`); `raise_alarm` en `ai/guard.gd`.
+- Bronce (pulsos, progresión `bronze_skill`, nube de Cobre que oculta): `metals/bronze_controller.gd`; metal que quema cada guardia (`get_burning_metal`), Buscador canon (`_bronze_sense`) y noble aplacador (`_soothe_step`): `ai/guard.gd`; recibir el aplacamiento (`receive_soothe`): `metals/emotion_controller.gd`.

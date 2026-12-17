@@ -2118,6 +2118,8 @@ func _build_pass20_content() -> void:
 		["Keep_Door_B", [Vector3(-46.0, 0, -371.2)], PI * 0.5],
 		["Keep_Roof", [Vector3(-42.5, 6.9, -374.6), Vector3(-31.5, 6.9, -374.6)], 0.0, &"ojo_estano"],
 		["Keep_Drain", [Vector3(-42.0, 0, -348.0), Vector3(-42.0, 0, -362.5)], 0.0],
+		# Director 2026-12-17: a noble Soother strolls the yard (Brass on you; Copper resists).
+		["Keep_Noble", [Vector3(-30, 0, -330), Vector3(30, 0, -330)], 0.0, &"aplacador"],
 		["Keep_Yard", [Vector3(-50, 0, -306), Vector3(-4, 0, -306)], 0.0],
 		["Keep_Coinshot", [Vector3(30, 0, -300), Vector3(30, 0, -345)], 0.0, &"lanzamonedas"],
 	]

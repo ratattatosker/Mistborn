@@ -308,15 +308,17 @@ func _test_contextual_v_and_ctrl() -> void:
 	_metals.stop_all_burning()
 
 func _test_inert_metal() -> void:
+	# 2026-12-17: the wheel is complete: every metal burns (Copper and Bronze were the last).
+	var off: Array = []
+	for m in [&"steel", &"iron", &"pewter", &"tin", &"zinc", &"brass", &"copper", &"bronze"]:
+		if not _metals.is_implemented(m):
+			off.append(String(m))
 	_router.select_metal(&"copper")
-	var notices: Array = []
-	var cb := func(t: String) -> void: notices.append(t)
-	_router.notice.connect(cb)
 	_router.toggle_selected()
 	await _frames(2)
-	await _frames(1)
-	_router.notice.disconnect(cb)
-	_expect(not _metals.is_burning(&"copper") and not notices.is_empty(), "MW21_inert_metals_say_so", {"notice": notices})
+	var lit := _metals.is_burning(&"copper")
+	_metals.stop_all_burning()
+	_expect(off.is_empty() and lit, "MW21_the_whole_wheel_burns", {"not_implemented": off})
 	_router.select_metal(&"steel")
 
 # ==================================================================== pewter

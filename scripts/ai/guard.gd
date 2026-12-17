@@ -117,6 +117,9 @@ const KINDS := {
 	&"buscador": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 16.0, "chase": 4.8, "tint": Color(0.36, 0.26, 0.12), "bronze": true},
 	# Demo (director 2026-12-11): an enemy Coinshot. Fires coins from range; push them back.
 	&"lanzamonedas": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 14.0, "chase": 4.6, "tint": Color(0.12, 0.14, 0.22), "coinshot": true},
+	# Director 2026-12-17: a noble Soother. Burns Brass on you when he knows you are near
+	# (<= SOOTHE_RANGE, through walls): you move slower. Keeps his distance; Copper protects you.
+	&"aplacador": {"mass": 70.0, "metal": false, "helmet": false, "health": 80.0, "hearing": 1.0, "damage": 10.0, "chase": 4.4, "tint": Color(0.30, 0.12, 0.30), "soother": true},
 	&"bruto": {"mass": 120.0, "poise": 220.0, "metal": false, "helmet": false, "health": 250.0, "hearing": 1.0, "damage": 35.0, "chase": 5.2, "tint": Color(0.32, 0.12, 0.10)},
 }
 var _max_health := 100.0
@@ -194,7 +197,7 @@ var emotions_taken := 0
 var pushes_felt := 0
 ## Composure: how hard each kind is to sway (0 easy .. 1 immune). Bruto: hot-headed,
 ## easy to enrage, hard to calm. Seeker and Mistkiller: trained against Allomancers.
-const COMPOSURE := {&"soldado": 0.3, &"matabrumas": 0.5, &"ojo_estano": 0.35, &"buscador": 0.6, &"lanzamonedas": 0.5, &"bruto": 0.25}
+const COMPOSURE := {&"soldado": 0.3, &"matabrumas": 0.5, &"ojo_estano": 0.35, &"buscador": 0.6, &"lanzamonedas": 0.5, &"bruto": 0.25, &"aplacador": 0.7}
 ## A rage sends him to the last thing he heard if it is this recent (ms) and this near.
 const RAGE_MEMORY_MS := 60000
 const RAGE_MEMORY_RANGE := 50.0
@@ -445,15 +448,30 @@ var _bronze_left := 0.0
 
 ## S-ES-06: once a second, a Seeker within 30 m feels your Tin pulse (Copper hides it) and
 ## becomes suspicious; he knows roughly where (±4 m), not exactly, and goes to look.
+## Canon (director 2026-12-17): a Seeker hears any metal you burn, 30 m (Steel, Iron and
+## Pewter pulse louder: 50 m); Copper hides them all.
+const SEEKER_RANGE := 30.0
+const SEEKER_RANGE_LOUD := 50.0
+const LOUD_METALS: Array[StringName] = [&"steel", &"iron", &"pewter"]
+const QUIET_METALS: Array[StringName] = [&"tin", &"zinc", &"brass", &"bronze"]
+
 func _bronze_sense(player: Node3D, dt: float) -> void:
 	_bronze_left -= dt
 	if _bronze_left > 0.0 or state == &"combat" or state == &"stunned":
 		return
 	_bronze_left = 1.0
 	var metals: Object = player.call("get_metals") if player.has_method("get_metals") else null
-	if metals == null or not bool(metals.call("is_burning", &"tin")) or bool(metals.call("is_burning", &"copper")):
+	if metals == null or bool(metals.call("is_burning", &"copper")):
 		return
-	if global_position.distance_to(player.global_position) > 30.0:
+	var reach := 0.0
+	for m in LOUD_METALS:
+		if bool(metals.call("is_burning", m)):
+			reach = SEEKER_RANGE_LOUD
+	if reach == 0.0:
+		for m in QUIET_METALS:
+			if bool(metals.call("is_burning", m)):
+				reach = SEEKER_RANGE
+	if reach == 0.0 or global_position.distance_to(player.global_position) > reach:
 		return
 	bronze_alerts += 1
 	awareness = maxf(awareness, 0.45)
@@ -809,6 +827,35 @@ func is_dead() -> bool:
 	return state == &"dead"
 
 ## Dead or unconscious: lying on the ground, out of the fight.
+## Bronze (director 2026-12-17): the metal this guard burns right now, or &"" if none. The
+## Seeker always burns Bronze; the Coinshot burns Steel in a fight; the Soother Brass while
+## he soothes you.
+var _soothing := false
+const SOOTHE_RANGE := 18.0
+
+func get_burning_metal() -> StringName:
+	if is_down():
+		return &""
+	if kind == &"buscador":
+		return &"bronze"
+	if kind == &"lanzamonedas" and state == &"combat":
+		return &"steel"
+	if kind == &"aplacador" and _soothing:
+		return &"brass"
+	return &""
+
+## The Soother works on what he knows: you, if he suspects you and you are close.
+func _soothe_step(player: Node3D) -> void:
+	_soothing = false
+	if player == null or is_down() or state == &"stunned":
+		return
+	if (awareness < 0.3 and state != &"combat") or global_position.distance_to(player.global_position) > SOOTHE_RANGE:
+		return
+	_soothing = true
+	var em := player.get_node_or_null("Emotions")
+	if em != null:
+		em.call("receive_soothe")
+
 ## Mission alarm (bell): everyone who is still up searches around `point`, wary for a minute.
 func raise_alarm(point: Vector3) -> void:
 	if is_down() or is_in_combat():
@@ -1284,6 +1331,10 @@ func _combat_step(delta: float) -> StringName:
 	var to := player.global_position - global_position
 	var flat := Vector2(to.x, to.z).length()
 	var above := to.y
+	if _profile().get("soother", false) and to.length() <= SOOTHE_RANGE:
+		# A noble does not brawl: he stands back and soothes you while others fight.
+		_face(player.global_position, delta, 5.0)
+		return &"alert"
 	if _profile().get("coinshot", false) and sees_player and to.length() <= COINSHOT_RANGE:
 		_face(player.global_position, delta, 6.0)
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
@@ -1388,6 +1439,8 @@ func _sense(dt: float) -> void:
 		return
 	if bool(_profile().get("bronze", false)):
 		_bronze_sense(player, dt)
+	if bool(_profile().get("soother", false)):
+		_soothe_step(player)
 	var eye := global_position + Vector3.UP * 1.65
 	var target := player.global_position + Vector3.UP * 1.0
 	var to := target - eye

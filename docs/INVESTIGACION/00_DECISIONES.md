@@ -447,3 +447,11 @@ Tras revisar la primera versión contra los libros (más o menos un 60 % canon),
   - Alarma: al coger el libro suena la campana; todos los guardias a menos de 150 m registran la contaduría (en guardia durante un minuto) y dos soldados más entran por el portón.
   - Resumen final: tiempo, por dónde entraste, rumores oídos y cuatro retos opcionales: Fantasma (nadie te vio), Sin sangre (ningún muerto), Sombra (nadie derribado) y Rápido (menos de 4:00).
   - La ciudad pasa a 15 guardias (17 tras la alarma). La prueba de coste mide ahora el presupuesto por guardia (0,5 ms / 12).
+
+## Ronda del 2026-12-17 — la rueda completa: Bronce y Cobre
+- Bronce (director: «será un sistema de progresión»): oyes los pulsos de los alománticos enemigos a través de las paredes, solo mientras queman, hasta 60 m. Cada metal late a su ritmo: Acero y Hierro rápido (0,45 s), Peltre y Estaño 0,7 s, Bronce y Cobre 1 s, Cinc y Latón lento (1,3 s). La lectura progresa con los segundos oyendo pulsos y se guarda entre partidas: nivel 1, todas las ondas iguales; nivel 2 (60 s), cada metal con su color; nivel 3 (180 s), color y nombre del metal.
+  - Quién pulsa hoy: el Buscador siempre (Bronce), el Lanzamonedas en combate (Acero) y el noble aplacador mientras te aplaca (Latón).
+- Cobre (director: las tres opciones): mientras arde, ningún Buscador nota tus metales; eres inmune al Latón y al Cinc enemigos; y tu nube (12 m) oculta a quien esté dentro, también a tu propio Bronce (como Vin antes de aprender a atravesar nubes).
+- Buscador canon (director: «cualquier metal y tener en cuenta nube de cobre»): nota cualquier metal que quemes a menos de 30 m; Acero, Hierro y Peltre, a menos de 50 m. Con Cobre, nada.
+- Noble aplacador (director): nuevo tipo de enemigo, `aplacador`. Si sospecha de ti y estás a menos de 18 m (a través de paredes), te aplaca con Latón: andas y corres al 65 %. No pelea: en combate se queda a distancia aplacándote. El Cobre te protege. Uno pasea por el patio de la Fortaleza Venture; la ciudad pasa a 16 guardias.
+- Siguiente (director): «cuando terminemos la rueda, quiero que me hagas una lista muy muy muy extensa de preguntas» para pulir a la vez toda la IA enemiga y todos los metales.

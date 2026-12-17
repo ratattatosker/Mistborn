@@ -21,8 +21,8 @@ const PAIR_TINT := {
 const DESCRIPTION := {
 	&"steel": "Empujar metal · Q", &"iron": "Tirar del metal · E",
 	&"pewter": "Cuerpo: fuerza, aguante, curación", &"tin": "Sentidos: ver en la bruma, oír",
-	&"zinc": "Avivar emociones (pendiente)", &"brass": "Calmar emociones (pendiente)",
-	&"copper": "Ocultar tu alomancia (pendiente)", &"bronze": "Sentir alomancia (pendiente)",
+	&"zinc": "Encender emociones", &"brass": "Aplacar emociones",
+	&"copper": "Nube: ocultar alomancia, inmune a emociones", &"bronze": "Oír los pulsos alománticos",
 }
 
 var _router: MistbornAllomancyRouter

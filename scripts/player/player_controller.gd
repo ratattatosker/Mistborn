@@ -11,6 +11,7 @@ const ROUTER = preload("res://scripts/metals/allomancy_router.gd")
 const FLASK = preload("res://scripts/metals/flask_controller.gd")
 const TIN = preload("res://scripts/metals/tin_controller.gd")
 const EMOTION = preload("res://scripts/metals/emotion_controller.gd")
+const BRONZE = preload("res://scripts/metals/bronze_controller.gd")
 const LISTENING = preload("res://scripts/perception/listening_controller.gd")
 const MELEE = preload("res://scripts/player/melee_controller.gd")
 const BODY = preload("res://scripts/player/body_controller.gd")
@@ -291,7 +292,9 @@ func _build_body_systems() -> void:
 	_flask.setup(_metals)
 	_tin = _ensure_child("Tin", TIN) as MistbornTinController
 	_tin.setup(_metals)
-	(_ensure_child("Emotions", EMOTION) as MistbornEmotionController).setup(_metals)
+	_emotions = _ensure_child("Emotions", EMOTION) as MistbornEmotionController
+	_emotions.setup(_metals)
+	(_ensure_child("Bronze", BRONZE) as MistbornBronzeController).setup(_metals)
 	_listening = _ensure_child("Listening", LISTENING) as MistbornListeningController
 	_ensure_child("Melee", MELEE)
 	_body = _ensure_child("Body", BODY) as MistbornBodyController
@@ -313,6 +316,8 @@ func get_flask() -> MistbornFlaskController:
 func get_tin() -> MistbornTinController:
 	return _tin
 
+var _emotions: MistbornEmotionController
+
 func get_listening() -> MistbornListeningController:
 	return _listening
 
@@ -328,6 +333,8 @@ func get_body_movement_multiplier() -> float:
 		m *= _listening.get_movement_multiplier()
 	if _body != null:
 		m *= _body.get_movement_multiplier()
+	if _emotions != null:
+		m *= _emotions.get_movement_multiplier()
 	return m
 
 func _body_blocks_sprint_and_jump() -> bool:

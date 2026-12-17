@@ -72,6 +72,7 @@ func _run() -> void:
 	await _test_patrol_moves_and_obstacles()
 	await _test_emotions()
 	await _test_coin_fan()
+	await _test_bronze_copper()
 	print("PASS21_GUARDS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -407,6 +408,49 @@ func _test_lose_sight_search_return() -> void:
 	_expect(t_search > 0.0 and t_patrol > 0.0 and g.get_awareness() < 0.05, "GD15_lost_player_search_then_back_to_post", {"search": t_search, "patrol": t_patrol})
 
 ## V while aiming: five coins in a fan, five coins spent (2026-12-17).
+func _test_bronze_copper() -> void:
+	# Canon Seeker: any metal (here Pewter), and nothing under Copper.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	var seek := _guard(_player.global_position + Vector3(0, 0, -12))
+	seek.kind = &"buscador"
+	_metals.set_burning(&"pewter", true)
+	_metals.set_burning(&"copper", true)
+	await _wait(1.6)
+	var hidden := seek.bronze_alerts
+	_metals.set_burning(&"copper", false)
+	await _wait(1.6)
+	_metals.set_burning(&"pewter", false)
+	_expect(hidden == 0 and seek.bronze_alerts >= 1, "BC01_seeker_hears_any_metal_not_under_copper", {"under_copper": hidden, "alerts": seek.bronze_alerts})
+	# Your Bronze hears the Seeker's pulses; your own copper cloud (12 m) hides him.
+	var bronze := _player.get_node("Bronze")
+	_metals.set_burning(&"bronze", true)
+	var n0: int = bronze.get("pulses_heard")
+	await _wait(2.2)
+	var heard: int = int(bronze.get("pulses_heard")) - n0
+	seek.global_position = _player.global_position + Vector3(0, 0.1, -10)
+	_metals.set_burning(&"copper", true)
+	await _wait(0.2)
+	var n1: int = bronze.get("pulses_heard")
+	await _wait(2.2)
+	var in_cloud: int = int(bronze.get("pulses_heard")) - n1
+	_metals.set_burning(&"bronze", false)
+	_metals.set_burning(&"copper", false)
+	_expect(heard >= 2 and in_cloud == 0 and seek.call("get_burning_metal") == &"bronze", "BC02_bronze_hears_pulses_copper_cloud_hides_them", {"heard": heard, "in_cloud": in_cloud})
+	# A noble Soother who knows you are near slows you; Copper protects you.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	var noble := _guard(_player.global_position + Vector3(0, 0, -10))
+	noble.kind = &"aplacador"
+	noble.awareness = 0.5
+	await _wait(0.3)
+	var slowed := _player.get_body_movement_multiplier()
+	var pulsing: StringName = noble.call("get_burning_metal")
+	_metals.set_burning(&"copper", true)
+	noble.awareness = 0.5
+	await _wait(0.5)
+	var shielded := _player.get_body_movement_multiplier()
+	_metals.set_burning(&"copper", false)
+	_expect(slowed < 0.7 and pulsing == &"brass" and shielded > 0.99, "BC03_soother_slows_you_copper_protects", {"slowed": slowed, "shielded": shielded, "metal": String(pulsing)})
+
 func _test_coin_fan() -> void:
 	await _reset(BASE + Vector3(30, 0.1, 30))
 	var tr := _player.get_node("Traversal")

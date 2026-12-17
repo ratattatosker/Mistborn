@@ -40,4 +40,4 @@ La primera versión se rehízo el mismo día para acercarla a los libros (`docs/
 
 **Aplomo.** Soldado 0,3; ojo de estaño 0,35; matabrumas y lanzamonedas 0,5; buscador 0,6. El bruto se enfurece fácil (0,1) y se calma difícil (0,6). Un guardia inquieto resiste más y uno en combate mucho más.
 
-**Quién lo nota.** La víctima de un empujón forzado, y el Buscador, que oye todos los pulsos, suaves o forzados. Pendiente: la nube de cobre, que hará inmunes a quienes estén dentro.
+**Quién lo nota.** La víctima de un empujón forzado, y el Buscador, que oye todos los pulsos, suaves o forzados. La nube de cobre (2026-12-17): quien quema Cobre es inmune al Latón y al Cinc, y su nube de 12 m oculta los pulsos de quien esté dentro.

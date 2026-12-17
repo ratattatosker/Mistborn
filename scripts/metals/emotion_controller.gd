@@ -58,7 +58,25 @@ func is_forcing() -> bool:
 	var focus := _player.get_node_or_null("Focus") if _player != null else null
 	return focus != null and bool(focus.call("is_combat_aiming"))
 
+## A noble Soother's Brass on you (director 2026-12-17): while it lasts you walk and run
+## slower. Copper protects you.
+const SOOTHED_SPEED := 0.65
+var _soothed_left := 0.0
+
+func receive_soothe() -> bool:
+	if _metals != null and _metals.is_burning(&"copper"):
+		return false
+	_soothed_left = 0.3
+	return true
+
+func is_soothed() -> bool:
+	return _soothed_left > 0.0
+
+func get_movement_multiplier() -> float:
+	return SOOTHED_SPEED if _soothed_left > 0.0 else 1.0
+
 func _physics_process(delta: float) -> void:
+	_soothed_left = maxf(_soothed_left - delta, 0.0)
 	_target = null
 	_charge = 0.0
 	if _metals == null or _player == null or _active == &"" or not _metals.is_burning(_active):

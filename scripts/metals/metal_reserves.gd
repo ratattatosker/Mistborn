@@ -27,8 +27,8 @@ const DEFAULTS := {
 	&"tin": {"capacity": 100.0, "burn_rate": 0.12, "flare_rate": 0.12, "infinite": false, "implemented": true},
 	&"zinc": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": true},
 	&"brass": {"capacity": 100.0, "burn_rate": 0.25, "flare_rate": 0.25, "infinite": false, "implemented": true},
-	&"copper": {"capacity": 100.0, "burn_rate": 0.08, "flare_rate": 0.08, "infinite": false, "implemented": false},
-	&"bronze": {"capacity": 100.0, "burn_rate": 0.15, "flare_rate": 0.15, "infinite": false, "implemented": false},
+	&"copper": {"capacity": 100.0, "burn_rate": 0.08, "flare_rate": 0.08, "infinite": false, "implemented": true},
+	&"bronze": {"capacity": 100.0, "burn_rate": 0.15, "flare_rate": 0.15, "infinite": false, "implemented": true},
 }
 
 ## Using Steel or Iron (on top of burning them): u/s while live, and u per new action.

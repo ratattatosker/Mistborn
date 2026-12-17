@@ -106,6 +106,7 @@ const DEFAULTS := {
 	"fall_damage": true,
 	# Pass 20
 	"ambience": 1,
+	"bronze_skill": 0.0,  # progress: seconds spent hearing pulses (Bronze reading level)
 	"enhanced_listen": false,
 	# S-ES-01 (director 2026-12-10): mist left while Tin burns, 0 = none, 1 = as without Tin.
 	"tin_mist": 0.07,
@@ -197,7 +198,7 @@ func set_value(key: String, value: Variant, persist: bool = true) -> void:
 	changed.emit()
 
 ## Restores the options; tutorial progress and the best run are not options.
-const PROGRESS_KEYS := ["tutorial_done", "tutorial_offered", "tutorial_best_time"]
+const PROGRESS_KEYS := ["tutorial_done", "tutorial_offered", "tutorial_best_time", "bronze_skill"]
 
 func reset_to_defaults() -> void:
 	var kept := {}
