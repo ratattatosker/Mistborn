@@ -344,6 +344,7 @@ func _take_emotion(e: StringName) -> void:
 		&"calm":
 			# He talks himself out of it: whatever he was doing about his doubts, he drops.
 			_watchful_left = 0.0
+			awareness = minf(awareness, 0.2)
 			if state == &"combat":
 				_begin_search(last_known)
 			elif state in [&"suspicious", &"investigate", &"search"]:
