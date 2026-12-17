@@ -173,6 +173,40 @@ func _run() -> void:
 				# info ETIQUETA: triángulos, llamadas de dibujo y objetos del último fotograma
 				var rs := RenderingServer
 				print("INFO ", p[1] if p.size() > 1 else "", " tris=", rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " draws=", rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " objs=", rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), " cpu_ms=", snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01), " fis_ms=", snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.01))
+			"pick":
+				# pick X Y | pick dark _: objetos visibles (la ciudad solo si su trozo es pequeño en pantalla) cuya caja en pantalla contiene ese punto (coordenadas de 1280x720)
+				var cam: Camera3D = get_root().get_camera_3d()
+				var vp_size: Vector2 = get_root().get_visible_rect().size
+				var at := Vector2(float(p[1]), float(p[2])) * vp_size / Vector2(1280.0, 720.0)
+				if p[1] == "dark":
+					# pick dark _: busca el centro de los píxeles casi negros de la mitad superior
+					var img: Image = get_root().get_texture().get_image()
+					var sum := Vector2.ZERO
+					var cnt := 0
+					for yy in range(0, img.get_height() * 6 / 10, 2):
+						for xx in range(0, img.get_width(), 2):
+							var cc: Color = img.get_pixel(xx, yy)
+							if cc.r + cc.g + cc.b < 0.04:
+								sum += Vector2(xx, yy)
+								cnt += 1
+					at = sum / maxf(cnt, 1)
+					print("PICK oscuro en ", at, " (", cnt, " px)")
+				for vi in get_root().find_children("*", "VisualInstance3D", true, false):
+					var v3: VisualInstance3D = vi as VisualInstance3D
+					if not v3.is_visible_in_tree() or cam.is_position_behind(v3.global_position):
+						continue
+					var box: AABB = v3.global_transform * v3.get_aabb()
+					var r := Rect2(cam.unproject_position(box.get_center()), Vector2.ZERO)
+					for k in range(8):
+						if not cam.is_position_behind(box.get_endpoint(k)):
+							r = r.expand(cam.unproject_position(box.get_endpoint(k)))
+					if r.grow(6.0).has_point(at) and (r.size.length() < vp_size.length() * 0.5 or not String(v3.get_path()).contains("CityMeshes")):
+						print("PICK ", v3.get_path(), " ", v3.get_class(), " d=", snappedf(cam.global_position.distance_to(v3.global_position), 0.1))
+			"canvas":
+				# canvas 0|1: oculta o muestra todas las capas 2D (interfaz y pases de lienzo)
+				for cl in get_root().find_children("*", "CanvasLayer", true, false):
+					(cl as CanvasLayer).visible = p[1] == "1"
+				print("CANVAS ", p[1])
 			"fps":
 				# fps S ETIQUETA: media de fotogramas por segundo durante S segundos
 				var f0: int = Engine.get_frames_drawn()

@@ -106,6 +106,9 @@ func _build_motes() -> void:
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = Color(0.82, 0.86, 0.92, 0.4)
+	# Additive: a mote only ever adds light (alpha-blended motes drawn over the mist pass
+	# showed as a black disc ahead of the camera after a push; director 2026-12-17).
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	# Soft round wisp, not a hard square.
 	var soft := Gradient.new()
 	soft.offsets = PackedFloat32Array([0.0, 0.45, 1.0])

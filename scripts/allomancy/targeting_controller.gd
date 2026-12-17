@@ -924,6 +924,23 @@ func _append_sight_line(vertices: PackedVector3Array, uvs: PackedVector2Array, c
 		return 0
 	axis /= length
 	var cam_pos := _camera.global_position if _camera != null else a + Vector3.UP
+	# A metal behind the camera: the thread used to run to the screen edge and read as a
+	# stray stroke from the corner. Cut it halfway between the chest and the camera
+	# plane and fade it out there: a thread that goes behind you (director 2026-12-17).
+	var fade_end := false
+	if _camera != null:
+		var fwd := -_camera.global_transform.basis.z
+		var da := (a - cam_pos).dot(fwd)
+		var db := (b - cam_pos).dot(fwd)
+		var cut := da * 0.5
+		if da > 0.3 and db < cut:
+			b = a.lerp(b, (da - cut) / maxf(da - db, 0.0001))
+			fade_end = true
+			axis = b - a
+			length = axis.length()
+			if length <= 0.05:
+				return 0
+			axis /= length
 	var width_scale := width / maxf(sight_line_base_width, 0.0001)
 	const SEGMENTS := 6
 	var base := vertices.size()
@@ -942,8 +959,11 @@ func _append_sight_line(vertices: PackedVector3Array, uvs: PackedVector2Array, c
 		vertices.append(p + side * half_width)
 		uvs.append(Vector2(t, 0.0))
 		uvs.append(Vector2(t, 1.0))
-		colors.append(tint)
-		colors.append(tint)
+		var c := tint
+		if fade_end:
+			c.a *= 1.0 - smoothstep(0.35, 1.0, t)
+		colors.append(c)
+		colors.append(c)
 	for i in range(SEGMENTS):
 		var v := base + i * 2
 		indices.append(v); indices.append(v + 1); indices.append(v + 3)

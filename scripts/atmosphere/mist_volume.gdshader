@@ -88,7 +88,10 @@ vec2 mist_density(vec3 p) {
 	if (push_wave.w > 0.0 && push_wave.w < 1.4) {
 		float rr = length(p - push_wave.xyz);
 		float front = push_wave.w * 14.0;
-		dens *= 1.0 - 0.7 * exp(-pow(rr - front, 2.0) / 6.0) * (1.0 - push_wave.w / 1.4);
+		// (rr - front) squared by hand: pow() of a negative base is undefined in GLSL and
+		// gave NaN inside the wave, drawn as a black disc after every push (2026-12-17).
+		float dr = rr - front;
+		dens *= 1.0 - 0.7 * exp(-dr * dr / 6.0) * (1.0 - push_wave.w / 1.4);
 	}
 	return vec2(dens * density_scale, clamp(n, 0.0, 1.0));
 }

@@ -58,7 +58,8 @@ void fragment() {
 		// Pulse: a band that climbs the body as the sound arrives, then is gone.
 		float h = (world_pos.y - NODE_POSITION_WORLD.y) / body_height;
 		float t = since / pulse_rise_seconds;
-		float band = exp(-pow((h - t) * 7.0, 2.0)) * (1.0 - smoothstep(0.7, 1.2, t));
+		float bd = (h - t) * 7.0;  // squared by hand: pow() of a negative base is NaN in GLSL
+		float band = exp(-bd * bd) * (1.0 - smoothstep(0.7, 1.2, t));
 		float flash = (1.0 - smoothstep(0.0, 0.25, since)) * 0.35;
 		ALPHA = clamp(ghost + (band * 0.8 + flash) * step(since, 2.0) * echo, 0.0, 1.0) * fill_alpha;
 		ALBEDO = mix(ALBEDO, vec3(1.0), clamp(band + flash, 0.0, 1.0) * 0.6) / max(exposure_compensation, 0.001);
