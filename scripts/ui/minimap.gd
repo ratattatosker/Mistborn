@@ -29,6 +29,10 @@ const WATER := Color(0.24, 0.40, 0.55, 0.80)
 const ROOF := Color(0.66, 0.66, 0.64, 0.62)
 const WALL := Color(0.36, 0.38, 0.41, 0.62)
 const PLAYER := MistbornHudStyle.INK
+## Director 2026-12-18: restricted zones tinted red; a sight cone for every guard near you.
+const ZONE := Color(0.62, 0.10, 0.08, 0.30)
+const CONE_RANGE := 70.0
+var cones := 0
 
 var _player: Node3D
 var _player_visual: Node3D
@@ -139,6 +143,7 @@ func _draw() -> void:
 		var t := float(k) / 8.0
 		draw_circle(c, r * (1.0 - t * FADE), Color(GROUND, GROUND.a / 8.0 * (1.0 + t)))
 	_draw_water()
+	_draw_zones()
 	for f in _near:
 		_draw_building(f)
 	_draw_guards()
@@ -160,22 +165,45 @@ func _draw_water() -> void:
 
 ## Guards that are noticing you, and sounds heard while listening with Tin. Never a radar
 ## of guards that have noticed nothing.
+func _draw_zones() -> void:
+	for z in get_tree().get_nodes_in_group("mistborn_zone"):
+		for rect: Rect2 in z.get("rects"):
+			var poly := PackedVector2Array()
+			for p: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]:
+				poly.append(_project(Vector3(p.x, 0.0, p.y)))
+			_fill(poly, ZONE)
+
+## A fan of world points from the guard's feet, projected like the rest of the map.
+func _cone(n: Node3D, reach: float, half: float) -> PackedVector2Array:
+	var pts := PackedVector2Array([_project(n.global_position)])
+	var fwd := -n.global_transform.basis.z
+	var yaw := atan2(fwd.x, fwd.z)
+	for i in range(9):
+		var a := yaw - half + 2.0 * half * float(i) / 8.0
+		pts.append(_project(n.global_position + Vector3(sin(a), 0.0, cos(a)) * reach))
+	return pts
+
 func _draw_guards() -> void:
 	var c := size * 0.5
 	var r := _radius()
+	cones = 0
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		var n := g as Node3D
-		if n == null or not n.visible or not g.has_method("get_awareness"):
+		if n == null or not n.visible or not g.has_method("get_awareness") or bool(g.call("is_down")):
+			continue
+		if n.global_position.distance_to(_player.global_position) > CONE_RANGE:
 			continue
 		var combat := bool(g.call("is_in_combat"))
 		var a := float(g.call("get_awareness"))
-		if not combat and a < 0.12:
-			continue
+		var col: Color = MistbornHudStyle.COMBAT if combat else MistbornHudStyle.INK.lerp(MistbornHudStyle.DANGER, clampf(a * 1.6, 0.0, 1.0))
+		var view: Dictionary = g.call("get_view_cone")
+		_fill(_cone(n, float(view["reach"]), float(view["wide"])), Color(col, 0.07))
+		_fill(_cone(n, float(view["reach"]), float(view["sharp"])), Color(col, 0.13))
+		cones += 1
 		var at := _project(n.global_position)
 		var ea := _edge_alpha(at, c, r)
 		if ea <= 0.0:
 			continue
-		var col := MistbornHudStyle.COMBAT if combat else MistbornHudStyle.DANGER.lerp(MistbornHudStyle.COMBAT, clampf(a, 0.0, 1.0) * 0.5)
 		draw_circle(at, 5.6, Color(0, 0, 0, 0.6 * ea))
 		draw_circle(at, 4.4, Color(col, col.a * ea))
 	var listening := _player.get_node_or_null("Listening")

@@ -54,6 +54,7 @@ func _run() -> void:
 	await _test_carry_body()
 	await _test_bodies_found()
 	await _test_light_weight_wake()
+	await _test_interrogation()
 	await _test_controls_panel()
 	await _test_body_bin()
 	await _test_search_glances_at_perches()
@@ -506,7 +507,8 @@ func _test_bodies_found() -> void:
 		await _clear()
 	var dead: Dictionary = results["dead"]
 	var ko: Dictionary = results["unconscious"]
-	_expect(int(dead["found"]) == 1 and int(dead["alarms"]) == 1 and String(dead["state"]) == "search", "GM20_dead_body_found_raises_the_alarm_and_a_search", dead)
+	# Director 2026-12-18: a dead man tells nothing; only the finder searches, no alarm.
+	_expect(int(dead["found"]) == 1 and int(dead["alarms"]) == 0 and String(dead["state"]) == "search", "GM20_dead_body_found_only_the_finder_searches", dead)
 	_expect(int(ko["found"]) == 1 and int(ko["wakes"]) == 1 and String(ko["body"]) == "search", "GM21_unconscious_body_found_is_woken_up", ko)
 	# In the dark a body 12 m away is not seen (night: ≈ 5.6 m; day: ≈ 27 m).
 	await _reset(BASE + Vector3(10, 0.1, 30))
@@ -517,6 +519,28 @@ func _test_bodies_found() -> void:
 	var night := preload("res://scripts/perception/light_exposure.gd").is_night(get_tree())
 	var ok := far_watcher.bodies_found == (0 if night else 1)
 	_expect(ok, "GM21b_a_body_in_the_dark_is_only_seen_up_close", {"night": night, "found": far_watcher.bodies_found, "light": far_body.get_light_exposure()})
+	await _clear()
+
+## Director 2026-12-18: the woken man tells what he saw; left alone he comes round himself.
+func _test_interrogation() -> void:
+	await _reset(BASE + Vector3(10, 0.1, 30))
+	var seen := await _guard(BASE + Vector3(10, 0.1, -4))
+	var blind := await _guard(BASE + Vector3(25, 0.1, -4))
+	seen.awareness = 1.0
+	seen.call("_knock_out")
+	blind.call("_knock_out")
+	var told: Dictionary = seen.call("wake_up")
+	var told2: Dictionary = blind.call("wake_up")
+	_expect(bool(told.get("saw", false)) and not bool(told2.get("saw", true)) and seen.last_line.begins_with("¡Fue") and blind.last_line.begins_with("No vi"),
+		"GM34_woken_guard_tells_what_he_saw", {"seen": seen.last_line, "blind": blind.last_line})
+	await _clear()
+	await _reset(BASE + Vector3(10, 0.1, 30))
+	var lone := await _guard(BASE + Vector3(10, 0.1, -4))
+	lone.call("_knock_out")
+	var down := bool(lone.call("is_down"))
+	lone.set("_unconscious_left", 0.1)
+	await _wait(0.5)
+	_expect(down and not bool(lone.call("is_down")), "GM35_knocked_out_guard_comes_round_alone", {"state": String(lone.get_state())})
 	await _clear()
 
 ## Light model, body weight, canal and the woken guard's alarm (director 2026-12-10).

@@ -1,19 +1,33 @@
 extends CanvasLayer
 class_name MistbornDetectionHUD
 
-## Pass 21 — detection indicators (reference: The Last of Us Part II).
-## For every guard that is noticing the player, a short arc on a ring around
-## the screen centre points toward it (top = ahead, bottom = behind) and fills
-## with its awareness: white while it only suspects, orange as it gets sure,
-## red when it has seen you and is in combat. Nothing is drawn for guards that
-## have not noticed anything, so it never works as a radar.
+## Detection indicators (director 2026-12-18: "una barra llenándose, al estilo de Far Cry").
+## For every guard that is noticing the player, a short bar around the crosshair points
+## toward it (top = ahead, bottom = behind) and fills outward with its awareness: white
+## while it only suspects, amber as it gets sure, red once it fights you. On screen or
+## not, the bar is the only sign (the "?"/"!" over heads is gone). Nothing is drawn for
+## guards that have noticed nothing, so it never works as a radar.
+## Being discovered (no guard fighting you -> one does): a red pulse at the screen edges,
+## a camera jolt, a low hit and combat drums that fade out once nobody fights you.
 ## Toggle: Opciones → "Indicadores de detección".
 
 ## 2026-12-10: HUD palette (white -> amber -> red), thinner arcs.
 const SUSPECT := MistbornHudStyle.INK
 const SURE := MistbornHudStyle.DANGER
 const COMBAT := MistbornHudStyle.COMBAT
-const ARC_DEG := 18.0
+const BAR_IN := 0.075   # inner end of a bar, fraction of screen height from the centre
+const BAR_LEN := 34.0
+const BAR_WIDTH := 5.0
+const PULSE_SECONDS := 0.7
+const DRUMS_DB := -9.0
+const DRUMS_CALM_SECONDS := 4.0
+
+var discoveries := 0
+var drums_on := false
+var _fighting := 0
+var _pulse := 0.0
+var _calm_left := 0.0
+var _drums: AudioStreamPlayer
 
 var _draw: Control
 var shown := 0
@@ -38,9 +52,59 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var any_bar := _update_bars(delta)
-	# Redraw only while an arc or a bar is (or was just) on screen.
-	if any_bar or shown > 0 or bars > 0 or not collect().is_empty():
+	_update_discovery(delta)
+	# Redraw only while a bar or the pulse is (or was just) on screen.
+	if any_bar or shown > 0 or bars > 0 or _pulse > 0.0 or not collect().is_empty():
 		_draw.queue_redraw()
+
+func _update_discovery(delta: float) -> void:
+	var fighting := 0
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		if bool(g.call("is_in_combat")) and not bool(g.call("is_down")):
+			fighting += 1
+	if fighting > 0 and _fighting == 0:
+		_discovered()
+	_fighting = fighting
+	_pulse = maxf(_pulse - delta / PULSE_SECONDS, 0.0)
+	if fighting > 0:
+		_calm_left = DRUMS_CALM_SECONDS
+	elif drums_on:
+		_calm_left -= delta
+		if _calm_left <= 0.0:
+			drums_on = false
+	if _drums != null:
+		var target := DRUMS_DB if drums_on else -60.0
+		_drums.volume_db = move_toward(_drums.volume_db, target, delta * (30.0 if drums_on else 12.0))
+		if not drums_on and _drums.volume_db <= -55.0 and _drums.playing:
+			_drums.stop()
+
+func _discovered() -> void:
+	discoveries += 1
+	_pulse = 1.0
+	drums_on = true
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "discovered", -3.0)
+	var player := get_tree().get_first_node_in_group("mistborn_player")
+	var rig := player.get_node_or_null("CameraRig") if player != null else null
+	if rig != null and rig.has_method("add_shake"):
+		rig.call("add_shake", 0.3)
+	if DisplayServer.get_name() == "headless":
+		return
+	if _drums == null:
+		var wav := load("res://assets/audio/combat_drums.wav") as AudioStreamWAV
+		if wav == null:
+			return
+		wav = wav.duplicate() as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = wav.data.size() / 2
+		_drums = AudioStreamPlayer.new()
+		_drums.stream = wav
+		add_child(_drums)
+	if not _drums.playing:
+		_drums.volume_db = -30.0
+		_drums.play()
 
 func _enabled() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
@@ -112,25 +176,36 @@ func _on_draw() -> void:
 	if not _enabled():
 		return
 	var size := _draw.size
+	if _pulse > 0.0:
+		_draw_pulse(size)
 	var center := size * 0.5
-	var radius := size.y * 0.16
+	var r0 := size.y * BAR_IN
 	for item in collect():
-		# Director 2026-12-11 (too many signs): a guard you can see needs no arc.
-		if bool(item.get("on_screen", false)):
-			continue
 		shown += 1
 		var mid := float(item["angle"]) - PI * 0.5  # 0 rad = up on screen
-		var half := deg_to_rad(ARC_DEG) * 0.5
 		var fill := clampf(float(item["fill"]), 0.0, 1.0)
 		var col: Color = COMBAT if bool(item["combat"]) else SUSPECT.lerp(SURE, fill)
-		# Dark backing, a pale empty track, and the filled part on top: it reads as
-		# a meter that fills, not as an object in the world.
-		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(0, 0, 0, 0.30), 4.0, true)
-		_draw.draw_arc(center, radius, mid - half, mid + half, 20, Color(1, 1, 1, 0.14), 2.0, true)
-		_draw.draw_arc(center, radius, mid - half, mid - half + half * 2.0 * fill, 20, col, 2.0, true)
-		# A small triangle on the outside points at the guard.
 		var dir := Vector2(cos(mid), sin(mid))
-		var side := Vector2(-dir.y, dir.x)
-		var base := center + dir * (radius + 6.0)
-		var tip := center + dir * (radius + 13.0)
-		_draw.draw_colored_polygon(PackedVector2Array([tip, base + side * 4.5, base - side * 4.5]), col)
+		var side := Vector2(-dir.y, dir.x) * BAR_WIDTH * 0.5
+		var a := center + dir * r0
+		var b := center + dir * (r0 + BAR_LEN)
+		var f := center + dir * (r0 + BAR_LEN * fill)
+		# Dark backing, a pale empty track, and the part filled so far, growing toward
+		# the guard; an arrowhead at the far end says where he is.
+		_draw.draw_colored_polygon(PackedVector2Array([a + side * 1.6, b + side * 1.6, b - side * 1.6, a - side * 1.6]), Color(0, 0, 0, 0.35))
+		_draw.draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), Color(1, 1, 1, 0.16))
+		if fill > 0.01:
+			_draw.draw_colored_polygon(PackedVector2Array([a + side, f + side, f - side, a - side]), col)
+		var tip := b + dir * 8.0
+		_draw.draw_colored_polygon(PackedVector2Array([tip, b + side * 1.8, b - side * 1.8]), col if fill >= 0.99 else Color(1, 1, 1, 0.35))
+
+## Red glow at the screen edges, fading in PULSE_SECONDS: "they have seen you".
+func _draw_pulse(size: Vector2) -> void:
+	var k := _pulse * _pulse
+	for i in range(6):
+		var w := 6.0 + 9.0 * float(i)
+		var c := Color(COMBAT.r, COMBAT.g * 0.6, COMBAT.b * 0.6, 0.10 * k * (1.0 - float(i) / 6.0))
+		_draw.draw_rect(Rect2(0, 0, size.x, w), c)
+		_draw.draw_rect(Rect2(0, size.y - w, size.x, w), c)
+		_draw.draw_rect(Rect2(0, 0, w, size.y), c)
+		_draw.draw_rect(Rect2(size.x - w, 0, w, size.y), c)

@@ -298,6 +298,14 @@ func _dress() -> void:
 	add_child(armour)
 	armour.set_physical_body(self)
 
+## For the minimap cone (director 2026-12-18): how far and how wide he can see right now,
+## for someone in plain view (reach in metres, half-angles in radians).
+func get_view_cone() -> Dictionary:
+	var reach := sight_range_night if _is_night() else sight_range_dusk
+	if kind != &"ojo_estano":
+		reach = minf(reach, _mist_cap * 0.75)
+	return {"reach": reach, "sharp": deg_to_rad(cone_sharp_deg), "wide": deg_to_rad(cone_peripheral_deg)}
+
 func get_awareness() -> float:
 	return awareness
 
@@ -831,6 +839,13 @@ func _knock_out() -> void:
 
 func _fall(down_state: StringName) -> void:
 	_drop_attack_token()
+	note_trouble(get_tree(), global_position)
+	# Who did it: he remembers it if he had you clearly in view (for whoever wakes him).
+	var p := _get_player()
+	_saw_attacker = state == &"combat" or awareness >= 0.8
+	_attacker_seen_at = p.global_position if p != null else global_position
+	_attacker_mancer = knows_allomancer
+	_unconscious_left = SELF_WAKE_SECONDS
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		if g != self and (g as Node3D).global_position.distance_squared_to(global_position) <= 400.0:
 			g.call("witness_fall")
@@ -938,9 +953,12 @@ func sink() -> void:
 
 ## Another guard woke him (S-PE-05, director 2026-12-10): he knows he was attacked. He
 ## shouts (25 m), guards around stay watchful for 2 min, and he searches like his waker.
-func wake_up() -> void:
+## Returns what he can tell whoever woke him: {saw, at, mancer} (interrogation,
+## director 2026-12-18: if he saw you well he says where and what you are; else only
+## what happened to him).
+func wake_up() -> Dictionary:
 	if state != &"unconscious":
-		return
+		return {}
 	rig.rotation.x = 0.0
 	rig.gait = &"getup"
 	daze = 0.0
@@ -956,7 +974,22 @@ func wake_up() -> void:
 		var other := g as Node3D
 		if other != null and not bool(other.call("is_down")) and other.global_position.distance_to(global_position) <= WAKE_ALARM_RADIUS:
 			other.set("_watchful_left", maxf(float(other.get("_watchful_left")), WAKE_WATCHFUL_SECONDS))
-	_begin_body_search(global_position)
+	knows_allomancer = _attacker_mancer
+	if _saw_attacker:
+		say("¡Un nacido de la bruma! ¡Fue por allí!" if _attacker_mancer else "¡Fue un ladrón! ¡Iba por allí!")
+		last_known = _attacker_seen_at
+		_begin_body_search(_attacker_seen_at)
+	else:
+		say("No vi nada... me golpearon por la espalda.")
+		_begin_body_search(global_position)
+	return {"saw": _saw_attacker, "at": _attacker_seen_at, "mancer": _attacker_mancer}
+
+## Knocked out, he comes round by himself after this long (director 2026-12-18).
+const SELF_WAKE_SECONDS := 240.0
+var _unconscious_left := 0.0
+var _saw_attacker := false
+var _attacker_seen_at := Vector3.ZERO
+var _attacker_mancer := false
 
 ## Has seen you and is fighting you (the golpe only works on these).
 func is_hostile() -> bool:
@@ -1026,6 +1059,7 @@ func receive_punch(from: Vector3, zone: StringName, power: float) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
 	punches_taken += 1
+	note_trouble(get_tree(), global_position)
 	var now := Time.get_ticks_msec()
 	last_hit_ms = now
 	_blow_times.append(now)
@@ -1113,6 +1147,7 @@ func receive_stab(from: Vector3, zone: StringName, power: float) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
 	stabs_taken += 1
+	note_trouble(get_tree(), global_position)
 	last_hit_ms = Time.get_ticks_msec()
 	var sees := _sees_blow(from)
 	var defended := _defend(sees, zone, power)
@@ -1243,6 +1278,7 @@ func _morale_break(player: Node3D) -> bool:
 		surrendered = true
 		_set_state(&"surrender")
 		_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
+		say("¡Me rindo! ¡Me rindo!")
 		return true
 	if morale < 0.3 and not _fetching:
 		morale_breaks += 1
@@ -1252,6 +1288,7 @@ func _morale_break(player: Node3D) -> bool:
 		_state_left = 8.0
 		_set_state(&"flee")
 		_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
+		say("¡Voy por ayuda!")
 		return true
 	return false
 
@@ -1307,8 +1344,98 @@ func receive_counter(with_pewter: bool) -> void:
 	_stagger_left = 1.6  # Arkham: a clean counter leaves him open
 	_stagger_gait = &"knockback"
 
+# ------------------------------------------------------------------ zone (2026-12-18)
+
+## The restricted zone this guard stands in, or null.
+func _zone() -> MistbornRestrictedZone:
+	if _zone_cache_frame != Engine.get_physics_frames():
+		_zone_cache_frame = Engine.get_physics_frames()
+		_zone_cached = MistbornRestrictedZone.zone_at(get_tree(), global_position)
+	return _zone_cached
+
+func _report_zone(level: int) -> void:
+	var zone := _zone()
+	if zone != null:
+		zone.report(level, last_known if level >= 2 else global_position)
+
+## Does he challenge you on sight? Inside a restricted zone, always (and with no zone in
+## the scene at all, as before). Outside, only once you make trouble before his eyes:
+## attack a guard, Push or Pull in view, carry a body, break a lamp or a door.
+func _may_challenge(player: Node3D) -> bool:
+	if state == &"combat" or not MistbornRestrictedZone.any_zone(get_tree()):
+		return true
+	if MistbornRestrictedZone.zone_at(get_tree(), player.global_position) != null:
+		return true
+	if Time.get_ticks_msec() - _trouble_ms < TROUBLE_MS:
+		return true
+	var visual := player.get_node_or_null("Visual")
+	if visual != null and visual.has_method("get_power_pose_weight") and float(visual.call("get_power_pose_weight")) > 0.3:
+		knows_allomancer = true
+		return true
+	var body := player.get_node_or_null("Body")
+	return body != null and body.has_method("is_carrying") and bool(body.call("is_carrying"))
+
+## Trouble at `at` (a guard hit, a lamp or door broken): guards within TROUBLE_RANGE who
+## then see you will challenge you even outside a zone.
+static func note_trouble(tree: SceneTree, at: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	for g in tree.get_nodes_in_group("mistborn_guard"):
+		if (g as Node3D).global_position.distance_to(at) <= TROUBLE_RANGE:
+			g.set("_trouble_ms", now)
+
+const TROUBLE_MS := 5000
+const TROUBLE_RANGE := 30.0
+var _trouble_ms := -100000
+var _zone_cached: MistbornRestrictedZone
+var _zone_cache_frame := -1
+
+## He looks up at roofs only when something is off (director 2026-12-18).
+func _looks_up() -> bool:
+	if awareness >= 0.3 or state in [&"suspicious", &"investigate", &"search", &"combat"] or _watchful_left > 0.0:
+		return true
+	var zone := _zone()
+	return zone != null and zone.level >= 1
+
+# ------------------------------------------------------------------ speech (2026-12-18)
+
+## Short lines in text over his head (director: "frases cortas en texto, sin voces").
+const SPEECH_RANGE := 30.0
+const SPEECH_SECONDS := 2.6
+var last_line := ""
+var _speech: Label3D
+var _speech_left := 0.0
+
+func say(text: String) -> void:
+	last_line = text
+	var player := _get_player()
+	if player == null or player.global_position.distance_to(global_position) > SPEECH_RANGE or DisplayServer.get_name() == "headless":
+		return
+	if _speech == null:
+		_speech = Label3D.new()
+		_speech.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_speech.no_depth_test = true
+		_speech.fixed_size = true
+		_speech.pixel_size = 0.0011
+		_speech.font_size = 26
+		_speech.outline_size = 8
+		_speech.modulate = Color(0.95, 0.92, 0.85)
+		_speech.position = Vector3.UP * 2.35
+		add_child(_speech)
+	_speech.text = text
+	_speech.visible = true
+	_speech_left = SPEECH_SECONDS
+
+func _speech_step(delta: float) -> void:
+	if _speech != null and _speech.visible:
+		_speech_left -= delta
+		if _speech_left <= 0.0:
+			_speech.visible = false
+
 ## Arkham rule (director 2026-12-18): one or two attack you at once; the rest circle.
 const MAX_ATTACKERS := 2
+## A fight in a zone that lasts this long rings its bell.
+const ESCALATE_SECONDS := 6.0
+var _combat_time := 0.0
 const CIRCLE_RADIUS := 3.4
 static var _attack_tokens: Dictionary = {}
 var _turn_wait := 0.0
@@ -1422,6 +1549,7 @@ func _physics_process(real_delta: float) -> void:
 	cost_us += Time.get_ticks_usec() - t0
 
 func _physics_body(real_delta: float) -> void:
+	_speech_step(real_delta)
 	_settings_left -= real_delta
 	if _settings_left <= 0.0:
 		_settings_left = 0.5
@@ -1432,6 +1560,10 @@ func _physics_body(real_delta: float) -> void:
 	if _enabled and (is_down() or state == &"held"):
 		_check_player_death()  # the dead and the knocked out stand up again too
 		_take_purse()
+		if state == &"unconscious" and not carried and not sunk:
+			_unconscious_left -= real_delta
+			if _unconscious_left <= 0.0:
+				var _told := wake_up()
 	if not _enabled or is_down() or state == &"held":
 		return
 	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
@@ -1495,9 +1627,16 @@ func _physics_body(real_delta: float) -> void:
 				_wake_left -= delta
 				if _wake_left <= 0.0:
 					wakes_given += 1
-					_wake_target.call("wake_up")
+					var told: Dictionary = _wake_target.call("wake_up")
 					_wake_target = null
-					_begin_body_search(global_position)
+					if bool(told.get("saw", false)):
+						# He saw you: both go where he last saw you, and know what you are.
+						knows_allomancer = knows_allomancer or bool(told.get("mancer", false))
+						last_known = told["at"]
+						_begin_body_search(told["at"])
+						_report_zone(1)
+					else:
+						_begin_body_search(global_position)
 			elif _flat_distance(focus_point) < 1.2 and _wake_target == null:
 				# S-AC-11: the first guard at a broken lamp hangs his lantern on it in 6 s.
 				var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
@@ -1654,13 +1793,20 @@ func _combat_step(delta: float) -> StringName:
 	if _poise_quiet <= -2.0:
 		daze = maxf(daze - 5.0 * delta, 0.0)  # left alone, he shakes it off
 	_turn_wait = maxf(_turn_wait - delta, 0.0)
+	_combat_time += delta
+	var zone := _zone()
+	if zone != null:
+		if _combat_time > ESCALATE_SECONDS:
+			zone.report(2, last_known)  # the fight goes on: the bell
+		zone.keep_up()
 	_morale_step(player, delta)
 	if _waiting_for_help():
 		_help_wait += delta
 		_call_left -= delta
 		if _call_left <= 0.0:
 			_call_left = 4.0
-			_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")  # "¡Un nacido de la bruma! ¡A mí!"
+			_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
+			say("¡Un nacido de la bruma! ¡A mí!")
 	if _stagger_left <= 0.0 and _strike_t < 0.0 and _morale_break(player):
 		return &"alert"
 	if _stagger_left > 0.0:
@@ -1819,7 +1965,10 @@ func _sense(dt: float) -> void:
 	var night := _is_night()
 	var vis := player_visibility(player)
 	var reach := (sight_range_night if night else sight_range_dusk) * (0.45 + 0.55 * vis)
-	reach = minf(reach, _mist_cap)
+	# Director 2026-12-18: the mist is your ally (their reach in it drops by a quarter);
+	# a Tineye sees through it.
+	if kind != &"ojo_estano":
+		reach = minf(reach, _mist_cap * 0.75)
 	var gain := 0.0
 	if dist < reach and state != &"stunned":
 		var fwd := -global_transform.basis.z
@@ -1828,6 +1977,9 @@ func _sense(dt: float) -> void:
 		var cone := 1.0 if angle <= cone_sharp_deg else (0.33 if angle <= cone_peripheral_deg else 0.0)
 		if dist < 2.0 and not (player.has_method("is_crouching") and bool(player.call("is_crouching"))):
 			cone = maxf(cone, 0.5)  # Someone brushing past is felt, not seen (not crouched).
+		# Director 2026-12-18: a calm guard does not look up at the roofs.
+		if to.y > 2.5 and rad_to_deg(atan2(to.y, flat.length())) > 30.0 and not _looks_up():
+			cone = 0.0
 		if cone > 0.0 and (_line_of_sight(eye, target, player) or _line_of_sight(eye, target + Vector3.UP * 0.6, player)):
 			sees_player = true
 			var closeness := 1.0 - dist / reach
@@ -1836,9 +1988,19 @@ func _sense(dt: float) -> void:
 				gain *= 2.5
 			if state == &"combat" or state == &"search" or state == &"investigate" or _watchful_left > 0.0:
 				gain *= 1.6
+			var zone := _zone()
+			if zone != null:
+				gain *= [1.0, 1.25, 1.5][zone.level]
+			if not _may_challenge(player):
+				gain = 0.0  # canon: outside the zone a Mistborn is left alone unless he makes trouble
 	if sees_player:
+		var before := awareness
 		awareness = minf(awareness + gain * dt, 1.0)
-		focus_point = player.global_position
+		if gain > 0.0:
+			focus_point = player.global_position
+		if before < 0.5 and awareness >= 0.5:
+			_report_zone(1)
+			say("¿Quién anda ahí?")
 		if awareness >= 1.0 and state != &"combat":
 			_enter_combat(player)
 	else:
@@ -1876,8 +2038,8 @@ func _on_body_found(body: Node3D) -> void:
 	bodies_found += 1
 	body.set_meta("found", true)
 	if bool(body.call("is_dead")):
-		alarms_raised += 1
-		_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
+		# Director 2026-12-18: a dead man tells nothing; only the one who found him searches.
+		say("Está muerto...")
 		_begin_body_search(body.global_position)
 	else:
 		_wake_target = body
@@ -1885,6 +2047,7 @@ func _on_body_found(body: Node3D) -> void:
 		awareness = maxf(awareness, 0.6)
 		_begin_investigate(body.global_position, true)
 		_emit(global_position + Vector3.UP * 1.5, 10.0, &"murmur")
+		say("¡Eh! ¡Despierta!")
 
 func _begin_body_search(center: Vector3) -> void:
 	_begin_search(center)
@@ -2070,6 +2233,9 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	_hold_left = 0.0
 	alarms_raised += 1
 	_set_state(&"combat")
+	_combat_time = 0.0
+	_report_zone(1)
+	say("¡Ahí está! ¡A mí!" if knows_allomancer else "¡Alto ahí!")
 	_circle_side = 1.0 if randf() < 0.5 else -1.0
 	# The shout is a real sound event: other guards hear it through the bus.
 	_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
@@ -2136,16 +2302,9 @@ func _update_indicator() -> void:
 		ec.a = 1.0 if emotion != &"" else 0.25 + 0.6 * emotion_charge
 		_indicator.modulate = ec
 		_indicator.visible = true
-	elif state == &"combat":
-		_indicator.scale = Vector3.ONE
-		_indicator.text = "!"
-		_indicator.modulate = Color(1.0, 0.22, 0.15)
-		_indicator.visible = true
-	elif awareness > 0.12:
-		_indicator.text = "?"
-		_indicator.modulate = Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.55, 0.1), clampf(awareness, 0.0, 1.0))
-		_indicator.visible = true
 	else:
+		# Director 2026-12-18: no "?" / "!" over heads; the Far Cry bars by the crosshair
+		# (detection_hud.gd) say who is noticing you.
 		_indicator.visible = false
 
 ## Demo: sparks when a coin rings off metal, a dark spray when it bites (one-shot, frees itself).

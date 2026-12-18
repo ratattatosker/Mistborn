@@ -120,6 +120,8 @@ var _lamp_boost := 1.0
 var refuges: Array[Node] = []
 var test_people: Array[Node] = []
 var guards: Array[Node] = []
+## Director 2026-12-18: the only restricted zone for now, House Venture's walled grounds.
+var venture_zone: MistbornRestrictedZone
 ## Director 2026-12-08: with every metal spent you can still cross a block by small
 ## jumps. Neighbours in a row differ by at most one floor, and where the step between
 ## their roofs is more than a plain jump + ledge grab, the lower roof gets a stair of
@@ -263,6 +265,7 @@ func build() -> void:
 		_build_region(region)
 	_build_keeps()
 	_build_counting_house()
+	_build_venture_walls()
 	_build_canton()
 	_build_clock_tower()
 	_build_walls()
@@ -1410,6 +1413,69 @@ func _build_counting_house() -> void:
 	door.position = Vector3(-34.25, 0.0, -375.7)
 	_metal_root.add_child(door)
 
+## Director 2026-12-18 ("crea una fortaleza real con progresión"): a curtain wall closes
+## the keep's grounds around the counting house. Layer 1, the wall: the guarded gate (the
+## forecourt's iron gate), iron spikes along the top (Steel/Iron over it), the drain that
+## runs under its south-west stretch (Tin, dark), and a rear postern with an iron bolt
+## (Iron/Pewter). Layer 2: the grounds (restricted zone, patrols, a Tineye on the roofs).
+## Layer 3: the counting house and its four ways in. The rumours are heard from outside
+## the west wall, 6 m from the sentries.
+const VENTURE_WALL_H := 7.0
+func _build_venture_walls() -> void:
+	var stone := Color(0.50, 0.47, 0.43)
+	var h := VENTURE_WALL_H
+	var walls := [
+		# [centre x, centre z, length x, length z]
+		[-50.0, -381.0, 2.0, 62.0],     # west
+		[52.0, -381.0, 2.0, 62.0],      # east
+		[-40.5, -412.0, 19.0, 2.0],     # rear, west of the postern
+		[11.3, -412.0, 81.4, 2.0],      # rear, east of the postern
+		[-46.7, -350.0, 6.6, 2.0],      # south-west, west of the drain
+		[-39.3, -350.0, 2.6, 2.0],      # south-west, east of the drain
+		[-38.0, -346.5, 2.0, 7.0],      # joins the forecourt's west wall
+		[45.0, -350.0, 14.0, 2.0],      # south-east
+		[38.0, -346.5, 2.0, 7.0],       # joins the forecourt's east wall
+	]
+	var mass := _mass_at(Vector3(0, 0, -381))
+	var detail := _detail_at(Vector3(0, 0, -381))
+	for w in walls:
+		var c := Vector3(w[0], h * 0.5, w[1])
+		var size := Vector3(w[2], h, w[3])
+		mass.box(c, size, _vary(stone), KIND_PAINT, 0.0, 0.8)
+		_col_box(c, size)
+		mass.box(c + Vector3.UP * (h * 0.5 + 0.3), size + Vector3(0.6, 0.6, 0.6) * Vector3(1, 1, 1), stone.darkened(0.2), KIND_PAINT)
+		building_footprints.append({"c": Vector3(w[0], 0.0, w[1]), "yaw": 0.0, "w": w[2], "d": w[3], "h": h})
+		# Iron spikes on top, one Steel/Iron anchor per stretch of up to 12 m.
+		var along := Vector3.RIGHT if w[2] > w[3] else Vector3.BACK
+		var length: float = maxf(w[2], w[3])
+		var pieces := maxi(1, int(ceil(length / 12.0)))
+		for i in range(pieces):
+			var piece := length / float(pieces)
+			var mid := c + along * (-length * 0.5 + piece * (float(i) + 0.5)) + Vector3.UP * (h * 0.5 + 0.6)
+			for k in range(int(piece / 1.5)):
+				detail.box(mid + along * (-piece * 0.5 + 1.5 * (float(k) + 0.5)) + Vector3.UP * 0.35, Vector3(0.08, 0.7, 0.08), IRON, KIND_METAL)
+			_new_anchor("Muralla", "Púas de la muralla (Venture)", mid + Vector3.UP * 0.35, (along * piece + Vector3(0.6, 0.8, 0.6)).abs())
+		# House colours: dark red banners on the outer face, every 20 m (the zone, seen in the world).
+		var outward := Vector3(signf(w[0]), 0.0, 0.0) if w[3] > w[2] else Vector3(0.0, 0.0, -1.0 if w[1] < -400.0 else 1.0)
+		for i in range(int(length / 20.0)):
+			var bc := c + along * (-length * 0.5 + 10.0 + 20.0 * float(i)) + outward * (minf(w[2], w[3]) * 0.5 + 0.06) + Vector3.UP * 1.2
+			detail.box(bc, (along * 1.3 + Vector3.UP * 3.2 + outward * 0.06).abs(), Color(0.42, 0.07, 0.07), KIND_PAINT)
+	# Over the drain and the postern the wall goes on above the opening.
+	for o in [[-42.0, -350.0, 2.8, 2.0, 2.8], [-30.2, -412.0, 1.6, 2.0, 2.6]]:
+		var oc := Vector3(o[0], o[4] + (h - o[4]) * 0.5, o[1])
+		var osize := Vector3(o[2], h - o[4], o[3])
+		mass.box(oc, osize, stone, KIND_PAINT)
+		_col_box(oc, osize)
+	var postern := BREAKABLE.new()
+	postern.name = "Venture_Poterna"
+	postern.kind = "door"
+	postern.position = Vector3(-30.2, 0.0, -412.0)
+	_metal_root.add_child(postern)
+	venture_zone = MistbornRestrictedZone.new()
+	venture_zone.name = "ZonaVenture"
+	venture_zone.rects = [Rect2(-50.0, -412.0, 102.0, 62.0), Rect2(-38.0, -350.0, 76.0, 26.0)]
+	add_child(venture_zone)
+
 func _spire(base: Vector3, height: float, keep_name: String) -> void:
 	var detail := _detail_at(base)
 	detail.cylinder(base, 0.32, 0.06, height, 8, IRON, KIND_METAL)
@@ -2120,8 +2186,13 @@ func _build_pass20_content() -> void:
 		["Keep_Drain", [Vector3(-42.0, 0, -348.0), Vector3(-42.0, 0, -362.5)], 0.0],
 		# Director 2026-12-17: a noble Soother strolls the yard (Brass on you; Copper resists).
 		["Keep_Noble", [Vector3(-30, 0, -330), Vector3(30, 0, -330)], 0.0, &"aplacador"],
-		["Keep_Yard", [Vector3(-50, 0, -306), Vector3(-4, 0, -306)], 0.0],
-		["Keep_Coinshot", [Vector3(30, 0, -300), Vector3(30, 0, -345)], 0.0, &"lanzamonedas"],
+		# 2026-12-18: inside the new curtain wall. Two sentries at the gate, a patrol in each
+		# side yard (the east one a Coinshot), one along the rear wall by the postern.
+		["Keep_Gate_A", [Vector3(-4.0, 0, -327.0)], PI],
+		["Keep_Gate_B", [Vector3(4.0, 0, -327.0)], PI],
+		["Keep_Yard", [Vector3(-47.8, 0, -356), Vector3(-47.8, 0, -406)], 0.0],
+		["Keep_Coinshot", [Vector3(46, 0, -356), Vector3(46, 0, -406)], 0.0, &"lanzamonedas"],
+		["Keep_Rear", [Vector3(-40, 0, -408), Vector3(40, 0, -408)], 0.0],
 	]
 	for d in posts:
 		var guard := GUARD.new()

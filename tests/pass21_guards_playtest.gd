@@ -570,7 +570,8 @@ func _test_indicator_hud() -> void:
 	_expect(hud != null and calm == 0 and right and hidden, "GD18_indicator_only_when_noticing_points_to_guard", {"calm": calm, "items": items})
 	var lbl := g.get_node("Awareness") as Label3D
 	await _frames(2)
-	_expect(lbl.visible and lbl.text == "?", "GD19_question_mark_over_a_suspicious_guard", {"text": lbl.text})
+	# Director 2026-12-18: no "?" over heads; the Far Cry bar is the sign, on screen too.
+	_expect(not (lbl.visible and (lbl.text == "?" or lbl.text == "!")) and hud.collect().size() == 1, "GD19_bar_not_question_mark_for_a_suspicious_guard", {"text": lbl.text})
 
 func _test_listening_and_tin() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 6))

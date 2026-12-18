@@ -104,8 +104,13 @@ func _restart() -> void:
 		if is_instance_valid(g):
 			g.queue_free()
 	_reinforcements.clear()
+	_calm_zones()
 	_base = _guard_totals()
 	checkpoint = Vector3.INF
+
+func _calm_zones() -> void:
+	for z in get_tree().get_nodes_in_group("mistborn_zone"):
+		z.call("reset")
 
 func _set_checkpoint(at: Vector3) -> void:
 	checkpoint = at + Vector3.UP * 0.1
@@ -117,6 +122,7 @@ func _resume() -> void:
 	if _player is CharacterBody3D:
 		(_player as CharacterBody3D).velocity = Vector3.ZERO
 	alarm_raised = false
+	_calm_zones()
 	_in_combat.clear()
 	for g in _reinforcements:
 		if is_instance_valid(g):
@@ -228,14 +234,20 @@ func _steal() -> void:
 func _raise_alarm() -> void:
 	alarm_raised = true
 	var at := _ledger.global_position
-	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
-	if sfx != null:
-		sfx.call("play_at", "bell", at, 6.0)
-	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
-	if bus != null:
-		bus.call("emit_sound", at, 60.0, &"alarm", self)
+	# The keep's own zone rings its bell and stirs its guards; others in range hear it too.
+	var zone := MistbornRestrictedZone.zone_at(get_tree(), at)
+	if zone != null:
+		zone.report(2, at)
+	else:
+		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+		if sfx != null:
+			sfx.call("play_at", "bell", at, 6.0)
+		var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
+		if bus != null:
+			bus.call("emit_sound", at, 60.0, &"alarm", self)
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		if (g as Node3D).global_position.distance_to(at) <= ALARM_RANGE:
+		var p := (g as Node3D).global_position
+		if p.distance_to(at) <= ALARM_RANGE and (zone == null or not zone.contains(p)):
 			g.call("raise_alarm", at)
 	# Two more soldiers run in through the gate and search the counting house.
 	var city := get_parent()

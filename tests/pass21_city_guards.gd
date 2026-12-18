@@ -77,7 +77,7 @@ func _run() -> void:
 	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections") and summary.has("challenges"), summary)
 	_player.global_position = back
 	await _frames(3)
-	_check("sixteen_guards_in_city", guards.size() == 16 and _city.guards.size() == 16, guards.size())
+	_check("nineteen_guards_in_city", guards.size() == 19 and _city.guards.size() == 19, guards.size())
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
 	var covers := _city.manhole_positions
 	var near_lamp := 0
@@ -178,18 +178,44 @@ func _run() -> void:
 		if float(g.call("get_awareness")) > 0.0:
 			spawn_calm = false
 	_check("spawn_and_plaza_refuge_not_watched", spawn_calm, _player.global_position)
-	# Walking into a guard's view in the real city gets you noticed.
+	# Director 2026-12-18 (canon): street guards leave a Mistborn alone outside the keep...
 	var boulevard := _city.find_child("Guard_Boulevard", true, false) as MistbornGuard
 	var fwd := -boulevard.global_transform.basis.z
 	_player.global_position = boulevard.global_position + fwd * 6.0 + Vector3.UP * 0.2
 	_player.velocity = Vector3.ZERO
+	await _frames(90)
+	var ignored := boulevard.get_awareness() == 0.0
+	# ...until you make trouble near them (a smashed crate, a broken lamp, a blow).
+	MistbornGuard.note_trouble(get_tree(), _player.global_position)
 	var noticed := false
 	for i in range(150):
 		await get_tree().physics_frame
 		if boulevard.get_awareness() > 0.3:
 			noticed = true
 			break
-	_check("guard_notices_player_in_view_in_city", noticed, boulevard.get_awareness())
+	_check("street_guard_ignores_you_until_trouble", ignored and noticed, boulevard.get_awareness())
+	# Inside the keep's walls they challenge you at once, and the keep grows uneasy.
+	var zone := _city.venture_zone
+	# A gate sentry looks out at the street; turn him to face the courtyard.
+	var keeper := _city.find_child("Guard_Keep_Gate_A", true, false) as MistbornGuard
+	var inside := false
+	if keeper != null:
+		keeper.look_at(keeper.global_position + Vector3(0, 0, -1), Vector3.UP)
+		_player.global_position = keeper.global_position + Vector3(0, 0.2, -6)
+		_player.velocity = Vector3.ZERO
+		for i in range(150):
+			await get_tree().physics_frame
+			if keeper.get_awareness() > 0.55:
+				inside = true
+				break
+	_check("keep_guard_challenges_you_inside_the_walls", inside and zone.level >= 1, {"keeper": keeper.name if keeper != null else "", "level": zone.level})
+	var bells := zone.bells
+	zone.report(2, _player.global_position)
+	_check("keep_alarm_rings_the_zone_bell", zone.level == 2 and zone.bells == bells + 1 and zone.get_level_name() == "en alerta", zone.level)
+	zone.reset()
+	for g in guards:
+		g.call("_set_state", &"patrol")
+		g.set("awareness", 0.0)
 	# Cost: time spent inside the guards' own physics step, measured directly
 	# (whole-frame physics time in this sandbox varies by ±1 ms between runs).
 	_player.global_position = Vector3(0, 0.25, 46)

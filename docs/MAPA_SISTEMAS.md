@@ -27,7 +27,8 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Guardia: percepción, estados, combate, aguante (`_wear_poise`), zonas de impacto de moneda (`OUTCOMES`), tipos (`KINDS`): `ai/guard.gd`.
 - Cuerpo humano procedural y reacción a un golpe (`flinch`): `perception/humanoid_rig.gd`; base de las personas: `perception/test_person.gd`.
 - Ruido (`emit_sound`): `perception/sound_bus.gd`. Escuchar (quieto con Estaño) y su desaturación: `perception/listening_controller.gd`, `listen_focus.gdshader`. Ecos de lo oído tras las paredes (`_update_ears`): `metals/tin_controller.gd` + `perception/tin_silhouette.gdshader`. Luz sobre el jugador: `perception/light_exposure.gd`.
-- Arcos de detección y barras de vida de los guardias: `ai/detection_hud.gd`.
+- Barras de detección estilo Far Cry, pulso y tambores al ser descubierto (`_discovered`, `assets/audio/discovered.wav`, `combat_drums.wav`) y barras de vida de los guardias: `ai/detection_hud.gd`.
+- Zonas restringidas (`MistbornRestrictedZone`: `rects`, niveles tranquila/inquieta/en alerta, `report`, campana `_ring`): `ai/restricted_zone.gd`; muralla, poterna y zona de la Fortaleza Venture: `_build_venture_walls` en `city/luthadel_district.gd`. En el guardia: `_may_challenge`, `note_trouble`, `_looks_up`, frases `say`/`last_line`, interrogatorio en `wake_up`, despertar solo `_unconscious_left`, cono `get_view_cone`. Zona roja y conos en el minimapa: `_draw_zones`, `_cone` en `ui/minimap.gd`.
 
 ## Interfaz
 - Marcadores de Acero/Hierro, retícula, anillos de ruido, etiqueta de apuntado: `ui/allomancy_hud.gd`.

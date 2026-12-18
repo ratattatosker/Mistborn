@@ -418,6 +418,7 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 			var lamp: Vector3 = city.call("break_lamp_near", global_position, 1.0)
 			if lamp != Vector3.INF:
 				bus.call("emit_sound", lamp, 15.0, &"glass", sound_source)
+				MistbornGuard.note_trouble(get_tree(), lamp)
 	if collider_variant is CharacterBody3D and (collider_variant as Node).has_method("receive_coin_hit"):
 		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized(), hit_position if hit_position is Vector3 else global_position)
 	elif impact_speed > 8.0:
