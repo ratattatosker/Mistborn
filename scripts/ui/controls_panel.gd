@@ -134,7 +134,7 @@ func refresh() -> void:
 		_add("Clic izq.", "Lanzar moneda", true)
 		_add("V", "Puñado de monedas (5)", true)
 	elif hostile and not carrying:
-		_add("Clic izq.", "Golpe", true)
+		_add("Clic izq.", "Puñalada" if melee.get("mode") == &"daggers" else "Golpe", true)
 	else:
 		_add("Clic izq.", "—", false)
 	# F, the body key: what it would do now.

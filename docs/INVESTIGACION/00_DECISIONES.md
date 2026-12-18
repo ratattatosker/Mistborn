@@ -568,3 +568,28 @@ Aplicación de la sección «Combate» de la ronda anterior. Lo que no está aqu
 - **Bloqueo del jugador.** Mantener R fuera de la ventana del contraataque es ponerse en guardia: el golpe que recibes hace un 30 %. Pulsar R en la ventana sigue siendo el contraataque. El Bruto rompe tu guardia.
 - **Sensación de impacto.** Cada golpe tiene una pausa de 60–90 ms, una sacudida de cámara según el resultado y un sonido propio (golpe, golpe fuerte, bloqueo, esquiva). El guardia reacciona según la zona: golpe a la cabeza, retroceso o rotura de guardia.
 - **Remate.** Lo letal en un guardia de pie lo es también en el suelo. Una moneda a la cabeza o al cuello de un inconsciente lo mata. Un golpe a la cabeza de un inconsciente lo mata solo con Peltre: sin Peltre, las manos siguen sin matar.
+
+## Combate cuerpo a cuerpo, segunda tanda (2026-12-18)
+
+Respuestas del director a cuatro preguntas, y lo que se hizo con ellas. Sigue pendiente el modo 3 (monedas) de las teclas de modo, cuyo comportamiento no está decidido: hoy las monedas rápidas salen con el toque de clic derecho.
+
+- **Golpe alomántico dentro del combo** (elegido: «Q/E durante el combo»). Con un combo en marcha (al menos un golpe en la ventana del combo) y un guardia a mano:
+  - Q empuja su casco contra la cara. Es un golpe muy fuerte que lo tambalea y le quita el casco.
+  - E le arranca la porra de la mano.
+  - Cada uno gasta 6 de Acero o de Hierro y solo funciona si el guardia lleva metal; el Matabrumas no lleva.
+  - Quien lo recibe sabe ya que eres alomántico. Fuera del combo, Q y E funcionan como siempre.
+- **Moneda dentro del combo** (elegido: «toque de clic derecho»). Un toque corto de clic derecho, de menos de 0,22 s, con el combo en marcha lanza una moneda al pecho del guardia hostil más lejano hacia donde miras, hasta 25 m. Gasta una moneda de la bolsa y el combo sigue. Mantener el clic derecho sigue siendo apuntar.
+- **Dagas de cristal** (elegido: «letales siempre»). La tecla 1 vuelve a los puños y la 2 cambia a las dagas, sin apuntar y con F3 cerrado; con F3 abierto, 1–4 siguen siendo diagnóstico. El combo de las dagas es más rápido (0,22 s entre golpes) y de menos alcance (te acercas hasta 4 m en vez de 5,5 m).
+  - Si la puñalada pasa su defensa, una al tronco, al cuello o a la cabeza sin casco mata en silencio.
+  - Al guardia desprevenido lo mata siempre.
+  - Contra el casco resbala y cuenta como un golpe.
+  - Al brazo, le quita el arma; a la pierna, lo deja cojo. En ambos casos le quita 30 de vida.
+  - Él bloquea y esquiva igual que contra los puños. La daga es de cristal, como en el canon: no se puede empujar.
+- **Moral.** Valor entre 0 y 1. Parte de una base por tipo: Bruto 0,95, Matabrumas 0,85, soldado 0,7, Lanzamonedas 0,65, Buscador 0,6, Ojo de estaño 0,5 y aplacador 0,45.
+  - La suben los compañeros que pelean a menos de 15 m, un alomántico aliado cerca y el Latón de un aplacador aliado.
+  - La bajan estar solo, saber que eres alomántico (te vio empujar o tirar), el miedo de tu Cinc, sus heridas, el aturdimiento y estar desarmado. Ver caer a un compañero a menos de 20 m le da un susto que se le pasa despacio.
+  - Por debajo de 0,3 huye a buscar ayuda: grita y corre unos segundos; luego todos los guardias en 40 m vienen a buscarte donde te vio.
+  - Por debajo de 0,15, si está herido, aturdido o desarmado, se rinde.
+- **Esperar refuerzos.** Un guardia solo que sabe que eres alomántico y tiene la moral por debajo de 0,6 no ataca: te rodea a 6 m y grita pidiendo ayuda cada 4 s, durante 10 s como mucho. Después ataca.
+- **Puntos de control** (elegido: «hitos de misión»). Hay tres: el primer rumor oído, el momento de entrar en la contaduría y el momento de robar el libro. Al morir reapareces en el último, con lo conseguido intacto (rumores, libro). La alarma se calma, los refuerzos desaparecen y los guardias vuelven a sus puestos. Sin ningún hito, la misión empieza de nuevo, como antes.
+- **Barras de vida.** Ya existían desde el 2026-12-16 (la tuya arriba a la izquierda y la del guardia sobre su cabeza).

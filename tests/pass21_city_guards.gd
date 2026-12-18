@@ -61,6 +61,13 @@ func _run() -> void:
 		if g.get("state") == &"search":
 			searching += 1
 	_check("mission_alarm_searches_and_reinforces", bool(mission.get("alarm_raised")) and searching >= 4 and _city.find_child("Guard_Refuerzo_1", true, false) != null, searching)
+	# 2026-12-18: dying mid-escape brings you back at the ledger, ledger kept, alarm calmed.
+	await _frames(30)
+	_player.get_node("Vitals").call("apply_damage", 1000.0)
+	await _frames(4)
+	var cp: Vector3 = mission.get("checkpoint")
+	_check("mission_checkpoint_after_death", String(mission.get("state")) == "escape" and int(mission.get("checkpoints_used")) == 1 and _player.global_position.distance_to(cp) < 1.0 and not bool(mission.get("alarm_raised")), [String(mission.get("state")), _player.global_position, cp])
+	await _frames(10)
 	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.3, -120)
 	for i in range(180):
 		await _frames(1)

@@ -60,6 +60,10 @@ static func ensure_defaults() -> void:
 	_replace_key_action("coin_jump", KEY_Z)
 	# 2026-12-17: V while aiming = a handful of coins (fan of five, Vin and Kelsier).
 	_replace_key_action("coin_fan", KEY_V)
+	# Director 2026-12-18: combat modes on 1 / 2 (fists, glass daggers); with F3 open the
+	# performance panel uses 1-4 instead.
+	_replace_key_action("combat_mode_fists", KEY_1)
+	_replace_key_action("combat_mode_daggers", KEY_2)
 
 # ===================================================================== S-UI-08
 

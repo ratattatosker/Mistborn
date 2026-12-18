@@ -50,6 +50,11 @@ var _base := {"kills": 0, "knockouts": 0}
 var _reinforcements: Array[Node] = []
 var _panel: CanvasLayer
 var last_summary: Dictionary = {}
+## Director 2026-12-18: on death you come back at the last milestone (first rumor,
+## inside the counting house, ledger in hand) with what you got kept; the guards go
+## back to their posts (they reset on your death). Vector3.INF = none yet.
+var checkpoint := Vector3.INF
+var checkpoints_used := 0
 
 func _ready() -> void:
 	add_to_group("mistborn_mission")
@@ -100,6 +105,24 @@ func _restart() -> void:
 			g.queue_free()
 	_reinforcements.clear()
 	_base = _guard_totals()
+	checkpoint = Vector3.INF
+
+func _set_checkpoint(at: Vector3) -> void:
+	checkpoint = at + Vector3.UP * 0.1
+
+## Back at the last milestone after a death: stage and spoils kept, alarm calmed.
+func _resume() -> void:
+	checkpoints_used += 1
+	_player.global_position = checkpoint
+	if _player is CharacterBody3D:
+		(_player as CharacterBody3D).velocity = Vector3.ZERO
+	alarm_raised = false
+	_in_combat.clear()
+	for g in _reinforcements:
+		if is_instance_valid(g):
+			g.queue_free()
+	_reinforcements.clear()
+	_say("Vuelves al último punto de control.", 3.0)
 
 ## The gold mark: on the ledger once its place is known, else on the keep's gate.
 func _mark(on_ledger: bool) -> void:
@@ -170,6 +193,8 @@ func hear_next_rumor() -> void:
 	_rumor_wait = RUMOR_GAP
 	if rumors_heard == 1:
 		_mark(true)
+		if _player != null and checkpoint == Vector3.INF:
+			_set_checkpoint(_player.global_position)
 
 ## Which way in: the last zone you crossed before first standing inside the counting house.
 func _track_entry(p: Vector3) -> void:
@@ -177,6 +202,7 @@ func _track_entry(p: Vector3) -> void:
 	if inside:
 		if entry == &"":
 			entry = _last_zone
+			_set_checkpoint(p)
 			if rumors_heard == 0:
 				_mark(true)
 		return
@@ -195,6 +221,7 @@ func _steal() -> void:
 	_mark(false)
 	if entry == &"":
 		entry = _last_zone
+	_set_checkpoint(_player.global_position)
 	_raise_alarm()
 	_say("¡La campana de la Fortaleza! Huye: aléjate %d m sin que nadie te persiga." % int(ESCAPE_DISTANCE), 5.0)
 
@@ -230,7 +257,10 @@ func _watch_death() -> void:
 		return
 	var deaths := int(vitals.get("death_count"))
 	if _deaths_seen >= 0 and deaths != _deaths_seen and state != &"done":
-		_restart()
+		if checkpoint.is_finite():
+			_resume()
+		else:
+			_restart()
 	_deaths_seen = deaths
 
 func _finish() -> void:

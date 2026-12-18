@@ -48,6 +48,7 @@ func _run() -> void:
 	await _test_aimed_coin_zones()
 	await _test_coin_needs_aim()
 	await _test_punch()
+	await _test_combo_extras()
 	await _test_counter()
 	await _test_takedowns()
 	await _test_carry_body()
@@ -304,6 +305,104 @@ func _test_punch() -> void:
 	var with_pewter: bool = melee.call("_try_finisher")
 	metals.set_burning(&"pewter", false)
 	_expect(not bool(without) and bool(with_pewter) and down.is_dead(), "GM11b_pewter_blow_finishes_an_unconscious_guard", {"zone": zone, "without": without, "with": with_pewter, "state": String(down.get_state()), "dbg": dbg})
+	await _clear()
+
+## Director 2026-12-18: daggers, Allomancy and coins inside the combo, morale.
+func _test_combo_extras() -> void:
+	var metals := _player.get_node("Metals") as MistbornMetalReserves
+	var melee := _player.get_node("Melee") as MistbornMeleeController
+	# Glass daggers: key 2 switches; through his guard a torso stab kills, a helmet glances.
+	Input.action_press("combat_mode_daggers")
+	await _wait(0.05)
+	Input.action_release("combat_mode_daggers")
+	var mode_ok := melee.mode == &"daggers"
+	var results := {}
+	for zone: StringName in [&"chest", &"head", &"upperarm_r"]:
+		var g := await _guard(BASE + Vector3(-60, 0.1, -1.6))
+		await _reset(BASE + Vector3(-60, 0.1, 0))
+		g.set_physics_process(false)
+		g.call("_enter_combat", _player)
+		g.rotation.y = PI
+		g.sees_player = true
+		g.defends = false
+		results[String(zone)] = [String(g.receive_stab(_player.global_position, zone, 1.0)), String(g.get_state()), g.disarmed]
+		await _clear()
+	var back := await _guard(BASE + Vector3(-60, 0.1, -1.6))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	back.set_physics_process(false)
+	back.call("_set_state", &"patrol")  # calm, his back to you
+	results["unaware_leg"] = String(back.receive_stab(_player.global_position, &"thigh_l", 1.0))
+	Input.action_press("combat_mode_fists")
+	await _wait(0.05)
+	Input.action_release("combat_mode_fists")
+	_expect(mode_ok and melee.mode == &"fists" and results["chest"][0] == "kill" and results["head"][0] != "kill" and results["upperarm_r"][2] == true and results["unaware_leg"] == "kill", "GM30_glass_daggers_kill_through_the_guard", results)
+	await _clear()
+	# Allomancy mid-combo: Q throws the soldier's helmet, E tears his cudgel; nothing on a Mistkiller.
+	var soldier := await _guard(BASE + Vector3(-60, 0.1, -1.6))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	soldier.set_physics_process(false)
+	soldier.call("_enter_combat", _player)
+	soldier.defends = false
+	melee.combo = 0
+	var before_steel := metals.get_amount(&"steel")
+	await _click()
+	var live: bool = melee.call("_combo_live")
+	var steel_ok: bool = melee.try_allomantic_blow(&"steel")
+	var iron_ok: bool = melee.try_allomantic_blow(&"iron")
+	var used := before_steel - metals.get_amount(&"steel")
+	var mk := await _guard(BASE + Vector3(-60, 0.1, 1.6))
+	mk.set_physics_process(false)
+	mk.kind = &"matabrumas"
+	soldier.global_position = BASE + Vector3(-80, 0.1, 0)
+	mk.call("_enter_combat", _player)
+	var mk_result := String(mk.receive_allomantic_blow(&"steel", _player.global_position))
+	_expect(bool(live) and steel_ok and iron_ok and not soldier.helmet_on and soldier.disarmed and soldier.knows_allomancer and used >= 5.9 and mk_result == "none", "GM31_allomancy_inside_the_combo", {"live": live, "steel": steel_ok, "iron": iron_ok, "used": used, "mk": mk_result})
+	await _clear()
+	# Quick coin: a right-click tap mid-combo sends a coin to a farther hostile guard.
+	var near := await _guard(BASE + Vector3(-60, 0.1, -1.6))
+	var far := await _guard(BASE + Vector3(-60, 0.1, -12.0))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	for g: MistbornGuard in [near, far]:
+		g.set_physics_process(false)
+		g.call("_enter_combat", _player)
+		g.defends = false
+	await _click()
+	var coins_before := melee.quick_coins
+	Input.action_press("combat_aim")
+	await _wait(0.05)
+	Input.action_release("combat_aim")
+	await _wait(1.0)
+	_expect(melee.quick_coins == coins_before + 1 and melee.combo >= 1, "GM32_right_click_tap_throws_a_quick_coin", {"coins": melee.quick_coins, "combo": melee.combo, "far_state": String(far.get_state()), "far_hp": far.get_health_fraction()})
+	await _clear()
+	# Morale: alone, he saw Allomancy and is hurt: he runs for help and brings it.
+	var lone := await _guard(BASE + Vector3(-60, 0.1, -6.0))
+	var mate := await _guard(BASE + Vector3(-60, 0.1, -30.0))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	lone.call("_enter_combat", _player)
+	lone.knows_allomancer = true
+	lone.health = 45.0
+	var fled := false
+	for i in range(120):
+		await _main.get_tree().physics_frame
+		if lone.get_state() == &"flee":
+			fled = true
+			break
+	lone.set("_state_left", 3.9)
+	await _wait(0.3)
+	var helped := mate.get_state() in [&"search", &"investigate", &"combat"]
+	# Very low and disarmed: he yields.
+	var yielder := await _guard(BASE + Vector3(-60, 0.1, 6.0))
+	yielder.call("_enter_combat", _player)
+	yielder.knows_allomancer = true
+	yielder.disarmed = true
+	yielder.health = 20.0
+	var yielded := false
+	for i in range(120):
+		await _main.get_tree().physics_frame
+		if yielder.get_state() == &"surrender":
+			yielded = true
+			break
+	_expect(fled and helped and yielded and lone.morale_breaks == 1, "GM33_morale_breaks_flee_for_help_or_yield", {"fled": fled, "helped": helped, "mate": String(mate.get_state()), "yielded": yielded, "morale": lone.morale})
 	await _clear()
 
 ## S-PE-04: R counters inside the window before the hit (0.20 s; 0.30 s with Pewter).

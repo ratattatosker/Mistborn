@@ -407,6 +407,11 @@ func reset_to_post() -> void:
 	chase_speed = float(_profile()["chase"])
 	poise = _max_poise
 	daze = 0.0
+	morale = 1.0
+	knows_allomancer = false
+	_shock = 0.0
+	_fetching = false
+	_help_wait = 0.0
 	_arm_bruise = 0
 	_leg_bruise = 0
 	_helmet_dents = 0
@@ -826,6 +831,9 @@ func _knock_out() -> void:
 
 func _fall(down_state: StringName) -> void:
 	_drop_attack_token()
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g != self and (g as Node3D).global_position.distance_squared_to(global_position) <= 400.0:
+			g.call("witness_fall")
 	_stun_left = 0.0
 	_stagger_left = 0.0
 	_strike_t = -1.0
@@ -1023,9 +1031,20 @@ func receive_punch(from: Vector3, zone: StringName, power: float) -> StringName:
 	_blow_times.append(now)
 	if _blow_times.size() > 4:
 		_blow_times.pop_front()
+	var sees := _sees_blow(from)
+	var defended := _defend(sees, zone, power)
+	if defended != &"":
+		return defended
+	return _land_punch(from, zone, power, sees)
+
+## He sees a blow from `from` coming: in combat, looking your way.
+func _sees_blow(from: Vector3) -> bool:
 	var to_you := from - global_position
 	to_you.y = 0.0
-	var sees := state == &"combat" and sees_player and to_you.length() > 0.01 and (-global_basis.z).dot(to_you.normalized()) > 0.3
+	return state == &"combat" and sees_player and to_you.length() > 0.01 and (-global_basis.z).dot(to_you.normalized()) > 0.3
+
+## Block or sidestep a blow he sees (fists or dagger). &"" when it gets through.
+func _defend(sees: bool, zone: StringName, power: float) -> StringName:
 	if sees and defends and _stagger_left <= 0.0 and _strike_t < 0.0 and _defend_left <= 0.0:
 		var odds: Array = DEFENSE.get(kind, [0.25, 0.1])
 		var r := randf()
@@ -1047,6 +1066,9 @@ func receive_punch(from: Vector3, zone: StringName, power: float) -> StringName:
 			_defend_left = 0.4
 			_defend_gait = &"block"
 			return &"blocked"
+	return &""
+
+func _land_punch(from: Vector3, zone: StringName, power: float, sees: bool) -> StringName:
 	var base := base_zone(zone)
 	daze += punch_daze(zone, power, not sees)
 	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
@@ -1082,6 +1104,171 @@ func receive_punch(from: Vector3, zone: StringName, power: float) -> StringName:
 	if away.length_squared() > 0.0001:
 		velocity = away.normalized() * 2.0
 	return &"staggered"
+
+## A glass dagger (director 2026-12-18: "letales siempre", canon: Mistborn carry glass so
+## no one can Push them). Through his guard, a stab to the torso, neck or bare head kills,
+## silently; a helmeted head glances off (a blow); an arm stab drops his club; a leg stab
+## lames him. Unaware: always a silent kill. Returns like receive_punch, plus &"kill".
+func receive_stab(from: Vector3, zone: StringName, power: float) -> StringName:
+	if not _enabled or is_down():
+		return &"none"
+	stabs_taken += 1
+	last_hit_ms = Time.get_ticks_msec()
+	var sees := _sees_blow(from)
+	var defended := _defend(sees, zone, power)
+	if defended != &"":
+		return defended
+	var base := base_zone(zone)
+	if not sees or base in [&"chest", &"belly", &"pelvis", &"neck"] or (base == &"head" and not (helmet_on and _helm != null)):
+		_die()
+		_emit(global_position + Vector3.UP, 3.0, &"body")  # no cry: a glass blade is quiet
+		return &"kill"
+	if base == &"head":
+		return _land_punch(from, zone, power, sees)  # off the helmet: it rings like a blow
+	health -= 30.0
+	_bleeding = true
+	_bleed_from = global_position
+	if base in ARM_ZONES:
+		disarmed = true
+		if _club != null:
+			_club.visible = false
+	elif base in LEG_ZONES:
+		leg_hits = maxi(leg_hits, 2)
+		chase_speed = minf(chase_speed, walk_speed * 1.3)
+	_stagger_left = 0.6
+	_stagger_gait = &"knockback"
+	_cancel_swing()
+	_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
+	return &"staggered"
+
+## Allomancy inside your combo (director 2026-12-18): Q Pushes his helmet back into his
+## face (a heavy blow, the helmet flies off); E Pulls his cudgel out of his hand. Needs the
+## metal on him; the Mistkiller carries none. Returns &"none", &"helmet" or &"disarm".
+func receive_allomantic_blow(metal: StringName, from: Vector3) -> StringName:
+	if not _enabled or is_down():
+		return &"none"
+	var result := &"none"
+	if metal == &"steel" and helmet_on and _helm != null and has_metal():
+		helmet_on = false
+		_helm.visible = false
+		daze += 45.0
+		_stagger_left = 1.2
+		_stagger_gait = &"knockback"
+		result = &"helmet"
+	elif metal == &"iron" and not disarmed and _club != null and has_metal():
+		disarmed = true
+		_club.visible = false
+		daze += 15.0
+		_stagger_left = 0.8
+		_stagger_gait = &"hit_head"
+		result = &"disarm"
+	if result == &"none":
+		return result
+	last_hit_ms = Time.get_ticks_msec()
+	_cancel_swing()
+	knows_allomancer = true
+	_shock += 0.1
+	var away := global_position - from
+	away.y = 0.0
+	if away.length_squared() > 0.0001:
+		velocity = away.normalized() * 3.0
+	_emit(global_position + Vector3.UP * 1.5, 14.0, &"impact")
+	if daze >= KO_DAZE:
+		_knock_out()
+	return result
+
+## Morale (director 2026-12-18; canon: soldiers dread Mistborn), 0..1. Seeing Allomancy,
+## comrades fall, being alone, his wounds and your Zinc lower it; a group, an allied
+## Allomancer and an allied Soother's Brass raise it. Below 0.3 he runs to fetch help;
+## below 0.15, hurt or disarmed, he yields. Alone against an Allomancer he keeps off and
+## shouts until help comes (10 s at most).
+const MORALE_BASE := {&"soldado": 0.7, &"matabrumas": 0.85, &"ojo_estano": 0.5, &"buscador": 0.6, &"lanzamonedas": 0.65, &"bruto": 0.95, &"aplacador": 0.45}
+const ALLY_ALLOMANCERS: Array[StringName] = [&"buscador", &"lanzamonedas", &"aplacador"]
+const HELP_WAIT_SECONDS := 10.0
+const FETCH_RADIUS := 40.0
+var morale := 1.0
+var knows_allomancer := false
+var morale_breaks := 0
+var stabs_taken := 0
+var _shock := 0.0
+var _morale_left := 0.0
+var _allies_near := 0
+var _fetching := false
+var _help_wait := 0.0
+var _call_left := 0.0
+
+func _morale_step(player: Node3D, delta: float) -> void:
+	_shock = maxf(_shock - 0.02 * delta, 0.0)
+	_morale_left -= delta
+	if _morale_left > 0.0:
+		return
+	_morale_left = 0.4
+	var visual := player.get_node_or_null("Visual")
+	if sees_player and not knows_allomancer and visual != null and visual.has_method("get_power_pose_weight") and float(visual.call("get_power_pose_weight")) > 0.3:
+		knows_allomancer = true  # he saw you Push or Pull
+		_shock += 0.15
+	var allies := 0
+	var mancer := false
+	var soothed := false
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var other := g as Node3D
+		if other == self or other == null or bool(other.call("is_down")) or other.global_position.distance_squared_to(global_position) > 225.0:
+			continue
+		if other.get("state") == &"combat":
+			allies += 1
+		var k: StringName = other.get("kind")
+		mancer = mancer or k in ALLY_ALLOMANCERS
+		soothed = soothed or (k == &"aplacador" and other.get("state") == &"combat")
+	_allies_near = allies
+	var m: float = float(MORALE_BASE.get(kind, 0.6)) + 0.08 * minf(allies, 3) + (0.15 if mancer else 0.0) + (0.2 if soothed else 0.0)
+	if allies == 0:
+		m -= 0.2
+	if knows_allomancer:
+		m -= 0.1
+	if emotion == &"fear":
+		m -= 0.3  # your Zinc
+	m -= daze / KO_DAZE * 0.15 + (1.0 - get_health_fraction()) * 0.4 + (0.2 if disarmed else 0.0) + _shock
+	morale = clampf(m, 0.0, 1.0)
+
+## A comrade fell near him (he saw it or heard it): his nerve takes the blow.
+func witness_fall() -> void:
+	if not is_down():
+		_shock += 0.2
+
+## Low morale in a fight: yield or run for help. True if he broke.
+func _morale_break(player: Node3D) -> bool:
+	if morale < 0.15 and (disarmed or daze >= 50.0 or get_health_fraction() <= 0.5):
+		morale_breaks += 1
+		_drop_attack_token()
+		surrendered = true
+		_set_state(&"surrender")
+		_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
+		return true
+	if morale < 0.3 and not _fetching:
+		morale_breaks += 1
+		_drop_attack_token()
+		_fetching = true
+		_flee_from = player.global_position
+		_state_left = 8.0
+		_set_state(&"flee")
+		_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
+		return true
+	return false
+
+## He reached help: every guard within FETCH_RADIUS comes looking where he last saw you.
+func _bring_help() -> void:
+	_fetching = false
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var other := g as Node3D
+		if other != self and other != null and not bool(other.call("is_down")) and other.get("state") != &"combat" and other.global_position.distance_to(global_position) <= FETCH_RADIUS:
+			other.call("raise_alarm", last_known)
+
+## Alone against an Allomancer with shaky nerve: he keeps off and calls (Watchmen wait).
+func _waiting_for_help() -> bool:
+	return knows_allomancer and _allies_near == 0 and morale < 0.6 and _help_wait < HELP_WAIT_SECONDS
+
+func _circle_radius() -> float:
+	return 6.0 if _waiting_for_help() else CIRCLE_RADIUS
 
 ## Takes `amount` off his poise. True when it breaks (and refills for the next round);
 ## false is a flinch: a short lean back, no stagger.
@@ -1380,7 +1567,7 @@ func _physics_body(real_delta: float) -> void:
 				off.y = 0.0
 				if off.length_squared() > 0.01:
 					var tangent := Vector3(-off.z, 0.0, off.x).normalized() * _circle_side
-					move = (tangent * 0.8 + off.normalized() * clampf(CIRCLE_RADIUS - off.length(), -1.0, 1.0)).normalized()
+					move = (tangent * 0.8 + off.normalized() * clampf(_circle_radius() - off.length(), -1.0, 1.0)).normalized()
 					speed = 1.3
 			elif gait == &"dodge":
 				move = _dodge_dir
@@ -1394,9 +1581,12 @@ func _physics_body(real_delta: float) -> void:
 				move = _steer(away, delta)
 				speed = chase_speed
 				gait = &"run"
+			elif _fetching:
+				_bring_help()  # he ran to the others: now they all come
+				_begin_search(last_known)
 			else:
 				gait = &"crouch"
-			if _state_left <= 0.0:
+			if _state_left <= 0.0 and state == &"flee":
 				_watchful_left = 30.0
 				_set_state(&"patrol")
 		&"surrender":
@@ -1464,6 +1654,15 @@ func _combat_step(delta: float) -> StringName:
 	if _poise_quiet <= -2.0:
 		daze = maxf(daze - 5.0 * delta, 0.0)  # left alone, he shakes it off
 	_turn_wait = maxf(_turn_wait - delta, 0.0)
+	_morale_step(player, delta)
+	if _waiting_for_help():
+		_help_wait += delta
+		_call_left -= delta
+		if _call_left <= 0.0:
+			_call_left = 4.0
+			_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")  # "¡Un nacido de la bruma! ¡A mí!"
+	if _stagger_left <= 0.0 and _strike_t < 0.0 and _morale_break(player):
+		return &"alert"
 	if _stagger_left > 0.0:
 		_stagger_left -= delta
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
@@ -1507,7 +1706,7 @@ func _combat_step(delta: float) -> StringName:
 			_shot_cool = COINSHOT_INTERVAL
 			_fire_coin(player)
 		return &"alert"
-	if sees_player and flat <= CIRCLE_RADIUS + 1.0 and absf(above) < 1.3 and (disarmed or not _hold_attack_token()):
+	if sees_player and flat <= _circle_radius() + 1.0 and absf(above) < 1.3 and (disarmed or _waiting_for_help() or not _hold_attack_token()):
 		# Not his turn (or nothing to hit with): he circles, watching for an opening.
 		_face(player.global_position, delta, 6.0)
 		return &"circle"

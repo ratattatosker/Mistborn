@@ -11,6 +11,11 @@ extends Node
 ##   without: disarmed). Holding R outside that window = guard: a blow you take costs
 ##   30 % (the Pewter thug smashes through).
 ## - With Pewter, a blow to an unconscious man's head finishes him.
+## - Keys 1 / 2 (not aiming, F3 closed): fists or glass daggers. Daggers are quick and
+##   short, and kill through his guard (director: "letales siempre"); silent.
+## - Mid-combo (2+ blows): Q Pushes his helmet into his face, E Pulls his cudgel away
+##   (6 Steel / Iron). A short tap of right click throws a quick coin at a farther
+##   hostile guard without breaking the combo.
 ## - Every blow lands with a 60 ms hit-stop, camera shake and its own sound.
 @export var punch_action: StringName = &"coin_throw"
 @export var counter_action: StringName = &"counter"
@@ -35,6 +40,19 @@ var finishers := 0
 var last_zone := &""
 var last_result := &""
 var combo := 0
+## &"fists" or &"daggers".
+var mode := &"fists"
+var stabs := 0
+var allomantic_blows := 0
+var quick_coins := 0
+const ALLOMANTIC_BLOW_COST := 6.0
+const QUICK_COIN_TAP_MS := 220
+const QUICK_COIN_RANGE := 25.0
+const DAGGER_COOLDOWN := 0.22
+const DAGGER_COMBO_SECONDS := 0.9
+const DAGGER_LUNGE := 4.0
+var _aim_press_ms := -100000
+var _dagger: MeshInstance3D
 var _last_blow_ms := -100000
 var _guard_up := false
 
@@ -60,8 +78,111 @@ func _physics_process(delta: float) -> void:
 	if holding and not _guard_up:
 		_animate("BLOCK")
 	_guard_up = holding
+	if not _is_aiming() and not _perf_panel_open():
+		if Input.is_action_just_pressed(&"combat_mode_fists"):
+			set_mode(&"fists")
+		elif Input.is_action_just_pressed(&"combat_mode_daggers"):
+			set_mode(&"daggers")
+	if _combo_live():
+		if Input.is_action_just_pressed(&"steel_push"):
+			try_allomantic_blow(&"steel")
+		elif Input.is_action_just_pressed(&"iron_pull"):
+			try_allomantic_blow(&"iron")
+	if Input.is_action_just_pressed(&"combat_aim"):
+		_aim_press_ms = Time.get_ticks_msec()
+	elif Input.is_action_just_released(&"combat_aim") and Time.get_ticks_msec() - _aim_press_ms <= QUICK_COIN_TAP_MS and _combo_live():
+		try_quick_coin()
 	if Input.is_action_just_pressed(punch_action) and not _is_aiming():
 		try_punch()
+
+func _perf_panel_open() -> bool:
+	var panel := get_tree().get_first_node_in_group("mistborn_perf_panel")
+	return panel != null and bool(panel.call("is_panel_visible"))
+
+## A combo is running: a blow landed within the combo window.
+func _combo_live() -> bool:
+	return combo >= 1 and Time.get_ticks_msec() - _last_blow_ms <= int(_combo_window() * 1000.0)
+
+func _combo_window() -> float:
+	return DAGGER_COMBO_SECONDS if mode == &"daggers" else combo_seconds
+
+func set_mode(value: StringName) -> void:
+	if value == mode:
+		return
+	mode = value
+	combo = 0
+	_show_dagger(mode == &"daggers")
+
+## The glass dagger in the right hand (dark, translucent: obsidian-like glass).
+func _show_dagger(on: bool) -> void:
+	if _dagger == null and on:
+		var visual := _player.get_node_or_null("Visual")
+		var socket: Node3D = visual.call("get_bone_attachment", &"hand_r") if visual != null and visual.has_method("get_bone_attachment") else null
+		if socket == null:
+			return
+		_dagger = MeshInstance3D.new()
+		_dagger.name = "GlassDagger"
+		var blade := PrismMesh.new()
+		blade.size = Vector3(0.04, 0.26, 0.012)
+		var glass := StandardMaterial3D.new()
+		glass.albedo_color = Color(0.55, 0.75, 0.8, 0.55)
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.metallic_specular = 0.9
+		glass.roughness = 0.08
+		blade.material = glass
+		_dagger.mesh = blade
+		_dagger.position = Vector3(0.0, 0.16, 0.02)
+		socket.add_child(_dagger)
+	if _dagger != null:
+		_dagger.visible = on
+
+## Mid-combo Allomancy on the guard you are hitting (Q: helmet, E: cudgel).
+func try_allomantic_blow(metal: StringName) -> bool:
+	var guard := pick_target()
+	if guard == null or guard.global_position.distance_to(_player.global_position) > punch_range + 0.5:
+		return false
+	var metals := _player.get_node_or_null("Metals")
+	if metals == null or float(metals.call("get_amount", metal)) < ALLOMANTIC_BLOW_COST:
+		return false
+	var result := StringName(guard.call("receive_allomantic_blow", metal, _player.global_position))
+	if result == &"none":
+		return false
+	metals.call("consume", metal, ALLOMANTIC_BLOW_COST)
+	allomantic_blows += 1
+	_last_blow_ms = Time.get_ticks_msec()
+	combo += 1
+	_close_in(guard)
+	_animate("SPELL_SHOOT" if metal == &"steel" else "HEAVY_ATTACK")
+	_feel(&"staggered", guard.global_position + Vector3.UP * 1.5)
+	return true
+
+## Right-click tap mid-combo: one coin at the chest of a farther hostile guard.
+func try_quick_coin() -> bool:
+	var traversal := _player.get_node_or_null("Traversal")
+	if traversal == null:
+		return false
+	var cam := _camera()
+	var forward := -cam.global_basis.z if cam != null else _wish_direction()
+	var best: Node3D = null
+	var best_score := -INF
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var guard := g as Node3D
+		if guard == null or not bool(guard.call("is_hostile")):
+			continue
+		var to := guard.global_position + Vector3.UP * 1.25 - _player.global_position
+		var d := to.length()
+		if d <= punch_range + 0.5 or d > QUICK_COIN_RANGE:
+			continue
+		var score := forward.dot(to / d) - d * 0.01
+		if score > best_score:
+			best_score = score
+			best = guard
+	if best == null or traversal.call("throw_aimed_coin", best.global_position + Vector3.UP * 1.25) == null:
+		return false
+	quick_coins += 1
+	_last_blow_ms = Time.get_ticks_msec()  # the combo goes on
+	_animate("THROW")
+	return true
 
 func _is_aiming() -> bool:
 	var focus := _player.get_node_or_null("Focus")
@@ -137,16 +258,23 @@ func try_punch() -> bool:
 	var guard := pick_target()
 	if guard == null:
 		return _try_finisher()
-	_cooldown_left = punch_cooldown
+	if mode == &"daggers" and guard.global_position.distance_to(_player.global_position) > DAGGER_LUNGE:
+		return false
+	_cooldown_left = DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown
 	var now := Time.get_ticks_msec()
-	combo = combo + 1 if now - _last_blow_ms <= int(combo_seconds * 1000.0) else 1
+	combo = combo + 1 if now - _last_blow_ms <= int(_combo_window() * 1000.0) else 1
 	_last_blow_ms = now
 	_close_in(guard)
-	punches += 1
 	last_zone = _aimed_zone(guard)
 	var power := pewter_power if _pewter_on() else 1.0
-	last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))
-	_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3])
+	if mode == &"daggers":
+		stabs += 1
+		last_result = StringName(guard.call("receive_stab", _player.global_position, last_zone, power))
+		_animate(["CLUB_A", "CLUB_B"][(combo - 1) % 2])
+	else:
+		punches += 1
+		last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))
+		_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3])
 	_feel(last_result, guard.global_position + Vector3.UP * 1.3)
 	if last_result in [&"blocked", &"dodged"]:
 		combo = 0  # he read you: the chain is broken
@@ -195,14 +323,14 @@ func _try_finisher() -> bool:
 ## sacudida y sonido, reacción del cuerpo"). Skipped headless.
 func _feel(result: StringName, at: Vector3) -> void:
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
-	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "punch_block", &"ko": "punch_heavy", &"staggered": "punch_heavy"}.get(result, "punch_hit") as String
+	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "punch_block", &"ko": "punch_heavy", &"staggered": "punch_heavy", &"kill": "whoosh"}.get(result, "punch_hit") as String
 	if sfx != null:
 		sfx.call("play_at", sound, at, -2.0)
 	if result == &"dodged":
 		return
 	var rig := _player.get_node_or_null("CameraRig")
 	if rig != null and rig.has_method("add_shake"):
-		rig.call("add_shake", {&"blocked": 0.12, &"hit": 0.22, &"staggered": 0.32, &"guard_broken": 0.32, &"ko": 0.45}.get(result, 0.2))
+		rig.call("add_shake", {&"blocked": 0.12, &"hit": 0.22, &"staggered": 0.32, &"guard_broken": 0.32, &"ko": 0.45, &"kill": 0.3}.get(result, 0.2))
 	if DisplayServer.get_name() == "headless":
 		return
 	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
