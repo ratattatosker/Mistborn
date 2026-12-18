@@ -399,7 +399,7 @@ func _test_rooftop_out_of_reach() -> void:
 func _test_lose_sight_search_return() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -8))
 	var g := _guard(BASE)
-	g.search_seconds = 2.0
+	g.search_seconds = 1.5  # a lost fight searches 10/3 of this (5 s)
 	await _wait_for(func(): return g.is_in_combat(), 3.0)
 	_player.global_position = BASE + Vector3(50, 0.1, 50)
 	_box(BASE + Vector3(40, 2, 40), Vector3(0.5, 4, 30))

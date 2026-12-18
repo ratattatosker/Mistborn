@@ -137,6 +137,39 @@ func throw_aimed_coin(aim_point: Vector3) -> MistbornCoin:
 	_throw_feedback(origin, coin.global_position)
 	return coin
 
+## Director 2026-12-18 (T): toss a coin by hand toward the crosshair (at most TOSS_RANGE)
+## so its clink lures a guard. Costs a coin like any other; a guard who sees you throw hears you.
+const TOSS_RANGE := 18.0
+var coins_tossed := 0
+func toss_coin(aim_point: Vector3) -> MistbornCoin:
+	if _player == null or not try_spend_coin_for_steel_interaction():
+		return null
+	var scene_root: Node = _player.get_parent()
+	var pool := get_tree().get_first_node_in_group("mistborn_coin_pool") as MistbornCoinPool
+	var coin: MistbornCoin = pool.acquire(scene_root) if pool != null else MistbornCoin.new()
+	if coin == null:
+		_refund_coin()
+		return null
+	if coin.get_parent() != scene_root:
+		if coin.get_parent() == null:
+			scene_root.add_child(coin)
+		else:
+			coin.reparent(scene_root, true)
+	coin.name = "TossedCoin"
+	var origin := _player.get_allomantic_origin()
+	var to := aim_point - origin
+	if to.length() > TOSS_RANGE:
+		aim_point = origin + to.normalized() * TOSS_RANGE
+	coin.global_position = origin
+	if is_throw_seen():
+		coin.set_meta("seen_thrower", _player)
+	coin.begin_toss(aim_point)
+	coins_tossed += 1
+	var visual := _player.get_node_or_null("Visual")
+	if visual != null and visual.has_method("play_action"):
+		visual.call("play_action", "THROW")
+	return coin
+
 ## The coin flick you see and hear: a hand gesture, a soft clink and a streak to the hit.
 func _throw_feedback(origin: Vector3, hit: Vector3) -> void:
 	var visual := _player.get_node_or_null("Visual")

@@ -39,6 +39,9 @@ func physics_step(_delta: float) -> void:
 	if _aiming and Input.is_action_just_pressed(coin_action):
 		if router == null or not bool(router.call("is_action_blocked", coin_action)):
 			throw_aimed_coin()
+	if InputMap.has_action(&"coin_toss") and Input.is_action_just_pressed(&"coin_toss"):
+		if router == null or not bool(router.call("is_action_blocked", coin_action)):
+			toss_coin()
 	if _aiming and InputMap.has_action(&"coin_fan") and Input.is_action_just_pressed(&"coin_fan"):
 		if router == null or not bool(router.call("is_action_blocked", coin_action)):
 			throw_coin_fan()
@@ -148,6 +151,16 @@ func throw_coin_fan() -> int:
 		if rig != null and rig.has_method("add_shake"):
 			rig.call("add_shake", 0.25)
 	return thrown
+
+## T: a coin tossed by hand where the crosshair is, to distract (director 2026-12-18).
+func toss_coin() -> bool:
+	var traversal := _player.get_node_or_null("Traversal") if _player != null else null
+	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D if _player != null else null
+	if traversal == null or camera == null:
+		return false
+	var hit := _aim_ray(camera, camera.global_position, -camera.global_basis.z)
+	var point: Vector3 = hit["position"] if not hit.is_empty() else camera.global_position - camera.global_basis.z * 18.0
+	return traversal.call("toss_coin", point) != null
 
 func throw_aimed_coin() -> bool:
 	var traversal := _player.get_node_or_null("Traversal") if _player != null else null

@@ -607,3 +607,16 @@ Petición del director: «sigue con la IA enemiga». Respuestas de esta tanda: z
 - **Frases cortas en texto** sobre el guardia, 2,6 s y solo a menos de 30 m: «¿Quién anda ahí?», «¡Alto ahí!», «¡Me rindo!», «¡Voy por ayuda!», «¡Eh! ¡Despierta!»…
 - **Cuerpos.** Un inconsciente encontrado se despierta y se le interroga: si te vio (estaba peleando o casi seguro), dice qué eras («¡Un nacido de la bruma! ¡Fue por allí!» o «¡Fue un ladrón!»), ambos buscan donde te vio y quedan sabiendo si eres alomántico; si no te vio, solo cuenta que le golpearon por la espalda. Un muerto encontrado no da alarma: solo busca quien lo encontró, sin información. Un inconsciente al que nadie encuentra despierta solo a los 4 minutos.
 - **Misión:** la alarma del libro usa la campana de la zona; morir o empezar de nuevo calma la zona.
+
+## IA enemiga, segunda tanda (2026-12-18)
+
+Petición del director: «sigue con la IA enemiga». Esta tanda aplica respuestas anteriores: memoria de la noche («sitio donde te vieron, que eres alomántico, puertas y objetos»), búsqueda repartida, duración de la búsqueda «analiza otros juegos» y distracción «lanzar una moneda, tecla propia».
+
+- **Moneda para distraer (T).** Lanzas a mano, sin empujarla, una moneda hacia donde apunta la mira, a 18 m como mucho. Vuela en arco y al caer suena como una moneda disparada contra piedra: un guardia a unos 6 m va seguro a mirar y uno más lejos quizá solo sospeche. Cuesta una moneda, que luego se puede recoger. Si un guardia te ve lanzarla, oye que has sido tú (S-AC-14). Se eligió la T porque V, G y Z ya estaban ocupadas; se puede cambiar en controles.
+- **Duración de la búsqueda según lo visto** (referencias: Assassin's Creed y Far Cry para la sospecha; Hitman y Dishonored para la persecución perdida; la fase de precaución de Metal Gear para el alomántico). Un ruido o un vistazo: 12 s como hasta ahora. Si te pierde tras una pelea: 40 s en un radio de 14 m. Si además sabe que eres alomántico: 60 s.
+- **Búsqueda repartida.** Cada guardia que busca en la misma zona elige, de cinco puntos posibles, el más alejado de donde ya miran los demás, de modo que se abren en abanico sin coordinarse.
+- **Memoria de la noche:**
+  - El sitio donde te vieron pelear se recuerda (hasta 8 sitios). Cerca de él los guardias te ven un 30 % más rápido, y una patrulla que pasa a menos de 12 m se para dos segundos a mirarlo (como mucho una vez cada 30 s).
+  - Una puerta o caja rota que nadie ha visto: el primer guardia que la ve dice «¿Quién ha roto esto?», sube la zona a inquieta y va a mirar. Los faroles rotos ya los vuelve a encender un guardia.
+  - Si un guardia de la Fortaleza sabe que eres alomántico, la zona lo aprende: los soldados se quitan el metal (sin casco y sin nada que empujar ni tirar), uno grita «¡Un alomántico! ¡Fuera el metal!» y, 20 s después, llega un Matabrumas que patrulla la entrada.
+  - Morir empieza una noche nueva: se olvida todo, los soldados vuelven a ponerse el metal y el Matabrumas llamado se va.

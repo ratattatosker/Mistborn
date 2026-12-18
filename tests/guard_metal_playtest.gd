@@ -55,6 +55,7 @@ func _run() -> void:
 	await _test_bodies_found()
 	await _test_light_weight_wake()
 	await _test_interrogation()
+	await _test_night_memory()
 	await _test_controls_panel()
 	await _test_body_bin()
 	await _test_search_glances_at_perches()
@@ -403,7 +404,8 @@ func _test_combo_extras() -> void:
 		if yielder.get_state() == &"surrender":
 			yielded = true
 			break
-	_expect(fled and helped and yielded and lone.morale_breaks == 1, "GM33_morale_breaks_flee_for_help_or_yield", {"fled": fled, "helped": helped, "mate": String(mate.get_state()), "yielded": yielded, "morale": lone.morale})
+	# >= 1: back with help near the spot where he saw you (night memory), he may break again.
+	_expect(fled and helped and yielded and lone.morale_breaks >= 1, "GM33_morale_breaks_flee_for_help_or_yield", {"fled": fled, "helped": helped, "mate": String(mate.get_state()), "yielded": yielded, "morale": lone.morale, "breaks": lone.morale_breaks})
 	await _clear()
 
 ## S-PE-04: R counters inside the window before the hit (0.20 s; 0.30 s with Pewter).
@@ -541,6 +543,59 @@ func _test_interrogation() -> void:
 	lone.set("_unconscious_left", 0.1)
 	await _wait(0.5)
 	_expect(down and not bool(lone.call("is_down")), "GM35_knocked_out_guard_comes_round_alone", {"state": String(lone.get_state())})
+	await _clear()
+
+## Director 2026-12-18 (AI, second batch): coin toss lures, long and spread hunts, memory.
+func _test_night_memory() -> void:
+	# T: a coin tossed by hand over a guard's shoulder; he goes to look where it fell.
+	await _reset(BASE + Vector3(10, 0.1, 9))
+	var lured := await _guard(BASE + Vector3(10, 0.1, 0))
+	var land := BASE + Vector3(10, 0.0, -7)
+	var coin: MistbornCoin = _player.get_node("Traversal").call("toss_coin", land)
+	var went := false
+	for i in range(40):
+		await _wait(0.1)
+		if String(lured.get_state()) in ["investigate", "search"]:
+			went = true
+			break
+	var at := lured.focus_point
+	_expect(coin != null and went and at.distance_to(land) < 3.0, "GM36_tossed_coin_lures_a_guard_to_where_it_fell",
+		{"state": String(lured.get_state()), "focus": at, "coin": coin != null, "landed": coin.global_position if coin != null else Vector3.ZERO})
+	await _clear()
+	# Lost you after a fight: 40 s (60 s if he knows you are an Allomancer), spread out.
+	await _reset(BASE + Vector3(10, 0.1, 40))
+	var a := await _guard(BASE + Vector3(0, 0.1, -4))
+	var b := await _guard(BASE + Vector3(4, 0.1, -4))
+	var center := BASE + Vector3(2, 0, -10)
+	a.call("_begin_hunt", center)
+	b.knows_allomancer = true
+	b.call("_begin_hunt", center)
+	var len_a := float(a.get("_search_left"))
+	var len_b := float(b.get("_search_left"))
+	a.set("_search_point", center + Vector3(6, 0, 0))
+	seed(3)
+	var p: Vector3 = b.call("_spread_point")
+	_expect(is_equal_approx(len_a, 40.0) and is_equal_approx(len_b, 60.0) and p.distance_to(center + Vector3(6, 0, 0)) > 6.0,
+		"GM37_lost_you_long_search_spread_out", {"a": len_a, "b": len_b, "gap": p.distance_to(center + Vector3(6, 0, 0))})
+	await _clear()
+	# Where you were seen fighting: a patrolling guard passing by stops to look it over;
+	# a new night (death) forgets it.
+	await _reset(BASE + Vector3(10, 0.1, 40))
+	MistbornGuard.seen_spots.clear()
+	var walker := await _guard(BASE + Vector3(10, 0.1, -4))
+	MistbornGuard.remember_spot(BASE + Vector3(16, 0, -8))
+	await _wait(1.5)
+	var glanced := walker.spot_glances
+	walker.reset_to_post()
+	_expect(glanced >= 1 and MistbornGuard.seen_spots.is_empty(), "GM38_guard_looks_over_where_you_fought_tonight", {"glances": glanced})
+	await _clear()
+	# A broken door in view: the first guard who sees it goes to look.
+	await _reset(BASE + Vector3(10, 0.1, 40))
+	var keeper := await _guard(BASE + Vector3(10, 0.1, 0))
+	MistbornGuard.note_altered(get_tree(), BASE + Vector3(10, 0, -6))
+	await _wait(1.0)
+	_expect(keeper.altered_found == 1 and String(keeper.get_state()) in ["investigate", "search"] and MistbornGuard.altered.is_empty(),
+		"GM39_guard_investigates_a_broken_door", {"found": keeper.altered_found, "state": String(keeper.get_state())})
 	await _clear()
 
 ## Light model, body weight, canal and the woken guard's alarm (director 2026-12-10).

@@ -196,7 +196,55 @@ func _update_streak() -> void:
 	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
 	_streak.global_transform = Transform3D(Basis.looking_at(dir, up).scaled(Vector3(1, 1, length)), global_position - dir * length * 0.5)
 
+## Director 2026-12-18 (T): a coin tossed by hand, not pushed, to lure a guard. It flies a
+## real arc and clinks where it lands; then it can be picked up again.
+const TOSS_NOISE := 20.0
+var _toss_left := -1.0
+var tossed := false
+
+func begin_toss(target: Vector3) -> void:
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
+	if _player_ref != null and is_instance_valid(_player_ref):
+		add_collision_exception_with(_player_ref)
+	_steel_special_protected = false
+	_projectile_active = false
+	set_base_gravity_scale(1.0)
+	linear_damp = 0.0  # a true arc: it lands where it was aimed
+	freeze = false
+	auto_collect_on_contact = false
+	tossed = true
+	var g := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * gravity_scale
+	var to := target - global_position
+	var t := clampf(Vector2(to.x, to.z).length() / 11.0, 0.35, 1.5)
+	_toss_left = t
+	linear_velocity = to / t + Vector3.UP * 0.5 * g * t
+	angular_velocity = Vector3(randf_range(-12.0, 12.0), 0.0, randf_range(-12.0, 12.0))
+
+func _toss_landed() -> void:
+	_toss_left = -1.0
+	_apply_world_time_physics_properties()
+	auto_collect_on_contact = true
+	_pickup_lock_left = 0.6
+	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
+	if bus == null:
+		return
+	var sound_at := global_position
+	var source: Node = self
+	if has_meta("seen_thrower"):
+		var thrower := get_meta("seen_thrower") as Node3D
+		remove_meta("seen_thrower")
+		if thrower != null and is_instance_valid(thrower):
+			sound_at = thrower.global_position
+			source = thrower
+	# As loud as an aimed coin on stone (S-AC-14: a distraction must lure): ~6 m sure, farther maybe.
+	bus.call("emit_sound", sound_at, TOSS_NOISE, &"coin", source)
+
 func _physics_process(delta: float) -> void:
+	if _toss_left > 0.0:
+		_toss_left -= delta * _world_time_scale
+		if _toss_left <= 0.0:
+			_toss_landed()
 	# World gameplay logic advances in scaled time. Focus keeps this value above
 	# zero, so projectiles, collision checks and pickup locks continue to progress.
 	var world_delta := delta * _world_time_scale

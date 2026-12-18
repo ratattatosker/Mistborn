@@ -109,7 +109,7 @@ func smash(player: Node = null) -> void:
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
 		bus.call("emit_sound", global_position + Vector3.UP * 0.6, 30.0, &"impact", self)
-	MistbornGuard.note_trouble(get_tree(), global_position)
+	MistbornGuard.note_altered(get_tree(), global_position)
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	if sfx != null:
 		sfx.call("play_at", "crate_break", global_position)

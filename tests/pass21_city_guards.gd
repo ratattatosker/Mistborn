@@ -216,6 +216,26 @@ func _run() -> void:
 	for g in guards:
 		g.call("_set_state", &"patrol")
 		g.set("awareness", 0.0)
+	# Night memory: the keep learns you are an Allomancer; soldiers drop their metal and a
+	# Matabrumas is called in. A new night undoes it.
+	var soldier: MistbornGuard = null
+	for g in guards:
+		if zone.contains((g as Node3D).global_position) and bool(g.call("has_metal")):
+			soldier = g
+			break
+	var stripped := false
+	var hunter_ok := false
+	if soldier != null:
+		zone.learn_mancer(soldier.global_position)
+		stripped = not soldier.has_metal() and not soldier.helmet_on
+		zone.set("_summon_left", 0.01)
+		await _frames(3)
+		var hunter := zone.summoned as MistbornGuard
+		hunter_ok = hunter != null and hunter.kind == &"matabrumas" and zone.contains(hunter.global_position)
+		soldier.reset_to_post()
+		await _frames(2)
+	_check("keep_learns_allomancer_strips_metal_calls_matabrumas", stripped and hunter_ok and soldier.has_metal() and not zone.knows_mancer and zone.summoned == null,
+		{"soldier": soldier.name if soldier != null else "", "stripped": stripped, "hunter": hunter_ok})
 	# Cost: time spent inside the guards' own physics step, measured directly
 	# (whole-frame physics time in this sandbox varies by ±1 ms between runs).
 	_player.global_position = Vector3(0, 0.25, 46)

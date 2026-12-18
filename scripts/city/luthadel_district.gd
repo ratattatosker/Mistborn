@@ -1474,6 +1474,7 @@ func _build_venture_walls() -> void:
 	venture_zone = MistbornRestrictedZone.new()
 	venture_zone.name = "ZonaVenture"
 	venture_zone.rects = [Rect2(-50.0, -412.0, 102.0, 62.0), Rect2(-38.0, -350.0, 76.0, 26.0)]
+	venture_zone.muster = [Vector3(-8.0, 0.0, -334.0), Vector3(8.0, 0.0, -334.0), Vector3(24.0, 0.0, -342.0), Vector3(-24.0, 0.0, -342.0)]
 	add_child(venture_zone)
 
 func _spire(base: Vector3, height: float, keep_name: String) -> void:

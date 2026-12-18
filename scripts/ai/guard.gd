@@ -135,7 +135,21 @@ func _profile() -> Dictionary:
 
 ## True if he carries metal you can push or pull (S-AC-12 families).
 func has_metal() -> bool:
-	return bool(_profile()["metal"])
+	return bool(_profile()["metal"]) and not metal_stripped
+
+## Director 2026-12-18 (night memory): once the keep knows an Allomancer is about, its
+## soldiers take their metal off: no helmet, nothing for Steel or Iron to grab.
+var metal_stripped := false
+func strip_metal() -> void:
+	if metal_stripped or not bool(_profile()["metal"]) or is_down():
+		return
+	metal_stripped = true
+	helmet_on = false
+	if _helm != null:
+		_helm.visible = false
+	if armour != null:
+		armour.selectable = false
+		armour.show_in_allomantic_sight = false
 ## Sunk in the canal: never found again.
 var sunk := false
 var _light_cache := -1.0
@@ -450,11 +464,19 @@ func reset_to_post() -> void:
 	if _club != null:
 		_club.visible = true
 	health = _max_health
+	metal_stripped = false
+	if armour != null:
+		armour.selectable = true
+		armour.show_in_allomantic_sight = true
 	helmet_on = bool(_profile()["helmet"])
 	if _helm != null:
 		_helm.visible = helmet_on
 	if _enabled:
 		collision_layer = 8
+	_spot_look = 0.0
+	_spot_cool = 0.0
+	_told_zone = false
+	forget_night(get_tree())
 	_set_state(&"patrol")
 	_resetting = false
 
@@ -1383,6 +1405,69 @@ static func note_trouble(tree: SceneTree, at: Vector3) -> void:
 		if (g as Node3D).global_position.distance_to(at) <= TROUBLE_RANGE:
 			g.set("_trouble_ms", now)
 
+## Night memory (director 2026-12-18): where you were seen fighting (they watch it closer
+## for the rest of the night) and things you broke (doors, crates) that are still unseen.
+const SPOT_RANGE := 20.0
+const SPOT_GAIN := 1.3
+const SPOT_GLANCE_RANGE := 12.0
+const SPOT_GLANCE_COOLDOWN := 30.0
+const ALTERED_SIGHT := 0.6
+static var seen_spots: Array[Vector3] = []
+static var altered: Array[Vector3] = []
+var altered_found := 0
+var spot_glances := 0
+var _spot_look := 0.0
+var _spot_cool := 0.0
+var _spot_point := Vector3.ZERO
+var _altered_cool := 0.0
+var _told_zone := false
+
+static func note_altered(tree: SceneTree, at: Vector3) -> void:
+	altered.append(at)
+	note_trouble(tree, at)
+
+static func remember_spot(at: Vector3) -> void:
+	for s in seen_spots:
+		if s.distance_to(at) < 6.0:
+			return
+	if seen_spots.size() >= 8:
+		seen_spots.remove_at(0)
+	seen_spots.append(at)
+
+## A new night (player death): every memory goes, the zones calm down.
+static func forget_night(tree: SceneTree) -> void:
+	seen_spots.clear()
+	altered.clear()
+	for z in tree.get_nodes_in_group("mistborn_zone"):
+		z.call("forget")
+
+func _nearest_spot(max_d: float) -> Vector3:
+	for s in seen_spots:
+		if global_position.distance_to(s) <= max_d:
+			return s
+	return Vector3.INF
+
+## A broken door or crate in his view: he goes to look (once per thing, first one to see it).
+func _look_for_altered(eye: Vector3, sight: float) -> void:
+	var fwd := -global_transform.basis.z
+	for i in range(altered.size()):
+		var at := altered[i] + Vector3.UP * 0.8
+		var to := at - eye
+		if to.length() > sight * ALTERED_SIGHT:
+			continue
+		var flat := Vector3(to.x, 0.0, to.z)
+		if flat.length() > 0.05 and rad_to_deg(Vector3(fwd.x, 0.0, fwd.z).angle_to(flat)) > cone_peripheral_deg:
+			continue
+		if not _line_of_sight(eye, at, self):
+			continue
+		altered.remove_at(i)
+		altered_found += 1
+		say("¿Quién ha roto esto?")
+		awareness = maxf(awareness, 0.45)
+		_report_zone(1)
+		_begin_investigate(at, false)
+		return
+
 const TROUBLE_MS := 5000
 const TROUBLE_RANGE := 30.0
 var _trouble_ms := -100000
@@ -1597,10 +1682,25 @@ func _physics_body(real_delta: float) -> void:
 	var gait: StringName = &"idle"
 	match state:
 		&"patrol":
-			move = _guard_patrol_step(delta)
-			gait = &"walk"
-			if emotion == &"calm":
-				speed = walk_speed * 0.7  # soothed: a slack, unhurried walk (read his body)
+			_spot_cool -= delta
+			if _spot_look > 0.0:
+				# Passing the place he saw you tonight: he stops and looks it over.
+				_spot_look -= delta
+				gait = &"look"
+				_face(_spot_point, delta, 3.0)
+			else:
+				move = _guard_patrol_step(delta)
+				gait = &"walk"
+				if emotion == &"calm":
+					speed = walk_speed * 0.7  # soothed: a slack, unhurried walk (read his body)
+				if _spot_cool <= 0.0 and not seen_spots.is_empty():
+					_spot_cool = 1.0
+					var spot := _nearest_spot(SPOT_GLANCE_RANGE)
+					if spot != Vector3.INF:
+						_spot_point = spot
+						_spot_look = 2.0
+						_spot_cool = SPOT_GLANCE_COOLDOWN
+						spot_glances += 1
 			if awareness > 0.3:
 				_set_state(&"suspicious")
 				_hold_left = 2.5
@@ -1677,8 +1777,7 @@ func _physics_body(real_delta: float) -> void:
 			elif _flat_distance(_search_point) < 1.0 or _search_leg_left <= 0.0:
 				_search_hold = randf_range(1.2, 2.4)
 				_search_leg_left = 5.0
-				var a := randf() * TAU
-				_search_point = focus_point + Vector3(cos(a), 0.0, sin(a)) * randf_range(2.0, _search_radius)
+				_search_point = _spread_point()
 			else:
 				_search_leg_left -= delta
 				move = _steer(_search_point, delta)
@@ -1866,11 +1965,8 @@ func _combat_step(delta: float) -> StringName:
 		# waits; once you are out of sight it goes back to searching the street.
 		_face(player.global_position, delta, 5.0)
 		return &"alert"
-	if _unseen_for > lose_sight_seconds:
-		_begin_search(last_known)
-		return &"look"
-	if _flat_distance(last_known) < 1.0 and not sees_player:
-		_begin_search(last_known)
+	if _unseen_for > lose_sight_seconds or (_flat_distance(last_known) < 1.0 and not sees_player):
+		_begin_hunt(last_known)
 		return &"look"
 	if flat <= strike_range and sees_player:
 		_face(player.global_position, delta, 6.0)
@@ -1954,6 +2050,15 @@ func _sense(dt: float) -> void:
 	if player == null or _is_player_down(player):
 		awareness = maxf(awareness - dt * 0.3, 0.0)
 		return
+	if knows_allomancer and not _told_zone:
+		var kz := _zone()
+		if kz != null and kz.contains(global_position):
+			_told_zone = true
+			kz.learn_mancer(global_position)
+	_altered_cool -= dt
+	if _altered_cool <= 0.0 and not altered.is_empty() and state in [&"patrol", &"pause", &"rummage", &"suspicious"]:
+		_altered_cool = 0.5
+		_look_for_altered(global_position + Vector3.UP * 1.65, sight_range_night if _is_night() else sight_range_dusk)
 	if bool(_profile().get("bronze", false)):
 		_bronze_sense(player, dt)
 	if bool(_profile().get("soother", false)):
@@ -1991,6 +2096,8 @@ func _sense(dt: float) -> void:
 			var zone := _zone()
 			if zone != null:
 				gain *= [1.0, 1.25, 1.5][zone.level]
+			if not seen_spots.is_empty() and _nearest_spot(SPOT_RANGE) != Vector3.INF:
+				gain *= SPOT_GAIN
 			if not _may_challenge(player):
 				gain = 0.0  # canon: outside the zone a Mistborn is left alone unless he makes trouble
 	if sees_player:
@@ -2219,6 +2326,34 @@ func _begin_investigate(point: Vector3, hurried: bool) -> void:
 	if randf() < 0.5:
 		_emit(global_position + Vector3.UP * 1.5, 10.0, &"murmur")
 
+## Search length by what he saw (director: "analiza otros juegos"). A noise or a glimpse:
+## search_seconds (12 s, as Assassin's Creed and Far Cry). Lost you after a fight: 40 s over
+## 14 m (Hitman, Dishonored); 60 s if he knows you are an Allomancer (Metal Gear's caution).
+const HUNT_FACTOR := 40.0 / 12.0  # of search_seconds: 12 s -> 40 s
+const HUNT_RADIUS := 14.0
+func _begin_hunt(center: Vector3) -> void:
+	_begin_search(center)
+	_search_left = search_seconds * HUNT_FACTOR * (1.5 if knows_allomancer else 1.0)
+	_search_radius = HUNT_RADIUS
+
+## Several guards searching the same place spread out: of five candidate points he takes
+## the one farthest from where the others are already looking.
+func _spread_point() -> Vector3:
+	var best := focus_point
+	var best_d := -1.0
+	for i in range(5):
+		var a := randf() * TAU
+		var p := focus_point + Vector3(cos(a), 0.0, sin(a)) * randf_range(2.0, _search_radius)
+		var d := 1000.0
+		for g in get_tree().get_nodes_in_group("mistborn_guard"):
+			var o := g as MistbornGuard
+			if o != null and o != self and o.state == &"search" and o.focus_point.distance_to(focus_point) < 30.0:
+				d = minf(d, p.distance_to(o._search_point))
+		if d > best_d:
+			best_d = d
+			best = p
+	return best
+
 func _begin_search(center: Vector3) -> void:
 	focus_point = center
 	_search_point = center
@@ -2229,6 +2364,7 @@ func _begin_search(center: Vector3) -> void:
 
 func _enter_combat(player: CharacterBody3D) -> void:
 	last_known = player.global_position
+	remember_spot(player.global_position)
 	_unseen_for = 0.0
 	_hold_left = 0.0
 	alarms_raised += 1

@@ -19,6 +19,13 @@ const LEVEL_NAMES := ["tranquila", "inquieta", "en alerta"]
 var rects: Array[Rect2] = []
 var level := 0
 var bells := 0
+## Night memory: once a guard here has seen you use Allomancy, the soldiers take their
+## metal off and, SUMMON_SECONDS later, a Mistwraith-hunter (Matabrumas) joins the patrol.
+const SUMMON_SECONDS := 20.0
+var knows_mancer := false
+var muster: Array[Vector3] = []
+var summoned: Node3D
+var _summon_left := -1.0
 var _left := 0.0
 
 func _ready() -> void:
@@ -70,7 +77,51 @@ func keep_up() -> void:
 	if level >= 2:
 		_left = ALARM_SECONDS
 
+func learn_mancer(at: Vector3) -> void:
+	if knows_mancer:
+		return
+	knows_mancer = true
+	_summon_left = SUMMON_SECONDS
+	var told := false
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var guard := g as MistbornGuard
+		if guard == null or not contains(guard.global_position) or guard.is_down():
+			continue
+		if guard.has_metal() and not guard.is_in_combat():
+			guard.strip_metal()
+			if not told and guard.global_position.distance_to(at) < 40.0:
+				told = true
+				guard.say("¡Un alomántico! ¡Fuera el metal!")
+
+func _summon() -> void:
+	_summon_left = -1.0
+	if muster.size() < 2 or summoned != null:
+		return
+	var guard := MistbornGuard.new()
+	guard.name = "Guard_Matabrumas_Llamado"
+	guard.kind = &"matabrumas"
+	guard.patrol = muster.duplicate()
+	guard.position = muster[0] + Vector3.UP * 0.1
+	var city := get_parent()
+	if city != null and city.has_method("get_people_draw_distance"):
+		guard.call("set_draw_distance", city.call("get_people_draw_distance"))
+	city.add_child(guard)
+	summoned = guard
+
+## A new night: the zone forgets you, the summoned hunter leaves.
+func forget() -> void:
+	knows_mancer = false
+	_summon_left = -1.0
+	if summoned != null and is_instance_valid(summoned):
+		summoned.queue_free()
+	summoned = null
+	reset()
+
 func _process(delta: float) -> void:
+	if _summon_left > 0.0:
+		_summon_left -= delta
+		if _summon_left <= 0.0:
+			_summon()
 	if level == 0:
 		return
 	_left -= delta
