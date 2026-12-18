@@ -148,7 +148,9 @@ func _test_coin_jump_is_a_kick_not_a_jetpack() -> void:
 	var d3 := heights[3] - heights[2]
 	# Director 2026-12-16 ("poderoso, instantáneo, no con velocidad constante"): all kick, a
 	# hard-braking rise; a tap ~9 m, holding Z until the apex ~17 m (it no longer adds lift).
-	var rising := d1 > 0.0 and d2 > 0.0 and d3 >= 0.0 and heights[4] >= heights[3] - 0.05
+	# Holds of 2 s and 3 s both last past the apex, so they should match; the real-time
+	# _wait(0.1) between the taps shifts the kick by a frame under load (seen: 0.11 m apart).
+	var rising := d1 > 0.0 and d2 > 0.0 and d3 >= 0.0 and heights[4] >= heights[3] - 0.2
 	_expect(heights[0] > 8.0 and rising and heights[4] > 14.0 and heights[4] < 24.0 and peak >= 0.85 * _steel.coin_kick_speed and speedup < 0.1, "GN4_coin_jump_is_an_instant_kick_that_brakes", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup})
 
 func _test_flight_fall_uses_full_gravity(settings: Node) -> void:
