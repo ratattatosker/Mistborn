@@ -142,6 +142,13 @@ func _run() -> void:
 						gh = g as Node3D
 				gh.call("_set_state", &"pause")
 				gh.set("_state_left", float(p[1]))
+			"provoke":
+				# provoke N: los N guardias más cercanos entran en combate contigo
+				var plp: CharacterBody3D = get_first_node_in_group("mistborn_player") as CharacterBody3D
+				var gs: Array = get_nodes_in_group("mistborn_guard")
+				gs.sort_custom(func(x: Node3D, y: Node3D) -> bool: return x.global_position.distance_to(plp.global_position) < y.global_position.distance_to(plp.global_position))
+				for i in range(mini(int(p[1]), gs.size())):
+					(gs[i] as Node).call("_enter_combat", plp)
 			"put_guard":
 				# put_guard M: lleva al guardia más cercano M m más allá del primer muro que mira la cámara
 				var plp: Node3D = get_first_node_in_group("mistborn_player") as Node3D

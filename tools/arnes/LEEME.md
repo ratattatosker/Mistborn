@@ -28,6 +28,7 @@ Los guiones y las capturas van al scratchpad, nunca al repositorio.
 | `tp X Y Z LX LY LZ` | Pone al jugador en X,Y,Z mirando al punto LX,LY,LZ. |
 | `aim` | Gira la cámara hasta centrar al guardia más cercano (aunque esté tras un muro). |
 | `hold_guard S` | El guardia más cercano se queda quieto S segundos. |
+| `provoke N` | Los N guardias más cercanos entran en combate contigo. |
 | `put_guard M` | Lleva al guardia M m más allá del muro que mira la cámara y lo congela (para fotografiarlo). |
 | `tin` | Imprime el estado del Estaño respecto al guardia más cercano. |
 | `show NODO 0\|1` | Muestra u oculta un nodo por nombre (p. ej. `Painterly`, `InkOutline`, `PaintStrokes` para comparar). |
