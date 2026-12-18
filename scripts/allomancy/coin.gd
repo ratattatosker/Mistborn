@@ -420,6 +420,13 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 				bus.call("emit_sound", lamp, 15.0, &"glass", sound_source)
 	if collider_variant is CharacterBody3D and (collider_variant as Node).has_method("receive_coin_hit"):
 		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized(), hit_position if hit_position is Vector3 else global_position)
+	elif impact_speed > 8.0:
+		# Director 2026-12-18: a coin into a downed man's head still kills; he lies below
+		# the guards' collision layer, so look for him by the landing point.
+		for g in get_tree().get_nodes_in_group("mistborn_guard"):
+			var down := g as Node3D
+			if down != null and down.has_method("is_down") and bool(down.call("is_down")) and down.global_position.distance_to(global_position) < 2.2:
+				down.call("receive_coin_hit", impact_speed, impact_velocity.normalized(), global_position)
 	if collider_variant is MistbornTargetable:
 		var collider: MistbornTargetable = collider_variant
 		if collider.has_method("receive_coin_hit"):

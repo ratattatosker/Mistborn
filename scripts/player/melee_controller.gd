@@ -1,21 +1,26 @@
 class_name MistbornMeleeController
 extends Node
 
-## Combat by hand (S-PE-04, S-UI-07; model: Black Flag 2013, made stricter so open combat
-## costs more than stealth). Hands never kill.
-## - Left click WITHOUT aiming = golpe, only on a guard who has seen you, at ≤ 2.5 m.
-##   It staggers him and cancels his swing. Enough golpes in a row knock him out.
-## - R = contraataque, only while his swing shows the icon and inside the window before
-##   it lands: 0.30 s with Pewter, 0.20 s without. With Pewter he is knocked out; without,
-##   he is disarmed.
+## Combat by hand (S-PE-04, S-UI-07). Director 2026-12-18: Arkham freeflow, made deeper.
+## - Left click WITHOUT aiming = golpe on a guard who has seen you. The blow picks the
+##   guard in the direction you move (or the camera faces) within lunge_range and closes the
+##   gap. The crosshair picks the zone (head, arm, leg, torso); his helmet and weight
+##   soften it; he may block or sidestep a blow he sees coming. Blows alternate jab,
+##   cross and hook.
+## - R = contraataque inside the window before his swing lands (Pewter: knocked out;
+##   without: disarmed). Holding R outside that window = guard: a blow you take costs
+##   30 % (the Pewter thug smashes through).
+## - With Pewter, a blow to an unconscious man's head finishes him.
+## - Every blow lands with a 60 ms hit-stop, camera shake and its own sound.
 @export var punch_action: StringName = &"coin_throw"
 @export var counter_action: StringName = &"counter"
 @export var punch_range: float = 2.5
-## Starting values (bible gives none for the golpe): 3 golpes, 2 with Pewter, within 3 s.
-@export var punches_to_knock_out: int = 3
-@export var punches_to_knock_out_pewter: int = 2
-@export var punch_chain_seconds: float = 3.0
-@export var punch_cooldown: float = 0.35
+## Arkham reach: a blow aimed at a guard up to this far away carries you to him.
+@export var lunge_range: float = 5.5
+@export var pewter_power: float = 1.6
+@export var punch_cooldown: float = 0.32
+## A pause longer than this ends the combo (the jab-cross-hook order starts again).
+@export var combo_seconds: float = 1.2
 @export var counter_window: float = 0.35
 @export var counter_window_pewter: float = 0.45
 ## Without a counterable swing, R does nothing for this long (no mashing through).
@@ -24,6 +29,14 @@ extends Node
 var punches := 0
 var counters := 0
 var counter_misses := 0
+var blocked_hits := 0
+var finishers := 0
+## Last blow: the zone it went to and what it did (&"hit", &"blocked", &"ko"...).
+var last_zone := &""
+var last_result := &""
+var combo := 0
+var _last_blow_ms := -100000
+var _guard_up := false
 
 var _player: CharacterBody3D
 var _cooldown_left := 0.0
@@ -43,6 +56,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed(counter_action):
 		try_counter()
+	var holding := Input.is_action_pressed(counter_action)
+	if holding and not _guard_up:
+		_animate("BLOCK")
+	_guard_up = holding
 	if Input.is_action_just_pressed(punch_action) and not _is_aiming():
 		try_punch()
 
@@ -68,17 +85,149 @@ func nearest_hostile(max_range: float) -> Node3D:
 			best = guard
 	return best
 
+## Arkham target pick: the hostile guard within lunge_range that best matches where you
+## push the stick (or the camera looks), nearer ones first. Null if none.
+func pick_target() -> Node3D:
+	var wish := _wish_direction()
+	var best: Node3D = null
+	var best_score := -INF
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var guard := g as Node3D
+		if guard == null or not guard.has_method("is_hostile") or not bool(guard.call("is_hostile")):
+			continue
+		var to := guard.global_position - _player.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > lunge_range or absf(guard.global_position.y - _player.global_position.y) > 1.5:
+			continue
+		var facing := wish.dot(to / d) if d > 0.01 else 1.0
+		if d > punch_range and facing < 0.3:
+			continue  # far and off to the side: not the one you meant
+		var score := facing * 2.0 - d * 0.5
+		if score > best_score:
+			best_score = score
+			best = guard
+	return best
+
+func _wish_direction() -> Vector3:
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	var cam := _camera()
+	var forward := -cam.global_basis.z if cam != null else -_player.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	if input.length() < 0.2:
+		return forward
+	var right := Vector3(-forward.z, 0.0, forward.x)
+	return (right * input.x - forward * input.y).normalized()
+
+func _camera() -> Camera3D:
+	return _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
+
+## The zone the crosshair is on, on `guard`; chest when it is off him.
+func _aimed_zone(guard: Node3D) -> StringName:
+	var cam := _camera()
+	if cam == null or not cam.is_inside_tree() or not guard.has_method("hit_zone_on_ray"):
+		return &"chest"
+	var zone := StringName(guard.call("hit_zone_on_ray", cam.global_position, -cam.global_basis.z))
+	return &"chest" if zone == &"" or zone == &"miss" else zone
+
 func try_punch() -> bool:
 	if _cooldown_left > 0.0:
 		return false
-	var guard := nearest_hostile(punch_range)
+	var guard := pick_target()
 	if guard == null:
-		return false
+		return _try_finisher()
 	_cooldown_left = punch_cooldown
+	var now := Time.get_ticks_msec()
+	combo = combo + 1 if now - _last_blow_ms <= int(combo_seconds * 1000.0) else 1
+	_last_blow_ms = now
+	_close_in(guard)
 	punches += 1
-	var needed := punches_to_knock_out_pewter if _pewter_on() else punches_to_knock_out
-	guard.call("receive_punch", _player.global_position, needed, punch_chain_seconds)
-	_animate("LIGHT_ATTACK")
+	last_zone = _aimed_zone(guard)
+	var power := pewter_power if _pewter_on() else 1.0
+	last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))
+	_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3])
+	_feel(last_result, guard.global_position + Vector3.UP * 1.3)
+	if last_result in [&"blocked", &"dodged"]:
+		combo = 0  # he read you: the chain is broken
+	return true
+
+## Arkham lunge: carry the player to arm's length of `guard`, facing him.
+func _close_in(guard: Node3D) -> void:
+	var to := guard.global_position - _player.global_position
+	to.y = 0.0
+	var d := to.length()
+	if d < 0.01:
+		return
+	var visual := _player.get_node_or_null("Visual") as Node3D
+	if visual != null:
+		visual.global_rotation.y = atan2(-to.x, -to.z)
+	if d > 1.3:
+		_player.move_and_collide(to / d * (d - 1.1))
+
+## With Pewter, a blow to the head of an unconscious guard at your feet kills him.
+func _try_finisher() -> bool:
+	if not _pewter_on():
+		return false
+	var cam := _camera()
+	if cam == null:
+		return false
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var guard := g as Node3D
+		if guard == null or guard.get("state") != &"unconscious" or guard.global_position.distance_to(_player.global_position) > 4.0:
+			continue
+		# Looking down at a body is fiddly: the crosshair within a hand of his head will do.
+		var head: Vector3 = (guard.get("rig") as Node).call("get_bone_points").get("head", Vector3.INF)
+		if not head.is_finite() or head.distance_to(_player.global_position) > 2.8:
+			continue
+		var dir := -cam.global_basis.z
+		var along := (head - cam.global_position).dot(dir)
+		if along > 0.0 and (cam.global_position + dir * along).distance_to(head) <= 0.35:
+			_cooldown_left = punch_cooldown * 2.0
+			finishers += 1
+			guard.call("finish_on_ground")
+			_animate("HEAVY_ATTACK")
+			_feel(&"ko", guard.global_position + Vector3.UP * 0.3)
+			return true
+	return false
+
+## Hit-stop, shake and sound for one blow (director 2026-12-18: "pausa de impacto,
+## sacudida y sonido, reacción del cuerpo"). Skipped headless.
+func _feel(result: StringName, at: Vector3) -> void:
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "punch_block", &"ko": "punch_heavy", &"staggered": "punch_heavy"}.get(result, "punch_hit") as String
+	if sfx != null:
+		sfx.call("play_at", sound, at, -2.0)
+	if result == &"dodged":
+		return
+	var rig := _player.get_node_or_null("CameraRig")
+	if rig != null and rig.has_method("add_shake"):
+		rig.call("add_shake", {&"blocked": 0.12, &"hit": 0.22, &"staggered": 0.32, &"guard_broken": 0.32, &"ko": 0.45}.get(result, 0.2))
+	if DisplayServer.get_name() == "headless":
+		return
+	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
+	if wt == null:
+		return
+	var id := &"hitstop"
+	wt.call("request_lease", id, 0.03, 0.03)
+	var hold := 0.09 if result == &"ko" else 0.06
+	get_tree().create_timer(hold, true, false, true).timeout.connect(func(): if is_instance_valid(wt): wt.call("release_lease", id))
+
+## Called by a guard whose blow lands on you: true if your guard (R held) takes it.
+func block_hit(from: Vector3, heavy: bool) -> bool:
+	if _player == null or not Input.is_action_pressed(counter_action):
+		return false
+	var to := from - _player.global_position
+	to.y = 0.0
+	var visual := _player.get_node_or_null("Visual") as Node3D
+	if visual != null and to.length() > 0.01:
+		visual.global_rotation.y = atan2(-to.x, -to.z)
+	if heavy:
+		_animate("KNOCKBACK")
+		return false
+	blocked_hits += 1
+	_animate("BLOCK")
+	_feel(&"blocked", from + Vector3.UP * 1.3)
 	return true
 
 func _animate(key: String) -> void:

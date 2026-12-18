@@ -15,6 +15,8 @@ class_name MistbornHumanoidRig
 var gait: StringName = &"idle"   # idle, walk, run, crouch, rummage, look, strike, stagger, alert
 ## Pass 21: 0..1 progress of a strike (0–0.7 wind-up, 0.7–1 swing).
 var strike_phase := 0.0
+## Club swing variant for the shared model (0-3, see external_character npc_strike_variant).
+var strike_variant := 0
 ## Hit flinch (2026-12-16): 1 on a hit that does not stagger, decays to 0; leans him back.
 var flinch := 0.0
 var speed := 0.0
@@ -201,6 +203,7 @@ func advance(delta: float) -> void:
 		flinch = move_toward(flinch, 0.0, delta * 4.0)
 		rotation.x = 0.22 * sin(flinch * PI)
 	if _model != null:
+		_model.npc_strike_variant = strike_variant
 		_model.drive_npc_gait(gait, speed, strike_phase, delta)
 		_model_phase = _model.get_npc_cycle_phase()
 		_phase = _model_phase

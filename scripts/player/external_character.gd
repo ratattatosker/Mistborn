@@ -22,8 +22,10 @@ extends Node3D
 @export_category("Animation Retargeting")
 ## Optional separate AnimationLibrary (retargeted UAL2 or another pack). Not
 ## needed for UAL1 Standard when the clips are embedded in the character GLB.
-@export var external_animation_library: AnimationLibrary
-@export var external_animation_library_name: StringName = &"UAL2_Standard"
+## Default: 22 combat/utility clips from Quaternius UAL2 (CC0, same skeleton as UAL1),
+## kept apart so character.glb stays untouched (director 2026-12-18).
+@export var external_animation_library: AnimationLibrary = preload("res://assets/characters/ual2_combat.res")
+@export var external_animation_library_name: StringName = &"ual2"
 
 @export_category("Locomotion Animation")
 ## Multiple of the controller's walk_speed above which the gameplay "RUN" state
@@ -83,6 +85,8 @@ var _was_grounded: bool = true
 var _ref_walk_speed: float = 4.6
 var _ref_sprint_speed: float = 7.4
 var _npc_gait: StringName = &""
+## Which club swing a guard uses (0 = Sword_Attack, 1-3 = UAL2 Sword_Regular_A/B/C).
+var npc_strike_variant := 0
 var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
 var _clip_speed_base: float = 1.0
@@ -142,6 +146,17 @@ const ANIMATION_MAP := {
 	"SPELL_IDLE": ["Spell_Simple_Idle"],
 	"SPELL_EXIT": ["Spell_Simple_Exit"],
 	"SPELL_SHOOT": ["Spell_Simple_Shoot"],
+	# UAL2 combat set (assets/characters/ual2_combat.res).
+	"HOOK": ["Melee_Hook"],
+	"BLOCK": ["Sword_Block"],
+	"KNOCKBACK": ["Hit_Knockback"],
+	"GETUP": ["LayToIdle"],
+	"THROW": ["OverhandThrow"],
+	"DRINK": ["Consume"],
+	"GUARD_BREAK": ["Idle_Shield_Break"],
+	"CLUB_A": ["Sword_Regular_A"],
+	"CLUB_B": ["Sword_Regular_B"],
+	"CLUB_C": ["Sword_Regular_C"],
 }
 
 ## Controlled fallbacks between gameplay keys when a clip is missing. IDLE never
@@ -162,7 +177,7 @@ const KEY_FALLBACKS := {
 ## Godot imports UAL1 clips (no "_Loop"/"-loop" suffix) as LOOP_NONE.
 const LOOPING_KEYS := ["IDLE", "WALK", "JOG", "SPRINT", "CROUCH_IDLE", "CROUCH_MOVING", "SWIM_IDLE", "SWIM_MOVING", "SPELL_IDLE"]
 ## One-shot keys: play once and hold/return. AIRBORNE is decided by inspection.
-const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT"]
+const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "KNOCKBACK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C"]
 ## Procedural clips used only when the model has no authored clip for the key.
 const PROCEDURAL_FALLBACKS := {
 	"IDLE": "Idle", "WALK": "Walk", "JOG": "Walk", "SPRINT": "Run",
@@ -765,6 +780,9 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 		&"strike":
 			# Guards swing their club (Sword_Attack); Punch_Cross if the model lacks it.
 			var key := "SWORD_ATTACK" if _clip_length("SWORD_ATTACK") > 0.0 else "HEAVY_ATTACK"
+			var variant := ["", "CLUB_A", "CLUB_B", "CLUB_C"][clampi(npc_strike_variant, 0, 3)] as String
+			if not variant.is_empty() and _clip_length(variant) > 0.0:
+				key = variant
 			_play_key(key, 0.1)
 			var length := _clip_length(key)
 			if length > 0.0:
@@ -779,6 +797,13 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 		&"stagger":
 			if entering:
 				_play_key("HIT_CHEST", 0.08, true)
+			_set_clip_speed(1.0)
+		&"hit_head", &"knockback", &"block", &"guard_break", &"getup":
+			# One-shot reactions (UAL2): play once on entering, hold the last frame.
+			if entering:
+				var reaction := {&"hit_head": "HIT_HEAD", &"knockback": "KNOCKBACK", &"block": "BLOCK", &"guard_break": "GUARD_BREAK", &"getup": "GETUP"}[gait] as String
+				if not _play_key(reaction, 0.06, true):
+					_play_key("HIT_CHEST", 0.06, true)
 			_set_clip_speed(1.0)
 		_:
 			# idle, look, alert.

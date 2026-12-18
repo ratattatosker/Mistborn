@@ -201,28 +201,109 @@ func _test_punch() -> void:
 	await _click()
 	var calm_ok := calm.punches_taken == 0
 	await _clear()
-	var guard := await _guard(BASE + Vector3(-60, 0.1, -1.8))
-	await _reset(BASE + Vector3(-60, 0.1, 0))
-	guard.set_physics_process(false)
-	guard.call("_enter_combat", _player)
-	var states: Array[String] = []
-	var needed := guard.punches_needed(3)
-	for i in range(needed):
-		await _click()
-		await _wait(0.4)
-		states.append(String(guard.get_state()))
-	_expect(needed > 3 and calm_ok and states[0] == "combat" and states[needed - 2] == "combat" and states[needed - 1] == "unconscious" and guard.kills == 0 and guard.knockouts == 1, "GM10_golpes_by_weight_knock_out_a_hostile_guard_and_none_on_a_calm_one", {"needed": needed, "calm_ok": calm_ok, "states": states, "kills": guard.kills})
+	# Director 2026-12-18: blows fill his daze by zone and armour; he drops at 100.
+	var counts := {}
+	for pewter in [false, true]:
+		var guard := await _guard(BASE + Vector3(-60, 0.1, -1.8))
+		await _reset(BASE + Vector3(-60, 0.1, 0))
+		guard.set_physics_process(false)
+		guard.call("_enter_combat", _player)
+		guard.defends = false
+		metals.set_burning(&"pewter", pewter)
+		var states: Array[String] = []
+		for i in range(14):
+			await _click()
+			await _wait(0.4)
+			states.append(String(guard.get_state()))
+			if guard.is_down():
+				break
+		counts[pewter] = {"blows": states.size(), "states": states, "kills": guard.kills, "ko": guard.knockouts, "zone": String((_player.get_node("Melee") as MistbornMeleeController).last_zone)}
+		metals.set_burning(&"pewter", false)
+		await _clear()
+	var plain: Dictionary = counts[false]
+	var pew: Dictionary = counts[true]
+	_expect(calm_ok and int(plain["ko"]) == 1 and int(plain["kills"]) == 0 and int(plain["blows"]) >= 3 and int(plain["blows"]) <= 10, "GM10_golpes_knock_out_a_hostile_guard_and_none_on_a_calm_one", plain)
+	_expect(int(pew["ko"]) == 1 and int(pew["blows"]) < int(plain["blows"]), "GM11_with_pewter_fewer_golpes_are_enough", {"plain": plain, "pewter": pew})
+	# Zone and armour, straight on the API: bare head > torso > helmeted head; the thug shrugs.
+	var g2 := await _guard(BASE + Vector3(-60, 0.1, -6.0))
+	g2.set_physics_process(false)
+	var torso := g2.punch_daze(&"chest", 1.0, false)
+	var helmed := g2.punch_daze(&"head", 1.0, false)
+	g2.helmet_on = false
+	var bare := g2.punch_daze(&"head", 1.0, false)
+	var unaware := g2.punch_daze(&"chest", 1.0, true)
+	g2.kind = &"bruto"
+	var thug := g2.punch_daze(&"chest", 1.0, false)
+	_expect(bare > torso and torso > helmed and unaware > torso and thug < torso * 0.6 and int(ceil(100.0 / torso)) in [5, 6, 7], "GM10b_zone_and_armour_scale_a_blow", {"torso": torso, "helmed": helmed, "bare": bare, "unaware": unaware, "thug": thug})
 	await _clear()
-	guard = await _guard(BASE + Vector3(-60, 0.1, -1.8))
+	# He defends a blow he sees coming: blocks and sidesteps, more when you hit in one beat.
+	seed(4)
+	var g3 := await _guard(BASE + Vector3(-60, 0.1, -1.6))
 	await _reset(BASE + Vector3(-60, 0.1, 0))
-	guard.set_physics_process(false)
-	guard.call("_enter_combat", _player)
+	g3.set_physics_process(false)
+	g3.call("_enter_combat", _player)
+	g3.rotation.y = PI  # facing you
+	var tally := {}
+	for i in range(40):
+		g3.sees_player = true
+		g3.set("_defend_left", 0.0)
+		g3.set("_stagger_left", 0.0)
+		g3.set("_strike_t", -1.0)
+		g3.poise = 100.0
+		g3.daze = 0.0
+		var r := String(g3.receive_punch(_player.global_position, &"chest", 1.0))
+		tally[r] = int(tally.get(r, 0)) + 1
+	_expect(int(tally.get("blocked", 0)) + int(tally.get("guard_broken", 0)) >= 6 and int(tally.get("dodged", 0)) >= 1 and int(tally.get("hit", 0)) + int(tally.get("staggered", 0)) >= 10, "GM10c_guard_blocks_and_dodges_blows_he_sees", tally)
+	await _clear()
+	# Arkham turns: four guards on you, never more than two swinging; the rest circle.
+	var crowd: Array[MistbornGuard] = []
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	for i in range(4):
+		var a := TAU * float(i) / 4.0
+		var g := await _guard(BASE + Vector3(-60, 0.1, 0) + Vector3(cos(a), 0.0, sin(a)) * 2.0)
+		g.call("_enter_combat", _player)
+		crowd.append(g)
+	var most := 0
+	var circled := 0
+	for f in range(240):
+		var striking := 0
+		for g in crowd:
+			g.sees_player = true
+			g.set("last_known", _player.global_position)
+			if float(g.get("_strike_t")) >= 0.0:
+				striking += 1
+			if g.rig.gait == &"walk" and g.global_position.distance_to(_player.global_position) > 2.6:
+				circled += 1
+		most = maxi(most, striking)
+		await _main.get_tree().physics_frame
+	_expect(most >= 1 and most <= 2 and circled > 20, "GM10d_at_most_two_attack_the_rest_circle", {"most": most, "circled": circled})
+	await _clear()
+	# Finishing blow: with Pewter, a blow to an unconscious guard's head kills him.
+	var down := await _guard(BASE + Vector3(-60, 0.1, -1.0))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	down.call("_knock_out")
+	await _wait(3.5)
+	var melee := _player.get_node("Melee") as MistbornMeleeController
+	var head := down.rig.get_bone_points().get("head", down.global_position) as Vector3
+	var cam := _targeting.get_camera()
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	# Look down at -30° and slide the body so his head sits under the crosshair.
+	rig.set_playtest_look(0.0, -34.0)
+	await _wait(0.3)
+	var cdir0 := -cam.global_basis.z
+	var spot := cam.global_position + cdir0 * ((head.y - cam.global_position.y) / cdir0.y)
+	down.global_position += Vector3(spot.x - head.x, 0.0, spot.z - head.z)
+	await _wait(0.1)
+	head = down.rig.get_bone_points().get("head", down.global_position) as Vector3
+	var cdir := -cam.global_basis.z
+	var zone := "%.2f m off, pitch %.0f" % [(cam.global_position + cdir * (head - cam.global_position).dot(cdir)).distance_to(head), rad_to_deg(asin(cdir.y))]
+	var without: bool = melee.call("_try_finisher")
 	metals.set_burning(&"pewter", true)
-	for i in range(guard.punches_needed(2)):
-		await _click()
-		await _wait(0.4)
+	await _wait(0.1)
+	var dbg := {"head_d": head.distance_to(_player.global_position), "pewter": melee.call("_pewter_on")}
+	var with_pewter: bool = melee.call("_try_finisher")
 	metals.set_burning(&"pewter", false)
-	_expect(guard.get_state() == &"unconscious", "GM11_with_pewter_fewer_golpes_are_enough", {"state": String(guard.get_state())})
+	_expect(not bool(without) and bool(with_pewter) and down.is_dead(), "GM11b_pewter_blow_finishes_an_unconscious_guard", {"zone": zone, "without": without, "with": with_pewter, "state": String(down.get_state()), "dbg": dbg})
 	await _clear()
 
 ## S-PE-04: R counters inside the window before the hit (0.20 s; 0.30 s with Pewter).

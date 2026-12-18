@@ -542,3 +542,29 @@ El director pidió preguntas sobre todo lo que tiene que ver con los metales y l
   - Ojo de estaño: ve en la bruma, se aturde con ruidos fuertes y se le puede deslumbrar.
   - Noble aplacador: ya no te ralentiza. Calma tu urgencia (tu indicador de detección se ve menos) y calma a sus guardias (les sube la moral).
 - Los alománticos enemigos tienen metal limitado solo en combate.
+
+## Combate cuerpo a cuerpo, primera tanda (2026-12-18)
+
+Aplicación de la sección «Combate» de la ronda anterior. Lo que no está aquí sigue pendiente (alomancia y monedas dentro del combo, dagas, rendición y huida por moral, barra de vida estilo Souls, puntos de control).
+
+- **Animaciones.** Se añaden 22 animaciones de la Universal Animation Library 2 de Quaternius (CC0, mismo esqueleto que el modelo) en `assets/characters/ual2_combat.res`, aparte del modelo, que no se toca. Pesan 0,45 MB. Se usan gancho, bloqueo, retroceso al recibir, golpe a la cabeza, rotura de guardia, levantarse del suelo y dos tajos de porra más, que se alternan con el que ya había.
+- **Combo con un botón.** El clic izquierdo, sin apuntar, golpea al guardia que esté en la dirección en que te mueves (o hacia donde mira la cámara) a menos de 5,5 m. Si está lejos, te lleva hasta él, como en Arkham. Los golpes alternan directo, cruzado y gancho. Una pausa de más de 1,2 s reinicia el combo.
+- **Zona por la mira.** La mira decide dónde cae el golpe: cabeza, brazo, pierna o tronco. Si la mira no está sobre el guardia, el golpe va al pecho.
+- **Daño.** Cada golpe llena el aturdimiento del guardia, y a 100 cae inconsciente. Fuera de la pelea, ese aturdimiento se le pasa poco a poco. Golpes para tumbar a un soldado, con referencia en Arkham (3–5), Sleeping Dogs (5–8) y Black Flag (4–6):
+  - tronco, unos 6;
+  - cabeza sin casco, 4;
+  - cabeza con casco, 8 (tres golpes al casco se lo quitan);
+  - por sorpresa o de espaldas, 3;
+  - con Peltre, 4.
+  - Los guardias ligeros caen antes. El Bruto aguanta unos 16 golpes (10 con Peltre).
+- **Efectos por zona.**
+  - Cabeza sin casco: siempre lo tambalea.
+  - Tres golpes al brazo de la porra: la suelta.
+  - Tres golpes a las piernas: cojea y deja de perseguir.
+  - Golpes al tronco: le gastan más el aguante.
+  - Con la guardia rota recibe un 40 % más.
+- **Defensa de los guardias.** Bloquean o esquivan los golpes que ven venir, según el tipo. El Matabrumas bloquea mucho; el Lanzamonedas y el aplacador esquivan más; el Bruto nunca esquiva. Si golpeas siempre con el mismo ritmo, te leen y bloquean más. Un bloqueo corta el combo; varios bloqueos le rompen la guardia y queda abierto.
+- **Turnos (Arkham).** Como mucho dos guardias te atacan a la vez. Los demás te rodean a unos 3,4 m. Tras cada tajo, el guardia cede el turno.
+- **Bloqueo del jugador.** Mantener R fuera de la ventana del contraataque es ponerse en guardia: el golpe que recibes hace un 30 %. Pulsar R en la ventana sigue siendo el contraataque. El Bruto rompe tu guardia.
+- **Sensación de impacto.** Cada golpe tiene una pausa de 60–90 ms, una sacudida de cámara según el resultado y un sonido propio (golpe, golpe fuerte, bloqueo, esquiva). El guardia reacciona según la zona: golpe a la cabeza, retroceso o rotura de guardia.
+- **Remate.** Lo letal en un guardia de pie lo es también en el suelo. Una moneda a la cabeza o al cuello de un inconsciente lo mata. Un golpe a la cabeza de un inconsciente lo mata solo con Peltre: sin Peltre, las manos siguen sin matar.
