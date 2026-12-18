@@ -620,3 +620,30 @@ Petición del director: «sigue con la IA enemiga». Esta tanda aplica respuesta
   - Una puerta o caja rota que nadie ha visto: el primer guardia que la ve dice «¿Quién ha roto esto?», sube la zona a inquieta y va a mirar. Los faroles rotos ya los vuelve a encender un guardia.
   - Si un guardia de la Fortaleza sabe que eres alomántico, la zona lo aprende: los soldados se quitan el metal (sin casco y sin nada que empujar ni tirar), uno grita «¡Un alomántico! ¡Fuera el metal!» y, 20 s después, llega un Matabrumas que patrulla la entrada.
   - Morir empieza una noche nueva: se olvida todo, los soldados vuelven a ponerse el metal y el Matabrumas llamado se va.
+
+## IA enemiga, tercera tanda: tipos y metal limitado (2026-12-18)
+
+Petición del director: «sigue con la IA enemiga». Aplica las respuestas sobre los tipos y el metal de los enemigos.
+
+- **Metal limitado solo en combate.** Los alománticos enemigos (Ojo de estaño, Buscador, Lanzamonedas, aplacador y Bruto) queman sin límite en patrulla. En combate les dura unos 45 s, y la bolsa del Lanzamonedas tiene 15 monedas (disparos y saltos). Al agotarse pierden el poder, lo gritan («¡Se me acabó el metal!», «¡Mi peltre...!», «¡Sin monedas!») y les baja la moral: pelean a mano, huyen o se rinden. Lo recuperan al empezar una noche nueva.
+- **Matabrumas** (canon de los libros: sin armadura, escudos grandes de madera, bastones y obsidiana, en grupos numerosos en la Fortaleza Venture y en la de Cett). Sin metal, como ya estaba. Solos no atacan: rodean con el escudo en alto y gritan «¡Matabrumas! ¡Conmigo!» cada 4 s, lo que atrae a los guardias que lo oyen. Atacan en cuanto otro guardia pelea a menos de 12 m. Cuando la Fortaleza descubre que eres alomántico llegan dos, no uno.
+- **Bruto** (mientras le dure el Peltre):
+  - Ningún golpe normal le hace tambalearse, ni siquiera a la cabeza: solo cuando le rompes la guardia.
+  - Salta hasta tejados de 5 m de altura (a 9 m de distancia como mucho) para seguirte.
+  - Si no te alcanza (estás en alto o a 7–16 m), te lanza una caja en arco: 25 de daño y te empuja. Bloquear con R reduce el daño a un tercio.
+  - Sin Peltre es un soldado más.
+- **Lanzamonedas:**
+  - Sigue disparando monedas, ahora contadas.
+  - Si estás en un tejado a menos de 16 m, salta con Acero (gasta una moneda).
+  - Si estás a menos de 12 m, cada 6 s empuja las monedas de tu bolsa y te lanza hacia atrás (canon).
+  - Sin monedas pelea a mano o huye.
+- **Ojo de estaño:**
+  - Ya veía en la bruma.
+  - Un ruido seco y fuerte a menos de 6 m (golpe, moneda, cristal, campana) lo aturde 3 s. Una moneda lanzada con T junto a él sirve.
+  - Un farol que estalla a menos de 7 m lo deja sin ver 4 s.
+  - Sin metal pierde todo eso, también la vista en la bruma y el oído doble.
+- **Noble aplacador:**
+  - Ya no te ralentiza.
+  - Mientras te aplaca, las barras de detección y el pulso se ven tenues: no notas el peligro.
+  - Calma a sus guardias (les sube la moral) mientras aplaca o pelea y le dura el metal.
+- **Buscador:** pelea como un soldado ligero, como ya hacía. Sin metal deja de oír los pulsos de Bronce.

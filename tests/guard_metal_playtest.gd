@@ -56,6 +56,7 @@ func _run() -> void:
 	await _test_light_weight_wake()
 	await _test_interrogation()
 	await _test_night_memory()
+	await _test_enemy_types()
 	await _test_controls_panel()
 	await _test_body_bin()
 	await _test_search_glances_at_perches()
@@ -598,6 +599,91 @@ func _test_night_memory() -> void:
 		"GM39_guard_investigates_a_broken_door", {"found": keeper.altered_found, "state": String(keeper.get_state())})
 	await _clear()
 
+## Director 2026-12-18 (AI, third batch): limited metal and each type's tactics.
+func _test_enemy_types() -> void:
+	var T := BASE + Vector3(55, 0.1, -40)
+	await _reset(T + Vector3(0, 0, 30))
+	# Enemy Allomancers run dry in a fight; a Coinshot's purse runs out.
+	var seeker := await _guard(T, &"buscador")
+	var shot := await _guard(T + Vector3(6, 0, 0), &"lanzamonedas")
+	var had := bool(seeker.call("has_power"))
+	seeker.set("metal_left", 0.05)
+	seeker.call("_burn_metal", 0.1)
+	shot.set("coins_left", 1)
+	var spent := bool(shot.call("_spend_coin"))
+	_expect(had and seeker.metal_out and not bool(seeker.call("has_power")) and spent and shot.metal_out and not bool(shot.call("_spend_coin")),
+		"GM40_enemy_allomancers_run_dry_in_a_fight", {"seeker": seeker.metal_out, "coinshot": shot.metal_out, "line": seeker.last_line})
+	await _clear()
+	# The Pewter thug does not reel from an ordinary punch, even to the head; dry, he does.
+	var thug := await _guard(T, &"bruto")
+	thug.defends = false
+	thug.set_physics_process(false)
+	thug.call("_enter_combat", _player)
+	thug.sees_player = true
+	var front := thug.global_position - thug.global_transform.basis.z * 1.0
+	var tough := String(thug.receive_punch(front, &"head", 1.0))
+	thug.call("_run_dry")
+	thug.set("_stagger_left", 0.0)
+	var weak := String(thug.receive_punch(front, &"head", 1.0))
+	_expect(tough == "hit" and weak == "staggered", "GM41_pewter_thug_shrugs_off_punches_until_dry", {"pewter": tough, "dry": weak})
+	await _clear()
+	# Out of reach on a low roof: the thug leaps up after you; a Coinshot Steel-jumps.
+	var roof := _box(T + Vector3(0, 1.75, -8), Vector3(6, 3.5, 6))
+	var results := {}
+	for k: StringName in [&"bruto", &"lanzamonedas"]:
+		await _reset(T + Vector3(0, 3.6, -8))
+		var g := await _guard(T + Vector3(0, 0, 0), k)
+		g.look_at(T + Vector3(0, 0, -8), Vector3.UP)
+		g.call("_enter_combat", _player)
+		var up := false
+		for i in range(40):
+			await _wait(0.1)
+			if g.global_position.y > T.y + 3.0:
+				up = true
+				break
+		results[k] = {"up": up, "leaps": g.leaps, "coins": g.coins_left}
+		await _clear()
+	roof.queue_free()
+	var br: Dictionary = results[&"bruto"]
+	var cs: Dictionary = results[&"lanzamonedas"]
+	_expect(bool(br["up"]) and bool(cs["up"]) and int(cs["coins"]) < 15, "GM42_thug_and_coinshot_leap_onto_a_low_roof", results)
+	# Out of reach on the street: the thug hurls a crate; a Coinshot pushes on your purse.
+	await _reset(T + Vector3(0, 0, -11))
+	var hurler := await _guard(T, &"bruto")
+	hurler.look_at(T + Vector3(0, 0, -11), Vector3.UP)
+	hurler.call("_enter_combat", _player)
+	await _wait(1.6)
+	var thrown := hurler.throws
+	await _clear()
+	await _reset(T + Vector3(0, 0, -8))
+	var pusher := await _guard(T, &"lanzamonedas")
+	pusher.look_at(T + Vector3(0, 0, -8), Vector3.UP)
+	pusher.call("_enter_combat", _player)
+	await _wait(3.2)
+	var pushed := pusher.pushes_on_player
+	await _clear()
+	_expect(thrown >= 1 and pushed >= 1, "GM43_thug_throws_coinshot_pushes_you", {"throws": thrown, "pushes": pushed})
+	# Matabrumas alone keep their shields up and call for others; with a partner, they fight.
+	await _reset(T + Vector3(0, 0, 30))
+	var hk := await _guard(T, &"matabrumas")
+	var alone := bool(hk.call("_hazekiller_alone", 0.1))
+	var mate := await _guard(T + Vector3(4, 0, 0))
+	mate.call("_enter_combat", _player)
+	var paired := not bool(hk.call("_hazekiller_alone", 0.1))
+	_expect(alone and paired and hk.last_line == "¡Matabrumas! ¡Conmigo!", "GM44_matabrumas_alone_calls_paired_fights", {"alone": alone, "paired": paired})
+	await _clear()
+	# Tineye: a loud noise close by stuns him; a lamp bursting beside him dazzles him.
+	var tin := await _guard(T, &"ojo_estano")
+	tin.on_sound_perceived({"source_id": -1, "kind": &"impact", "estimated_position": T, "strength": 0.8, "loudness": 20.0, "distance": 3.0})
+	var stunned := String(tin.get_state()) == "stunned"
+	MistbornGuard.flash_at(get_tree(), T + Vector3(2, 2, 0))
+	_expect(stunned and float(tin.get("_blind_left")) > 0.0 and tin.tin_stuns == 2, "GM45_tineye_stunned_by_noise_dazzled_by_a_lamp", {"stunned": stunned, "stuns": tin.tin_stuns})
+	await _clear()
+	# The soothing noble no longer slows you: he dulls your sense of danger.
+	var em := _player.get_node("Emotions")
+	em.call("receive_soothe")
+	_expect(is_equal_approx(float(em.call("get_movement_multiplier")), 1.0) and bool(em.call("is_soothed")), "GM46_soothing_noble_does_not_slow_you", {})
+
 ## Light model, body weight, canal and the woken guard's alarm (director 2026-12-10).
 func _test_light_weight_wake() -> void:
 	var light := preload("res://scripts/perception/light_exposure.gd")
@@ -743,8 +829,9 @@ func _row(panel: MistbornControlsPanel, key: String) -> Array:
 			return r
 	return ["", "", false, false]
 
-func _guard(position: Vector3) -> MistbornGuard:
+func _guard(position: Vector3, kind: StringName = &"soldado") -> MistbornGuard:
 	var guard := GUARD.new() as MistbornGuard
+	guard.kind = kind
 	guard.name = "TestGuard_%d" % _fixtures.size()
 	var pts: Array[Vector3] = [position]
 	guard.patrol = pts

@@ -60,7 +60,9 @@ func is_forcing() -> bool:
 
 ## A noble Soother's Brass on you (director 2026-12-17): while it lasts you walk and run
 ## slower. Copper protects you.
-const SOOTHED_SPEED := 0.65
+## Director 2026-12-18: a noble's Soothing no longer slows you; it calms your sense of
+## danger instead (the detection bars fade, see detection_hud.gd).
+const SOOTHED_SPEED := 1.0
 var _soothed_left := 0.0
 
 func receive_soothe() -> bool:

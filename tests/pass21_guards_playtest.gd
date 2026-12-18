@@ -436,20 +436,23 @@ func _test_bronze_copper() -> void:
 	_metals.set_burning(&"bronze", false)
 	_metals.set_burning(&"copper", false)
 	_expect(heard >= 2 and in_cloud == 0 and seek.call("get_burning_metal") == &"bronze", "BC02_bronze_hears_pulses_copper_cloud_hides_them", {"heard": heard, "in_cloud": in_cloud})
-	# A noble Soother who knows you are near slows you; Copper protects you.
+	# A noble Soother who knows you are near soothes you (director 2026-12-18: no longer slows
+	# you, it dulls your sense of danger); Copper protects you.
 	await _reset(BASE + Vector3(45, 0.1, 45))
 	var noble := _guard(_player.global_position + Vector3(0, 0, -10))
 	noble.kind = &"aplacador"
 	noble.awareness = 0.5
 	await _wait(0.3)
 	var slowed := _player.get_body_movement_multiplier()
+	var em := _player.get_node("Emotions")
+	var soothed := bool(em.call("is_soothed"))
 	var pulsing: StringName = noble.call("get_burning_metal")
 	_metals.set_burning(&"copper", true)
 	noble.awareness = 0.5
 	await _wait(0.5)
-	var shielded := _player.get_body_movement_multiplier()
+	var shielded := not bool(em.call("is_soothed"))
 	_metals.set_burning(&"copper", false)
-	_expect(slowed < 0.7 and pulsing == &"brass" and shielded > 0.99, "BC03_soother_slows_you_copper_protects", {"slowed": slowed, "shielded": shielded, "metal": String(pulsing)})
+	_expect(soothed and slowed > 0.99 and pulsing == &"brass" and shielded, "BC03_soother_soothes_without_slowing_copper_protects", {"soothed": soothed, "speed": slowed, "shielded": shielded, "metal": String(pulsing)})
 
 func _test_coin_fan() -> void:
 	await _reset(BASE + Vector3(30, 0.1, 30))

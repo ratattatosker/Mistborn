@@ -106,6 +106,14 @@ func _discovered() -> void:
 		_drums.volume_db = -30.0
 		_drums.play()
 
+## Director 2026-12-18: a soothing noble calms your sense of danger: while his Brass is on
+## you, the bars and the pulse are faint (canon: you do not feel the threat).
+const SOOTHED_ALPHA := 0.3
+func is_soothed() -> bool:
+	var player := get_tree().get_first_node_in_group("mistborn_player")
+	var em := player.get_node_or_null("Emotions") if player != null else null
+	return em != null and bool(em.call("is_soothed"))
+
 func _enabled() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
 	return settings == null or bool(settings.call("get_value", "detection_indicators"))
@@ -180,11 +188,13 @@ func _on_draw() -> void:
 		_draw_pulse(size)
 	var center := size * 0.5
 	var r0 := size.y * BAR_IN
+	var calm := SOOTHED_ALPHA if is_soothed() else 1.0
 	for item in collect():
 		shown += 1
 		var mid := float(item["angle"]) - PI * 0.5  # 0 rad = up on screen
 		var fill := clampf(float(item["fill"]), 0.0, 1.0)
 		var col: Color = COMBAT if bool(item["combat"]) else SUSPECT.lerp(SURE, fill)
+		col.a *= calm
 		var dir := Vector2(cos(mid), sin(mid))
 		var side := Vector2(-dir.y, dir.x) * BAR_WIDTH * 0.5
 		var a := center + dir * r0
@@ -192,16 +202,16 @@ func _on_draw() -> void:
 		var f := center + dir * (r0 + BAR_LEN * fill)
 		# Dark backing, a pale empty track, and the part filled so far, growing toward
 		# the guard; an arrowhead at the far end says where he is.
-		_draw.draw_colored_polygon(PackedVector2Array([a + side * 1.6, b + side * 1.6, b - side * 1.6, a - side * 1.6]), Color(0, 0, 0, 0.35))
-		_draw.draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), Color(1, 1, 1, 0.16))
+		_draw.draw_colored_polygon(PackedVector2Array([a + side * 1.6, b + side * 1.6, b - side * 1.6, a - side * 1.6]), Color(0, 0, 0, 0.35 * calm))
+		_draw.draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), Color(1, 1, 1, 0.16 * calm))
 		if fill > 0.01:
 			_draw.draw_colored_polygon(PackedVector2Array([a + side, f + side, f - side, a - side]), col)
 		var tip := b + dir * 8.0
-		_draw.draw_colored_polygon(PackedVector2Array([tip, b + side * 1.8, b - side * 1.8]), col if fill >= 0.99 else Color(1, 1, 1, 0.35))
+		_draw.draw_colored_polygon(PackedVector2Array([tip, b + side * 1.8, b - side * 1.8]), col if fill >= 0.99 else Color(1, 1, 1, 0.35 * calm))
 
 ## Red glow at the screen edges, fading in PULSE_SECONDS: "they have seen you".
 func _draw_pulse(size: Vector2) -> void:
-	var k := _pulse * _pulse
+	var k := _pulse * _pulse * (SOOTHED_ALPHA if is_soothed() else 1.0)
 	for i in range(6):
 		var w := 6.0 + 9.0 * float(i)
 		var c := Color(COMBAT.r, COMBAT.g * 0.6, COMBAT.b * 0.6, 0.10 * k * (1.0 - float(i) / 6.0))

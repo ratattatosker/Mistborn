@@ -20,11 +20,13 @@ var rects: Array[Rect2] = []
 var level := 0
 var bells := 0
 ## Night memory: once a guard here has seen you use Allomancy, the soldiers take their
-## metal off and, SUMMON_SECONDS later, a Mistwraith-hunter (Matabrumas) joins the patrol.
+## metal off and, SUMMON_SECONDS later, a pair of Matabrumas (canon: they fight in numbers)
+## join the patrol.
 const SUMMON_SECONDS := 20.0
 var knows_mancer := false
 var muster: Array[Vector3] = []
 var summoned: Node3D
+var summoned_mate: Node3D
 var _summon_left := -1.0
 var _left := 0.0
 
@@ -97,24 +99,33 @@ func _summon() -> void:
 	_summon_left = -1.0
 	if muster.size() < 2 or summoned != null:
 		return
-	var guard := MistbornGuard.new()
-	guard.name = "Guard_Matabrumas_Llamado"
-	guard.kind = &"matabrumas"
-	guard.patrol = muster.duplicate()
-	guard.position = muster[0] + Vector3.UP * 0.1
 	var city := get_parent()
-	if city != null and city.has_method("get_people_draw_distance"):
-		guard.call("set_draw_distance", city.call("get_people_draw_distance"))
-	city.add_child(guard)
-	summoned = guard
+	for i in range(2):
+		var guard := MistbornGuard.new()
+		guard.name = "Guard_Matabrumas_Llamado_%d" % i
+		guard.kind = &"matabrumas"
+		var pts := muster.duplicate()
+		if i == 1:
+			pts.reverse()
+		guard.patrol = pts
+		guard.position = pts[0] + Vector3.UP * 0.1
+		if city != null and city.has_method("get_people_draw_distance"):
+			guard.call("set_draw_distance", city.call("get_people_draw_distance"))
+		city.add_child(guard)
+		if i == 0:
+			summoned = guard
+		else:
+			summoned_mate = guard
 
 ## A new night: the zone forgets you, the summoned hunter leaves.
 func forget() -> void:
 	knows_mancer = false
 	_summon_left = -1.0
-	if summoned != null and is_instance_valid(summoned):
-		summoned.queue_free()
+	for n in [summoned, summoned_mate]:
+		if n != null and is_instance_valid(n):
+			n.queue_free()
 	summoned = null
+	summoned_mate = null
 	reset()
 
 func _process(delta: float) -> void:

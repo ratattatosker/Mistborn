@@ -316,7 +316,7 @@ func _dress() -> void:
 ## for someone in plain view (reach in metres, half-angles in radians).
 func get_view_cone() -> Dictionary:
 	var reach := sight_range_night if _is_night() else sight_range_dusk
-	if kind != &"ojo_estano":
+	if kind != &"ojo_estano" or not has_power():
 		reach = minf(reach, _mist_cap * 0.75)
 	return {"reach": reach, "sharp": deg_to_rad(cone_sharp_deg), "wide": deg_to_rad(cone_peripheral_deg)}
 
@@ -427,6 +427,18 @@ func reset_to_post() -> void:
 	leg_hits = 0
 	_bruto_head_left = 0.0
 	chase_speed = float(_profile()["chase"])
+	metal_out = false
+	metal_left = COMBAT_METAL_SECONDS
+	coins_left = COINSHOT_COINS
+	hearing = float(_profile()["hearing"])
+	strike_damage = float(_profile()["damage"])
+	_max_poise = float(_profile().get("poise", 100.0))
+	_leaping = false
+	_leap_cool = 0.0
+	_throw_t = -1.0
+	_throw_cool = 0.0
+	_blind_left = 0.0
+	_called_left = 0.0
 	poise = _max_poise
 	daze = 0.0
 	morale = 1.0
@@ -535,6 +547,9 @@ func on_sound_perceived(perception: Dictionary) -> void:
 			_watchful_left = 30.0
 			_begin_investigate(estimate, true)
 		return
+	_tin_noise(perception)
+	if state == &"stunned":
+		return
 	if src != null and src is Node and (src as Node).is_in_group("mistborn_test_person"):
 		if kind == &"scream" and state != &"combat":
 			# A civilian screamed (director 2026-12-10): come and look, hurried.
@@ -584,14 +599,14 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	var d := player.global_position.distance_to(global_position) if player != null else 15.0
 	var dmg := lerpf(40.0, 30.0, clampf((d - 15.0) / 20.0, 0.0, 1.0)) * randf_range(0.95, 1.05)
 	var mult: float = OUTCOMES[outcome]["mult"]
-	if kind == &"bruto" and mult > 0.0:
+	if _pewter() and mult > 0.0:
 		mult *= 0.25  # the Pewter thug shrugs off body hits
 	var stagger: float = OUTCOMES[outcome]["stagger"]
-	if kind == &"bruto" and outcome == &"knee":
+	if _pewter() and outcome == &"knee":
 		stagger = 0.8
 	match outcome:
 		&"kill", &"kill_silent":
-			if kind == &"bruto" and _bruto_head_left <= 0.0:
+			if _pewter() and _bruto_head_left <= 0.0:
 				_bruto_head_left = 10.0  # needs a second shot to the head within 10 s
 				stagger = 1.0
 			else:
@@ -628,7 +643,7 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 		return
 	last_hit_ms = Time.get_ticks_msec()
 	var always: bool = outcome in [&"helmet", &"thigh", &"knee", &"disarm", &"disarm_hand"]
-	if state == &"combat" and not always and not _wear_poise(COIN_POISE * (0.5 if kind == &"bruto" else 1.0)):
+	if state == &"combat" and not always and not _wear_poise(COIN_POISE * (0.5 if _pewter() else 1.0)):
 		# Poise holds: he flinches and keeps fighting (his swing is not cancelled).
 		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 		return
@@ -1057,7 +1072,7 @@ func punch_daze(zone: StringName, power: float, unaware: bool) -> float:
 	var mult: float = PUNCH_ZONE.get(base, 1.0)
 	if base == &"head" and helmet_on and _helm != null:
 		mult *= HELMET_PUNCH
-	if kind == &"bruto":
+	if _pewter():
 		mult *= 0.5  # Pewter in his body: he shrugs off blows
 	var dmg := PUNCH_DAZE * mult * power * clampf(75.0 / float(_profile()["mass"]), 0.6, 1.2)
 	if unaware:
@@ -1149,7 +1164,9 @@ func _land_punch(from: Vector3, zone: StringName, power: float, sees: bool) -> S
 		_knock_out()
 		return &"ko"
 	var torso := base in [&"chest", &"belly"]
-	var broke := not sees or bare_head or _wear_poise(PUNCH_POISE * power * (1.5 if torso else 1.0) * (0.55 if kind == &"bruto" else 1.0))
+	# Director 2026-12-18: the Pewter thug does not reel from ordinary blows, even to a bare
+	# head; only breaking his guard (poise) opens him.
+	var broke := not sees or (bare_head and not _pewter()) or _wear_poise(PUNCH_POISE * power * (1.5 if torso else 1.0) * (0.55 if _pewter() else 1.0))
 	if not broke:
 		return &"hit"
 	_cancel_swing()
@@ -1275,7 +1292,8 @@ func _morale_step(player: Node3D, delta: float) -> void:
 			allies += 1
 		var k: StringName = other.get("kind")
 		mancer = mancer or k in ALLY_ALLOMANCERS
-		soothed = soothed or (k == &"aplacador" and other.get("state") == &"combat")
+		# His soothing noble calms their fear (director 2026-12-18), while his metal lasts.
+		soothed = soothed or (k == &"aplacador" and (other.get("state") == &"combat" or bool(other.get("_soothing"))) and bool(other.call("has_power")))
 	_allies_near = allies
 	var m: float = float(MORALE_BASE.get(kind, 0.6)) + 0.08 * minf(allies, 3) + (0.15 if mancer else 0.0) + (0.2 if soothed else 0.0)
 	if allies == 0:
@@ -1810,6 +1828,9 @@ func _physics_body(real_delta: float) -> void:
 			elif gait == &"dodge":
 				move = _dodge_dir
 				speed = 3.5
+			elif gait == &"leap":
+				move = _leap_dir
+				speed = _leap_speed
 		&"flee":
 			# Zinc on an uneasy guard: panic. He runs from what troubled him, then cowers.
 			_state_left -= delta
@@ -1850,7 +1871,7 @@ func _physics_body(real_delta: float) -> void:
 		velocity *= _world_scale * stretch
 		move_and_slide()
 		velocity = v
-	if move.length() > 0.01:
+	if move.length() > 0.01 and gait != &"leap":
 		if state != &"combat" or not sees_player:
 			_face(global_position + move, delta, 6.0)
 		gait = &"run" if speed >= chase_speed else &"walk"
@@ -1893,6 +1914,14 @@ func _combat_step(delta: float) -> StringName:
 		daze = maxf(daze - 5.0 * delta, 0.0)  # left alone, he shakes it off
 	_turn_wait = maxf(_turn_wait - delta, 0.0)
 	_combat_time += delta
+	if kind in ALLOMANCER_KINDS:
+		_burn_metal(delta)
+	if _leaping:
+		_leap_air += delta
+		if is_on_floor() and _leap_air > 0.2:
+			_leaping = false
+		else:
+			return &"leap"
 	var zone := _zone()
 	if zone != null:
 		if _combat_time > ESCALATE_SECONDS:
@@ -1938,20 +1967,35 @@ func _combat_step(delta: float) -> StringName:
 	var to := player.global_position - global_position
 	var flat := Vector2(to.x, to.z).length()
 	var above := to.y
-	if _profile().get("soother", false) and to.length() <= SOOTHE_RANGE:
+	if _profile().get("soother", false) and has_power() and to.length() <= SOOTHE_RANGE:
 		# A noble does not brawl: he stands back and soothes you while others fight.
 		_face(player.global_position, delta, 5.0)
 		return &"alert"
-	if _profile().get("coinshot", false) and sees_player and to.length() <= COINSHOT_RANGE:
+	# Director 2026-12-18: the Pewter thug leaps up to a low roof after you; the Coinshot
+	# Steel-jumps (a coin dropped and pushed). Both land beside you.
+	_leap_cool = maxf(_leap_cool - delta, 0.0)
+	if sees_player and above > 2.5 and _leap_cool <= 0.0 and is_on_floor():
+		if (_pewter() and above <= BRUTO_LEAP_HEIGHT and flat <= 9.0) or (bool(_profile().get("coinshot", false)) and flat <= 16.0 and _spend_coin()):
+			if _start_leap(player.global_position):
+				return &"leap"
+	if _pewter():
+		var thrown := _bruto_throw_step(player, flat, above, delta)
+		if thrown != &"":
+			return thrown
+	if _profile().get("coinshot", false) and has_power() and coins_left > 0 and sees_player and to.length() <= COINSHOT_RANGE:
 		_face(player.global_position, delta, 6.0)
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 		_shot_cool -= delta
-		if _shot_cool <= 0.0:
+		_push_cool -= delta
+		if _push_cool <= 0.0 and to.length() <= COINSHOT_PUSH_RANGE:
+			_push_cool = COINSHOT_PUSH_INTERVAL
+			_push_player(player)
+		elif _shot_cool <= 0.0 and _spend_coin():
 			_shot_cool = COINSHOT_INTERVAL
 			_fire_coin(player)
 		return &"alert"
-	if sees_player and flat <= _circle_radius() + 1.0 and absf(above) < 1.3 and (disarmed or _waiting_for_help() or not _hold_attack_token()):
+	if sees_player and flat <= _circle_radius() + 1.0 and absf(above) < 1.3 and (disarmed or _waiting_for_help() or _hazekiller_alone(delta) or not _hold_attack_token()):
 		# Not his turn (or nothing to hit with): he circles, watching for an opening.
 		_face(player.global_position, delta, 6.0)
 		return &"circle"
@@ -1972,6 +2016,179 @@ func _combat_step(delta: float) -> StringName:
 		_face(player.global_position, delta, 6.0)
 		return &"alert"
 	return &"run"
+
+# ---------------------------------------------- enemy Allomancers and types (2026-12-18)
+
+## Director 2026-12-18: enemy Allomancers burn freely on patrol but run dry in a fight
+## (about 45 s of burning); a Coinshot's purse holds COINSHOT_COINS. Dry, he loses his
+## power and fights by hand or breaks (morale shock).
+const COMBAT_METAL_SECONDS := 45.0
+const COINSHOT_COINS := 15
+const ALLOMANCER_KINDS: Array[StringName] = [&"ojo_estano", &"buscador", &"lanzamonedas", &"aplacador", &"bruto"]
+var metal_left := COMBAT_METAL_SECONDS
+var coins_left := COINSHOT_COINS
+var metal_out := false
+
+func has_power() -> bool:
+	return kind in ALLOMANCER_KINDS and not metal_out
+
+func _pewter() -> bool:
+	return kind == &"bruto" and not metal_out
+
+func _burn_metal(dt: float) -> void:
+	if not has_power():
+		return
+	metal_left -= dt
+	if metal_left <= 0.0:
+		_run_dry()
+
+func _spend_coin() -> bool:
+	if not has_power() or coins_left <= 0:
+		return false
+	coins_left -= 1
+	if coins_left == 0:
+		_run_dry()
+	return true
+
+func _run_dry() -> void:
+	if metal_out:
+		return
+	metal_out = true
+	metal_left = 0.0
+	hearing = 1.0
+	if kind == &"bruto":
+		chase_speed = minf(chase_speed, 4.6)
+		strike_damage = 22.0
+		_max_poise = 100.0
+		poise = minf(poise, _max_poise)
+	say({&"bruto": "¡Mi peltre...!", &"lanzamonedas": "¡Sin monedas!"}.get(kind, "¡Se me acabó el metal!"))
+	_shock += 0.25
+
+## Leap (Pewter thug: up to BRUTO_LEAP_HEIGHT; Coinshot: Steel jump). Lands beside `target`
+## if there is ground there; false (no jump) if not.
+const BRUTO_LEAP_HEIGHT := 5.0
+const LEAP_COOLDOWN := 5.0
+var leaps := 0
+var _leaping := false
+var _leap_air := 0.0
+var _leap_cool := 0.0
+var _leap_dir := Vector3.ZERO
+var _leap_speed := 0.0
+
+func _start_leap(target: Vector3) -> bool:
+	var flat := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
+	var land := target - flat.normalized() * 1.2 if flat.length() > 1.5 else target
+	var q := PhysicsRayQueryParameters3D.create(land + Vector3.UP * 2.0, land + Vector3.DOWN * 1.5)
+	q.collision_mask = 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return false
+	land = hit["position"]
+	var rise := maxf(land.y - global_position.y, 0.0) + 1.2
+	var g := 9.8
+	var vy := sqrt(2.0 * g * rise)
+	var t := vy / g + sqrt(2.0 * 1.2 / g)
+	var d := Vector3(land.x - global_position.x, 0.0, land.z - global_position.z)
+	_leap_dir = d.normalized() if d.length() > 0.01 else Vector3.ZERO
+	_leap_speed = d.length() / t
+	velocity.y = vy
+	_leaping = true
+	_leap_air = 0.0
+	_leap_cool = LEAP_COOLDOWN
+	leaps += 1
+	_cancel_swing()
+	if bool(_profile().get("coinshot", false)):
+		_emit(global_position + Vector3.UP * 0.2, 18.0, &"coin")  # the coin he pushed off
+	else:
+		_emit(global_position, 20.0, &"impact")
+	return true
+
+## The Pewter thug throws a crate or barrel at you when you are out of his reach.
+const THROW_WINDUP := 0.6
+const THROW_COOLDOWN := 4.5
+const THROW_DAMAGE := 25.0
+var throws := 0
+var _throw_t := -1.0
+var _throw_cool := 0.0
+
+func _bruto_throw_step(player: Node3D, flat: float, above: float, delta: float) -> StringName:
+	_throw_cool = maxf(_throw_cool - delta, 0.0)
+	if _throw_t >= 0.0:
+		_face(player.global_position, delta, 6.0)
+		_throw_t += delta
+		if _throw_t >= THROW_WINDUP:
+			_throw_t = -1.0
+			_throw_cool = THROW_COOLDOWN
+			throws += 1
+			var crate := MistbornThrownCrate.new()
+			get_parent().add_child(crate)
+			crate.launch(global_position + Vector3.UP * 2.1, player.global_position + Vector3.UP * 1.0, THROW_DAMAGE, self)
+		return &"throw"
+	var out_of_reach := above > 2.5 or (flat >= 7.0 and flat <= 16.0)
+	if sees_player and out_of_reach and _throw_cool <= 0.0 and _strike_t < 0.0:
+		_throw_t = 0.0
+		return &"throw"
+	return &""
+
+## Coinshot: pushes on the coins in your purse and throws you back (canon).
+const COINSHOT_PUSH_RANGE := 12.0
+const COINSHOT_PUSH_INTERVAL := 6.0
+const COINSHOT_PUSH_SPEED := 11.0
+var pushes_on_player := 0
+var _push_cool := 2.5
+
+func _push_player(player: Node3D) -> void:
+	if not player.has_method("apply_allomantic_kick"):
+		return
+	var dir := player.global_position - global_position
+	dir.y = 0.0
+	dir = dir.normalized() + Vector3.UP * 0.35
+	player.call("apply_allomantic_kick", dir, COINSHOT_PUSH_SPEED)
+	pushes_on_player += 1
+	_emit(player.global_position + Vector3.UP, 10.0, &"coin")
+
+## Matabrumas (canon: hazekillers fight in numbers): alone, he keeps his shield up and
+## circles, shouting for others, until another guard is fighting beside him.
+var _called_left := 0.0
+func _hazekiller_alone(delta: float) -> bool:
+	if kind != &"matabrumas":
+		return false
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var o := g as MistbornGuard
+		if o != null and o != self and o.state == &"combat" and o.global_position.distance_to(global_position) <= 12.0:
+			return false
+	_called_left -= delta
+	if _called_left <= 0.0:
+		_called_left = 4.0
+		say("¡Matabrumas! ¡Conmigo!")
+		_emit(global_position + Vector3.UP * 1.6, 25.0, &"alarm")
+	return true
+
+## Tineye (canon: tin makes the senses painfully sharp): a loud noise close by or a lamp
+## bursting beside him leaves him reeling.
+const TINEYE_NOISE_STUN := 3.0
+const TINEYE_BLIND := 4.0
+var _blind_left := 0.0
+var tin_stuns := 0
+
+static func flash_at(tree: SceneTree, at: Vector3) -> void:
+	for g in tree.get_nodes_in_group("mistborn_guard"):
+		var o := g as MistbornGuard
+		if o != null and o.kind == &"ojo_estano" and o.has_power() and not o.is_down() and o.global_position.distance_to(at) <= 7.0:
+			o._blind_left = TINEYE_BLIND
+			o.tin_stuns += 1
+			o.say("¡Aagh, mis ojos!")
+
+func _tin_noise(perception: Dictionary) -> void:
+	if kind != &"ojo_estano" or not has_power() or state == &"stunned":
+		return
+	var sharp: bool = perception["kind"] in [&"impact", &"coin", &"glass", &"alarm"]
+	if sharp and float(perception.get("loudness", 0.0)) >= 14.0 and float(perception.get("distance", 99.0)) <= 6.0:
+		tin_stuns += 1
+		_cancel_swing()
+		_stun_left = TINEYE_NOISE_STUN
+		_set_state(&"stunned")
+		say("¡Aagh, mis oídos!")
 
 const COINSHOT_RANGE := 35.0
 const COINSHOT_INTERVAL := 1.8
@@ -1999,7 +2216,7 @@ func _try_hit(player: CharacterBody3D) -> void:
 		return
 	var dmg := strike_damage
 	var melee := player.get_node_or_null("Melee")
-	if melee != null and melee.has_method("block_hit") and bool(melee.call("block_hit", global_position, kind == &"bruto")):
+	if melee != null and melee.has_method("block_hit") and bool(melee.call("block_hit", global_position, _pewter())):
 		dmg *= 0.3  # held R: you take the blow on your arms (the Pewter thug smashes through)
 	strikes_landed += 1
 	vitals.call("apply_damage", dmg)
@@ -2059,10 +2276,12 @@ func _sense(dt: float) -> void:
 	if _altered_cool <= 0.0 and not altered.is_empty() and state in [&"patrol", &"pause", &"rummage", &"suspicious"]:
 		_altered_cool = 0.5
 		_look_for_altered(global_position + Vector3.UP * 1.65, sight_range_night if _is_night() else sight_range_dusk)
-	if bool(_profile().get("bronze", false)):
+	if bool(_profile().get("bronze", false)) and has_power():
 		_bronze_sense(player, dt)
-	if bool(_profile().get("soother", false)):
+	if bool(_profile().get("soother", false)) and has_power():
 		_soothe_step(player)
+	if _blind_left > 0.0:
+		_blind_left -= dt
 	var eye := global_position + Vector3.UP * 1.65
 	var target := player.global_position + Vector3.UP * 1.0
 	var to := target - eye
@@ -2072,8 +2291,10 @@ func _sense(dt: float) -> void:
 	var reach := (sight_range_night if night else sight_range_dusk) * (0.45 + 0.55 * vis)
 	# Director 2026-12-18: the mist is your ally (their reach in it drops by a quarter);
 	# a Tineye sees through it.
-	if kind != &"ojo_estano":
+	if kind != &"ojo_estano" or not has_power():
 		reach = minf(reach, _mist_cap * 0.75)
+	if _blind_left > 0.0:
+		reach = 0.0  # a Tineye dazzled by a bursting lamp sees nothing for a moment
 	var gain := 0.0
 	if dist < reach and state != &"stunned":
 		var fwd := -global_transform.basis.z

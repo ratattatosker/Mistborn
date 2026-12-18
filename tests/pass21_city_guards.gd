@@ -133,6 +133,9 @@ func _run() -> void:
 		halo_ok = halo_ok and float(_city.call("halo_scale", 0)) > 0.9
 	_check("lamp_halos_follow_lamps", halo_ok, {"lamps": lamps.size()})
 	_check("manhole_covers_on_the_streets", covers.size() >= 200 and near_lamp == 0 and share >= 0.9, {"covers": covers.size(), "near_lamp": near_lamp, "street_samples": street, "within_30m": snappedf(share, 0.01)})
+	# The mission's broken service door would send a passing guard to look (night memory):
+	# not under test here, the patrols are.
+	MistbornGuard.altered.clear()
 	var start := {}
 	var start_idx := {}
 	for g in guards:
@@ -174,10 +177,12 @@ func _run() -> void:
 	_check("guards_stay_on_the_street_level", grounded, bad)
 	_check("patrols_walk_and_reach_waypoints", moved == patrollers and advanced == patrollers, [moved, advanced, patrollers, stuck])
 	var spawn_calm := true
+	var aware: Array = []
 	for g in guards:
 		if float(g.call("get_awareness")) > 0.0:
 			spawn_calm = false
-	_check("spawn_and_plaza_refuge_not_watched", spawn_calm, _player.global_position)
+			aware.append([g.name, String(g.call("get_state")), snappedf(float(g.call("get_awareness")), 0.01), g.last_line])
+	_check("spawn_and_plaza_refuge_not_watched", spawn_calm, [_player.global_position, aware])
 	# Director 2026-12-18 (canon): street guards leave a Mistborn alone outside the keep...
 	var boulevard := _city.find_child("Guard_Boulevard", true, false) as MistbornGuard
 	var fwd := -boulevard.global_transform.basis.z
@@ -231,7 +236,8 @@ func _run() -> void:
 		zone.set("_summon_left", 0.01)
 		await _frames(3)
 		var hunter := zone.summoned as MistbornGuard
-		hunter_ok = hunter != null and hunter.kind == &"matabrumas" and zone.contains(hunter.global_position)
+		var mate := zone.summoned_mate as MistbornGuard
+		hunter_ok = hunter != null and hunter.kind == &"matabrumas" and zone.contains(hunter.global_position) and mate != null and mate.kind == &"matabrumas"
 		soldier.reset_to_post()
 		await _frames(2)
 	_check("keep_learns_allomancer_strips_metal_calls_matabrumas", stripped and hunter_ok and soldier.has_metal() and not zone.knows_mancer and zone.summoned == null,

@@ -798,6 +798,12 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			if entering:
 				_play_key("HIT_CHEST", 0.08, true)
 			_set_clip_speed(1.0)
+		&"throw", &"leap":
+			# Director 2026-12-18: the thug's throw (OverhandThrow) and the jump of a thug or
+			# Coinshot, one-shot.
+			if entering:
+				_play_key("THROW" if gait == &"throw" else "JUMP_START", 0.08, true)
+			_set_clip_speed(1.0)
 		&"hit_head", &"knockback", &"block", &"guard_break", &"getup":
 			# One-shot reactions (UAL2): play once on entering, hold the last frame.
 			if entering:
