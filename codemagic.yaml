@@ -18,6 +18,25 @@ workflows:
         - $HOME/.gradle/wrapper/dists
 
     scripts:
+      - name: Preparar el código
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          # Subido por la web de GitHub, el proyecto puede llegar como ControlComercial_*.zip sin
+          # descomprimir: se extrae aquí (el codemagic.yaml del repositorio manda).
+          if [[ ! -f packages/control_core/pubspec.yaml ]]; then
+            shopt -s nullglob
+            zips=(ControlComercial_*.zip)
+            if [[ ${#zips[@]} -ne 1 ]]; then
+              echo "Falta el código: no hay packages/ ni exactamente un ControlComercial_*.zip (hay ${#zips[@]})." >&2
+              exit 1
+            fi
+            echo "Descomprimiendo ${zips[0]}"
+            unzip -q -o "${zips[0]}" -x codemagic.yaml
+          fi
+          test -f packages/control_core/pubspec.yaml
+          test -f app/pubspec.yaml
+
       - name: Núcleo de dominio (incluye el Anexo A)
         script: |
           set -euo pipefail
