@@ -1,0 +1,8 @@
+name: control_core
+description: Núcleo de dominio determinista de Control Comercial (sin Flutter).
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.5.0
+dev_dependencies:
+  test: ^1.25.0

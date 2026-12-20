@@ -1,0 +1,63 @@
+# Codemagic: pruebas del núcleo y de la app, APK release y comprobación de la APK.
+# Flutter 3.50.3 = Dart 3.14.3 (lo que pide app/pubspec.yaml) y la revisión de app/.metadata.
+# Sin keystore privado: el release se firma con la clave debug (app/android/app/build.gradle.kts).
+workflows:
+  control-comercial-android-apk:
+    name: Control Comercial - APK Android
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      flutter: "3.50.3"
+      java: 17
+
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper/dists
+
+    scripts:
+      - name: Núcleo de dominio (incluye el Anexo A)
+        script: |
+          set -euo pipefail
+          cd packages/control_core
+          dart pub get
+          dart analyze --fatal-infos
+          dart test
+
+      - name: App (análisis y pruebas)
+        script: |
+          set -euo pipefail
+          cd app
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test
+
+      - name: APK release
+        script: |
+          set -euo pipefail
+          cd app
+          flutter build apk --release
+
+      - name: Comprobar identidad, alineación y firma de la APK
+        script: |
+          set -euo pipefail
+          APK="$CM_BUILD_DIR/app/build/app/outputs/flutter-apk/app-release.apk"
+          # La versión de build-tools más alta instalada en la máquina de Codemagic.
+          BUILD_TOOLS="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/ | awk -F/ '{print $(NF-1)"\t"$0}' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 | cut -f2)"
+          test -s "$APK"
+          unzip -tq "$APK" >/dev/null
+          "$BUILD_TOOLS/zipalign" -c -p 4 "$APK"
+          PACKAGE_NAME="$("$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          if [[ "$PACKAGE_NAME" != "com.controlcomercial.nueva" ]]; then
+            echo "applicationId incorrecto en la APK: ${PACKAGE_NAME:-vacío}" >&2
+            exit 1
+          fi
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          echo "APK válida: applicationId=$PACKAGE_NAME (se instala junto a la v0.9.6); firmada con debug."
+          ls -lh "$APK"
+
+    artifacts:
+      - app/build/app/outputs/flutter-apk/app-release.apk
+      - app/pubspec.lock
