@@ -129,6 +129,8 @@ final _date = RegExp(r'\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b');
 final _turnM = RegExp(r'\b(matutino|manana)\b');
 final _turnN = RegExp(r'\b(nocturno|noche)\b');
 final _anyNumber = RegExp(r'\d');
+final _workerAfterTurn =
+    RegExp(r'\b(?:matutino|mañana|manana|nocturno|noche)\s+([^\d/:]{2,40})$', caseSensitive: false);
 
 final _sections = <RegExp, DraftKind>{
   RegExp(r'^(entradas?|reposicion(es)?|repuestos?|llegaron|llego)\b\s*:?\s*'): DraftKind.entrada,
@@ -142,6 +144,8 @@ final _hint = RegExp(r'\s*\(\s*(?:precio\s*)?\$?\s*' + _num + r'\s*\)\s*$', case
 final _itemQtyFirst = RegExp(r'^' + _num + r'\s+(.+)$');
 final _itemQtyLast = RegExp(r'^(.+?)\s*[:x×=-]\s*' + _num + r'$');
 final _reinv = RegExp(r'^' + _num + r'\s+(.+?)\s+(?:por|en|=|:|-)\s*\$?\s*' + _num + r'$', caseSensitive: false);
+final _reinvAmountFirst = RegExp(r'^\$?\s*' + _num + r'\s+en\s+' + _num + r'\s+(.+)$', caseSensitive: false);
+final _moneyFirst = RegExp(r'^\$?\s*' + _num + r'\s+(\D.*)$');
 final _money = RegExp(r'^(.*?[^\d\s$].*?)\s*[:=-]?\s*\$?\s*' + _num + r'$');
 final _price = RegExp(
     r'^(.+?)\s*[:,-]?\s*(?:de\s+)?\$?\s*' + _num + r'\s*(?:a|->|→|=>)\s*\$?\s*' + _num +
@@ -192,7 +196,12 @@ MessageDraft interpretMessage(String text,
         }
         if (_turnM.hasMatch(n)) md.kind ??= ShiftKind.matutino;
         if (_turnN.hasMatch(n)) md.kind ??= ShiftKind.nocturno;
-        section = null;
+        // «Entradas 21/12/26 Matutino Isabel»: abre Entradas y nombra al trabajador.
+        section = _sections.entries.where((e) => e.key.hasMatch(n)).firstOrNull?.value;
+        final w = _workerAfterTurn.firstMatch(s);
+        if (w != null) {
+          items.add(Draft(i + 1, s, DraftKind.trabajador)..text = w.group(1)!.trim());
+        }
         continue;
       }
 
@@ -355,6 +364,24 @@ Draft? _sectionDraft(int line, String raw, DraftKind sec, String p) {
         ..altProductText = hint != null && full != null ? full.group(2)!.trim() : null
         ..hintPrice = hint;
     case DraftKind.reinversion:
+      // «5460 en 42 Pastel de Guayaba (200)»: dinero, cantidad, producto.
+      var body = p;
+      Dec? hint;
+      final h = _hint.firstMatch(body);
+      if (h != null) {
+        hint = Dec.parse(h.group(1)!);
+        body = body.substring(0, h.start).trim();
+      }
+      final f = _reinvAmountFirst.firstMatch(body);
+      if (f != null) {
+        final full = _reinvAmountFirst.firstMatch(p);
+        return Draft(line, p, sec)
+          ..amount = Dec.parse(f.group(1)!)
+          ..qty = Dec.parse(f.group(2)!)
+          ..productText = f.group(3)!.trim()
+          ..altProductText = hint != null && full != null ? full.group(3)!.trim() : null
+          ..hintPrice = hint;
+      }
       final m = _reinv.firstMatch(p);
       if (m == null) return null;
       return Draft(line, p, sec)
@@ -362,11 +389,13 @@ Draft? _sectionDraft(int line, String raw, DraftKind sec, String p) {
         ..productText = m.group(2)!.trim()
         ..amount = Dec.parse(m.group(3)!);
     case DraftKind.gasto:
-      final m = _money.firstMatch(p);
+      // «Frank: 500» o «1980 Prehorneo (Andrés)».
+      final m = _money.firstMatch(p) ?? _moneyFirst.firstMatch(p);
       if (m == null) return null;
+      final first = !_money.hasMatch(p);
       return Draft(line, p, sec)
-        ..label = m.group(1)!.trim()
-        ..amount = Dec.parse(m.group(2)!);
+        ..label = m.group(first ? 2 : 1)!.trim()
+        ..amount = Dec.parse(m.group(first ? 1 : 2)!);
     case DraftKind.precio:
       final m = _price.firstMatch(p);
       if (m == null) return null;

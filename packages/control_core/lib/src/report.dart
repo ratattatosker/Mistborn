@@ -145,40 +145,43 @@ class Reports {
   }
 
   /// Informe de turno (10.1); el nocturno añade acumulados diarios (10.2).
+  /// Informe del turno con la fórmula del director (D-13): bloques
+  /// separados por una línea en blanco, cifras sin «$» y con separador de
+  /// miles solo desde 10 000. Las reinversiones no incluidas en una entrada
+  /// figuran también en Entradas, porque es mercancía que entró.
   String shiftReport(Cycle c, Shift s) {
-    final out = <String>['INFORME DE TURNO — ${s.date.ddmmyyyy} ${s.kind.label}'];
-    if (s.worker != null) out.add('Trabajador: ${s.worker}');
-    if (s.noActivity) out.add('Turno sin actividad');
-    void section(String title, List<String> lines) {
-      if (lines.isEmpty) return;
-      out.add(title);
-      out.addAll(lines);
-    }
-
-    section('ENTRADAS', [for (final x in Engine.physicalIns(s)) '- ${_qtyLine(x.productId, x.qty)}']);
-    section('BAJAS', [for (final o in s.losses) '- ${_qtyLine(o.productId, o.qty)}']);
-    section('GASTOS', [for (final e in s.expenses) '- ${e.concept}: ${e.amount.money()}']);
-    section('REINVERSIONES',
-        [for (final r in s.reinvestments) '- ${_qtyLine(r.productId, r.qty)}: ${r.amount.money()}']);
-    section('CAMBIOS DE PRECIOS', [
-      for (final pc in s.priceChanges)
-        '- ${catalog[pc.productId]!.name}: de ${pc.oldPrice.money()} a ${pc.newPrice.money()} (todas las unidades físicas existentes)'
-    ]);
+    String n(Dec d) => d.format(group: d.format().replaceAll('-', '').split(',').first.length >= 5);
+    String item(String pid, Dec q) => '${q.format()} ${catalog[pid]?.name ?? pid}';
+    final y = s.date.ddmmyyyy;
     final t = Engine.shift(s);
-    out.add('Efectivo del turno: ${t.cash?.money() ?? 'pendiente'}');
-    out.add('Dinero de Venta del turno: ${t.dineroVenta?.money() ?? 'pendiente'}');
-    if (s.kind == ShiftKind.nocturno) {
-      final d = Engine.day(c, s.date);
-      if (d.complete) {
-        out.add('Dinero recogido del día: ${d.cash!.money()}');
-        out.add('Dinero de Venta agregado de los dos turnos: ${d.dineroVenta!.money()}');
-      } else {
-        out.add('Acumulado diario incompleto: falta el turno ${d.missing.map((k) => k.label).join(' y ')}');
-      }
-    }
-    section('NOTAS', [for (final u in s.unclassified.where((u) => u.concept != null)) '- ${u.concept}: ${u.value}']);
-    section('PENDIENTE DE CLASIFICAR',
-        [for (final u in s.unclassified.where((u) => u.concept == null)) '- ${u.label}: ${u.value}']);
-    return out.join('\n');
+    final blocks = <List<String>>[
+      [
+        ['Entradas ${y.substring(0, 6)}${y.substring(8)} ${s.kind.label}', if (s.worker != null) s.worker!].join(' '),
+        for (final x in Engine.physicalIns(s)) item(x.productId, x.qty),
+      ],
+      if (s.noActivity) ['Turno sin actividad'],
+      if (s.expenses.isNotEmpty) ['Gastos', for (final e in s.expenses) '${n(e.amount)} ${e.concept}'],
+      if (s.losses.isNotEmpty) ['Bajas', for (final o in s.losses) item(o.productId, o.qty)],
+      if (s.reinvestments.isNotEmpty)
+        ['Reinversión', for (final r in s.reinvestments) '${n(r.amount)} en ${item(r.productId, r.qty)}'],
+      if (s.priceChanges.isNotEmpty)
+        [
+          'Cambio de precio',
+          for (final pc in s.priceChanges) '${catalog[pc.productId]?.name ?? pc.productId}: ${n(pc.oldPrice)} a ${n(pc.newPrice)}',
+        ],
+      [
+        'Efectivo: ${t.cash == null ? 'pendiente' : n(t.cash!)}',
+        'Dinero de Venta: ${t.dineroVenta == null ? 'pendiente' : n(t.dineroVenta!)}',
+        if (s.kind == ShiftKind.nocturno && Engine.day(c, s.date).complete) ...[
+          'Dinero recogido del día: ${n(Engine.day(c, s.date).cash!)}',
+          'Dinero de Venta del día: ${n(Engine.day(c, s.date).dineroVenta!)}',
+        ],
+      ],
+      if (s.unclassified.any((u) => u.concept != null))
+        ['Notas', for (final u in s.unclassified.where((u) => u.concept != null)) '${u.concept}: ${u.value}'],
+      if (s.unclassified.any((u) => u.concept == null))
+        ['Pendiente de clasificar', for (final u in s.unclassified.where((u) => u.concept == null)) '${u.label}: ${u.value}'],
+    ];
+    return blocks.map((b) => b.join('\n')).join('\n\n');
   }
 }

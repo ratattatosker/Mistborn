@@ -132,6 +132,35 @@ El director juzgó fea la v0.3: todo se veía igual y los colores estaban apagad
 - **Sugerencias de olvidos:** se descartan las combinaciones que piden más unidades de las que hubo (inventario inicial más entradas).
 - **Precarga:** en una instalación limpia, la APK crea el catálogo y el inventario inicial reales del director (41 productos con existencias, ciclo desde el día de instalación). Los precios salen del ciclo del 08–10/12, más los que dio el director: Caramelo duros de 30 a $30, Galletas Porleo a $250, Paniquiques Peque a $80 y Raspadura a $120. Los cigarros se venden de 0,05 en 0,05. La precarga ocurre una sola vez.
 
+## D-13 — Fórmula del informe del turno y reinversiones como entradas (21/12/2026)
+- **Informe del turno:** «Copiar» da exactamente la fórmula del director. Los bloques van separados por una línea en blanco y solo aparecen si tienen datos, salvo el primero y el de cifras:
+  ```
+  Entradas 21/12/26 Matutino Isabel
+  99 pizzas
+  42 pastel de Guayaba (200)
+
+  Gastos
+  1980 Prehorneo (Andrés)
+
+  Bajas
+  3 pizzas
+  1 yogurt
+
+  Reinversión
+  5460 en 42 pastel de Guayaba (200)
+
+  Efectivo: 43 930
+  Dinero de Venta: 51 370
+  ```
+  Las cifras van sin «$», y con separador de miles solo desde 10 000. Si hay cambios de precio, se añade el bloque «Cambio de precio» con «Producto: antes a después». El nocturno añade «Dinero recogido del día» y «Dinero de Venta del día» cuando el día está completo (petición anterior del director). Las notas y los datos sin clasificar van al final, solo si existen.
+- **Reinversión = entrada:** la mercancía reinvertida que no está incluida en otra entrada figura también en Entradas, en el informe y en la lista del turno. Esa línea se edita o se borra como la reinversión, porque es el mismo dato.
+- **Intérprete:** entiende la fórmula del informe al importarla:
+  - «Entradas 21/12/26 Matutino Isabel» abre Entradas y toma el trabajador;
+  - las reinversiones con el dinero primero («5500 en 50 pasticas»);
+  - los gastos con el importe primero («1980 Prehorneo (Andrés)»).
+  Antes, esas líneas quedaban sin clasificar y el Dinero de Venta no las sumaba.
+- **Sin avisos de «falta»:** si el día está incompleto, el acumulado del día se muestra como «—».
+
 ## Estado por fase (sección 19)
 | Fase | Estado |
 |---|---|

@@ -274,7 +274,7 @@ void main() {
     expect(issues.single.problem, 'Dato sin clasificar');
     expect(issues.single.evidence, contains('1 942'));
     final manana2 = reports.shiftReport(cycle, cycle.shifts[2]);
-    expect(manana2, contains('NOTAS\n- Salario: 1 400,5'));
+    expect(manana2, contains('Notas\nSalario: 1 400,5'));
     expect(Engine.shift(cycle.shifts[2]).dineroVenta, d('28 010')); // el salario no se suma
   });
 
@@ -286,13 +286,11 @@ void main() {
 
   test('10.2: informe nocturno con acumulados y aviso si falta el matutino', () {
     final night = reports.shiftReport(cycle, cycle.shifts[1]);
-    expect(night, contains(r'Efectivo del turno: $230'));
-    expect(night, contains(r'Dinero de Venta del turno: $17 250'));
-    expect(night, contains(r'Dinero recogido del día: $35 770'));
-    expect(night, contains(r'Dinero de Venta agregado de los dos turnos: $56 090'));
+    expect(night, contains('Efectivo: 230\nDinero de Venta: 17 250'));
+    expect(night, contains('Dinero recogido del día: 35 770'));
+    expect(night, contains('Dinero de Venta del día: 56 090'));
     final partial = Cycle([day1], [cycle.shifts[1]]);
-    expect(reports.shiftReport(partial, cycle.shifts[1]),
-        contains('Acumulado diario incompleto: falta el turno Matutino'));
+    expect(reports.shiftReport(partial, cycle.shifts[1]), isNot(contains('del día')));
   });
 
   test('6.5: saldo teórico sin doble conteo de reinversiones; diferencia no explicada', () {

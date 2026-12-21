@@ -184,7 +184,7 @@ Dinero de venta \$1''';
     expect(Engine.shift(pv()).dineroVenta, d('1300'));
     expect(Engine.theoreticalBalance('pizzas', d('10'), [pv()]), d('7'));
     final r = Reports([Product('pizzas', 'Pizzas', d('350'))]).shiftReport(Cycle([empty.date], [pv()]), pv());
-    expect(r, contains('1 300'));
+    expect(r, contains('Dinero de Venta: 1300'));
   });
 
   test('huella de formato: estable entre días, distinta con otras etiquetas, ajena a lo aprendido', () {
@@ -201,5 +201,57 @@ Dinero de venta \$1''';
         lexicon: const Lexicon(concepts: {'tv': 'dv_turno'}, origin: {'concepto:tv': 'de Ana'}),
         defaultYear: 2026);
     expect(m.items.firstWhere((x) => x.label == 'TV').why, 'Equivalencia aprendida (de Ana): «TV»');
+  });
+
+  test('D-13: informe del turno con la fórmula del director y vuelta por el intérprete', () {
+    const expected = '''Entradas 21/12/26 Matutino Isabel
+99 pizzas
+42 pastel de Guayaba (200)
+
+Gastos
+1980 Prehorneo (Andrés)
+
+Bajas
+3 pizzas
+1 yogurt
+
+Reinversión
+5460 en 42 pastel de Guayaba (200)
+
+Efectivo: 43 930
+Dinero de Venta: 51 370''';
+    final s = Shift(const CommercialDate(2026, 12, 21), ShiftKind.matutino,
+        worker: 'Isabel',
+        cash: d('43930'),
+        entries: [StockIn('e1', 'pizzas', d('99'), order: 1)],
+        losses: [StockOut('pizzas', d('3'), order: 2), StockOut('yogurt', d('1'), order: 3)],
+        expenses: [Expense('Prehorneo (Andrés)', d('1980'))],
+        reinvestments: [Reinvestment('pastel', d('42'), d('5460'), order: 4)]);
+    final r = Reports([
+      Product('pizzas', 'pizzas', d('350')),
+      Product('yogurt', 'yogurt', d('150')),
+      Product('pastel', 'pastel de Guayaba (200)', d('200')),
+    ]).shiftReport(Cycle([s.date], [s]), s);
+    expect(r, expected);
+
+    final m = interpretMessage(expected,
+        catalog: [...catalog, CatalogEntry('pastel', 'Pastel de Guayaba (200)', d('200'))], defaultYear: 2026);
+    expect(m.date, const CommercialDate(2026, 12, 21));
+    expect(m.kind, ShiftKind.matutino);
+    expect(kinds(m), [
+      DraftKind.trabajador, DraftKind.entrada, DraftKind.entrada, DraftKind.gasto, //
+      DraftKind.baja, DraftKind.baja, DraftKind.reinversion, DraftKind.efectivo, DraftKind.reportado,
+    ]);
+    expect(m.items.first.text, 'Isabel');
+    final g = m.items.firstWhere((x) => x.kind == DraftKind.gasto);
+    expect((g.label, g.amount), ('Prehorneo (Andrés)', d('1980')));
+    final ri = m.items.firstWhere((x) => x.kind == DraftKind.reinversion);
+    expect((ri.amount, ri.qty, ri.productId), (d('5460'), d('42'), 'pastel'));
+  });
+
+  test('reinversión «5500 en 50 pasticas»: dinero primero', () {
+    final m = interpretMessage('20/12 nocturno\nReinversión\n5500 en 50 Pizzas', catalog: catalog, defaultYear: 2026);
+    final ri = m.items.single;
+    expect((ri.kind, ri.amount, ri.qty, ri.productId), (DraftKind.reinversion, d('5500'), d('50'), 'pizzas'));
   });
 }

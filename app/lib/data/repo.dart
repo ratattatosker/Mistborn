@@ -86,7 +86,8 @@ class Line {
   final int id;
   final String type; // entrada | baja | reinversion | precio | gasto | nota
   final String text;
-  const Line(this.table, this.id, this.type, this.text);
+  final bool mirror; // entrada que refleja una reinversión no incluida en otra entrada
+  const Line(this.table, this.id, this.type, this.text, {this.mirror = false});
 }
 
 class ShiftView {
@@ -306,8 +307,10 @@ class Repo {
             final cov = m['covered_by'] as int?;
             final amount = _dec(m['amount'])!;
             reinv.add(Reinvestment(pid, qty!, amount, coveredByEntryId: cov?.toString(), order: ord));
+            // Mercancía que entró: también figura en Entradas (D-13).
+            if (cov == null) lines.add(Line('movements', mid, 'entrada', '${qty.format()} $name', mirror: true));
             lines.add(Line('movements', mid, 'reinversion',
-                '${qty.format()} $name: ${amount.money()}${cov != null ? ' (incluida en una entrada)' : ''}'));
+                '${amount.money()} en ${qty.format()} $name${cov != null ? ' (incluida en una entrada)' : ''}'));
           case 'precio':
             final o = _dec(m['old_price'])!, n = _dec(m['new_price'])!;
             prices.add(PriceChange(pid, o, n,

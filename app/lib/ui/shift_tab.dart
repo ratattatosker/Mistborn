@@ -314,8 +314,8 @@ class _ShiftTabState extends State<ShiftTab> {
             decoration: BoxDecoration(color: context.pal.tile, borderRadius: BorderRadius.circular(14)),
             child: Column(
               children: [
-                KV('Dinero recogido del día', day.cash?.money() ?? 'falta ${day.missing.map((k) => k.label).join(' y ')}'),
-                KV('Dinero de Venta del día', day.dineroVenta?.money() ?? 'incompleto', strong: true),
+                KV('Dinero recogido del día', day.cash?.money() ?? '—'),
+                KV('Dinero de Venta del día', day.dineroVenta?.money() ?? '—', strong: true),
               ],
             ),
           ),
@@ -357,7 +357,9 @@ class _ShiftTabState extends State<ShiftTab> {
     );
   }
 
-  Future<void> _lineMenu(Line l) async {
+  Future<void> _lineMenu(Line shown) async {
+    // La entrada reflejada de una reinversión se edita y borra como la reinversión.
+    final l = shown.mirror ? Line(shown.table, shown.id, 'reinversion', shown.text) : shown;
     final a = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -367,7 +369,7 @@ class _ShiftTabState extends State<ShiftTab> {
           children: [
             ListTile(
               title: Text(l.text, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(_labels[l.type]!),
+              subtitle: Text(shown.mirror ? 'Entrada de una reinversión' : _labels[l.type]!),
             ),
             if (l.type != 'cifra')
               ListTile(
