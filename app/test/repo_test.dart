@@ -48,11 +48,10 @@ void main() {
     expect(Engine.shift(v.cycle.shifts[0]).dineroVenta, d('38 840'));
     expect(Engine.theoreticalBalance('$criollo', v.cycle.openingCount['$criollo'], v.cycle.shifts), d('26,80'));
 
-    // No cierra: faltan efectivos y conteos finales.
+    // Avisa de lo que falta, pero no impide cerrar (D-11).
     final missing = await repo.missingToClose(v);
     expect(missing.where((m) => m.text.contains('falta el efectivo')), hasLength(5));
-    expect(missing.where((m) => m.text.startsWith('Sin conteo final')), hasLength(2));
-    await expectLater(repo.closeCycle(c1), throwsStateError);
+    expect(missing.where((m) => m.text == 'Falta el inventario final'), hasLength(1));
 
     for (final id in s.skip(1)) {
       await repo.updateShift(id, noActivity: true);
@@ -66,28 +65,95 @@ void main() {
     expect(report, contains('- 26 Cigarro Criollo de Caja'));
     expect(await repo.reportRevisions(c1), hasLength(1));
 
-    // Cerrado: no admite cambios.
-    await expectLater(repo.addEntry(s[0], pizzas, d('1')), throwsStateError);
+    // Cerrado: se puede corregir igualmente (D-11).
+    final extra = await repo.addEntry(s[0], pizzas, d('1'));
+    await repo.deleteLine(Line('movements', extra, 'entrada', ''));
 
-    // Reabrir, corregir y volver a cerrar: nueva revisión, la anterior se conserva.
-    await expectLater(repo.reopenCycle(c1, ' '), throwsArgumentError);
-    await repo.reopenCycle(c1, 'Conteo de pizzas mal escrito');
+    // Reabrir (motivo opcional), corregir y volver a cerrar: nueva revisión.
+    await repo.reopenCycle(c1);
     await repo.setCount(c1, pizzas, 'final', d('45'));
     await repo.closeCycle(c1);
     expect(await repo.reportRevisions(c1), hasLength(2));
 
-    // Ciclo siguiente: hereda el conteo final y el precio vigente.
+    // Ciclo siguiente: su inicial ES el final anterior y hereda el precio vigente.
     await expectLater(repo.createCycle(const CommercialDate(2026, 12, 10)), throwsStateError);
     final c2 = await repo.createCycle(const CommercialDate(2026, 12, 11));
     final v2 = await repo.loadCycle(c2);
     expect(v2.cycle.openingCount['$criollo'], d('23,55'));
     expect(v2.cycle.openingCount['$pizzas'], d('45'));
     expect(v2.products.firstWhere((p) => p.id == '$criollo').initialPrice, d('800'));
-    await expectLater(repo.reopenCycle(c1, 'x'), throwsStateError);
-    await expectLater(repo.deleteCycle(c1), throwsStateError);
+    // Corregir el inicial corrige el final del anterior.
+    await repo.setCount(c2, pizzas, 'inicial', d('44'));
+    expect((await repo.loadCycle(c1)).cycle.finalCount['$pizzas'], d('44'));
+    // Borrar el anterior: el siguiente se queda con una copia de su inicial.
+    await repo.deleteCycle(c1);
+    final v3 = await repo.loadCycle(c2);
+    expect(v3.row.previousId, isNull);
+    expect(v3.cycle.openingCount['$pizzas'], d('44'));
   });
 
-  test('renombrar conserva el historial; borrar línea; conteo desconocido no es cero', () async {
+  test('ventas anotadas: suma por toques, fija, borra y caja esperada', () async {
+    final criollo = await repo.addProduct('Cigarro Criollo de Caja', d('800'), step: d('0,05'));
+    final c = await repo.createCycle(day1);
+    final s = (await repo.loadCycle(c)).shifts.first.id;
+    final unit = (await repo.products()).single.unit;
+    for (var i = 0; i < 3; i++) {
+      await repo.addSale(s, criollo, unit);
+    }
+    await repo.updateShift(s, cash: d('200'));
+    var v = await repo.loadCycle(c);
+    expect(v.cycle.shifts.first.sales.single.qty, d('0,15'));
+    final cash = ShiftCash.of(v.cycle.shifts.first, v.catalog, v.cycle.shifts);
+    expect(cash.expected, d('120'));
+    expect(cash.difference, d('80')); // sobran 2 cigarros
+    expect(await repo.saleRank(), {'$criollo': 1});
+    await repo.setSale(s, criollo, Dec.zero);
+    v = await repo.loadCycle(c);
+    expect(v.cycle.shifts.first.sales, isEmpty);
+  });
+
+  test('venta tras un cambio de precio en el mismo turno usa el precio nuevo', () async {
+    final p = await repo.addProduct('Pizzas', d('100'));
+    final c = await repo.createCycle(day1);
+    final s = (await repo.loadCycle(c)).shifts.first.id;
+    await repo.addPriceChange(s, p, d('100'), d('120'));
+    await repo.addSale(s, p, d('1'));
+    final v = await repo.loadCycle(c);
+    expect(ShiftCash.of(v.cycle.shifts.first, v.catalog, v.cycle.shifts).noted, d('120'));
+  });
+
+  test('conteo por zonas: total = suma, vacío = 0', () async {
+    final a = await repo.addProduct('Pizzas', d('100'));
+    final b = await repo.addProduct('Yogurt', d('120'));
+    final c = await repo.createCycle(day1);
+    await repo.setZoneCount(c, a, 'final', [d('2'), null, d('3'), d('0,5')]);
+    final v = await repo.loadCycle(c);
+    expect(v.cycle.finalCount, {'$a': d('5,5'), '$b': Dec.zero});
+    expect(v.zoneCounts['final']!['$a'], [d('2'), Dec.zero, d('3'), d('0,5')]);
+  });
+
+  test('corregir precio cambia el tramo vigente; borrar producto borra lo suyo', () async {
+    final p = await repo.addProduct('Criollo', d('1000'));
+    final c = await repo.createCycle(day1);
+    final s = (await repo.loadCycle(c)).shifts;
+    await repo.correctPrice(p, d('1100')); // sin cambios: corrige el inicial
+    expect(await repo.currentPrice(p), d('1100'));
+    await repo.addPriceChange(s[2].id, p, d('1100'), d('800'));
+    await repo.correctPrice(p, d('850')); // corrige el último tramo, no el anterior
+    var v = await repo.loadCycle(c);
+    expect(v.cycle.shifts[2].priceChanges.single.oldPrice, d('1100'));
+    expect(v.cycle.shifts[2].priceChanges.single.newPrice, d('850'));
+    await repo.addEntry(s[0].id, p, d('3'));
+    await repo.addSale(s[0].id, p, d('1'));
+    await repo.setCount(c, p, 'final', d('1'));
+    await repo.deleteProduct(p);
+    v = await repo.loadCycle(c);
+    expect(await repo.products(), isEmpty);
+    expect([for (final x in v.shifts) ...x.lines], isEmpty);
+    expect(v.cycle.shifts.first.sales, isEmpty);
+  });
+
+  test('renombrar conserva el historial; borrar línea; sin conteo no hay final', () async {
     final p = await repo.addProduct('Yogur', d('150'));
     final c = await repo.createCycle(day1);
     final v = await repo.loadCycle(c);

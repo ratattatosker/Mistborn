@@ -8,3 +8,4 @@ export 'src/model.dart';
 export 'src/report.dart';
 export 'src/export.dart';
 export 'src/interpret.dart';
+export 'src/balance.dart';

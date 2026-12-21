@@ -45,6 +45,14 @@ void main() {
     expect(matchProduct(ParsedCountLine(1, '', price: d('90'), name: 'Raspadura', qty: d('1')), cat), isNull);
   });
 
+  test('catálogo: precio - producto sin cantidad', () {
+    final ls = parseCountText('800 - Cigarro Criollo de Caja\n\$1 100 - Coca-Cola Lata\n120 - Raspadura - 48');
+    expect(ls.map((l) => l.ok), [true, true, true]);
+    expect([for (final l in ls) l.qty], [null, null, d('48')]);
+    expect(ls[1].price, d('1100'));
+    expect(ls[1].name, 'Coca-Cola Lata');
+  });
+
   test('reimporta el CSV propio (sin conteo = línea no importable)', () {
     final ls = parseCountText('precio;producto;cantidad\n800;Cigarro Criollo de Caja;23,55\n60;"Peter ""60""";89\n60;Peter (60);');
     expect(ls, hasLength(3)); // la cabecera se omite

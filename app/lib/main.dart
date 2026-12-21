@@ -5,7 +5,8 @@ import 'package:sqflite/sqflite.dart';
 import 'data/backup.dart';
 import 'data/db.dart';
 import 'data/repo.dart';
-import 'ui/home.dart';
+import 'ui/shell.dart';
+import 'ui/style.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +23,8 @@ class ControlComercialApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Control Comercial',
-        theme: ThemeData(colorSchemeSeed: const Color(0xFF8E1B2E), useMaterial3: true),
-        home: HomeScreen(repo),
+        debugShowCheckedModeBanner: false,
+        theme: appTheme(),
+        home: CycleShell(repo),
       );
 }

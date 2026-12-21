@@ -136,6 +136,18 @@ final _migrations = <List<String>>[
     'DROP TABLE aliases',
     'ALTER TABLE aliases_v4 RENAME TO aliases',
   ],
+  // v5 (D-11): ventas anotadas, paso de toque por producto y zonas de conteo.
+  [
+    'ALTER TABLE products ADD COLUMN step TEXT',
+    '''CREATE TABLE sales(
+      id INTEGER PRIMARY KEY,
+      shift_id INTEGER NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+      product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      qty TEXT NOT NULL,
+      after_move INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(shift_id, product_id))''',
+    for (final z in ['estante', 'exhibicion', 'venta', 'frio']) 'ALTER TABLE counts ADD COLUMN $z TEXT',
+  ],
 ];
 
 int get schemaVersion => _migrations.length;

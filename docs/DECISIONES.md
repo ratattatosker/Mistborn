@@ -97,6 +97,30 @@ Se reaprovechan ideas, no código: decimal exacto, copias validadas y cadena de 
 - La APK de release quita el permiso de Internet (`app/android/app/src/release/AndroidManifest.xml`), aunque una librería lo pida. Las variantes debug y profile lo mantienen solo porque Flutter lo necesita para desarrollar.
 - Las copias y exportaciones salen del móvil solo cuando el usuario las comparte con el menú de Android.
 
+## D-11 · Rediseño tras la primera prueba en el móvil (21/12/2026)
+Decisiones del director. Algunas sustituyen reglas de la especificación (marcadas).
+- **Navegación:** la app abre directamente el ciclo más reciente. La barra inferior tiene tres apartados: **Turnos**, **Inventario** y **Cierre**, todos con la misma identidad visual. Histórico, Catálogo, Estadísticas, Importaciones, Equivalencias y Copias están en tarjetas del menú lateral. La lista de ciclos se llama **Histórico**.
+- **Estilo:** claro y sobrio. Fondo gris muy claro, tarjetas blancas, cifras grandes con números tabulares y un solo acento azul. Verde = sobra; rojo = falta.
+- **Ventas anotadas** (sustituye la prohibición de 2.4): se anotan en el turno con una cuadrícula de productos. Los más anotados aparecen primero. Un toque suma la unidad de venta del producto (1 por defecto; Criollo 0,05 = un cigarro, precio proporcional). Mantener pulsado deja escribir cualquier cantidad (0 la borra). Cada venta usa el precio vigente en su instante.
+- **Caja esperada del turno** = ventas anotadas − gastos − reinversiones. Diferencia = efectivo − caja esperada. Solo existe si el turno tiene ventas anotadas.
+- **Posibles ventas olvidadas:** si sobra dinero, se listan hasta 5 combinaciones exactas de hasta tres productos, incluidas fracciones de un mismo producto (0,15 Criollo), y se anotan con un toque. Orden: menos productos, menos unidades, más vendidos. Si falta dinero, solo se avisa.
+- **Cuadre por inventario** (solo del ciclo; el inventario completo se cuenta al cerrar). Por producto: salió = inicial + entradas − bajas − final. Ese dato se valora a su precio. Si un cambio de precio trae el conteo de ese momento, cada parte se cobra a su precio; si no, se valora al precio nuevo y se marca como estimado.
+  - Dinero esperado = suma de esos valores. Diferencia = Dinero de Venta − esperado. Los turnos sin efectivo se avisan.
+  - «Salió sin anotar» = salió − ventas anotadas, por producto.
+- **Inventario por zonas:** tabla con Producto · Estante · Exhibición · Venta · Frío · Total, donde el total es la suma. Se escribe celda a celda, en cualquier orden, y se guarda al escribir. Vacío = 0 (sustituye a D-05: un conteo empezado pone a 0 lo no escrito).
+- **Inventario inicial enlazado:** el inicial de un ciclo ES el final del anterior, no una copia. Corregir uno corrige el otro y su informe. Si se borra el ciclo anterior, el siguiente se queda con una copia propia.
+- **Todo se puede** (sustituye D-05):
+  - cerrar con datos faltantes, con aviso;
+  - editar un ciclo cerrado sin reabrirlo;
+  - reabrir sin motivo obligatorio;
+  - borrar ciclos, productos (con sus movimientos, ventas, conteos y equivalencias), cualquier dato de un turno e importaciones. Copia automática antes de borrar ciclos o productos.
+  - Abrir un ciclo sigue exigiendo el anterior cerrado. Al cerrar no se abre el siguiente.
+- **Corregir precio desde el Catálogo:** cambia el tramo vigente desde que empezó (el último cambio de precio o, si no hay, el precio inicial) y todo se recalcula. Un precio nuevo desde hoy sigue siendo un «Cambio de precio» en el turno.
+- **Importar catálogo:** «precio - producto» o «precio - producto - cantidad». Desde el Catálogo solo crea productos. Desde Inventario fija el conteo inicial o final.
+- **Informes:** se muestran en tarjetas. «Copiar informe» copia el texto con el formato de siempre, sin cambios. El nocturno ya incluye efectivo y Dinero de Venta del turno, y Dinero recogido y Dinero de Venta del día.
+- **Firma:** la APK se firma con una clave propia de la app. Codemagic la toma de las variables `CM_KEYSTORE_*`; en local, de `android/key.properties`. La clave no va al repositorio, que es público.
+- **Datos:** migración v5 (ventas, unidad de venta, zonas). Los datos de la v0.2 eran pruebas.
+
 ## Estado por fase (sección 19)
 | Fase | Estado |
 |---|---|

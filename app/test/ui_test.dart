@@ -22,8 +22,8 @@ Future<void> settle(WidgetTester t) async {
 void main() {
   sqfliteFfiInit();
 
-  testWidgets('recorrido: ciclo, turno con efectivo y gasto, conteo final', (t) async {
-    t.view.physicalSize = const Size(1080, 2400);
+  testWidgets('recorrido: turno con efectivo y ventas, inventario por zonas y cierre', (t) async {
+    t.view.physicalSize = const Size(1080, 6000);
     t.view.devicePixelRatio = 2.5;
     addTearDown(t.view.reset);
     late Repo repo;
@@ -35,45 +35,39 @@ void main() {
 
     await t.pumpWidget(ControlComercialApp(repo));
     await settle(t);
-    expect(find.text('08/12/2026 – 10/12/2026'), findsOneWidget);
+    expect(find.text('Ciclo 08/12 – 10/12/2026'), findsOneWidget);
+    expect(find.text('Turnos'), findsOneWidget);
 
-    await t.tap(find.text('08/12/2026 – 10/12/2026'));
+    await t.tap(find.text('Anotar'));
     await settle(t);
-    expect(find.text('Falta el efectivo'), findsNWidgets(6));
-
-    await t.tap(find.text('Matutino').first);
-    await settle(t);
-    await t.tap(find.text('sin registrar'));
-    await settle(t);
-    await t.enterText(find.byType(TextField), '35 540');
+    await t.enterText(find.byType(TextField).last, '35 540');
     await t.tap(find.text('Aceptar'));
     await settle(t);
     expect(find.text(r'$35 540'), findsWidgets);
 
-    await t.tap(find.text('Añadir'));
+    await t.tap(find.text('Pizzas'));
     await settle(t);
-    await t.tap(find.text('Gastos').last); // la del menú, no la del resumen
+    await t.tap(find.text('Pizzas'));
     await settle(t);
-    await t.enterText(find.byType(TextField), 'Frank');
-    await t.tap(find.text('Aceptar'));
-    await settle(t);
-    await t.enterText(find.byType(TextField), '2700');
-    await t.tap(find.text('Aceptar'));
-    await settle(t);
-    expect(find.text(r'Frank: $2 700'), findsOneWidget);
-    expect(find.text(r'$38 240'), findsOneWidget); // Dinero de Venta = 35 540 + 2 700
+    expect(find.text(r'$700'), findsWidgets); // ventas anotadas y caja esperada
+    expect(find.text(r'Sobra $34 840'), findsOneWidget);
+    expect(find.text('POSIBLES VENTAS SIN ANOTAR'), findsOneWidget);
 
-    await t.pageBack();
+    await t.tap(find.text('Inventario'));
     await settle(t);
-    expect(find.text(r'Efectivo $35 540 · Dinero de Venta $38 240'), findsOneWidget);
-
-    await t.tap(find.text('Inventario final'));
+    await t.enterText(find.byType(TextField).at(1), '40');
+    await t.enterText(find.byType(TextField).at(3), '6');
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
     await settle(t);
-    await t.enterText(find.byType(TextField).last, '46');
-    await t.testTextInput.receiveAction(TextInputAction.done);
-    await settle(t);
+    expect(find.text('46'), findsOneWidget);
     final v = await t.runAsync(() => repo.loadCycle(1));
     expect(v!.cycle.finalCount['1'], d('46'));
+
+    await t.tap(find.text('Cierre'));
+    await settle(t);
+    expect(find.text('Copiar informe'), findsOneWidget);
+    expect(find.text('DINERO RECOGIDO'), findsOneWidget);
+    expect(find.text('CUADRE POR INVENTARIO'), findsOneWidget);
     await t.runAsync(() => repo.db.close());
   });
 

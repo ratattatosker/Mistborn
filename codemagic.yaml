@@ -1,6 +1,8 @@
 # Codemagic: pruebas del núcleo y de la app, APK release y comprobación de la APK.
 # Flutter 3.50.3 = Dart 3.14.3 (lo que pide app/pubspec.yaml) y la revisión de app/.metadata.
-# Sin keystore privado: el release se firma con la clave debug (app/android/app/build.gradle.kts).
+# Firma: sube control_comercial.jks en Codemagic (Team settings > Code signing identities >
+# Android keystores) con la referencia «control_comercial» y quita el # de android_signing.
+# Sin eso, la APK sale firmada con la clave debug de Codemagic (app/android/app/build.gradle.kts).
 workflows:
   control-comercial-android-apk:
     name: Control Comercial - APK Android
@@ -10,6 +12,8 @@ workflows:
     environment:
       flutter: "3.50.3"
       java: 17
+      # android_signing:
+      #   - control_comercial
 
     cache:
       cache_paths:
@@ -74,7 +78,7 @@ workflows:
             exit 1
           fi
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
-          echo "APK válida: applicationId=$PACKAGE_NAME (se instala junto a la v0.9.6); firmada con debug."
+          echo "APK válida: applicationId=$PACKAGE_NAME; firma: $([ -n "${CM_KEYSTORE_PATH:-}" ] && echo "clave propia" || echo "debug")."
           ls -lh "$APK"
 
     artifacts:

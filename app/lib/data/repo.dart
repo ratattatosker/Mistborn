@@ -60,8 +60,14 @@ class ProductRow {
   final String name;
   final Dec initialPrice;
   final bool active;
-  const ProductRow(this.id, this.name, this.initialPrice, this.active);
+  final Dec? step;
+  const ProductRow(this.id, this.name, this.initialPrice, this.active, [this.step]);
+  Dec get unit => step ?? Dec.int(1);
 }
+
+/// Zonas del conteo físico (D-11). El total es su suma.
+const zones = ['estante', 'exhibicion', 'venta', 'frio'];
+const zoneLabels = ['Estante', 'Exhibición', 'Venta', 'Frío'];
 
 class CycleRow {
   final int id;
@@ -96,7 +102,11 @@ class CycleView {
   final Cycle cycle;
   final List<ShiftView> shifts;
   final List<Product> products; // precio inicial = vigente al abrir el ciclo
-  const CycleView(this.row, this.cycle, this.shifts, this.products);
+
+  /// Zonas por conteo ('inicial' | 'final') y producto; null = sin zonas.
+  final Map<String, Map<String, List<Dec>>> zoneCounts;
+  const CycleView(this.row, this.cycle, this.shifts, this.products, [this.zoneCounts = const {}]);
+  Map<String, Product> get catalog => {for (final p in products) p.id: p};
   Reports get reports => Reports(products);
 }
 
@@ -126,17 +136,49 @@ class Repo {
     return [
       for (final r in rows)
         ProductRow(r['id'] as int, r['name'] as String, Dec.parse(r['initial_price'] as String),
-            r['active'] == 1)
+            r['active'] == 1, _dec(r['step']))
     ];
   }
 
-  Future<int> addProduct(String name, Dec price) =>
-      db.insert('products', {'name': name.trim(), 'initial_price': price.toCanonical()});
+  Future<int> addProduct(String name, Dec price, {Dec? step}) => db.insert('products',
+      {'name': name.trim(), 'initial_price': price.toCanonical(), 'step': step?.toCanonical()});
 
   /// Renombrar no crea otro producto: la historia sigue con el mismo id.
-  Future<void> updateProduct(int id, {String? name, bool? active}) => db.update(
-      'products', {'name': ?name?.trim(), if (active != null) 'active': active ? 1 : 0},
+  /// [step] fija lo que suma un toque al vender; [clearStep] vuelve a 1.
+  Future<void> updateProduct(int id, {String? name, bool? active, Dec? step, bool clearStep = false}) => db.update(
+      'products', {
+        'name': ?name?.trim(),
+        if (active != null) 'active': active ? 1 : 0,
+        if (step != null || clearStep) 'step': step?.toCanonical(),
+      },
       where: 'id = ?', whereArgs: [id]);
+
+  /// Corrige el precio vigente desde que empezó ese tramo (D-11): cambia el
+  /// último cambio de precio registrado o, si no hay, el precio inicial.
+  /// Todo lo calculado con ese tramo (informes, inventario, caja) se recalcula.
+  Future<void> correctPrice(int productId, Dec price) async {
+    final r = await db.rawQuery('''
+      SELECT m.id FROM movements m JOIN shifts s ON s.id = m.shift_id
+      WHERE m.type = 'precio' AND m.product_id = ?
+      ORDER BY s.date DESC, s.kind DESC, m.id DESC LIMIT 1''', [productId]);
+    if (r.isEmpty) {
+      await db.update('products', {'initial_price': price.toCanonical()}, where: 'id = ?', whereArgs: [productId]);
+    } else {
+      await db.update('movements', {'new_price': price.toCanonical()}, where: 'id = ?', whereArgs: [r.first['id']]);
+    }
+  }
+
+  /// Borra el producto y todo lo suyo: movimientos, ventas, conteos y equivalencias.
+  Future<void> deleteProduct(int id) async {
+    await _autoBackup('antes de borrar un producto');
+    await db.transaction((tx) async {
+      await tx.delete('movements', where: 'product_id = ?', whereArgs: [id]);
+      await tx.delete('sales', where: 'product_id = ?', whereArgs: [id]);
+      await tx.delete('counts', where: 'product_id = ?', whereArgs: [id]);
+      await tx.delete('aliases', where: "kind = 'producto' AND target = ?", whereArgs: ['$id']);
+      await tx.delete('products', where: 'id = ?', whereArgs: [id]);
+    });
+  }
 
   /// Precio vigente ahora: último cambio registrado o precio inicial.
   Future<Dec> currentPrice(int productId) async {
@@ -180,18 +222,32 @@ class Repo {
             await tx.insert('shifts', {'cycle_id': id, 'date': dateKey(addDays(start, i)), 'kind': k.index});
           }
         }
-        if (prevId != null) {
-          await tx.execute('''INSERT INTO counts(cycle_id, product_id, kind, qty)
-              SELECT ?, product_id, 'inicial', qty FROM counts WHERE cycle_id = ? AND kind = 'final' ''',
-              [id, prevId]);
-        }
+        // El inicial no se copia: es el final del anterior, enlazado (D-11).
         return id;
       });
 
+  /// Borra el ciclo. Si otro parte de él, ese conserva su inicial como copia propia.
   Future<void> deleteCycle(int id) async {
-    final next = await db.query('cycles', where: 'previous_id = ?', whereArgs: [id]);
-    if (next.isNotEmpty) throw StateError('No se puede borrar: otro ciclo parte de este.');
-    await db.delete('cycles', where: 'id = ?', whereArgs: [id]);
+    await _autoBackup('antes de borrar un ciclo');
+    await db.transaction((tx) async {
+      final next = await tx.query('cycles', where: 'previous_id = ?', whereArgs: [id]);
+      for (final n in next) {
+        await tx.execute('''INSERT OR REPLACE INTO counts(cycle_id, product_id, kind, qty, estante, exhibicion, venta, frio)
+            SELECT ?, product_id, 'inicial', qty, estante, exhibicion, venta, frio FROM counts
+            WHERE cycle_id = ? AND kind = 'final' ''', [n['id'], id]);
+        await tx.update('cycles', {'previous_id': null}, where: 'id = ?', whereArgs: [n['id']]);
+      }
+      await tx.delete('cycles', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  /// Dónde vive un conteo: el inicial de un ciclo con anterior es el final
+  /// de ese anterior (el mismo dato, D-11).
+  Future<(int, String)> _countSlot(int cycleId, String kind) async {
+    if (kind != 'inicial') return (cycleId, kind);
+    final c = await db.query('cycles', columns: ['previous_id'], where: 'id = ?', whereArgs: [cycleId]);
+    final prev = c.first['previous_id'] as int?;
+    return prev == null ? (cycleId, kind) : (prev, 'final');
   }
 
   Future<CycleView> loadCycle(int id) async {
@@ -205,7 +261,7 @@ class Repo {
       WHERE m.type = 'precio' AND s.date < ? ORDER BY s.date, s.kind, m.id''', [dateKey(row.start)]);
     final startPrice = {for (final r in before) r['product_id'] as int: Dec.parse(r['new_price'] as String)};
     final catalog = [
-      for (final p in prods) Product('${p.id}', p.name, startPrice[p.id] ?? p.initialPrice)
+      for (final p in prods) Product('${p.id}', p.name, startPrice[p.id] ?? p.initialPrice, step: p.step)
     ];
 
     final shiftRows = await db.query('shifts', where: 'cycle_id = ?', whereArgs: [id], orderBy: 'date, kind');
@@ -217,6 +273,8 @@ class Repo {
         'SELECT n.* FROM notes n JOIN shifts s ON s.id = n.shift_id WHERE s.cycle_id = ? ORDER BY n.id', [id]);
     final figures = await db.rawQuery(
         'SELECT f.* FROM reported_figures f JOIN shifts s ON s.id = f.shift_id WHERE s.cycle_id = ? ORDER BY f.id', [id]);
+    final sales = await db.rawQuery(
+        'SELECT v.* FROM sales v JOIN shifts s ON s.id = v.shift_id WHERE s.cycle_id = ? ORDER BY v.id', [id]);
 
     final views = <ShiftView>[];
     for (final s in shiftRows) {
@@ -224,25 +282,26 @@ class Repo {
       final ins = <StockIn>[], outs = <StockOut>[], reinv = <Reinvestment>[], prices = <PriceChange>[];
       final lines = <Line>[];
       for (final m in moves.where((m) => m['shift_id'] == sid)) {
-        final mid = m['id'] as int, pid = '${m['product_id']}', name = names[m['product_id']];
+        // Orden par para movimientos e impar para ventas (after_move * 2 + 1).
+        final mid = m['id'] as int, ord = mid * 2, pid = '${m['product_id']}', name = names[m['product_id']];
         final qty = _dec(m['qty']);
         switch (m['type']) {
           case 'entrada':
-            ins.add(StockIn('$mid', pid, qty!, order: mid));
+            ins.add(StockIn('$mid', pid, qty!, order: ord));
             lines.add(Line('movements', mid, 'entrada', '${qty.format()} $name'));
           case 'baja':
-            outs.add(StockOut(pid, qty!, order: mid));
+            outs.add(StockOut(pid, qty!, order: ord));
             lines.add(Line('movements', mid, 'baja', '${qty.format()} $name'));
           case 'reinversion':
             final cov = m['covered_by'] as int?;
             final amount = _dec(m['amount'])!;
-            reinv.add(Reinvestment(pid, qty!, amount, coveredByEntryId: cov?.toString(), order: mid));
+            reinv.add(Reinvestment(pid, qty!, amount, coveredByEntryId: cov?.toString(), order: ord));
             lines.add(Line('movements', mid, 'reinversion',
                 '${qty.format()} $name: ${amount.money()}${cov != null ? ' (incluida en una entrada)' : ''}'));
           case 'precio':
             final o = _dec(m['old_price'])!, n = _dec(m['new_price'])!;
             prices.add(PriceChange(pid, o, n,
-                order: mid,
+                order: ord,
                 countSnapshot: qty,
                 snapshotMeaning: m['snapshot_confirmed'] == 1 ? SnapshotMeaning.confirmed : SnapshotMeaning.unconfirmed));
             lines.add(Line('movements', mid, 'precio',
@@ -279,25 +338,65 @@ class Repo {
           reinvestments: reinv,
           priceChanges: prices,
           unclassified: raws,
-          reported: reported);
+          reported: reported,
+          sales: [
+            for (final v in sales.where((v) => v['shift_id'] == sid))
+              Sale('${v['product_id']}', Dec.parse(v['qty'] as String), order: (v['after_move'] as int) * 2 + 1)
+          ]);
       views.add(ShiftView(sid, shift, lines));
     }
 
-    final counts = await db.query('counts', where: 'cycle_id = ?', whereArgs: [id]);
-    Map<String, Dec> countsOf(String kind) => {
-          for (final c in counts.where((c) => c['kind'] == kind)) '${c['product_id']}': Dec.parse(c['qty'] as String)
-        };
+    // Vacío = 0 (D-11): un conteo empezado pone a 0 lo que no se escribió.
+    final zoneCounts = <String, Map<String, List<Dec>>>{};
+    Future<Map<String, Dec>> countsOf(String kind) async {
+      final (cid, k) = await _countSlot(id, kind);
+      final rows = await db.query('counts', where: 'cycle_id = ? AND kind = ?', whereArgs: [cid, k]);
+      if (rows.isEmpty) return {};
+      final out = {for (final p in prods) '${p.id}': Dec.zero};
+      final z = zoneCounts[kind] = {};
+      for (final c in rows) {
+        out['${c['product_id']}'] = Dec.parse(c['qty'] as String);
+        if (zones.any((n) => c[n] != null)) z['${c['product_id']}'] = [for (final n in zones) _dec(c[n]) ?? Dec.zero];
+      }
+      return out;
+    }
+
     final cycle = Cycle([for (var i = 0; i < row.days; i++) addDays(row.start, i)], [for (final v in views) v.shift],
-        openingCount: countsOf('inicial'), finalCount: countsOf('final'));
-    return CycleView(row, cycle, views, catalog);
+        openingCount: await countsOf('inicial'), finalCount: await countsOf('final'));
+    return CycleView(row, cycle, views, catalog, zoneCounts);
   }
 
   // ---------- Turnos ----------
 
-  Future<void> _assertEditable(int shiftId) async {
-    final r = await db.rawQuery(
-        'SELECT c.status FROM shifts s JOIN cycles c ON c.id = s.cycle_id WHERE s.id = ?', [shiftId]);
-    if (r.first['status'] == 'cerrado') throw StateError('Ciclo cerrado: reábrelo para corregir.');
+  /// Todo se puede editar, también un ciclo cerrado (D-11).
+  Future<void> _assertEditable(int shiftId) async {}
+
+  /// Suma [delta] a la venta anotada del producto en el turno; a 0 o menos se borra.
+  Future<void> addSale(int shiftId, int productId, Dec delta) async {
+    final r = await db.query('sales', where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
+    final now = (r.isEmpty ? Dec.zero : Dec.parse(r.first['qty'] as String)) + delta;
+    await setSale(shiftId, productId, now);
+  }
+
+  /// Cuántos turnos ha tenido ventas anotadas cada producto: ordena la cuadrícula.
+  Future<Map<String, int>> saleRank() async {
+    final r = await db.rawQuery('SELECT product_id, COUNT(*) AS n FROM sales GROUP BY product_id');
+    return {for (final x in r) '${x['product_id']}': x['n'] as int};
+  }
+
+  /// Fija la venta anotada del producto en el turno (0 la borra).
+  Future<void> setSale(int shiftId, int productId, Dec qty) async {
+    if (qty.isZero || qty.isNegative) {
+      await db.delete('sales', where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
+      return;
+    }
+    final n = await db.update('sales', {'qty': qty.toCanonical()},
+        where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
+    if (n == 0) {
+      final last = await db.rawQuery('SELECT COALESCE(MAX(id), 0) AS m FROM movements');
+      await db.insert('sales',
+          {'shift_id': shiftId, 'product_id': productId, 'qty': qty.toCanonical(), 'after_move': last.first['m']});
+    }
   }
 
   Future<void> updateShift(int shiftId, {Dec? cash, bool clearCash = false, String? worker, bool? noActivity}) async {
@@ -370,17 +469,32 @@ class Repo {
 
   // ---------- Conteos ----------
 
-  /// [qty] null borra el conteo (desconocido, no cero).
+  /// [qty] null borra el conteo. El inicial de un ciclo con anterior se
+  /// guarda como final de ese anterior: son el mismo dato (D-11).
   Future<void> setCount(int cycleId, int productId, String kind, Dec? qty) async {
-    final c = await db.query('cycles', where: 'id = ?', whereArgs: [cycleId]);
-    if (c.first['status'] == 'cerrado') throw StateError('Ciclo cerrado: reábrelo para corregir.');
+    final (cid, k) = await _countSlot(cycleId, kind);
     if (qty == null) {
-      await db.delete('counts',
-          where: 'cycle_id = ? AND product_id = ? AND kind = ?', whereArgs: [cycleId, productId, kind]);
+      await db.delete('counts', where: 'cycle_id = ? AND product_id = ? AND kind = ?', whereArgs: [cid, productId, k]);
     } else {
-      await db.insert('counts', {'cycle_id': cycleId, 'product_id': productId, 'kind': kind, 'qty': qty.toCanonical()},
+      await db.insert('counts', {'cycle_id': cid, 'product_id': productId, 'kind': k, 'qty': qty.toCanonical()},
           conflictAlgorithm: ConflictAlgorithm.replace);
     }
+  }
+
+  /// Conteo por zonas (Estante, Exhibición, Venta, Frío). Vacío = 0; el total es la suma.
+  Future<void> setZoneCount(int cycleId, int productId, String kind, List<Dec?> values) async {
+    final (cid, k) = await _countSlot(cycleId, kind);
+    final vs = [for (final v in values) v ?? Dec.zero];
+    await db.insert(
+        'counts',
+        {
+          'cycle_id': cid,
+          'product_id': productId,
+          'kind': k,
+          'qty': vs.fold(Dec.zero, (a, b) => a + b).toCanonical(),
+          for (var i = 0; i < zones.length; i++) zones[i]: vs[i].toCanonical(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ---------- Cierre ----------
@@ -392,17 +506,13 @@ class Repo {
     for (final s in v.cycle.shifts) {
       if (!s.isRecorded) out.add(Missing('${s.date.ddmmyyyy} ${s.kind.label}: falta el efectivo'));
     }
-    for (final p in await products(onlyActive: true)) {
-      if (!v.cycle.finalCount.containsKey('${p.id}')) out.add(Missing('Sin conteo final: ${p.name}'));
-    }
+    if (v.cycle.finalCount.isEmpty) out.add(const Missing('Falta el inventario final'));
     return out;
   }
 
   /// Cierra y guarda una revisión nueva del informe. Devuelve el informe.
   Future<String> closeCycle(int id) async {
     final v = await loadCycle(id);
-    final missing = await missingToClose(v);
-    if (missing.isNotEmpty) throw StateError('Falta para cerrar:\n${missing.join('\n')}');
     await _autoBackup('antes de cerrar ${v.row.start.ddmmyyyy}');
     final text = v.reports.cycleClose(v.cycle);
     await db.transaction((tx) async {
@@ -413,20 +523,17 @@ class Repo {
     return text;
   }
 
-  Future<void> reopenCycle(int id, String reason) async {
-    if (reason.trim().isEmpty) throw ArgumentError('Indica el motivo de la reapertura.');
-    final next = await db.query('cycles', where: 'previous_id = ?', whereArgs: [id]);
-    if (next.isNotEmpty) throw StateError('No se puede reabrir: el ciclo siguiente ya partió de este cierre.');
+  Future<void> reopenCycle(int id, [String reason = '']) async {
     await _autoBackup('antes de reabrir');
-    await db.update('cycles', {'status': 'reabierto', 'reopen_reason': reason.trim()},
+    await db.update('cycles', {'status': 'reabierto', 'reopen_reason': reason.trim().isEmpty ? null : reason.trim()},
         where: 'id = ?', whereArgs: [id]);
   }
 
   /// Importa conteos ya revisados en una sola transacción: crea los
   /// productos nuevos ([productId] null) y fija el conteo [kind] del ciclo.
-  Future<void> importCounts(int cycleId, String kind, List<({int? productId, String name, Dec price, Dec qty})> lines) async {
-    final c = await db.query('cycles', where: 'id = ?', whereArgs: [cycleId]);
-    if (c.first['status'] == 'cerrado') throw StateError('Ciclo cerrado: reábrelo para corregir.');
+  /// [cycleId] null o [qty] null: solo catálogo (crea los productos nuevos).
+  Future<void> importCounts(int? cycleId, String kind, List<({int? productId, String name, Dec price, Dec? qty})> lines) async {
+    final slot = cycleId == null ? null : await _countSlot(cycleId, kind);
     final ids = <int>{};
     for (final l in lines) {
       if (l.productId != null && !ids.add(l.productId!)) throw StateError('Producto repetido: ${l.name}');
@@ -436,7 +543,8 @@ class Repo {
       for (final l in lines) {
         final id = l.productId ??
             await tx.insert('products', {'name': l.name.trim(), 'initial_price': l.price.toCanonical()});
-        await tx.insert('counts', {'cycle_id': cycleId, 'product_id': id, 'kind': kind, 'qty': l.qty.toCanonical()},
+        if (slot == null || l.qty == null) continue;
+        await tx.insert('counts', {'cycle_id': slot.$1, 'product_id': id, 'kind': slot.$2, 'qty': l.qty!.toCanonical()},
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });

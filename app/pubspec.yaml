@@ -1,7 +1,7 @@
 name: control_comercial
 description: Control Comercial — inventario físico, turnos y ciclos.
 publish_to: 'none'
-version: 0.2.0+1
+version: 0.3.0+3
 
 environment:
   sdk: ^3.14.3

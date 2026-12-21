@@ -11,7 +11,7 @@ dart test        # incluye el Anexo A (ciclo 08–10/12/2026) literal
 Requisito: Dart SDK ≥ 3.5.
 
 ## App Android (`app/`)
-Flutter con SQLite local (sin Internet). Pantallas: catálogo, ciclos, turnos (efectivo, entradas, bajas, gastos, reinversiones, cambios de precio y notas), inventario inicial y final, informes copiables, cierre y reapertura con motivo. También: copias de seguridad con restauración validada, exportación JSON/CSV, importación de inventario por texto y de mensajes de turno (con preguntas, alias aprendidos y deshacer), incidencias y estadísticas.
+Flutter con SQLite local (sin Internet). Abre el ciclo actual con tres apartados: Turnos (efectivo, ventas anotadas con caja esperada y posibles olvidos, entradas, bajas, gastos, reinversiones, cambios de precio y notas), Inventario (tabla por zonas y cuadre del ciclo) y Cierre (informe en tarjetas, copiable tal cual). Histórico, catálogo, estadísticas y copias en el menú lateral. Rediseño: `docs/DECISIONES.md` D-11. También: copias de seguridad con restauración validada, exportación JSON/CSV, importación de inventario por texto y de mensajes de turno (con preguntas, alias aprendidos y deshacer), incidencias y estadísticas.
 ```
 cd app
 flutter pub get

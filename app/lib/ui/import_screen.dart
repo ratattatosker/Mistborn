@@ -4,13 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../data/repo.dart';
 import 'common.dart';
 
-/// Importa un inventario pegado como "precio - producto - cantidad".
+/// Importa un inventario pegado como "precio - producto - cantidad" o un
+/// catálogo como "precio - producto" (D-11). Sin [cycleId], solo catálogo.
 /// Nada se guarda hasta confirmar la vista previa; la confirmación es una
 /// sola transacción.
 class ImportScreen extends StatefulWidget {
   final Repo repo;
-  final int cycleId;
-  const ImportScreen(this.repo, this.cycleId, {super.key});
+  final int? cycleId;
+  final String kind;
+  const ImportScreen(this.repo, this.cycleId, {super.key, this.kind = 'inicial'});
   @override
   State<ImportScreen> createState() => _ImportScreenState();
 }
@@ -25,8 +27,9 @@ class _Row {
 
 class _ImportScreenState extends State<ImportScreen> {
   final text = TextEditingController();
-  String kind = 'inicial';
+  late String kind = widget.kind;
   List<_Row>? rows;
+  bool get catalogOnly => widget.cycleId == null;
 
   @override
   void dispose() {
@@ -38,8 +41,8 @@ class _ImportScreenState extends State<ImportScreen> {
     final parsed = parseCountText(text.text);
     final ps = await widget.repo.products();
     final catalog = [for (final p in ps) (id: '${p.id}', name: p.name, price: await widget.repo.currentPrice(p.id))];
-    final v = await widget.repo.loadCycle(widget.cycleId);
-    final current = kind == 'final' ? v.cycle.finalCount : v.cycle.openingCount;
+    final v = catalogOnly ? null : await widget.repo.loadCycle(widget.cycleId!);
+    final current = v == null ? const <String, Dec>{} : kind == 'final' ? v.cycle.finalCount : v.cycle.openingCount;
     final seen = <String>{};
     final out = <_Row>[];
     for (final l in parsed) {
@@ -57,7 +60,9 @@ class _ImportScreenState extends State<ImportScreen> {
           warn = 'Ya existe con precio ${same.map((c) => c.price.money()).join(', ')}: '
               '¿producto distinto o cambio de precio?';
         }
-      } else if (current[id] != null && current[id] != l.qty) {
+      } else if (catalogOnly) {
+        warn = 'Ya está en el catálogo';
+      } else if (l.qty != null && current[id] != null && !current[id]!.isZero && current[id] != l.qty) {
         warn = 'Sustituye el conteo actual (${current[id]!.format()})';
       }
       out.add(_Row(l, id == null ? null : int.parse(id), warn));
@@ -73,7 +78,9 @@ class _ImportScreenState extends State<ImportScreen> {
     final yes = await confirm(
         context,
         'Importar',
-        '${chosen.length} conteos de inventario $kind'
+        catalogOnly
+            ? '${chosen.length} productos al catálogo.'
+            : '${chosen.where((r) => r.line.qty != null).length} conteos de inventario $kind'
             '${news > 0 ? ', $news productos nuevos' : ''}.'
             '${skipped > 0 ? '\n$skipped líneas no se importan.' : ''}',
         ok: 'Importar');
@@ -82,7 +89,7 @@ class _ImportScreenState extends State<ImportScreen> {
         context,
         () => widget.repo.importCounts(widget.cycleId, kind, [
               for (final r in chosen)
-                (productId: r.productId, name: r.line.name!, price: r.line.price!, qty: r.line.qty!)
+                (productId: r.productId, name: r.line.name!, price: r.line.price!, qty: catalogOnly ? null : r.line.qty)
             ]));
     if (ok && mounted) Navigator.pop(context);
   }
@@ -91,7 +98,8 @@ class _ImportScreenState extends State<ImportScreen> {
   Widget build(BuildContext context) {
     final rows = this.rows;
     return Scaffold(
-      appBar: AppBar(title: Text(rows == null ? 'Importar inventario' : 'Revisar importación')),
+      appBar: AppBar(
+          title: Text(rows == null ? (catalogOnly ? 'Importar catálogo' : 'Importar inventario') : 'Revisar importación')),
       body: rows == null ? _input() : _preview(rows),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -116,7 +124,7 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 
   Widget _input() => ListView(padding: const EdgeInsets.all(12), children: [
-        SegmentedButton<String>(
+        if (!catalogOnly) SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'inicial', label: Text('Inventario inicial')),
             ButtonSegment(value: 'final', label: Text('Inventario final')),
@@ -125,7 +133,8 @@ class _ImportScreenState extends State<ImportScreen> {
           onSelectionChanged: (s) => setState(() => kind = s.first),
         ),
         const SizedBox(height: 12),
-        const Text('Pega una línea por producto: precio - producto - cantidad\nEjemplo: 800 - Cigarro Criollo de Caja - 23,55\n'
+        const Text('Pega una línea por producto: «precio - producto - cantidad» o solo «precio - producto».\n'
+            'Ejemplos:\n800 - Cigarro Criollo de Caja - 23,55\n120 - Raspadura\n'
             'También sirve el CSV que exporta la app (precio;producto;cantidad).'),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -151,7 +160,9 @@ class _ImportScreenState extends State<ImportScreen> {
           return CheckboxListTile(
             value: r.include,
             onChanged: l.ok ? (b) => setState(() => r.include = b!) : null,
-            title: Text(l.ok ? '${l.qty!.format()} · ${l.name} · ${l.price!.money()}' : 'Línea ${l.lineNo}: ${l.raw}'),
+            title: Text(l.ok
+                ? '${l.qty == null || catalogOnly ? '' : '${l.qty!.format()} · '}${l.name} · ${l.price!.money()}'
+                : 'Línea ${l.lineNo}: ${l.raw}'),
             subtitle: Text(
               r.warning ?? (r.productId == null ? 'Producto nuevo' : 'Producto existente'),
               style: TextStyle(color: r.warning != null ? Colors.orange.shade800 : null),

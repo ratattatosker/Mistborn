@@ -31,7 +31,12 @@ class Product {
   final String name;
   final Dec initialPrice;
   final List<String> aliases;
-  const Product(this.id, this.name, this.initialPrice, {this.aliases = const []});
+
+  /// Lo que suma un toque al anotar una venta (Criollo: 0,05 = un cigarro).
+  final Dec? step;
+  const Product(this.id, this.name, this.initialPrice, {this.aliases = const [], this.step});
+
+  Dec get unit => step ?? Dec.int(1);
 }
 
 /// Instante comercial: fecha, turno y orden del evento dentro del turno.
@@ -58,6 +63,14 @@ class StockIn {
   final Dec qty;
   final int order;
   const StockIn(this.id, this.productId, this.qty, {this.order = 0});
+}
+
+/// Venta anotada a mano (D-11). El precio es el vigente en su instante.
+class Sale {
+  final String productId;
+  final Dec qty;
+  final int order;
+  const Sale(this.productId, this.qty, {this.order = 0});
 }
 
 /// Baja / pérdida.
@@ -141,6 +154,7 @@ class Shift {
   final List<PriceChange> priceChanges;
   final List<RawField> unclassified;
   final List<ReportedFigure> reported;
+  final List<Sale> sales;
 
   const Shift(this.date, this.kind,
       {this.worker,
@@ -152,7 +166,8 @@ class Shift {
       this.reinvestments = const [],
       this.priceChanges = const [],
       this.unclassified = const [],
-      this.reported = const []});
+      this.reported = const [],
+      this.sales = const []});
 
   bool get isRecorded => cash != null || noActivity;
 }

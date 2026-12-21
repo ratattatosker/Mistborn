@@ -87,12 +87,16 @@ class ParsedCountLine {
   final Dec? price, qty;
   final String? name;
   const ParsedCountLine(this.lineNo, this.raw, {this.price, this.name, this.qty});
-  bool get ok => price != null && name != null && qty != null;
+
+  /// Legible: precio y producto; la cantidad es opcional (solo catálogo).
+  bool get ok => price != null && name != null;
 }
 
 final _countLine = RegExp(r'^\s*[-•]?\s*\$?\s*(-?[\d.,\s]*\d)\s+-\s+(.+?)\s+-\s+(-?[\d.,\s]*\d)\s*$');
 // CSV propio: precio;producto;cantidad (producto quizá entre comillas).
 final _csvLine = RegExp(r'^\s*\$?\s*(-?[\d.,\s]*\d)\s*;\s*("(?:[^"]|"")*"|[^;]*?)\s*;\s*(-?[\d.,\s]*\d)\s*$');
+// Solo catálogo: «precio - producto» (D-11).
+final _priceLine = RegExp(r'^\s*[-•]?\s*\$?\s*(\d[\d.,\s]*\d|\d)\s+-\s+(.+?)\s*$');
 
 /// Interpreta cada línea no vacía. Las que no encajan se devuelven con
 /// [ParsedCountLine.ok] falso: se muestran, nunca se descartan en silencio.
@@ -102,7 +106,7 @@ List<ParsedCountLine> parseCountText(String text) {
   for (var i = 0; i < lines.length; i++) {
     final raw = lines[i];
     if (raw.trim().isEmpty || normalizeKey(raw) == 'precio;producto;cantidad') continue;
-    final m = _countLine.firstMatch(raw) ?? _csvLine.firstMatch(raw);
+    final m = _countLine.firstMatch(raw) ?? _csvLine.firstMatch(raw) ?? _priceLine.firstMatch(raw);
     if (m == null) {
       out.add(ParsedCountLine(i + 1, raw));
       continue;
@@ -112,7 +116,7 @@ List<ParsedCountLine> parseCountText(String text) {
       if (name.length > 1 && name.startsWith('"') && name.endsWith('"')) {
         name = name.substring(1, name.length - 1).replaceAll('""', '"');
       }
-      out.add(ParsedCountLine(i + 1, raw, price: Dec.parse(m.group(1)!), name: name, qty: Dec.parse(m.group(3)!)));
+      out.add(ParsedCountLine(i + 1, raw, price: Dec.parse(m.group(1)!), name: name, qty: m.groupCount >= 3 && m.group(3) != null ? Dec.parse(m.group(3)!) : null));
     } on FormatException {
       out.add(ParsedCountLine(i + 1, raw));
     }
