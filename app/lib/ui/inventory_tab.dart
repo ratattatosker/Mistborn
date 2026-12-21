@@ -84,19 +84,19 @@ class _InventoryTabState extends State<InventoryTab> {
         ),
       ),
       if (linked)
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 2, 16, 4),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
           child: Text('Es el inventario final del ciclo anterior: cambiarlo aquí también lo cambia allí.',
-              style: TextStyle(fontSize: 12, color: muted)),
+              style: TextStyle(fontSize: 12, color: context.pal.muted)),
         ),
       Card(
         margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: _row(
-            const Text('Producto', style: _head),
-            [for (final z in ['Est.', 'Exh.', 'Venta', 'Frío']) Text(z, style: _head, textAlign: TextAlign.center)],
-            const Text('Total', style: _head, textAlign: TextAlign.right),
+            Text('Producto', style: _head(context)),
+            [for (final z in ['Est.', 'Exh.', 'Venta', 'Frío']) Text(z, style: _head(context), textAlign: TextAlign.center)],
+            Text('Total', style: _head(context), textAlign: TextAlign.right),
           ),
         ),
       ),
@@ -135,26 +135,28 @@ class _InventoryTabState extends State<InventoryTab> {
       ]);
     }
     final b = CycleBalance.of(v.cycle, v.products);
-    final d = diffLabel(b.difference);
     final lines = [...b.lines]..sort((a, b) => b.money.compareTo(a.money));
     final unnoted = lines.where((l) => !l.unnoted.isZero).toList();
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
       Panel('Cuadre del ciclo', children: [
+        Gauge(b.difference, b.dineroVenta),
+        const SizedBox(height: 8),
         Row(children: [
           Expanded(child: Figure('Según inventario', b.expected.money(), big: true)),
           Expanded(child: Figure('Dinero de Venta', b.dineroVenta.money(), big: true)),
         ]),
-        Figure('Diferencia', d.$1, color: d.$2, big: true),
         if (b.shiftsWithoutCash > 0)
-          Text('${b.shiftsWithoutCash} turno(s) sin efectivo: el Dinero de Venta está incompleto.', style: const TextStyle(color: negative)),
+          Text('${b.shiftsWithoutCash} turno(s) sin efectivo: el Dinero de Venta está incompleto.',
+              style: TextStyle(color: context.pal.negative)),
         if (lines.any((l) => l.estimated))
-          const Text('Algún cambio de precio no tiene el conteo de ese momento: parte del cálculo es estimado.',
-              style: TextStyle(fontSize: 12, color: muted)),
+          Text('Algún cambio de precio no tiene el conteo de ese momento: parte del cálculo es estimado.',
+              style: TextStyle(fontSize: 12, color: context.pal.muted)),
       ]),
+      TopProducts(lines),
       if (unnoted.isNotEmpty)
         Panel('Salió sin anotar', children: [
           for (final l in unnoted)
-            KV(l.product.name, qtyLabel(l.unnoted, l.product.unit), color: l.unnoted.isNegative ? negative : null),
+            KV(l.product.name, qtyLabel(l.unnoted, l.product.unit), color: l.unnoted.isNegative ? context.pal.negative : null),
         ]),
       Panel('Por producto', padding: const EdgeInsets.fromLTRB(4, 0, 4, 8), children: [
         SingleChildScrollView(
@@ -186,7 +188,7 @@ class _InventoryTabState extends State<InventoryTab> {
   }
 }
 
-const _head = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: muted);
+TextStyle _head(BuildContext c) => TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.pal.muted);
 const _zoneW = 50.0, _totalW = 56.0;
 
 Widget _row(Widget name, List<Widget> zoneCells, Widget total) => Padding(
@@ -264,7 +266,7 @@ class _CountRowState extends State<_CountRow> {
         child: _row(
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.15)),
-            Text(widget.price.money(), style: const TextStyle(fontSize: 11, color: muted)),
+            Text(widget.price.money(), style: TextStyle(fontSize: 11, color: context.pal.muted)),
           ]),
           [
             for (final c in ctl)
@@ -286,4 +288,22 @@ class _CountRowState extends State<_CountRow> {
               textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: tabular)),
         ),
       );
+}
+
+/// Los productos que más dinero movieron en el ciclo (según inventario).
+class TopProducts extends StatelessWidget {
+  final List<InventoryLine> lines;
+  const TopProducts(this.lines, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final top = ([...lines]..sort((a, b) => b.money.compareTo(a.money))).where((l) => !l.money.isZero && !l.money.isNegative).take(8);
+    if (top.isEmpty) return const SizedBox.shrink();
+    return Panel('Top productos', children: [
+      HBars([
+        for (final l in top)
+          (ProductAvatar(l.product.name, size: 30), '${l.product.name} · ${qtyLabel(l.sold, l.product.unit)}', l.money.money(), toDouble(l.money)),
+      ]),
+    ]);
+  }
 }

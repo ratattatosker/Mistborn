@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
 import 'common.dart';
+import 'inventory_tab.dart';
 import 'style.dart';
 
 /// Cierre: estado, cuadre, informe en tarjetas (el texto se copia tal cual),
@@ -61,12 +62,20 @@ class CloseTab extends StatelessWidget {
     );
   }
 
+  /// Mañana y noche de cada día; un turno sin efectivo cuenta 0.
+  List<(String, double, double)> _days() {
+    double dv(Shift s) => Engine.shift(s).dineroVenta == null ? 0 : toDouble(Engine.shift(s).dineroVenta!);
+    final ss = v.cycle.shifts;
+    return [
+      for (var i = 0; i + 1 < ss.length; i += 2) ('D${i ~/ 2 + 1} · ${ss[i].date.ddmmyyyy.substring(0, 5)}', dv(ss[i]), dv(ss[i + 1])),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = v.reports.cycleClose(v.cycle);
     final issues = _issues;
     final bal = v.cycle.finalCount.isEmpty ? null : CycleBalance.of(v.cycle, v.products);
-    final d = bal == null ? null : diffLabel(bal.difference);
     return ListView(padding: const EdgeInsets.only(top: 6, bottom: 24), children: [
       Panel(v.row.closed ? 'Ciclo cerrado' : 'Ciclo abierto', children: [
         Row(children: [
@@ -98,12 +107,14 @@ class CloseTab extends StatelessWidget {
               icon: const Icon(Icons.history, size: 18), label: const Text('Guardados'), onPressed: () => _revisions(context)),
         ]),
       ]),
-      if (bal != null && d != null)
+      if (bal != null)
         Panel('Cuadre por inventario', children: [
+          Gauge(bal.difference, bal.dineroVenta),
           KV('Según inventario', bal.expected.money()),
           KV('Dinero de Venta', bal.dineroVenta.money()),
-          KV('Diferencia', d.$1, strong: true, color: d.$2),
         ]),
+      Panel('Dinero de Venta por día', children: [DayBars(_days())]),
+      if (bal != null) TopProducts(bal.lines),
       if (issues.isNotEmpty)
         Panel('Incidencias (${issues.length})', children: [
           for (final i in issues)
@@ -112,7 +123,7 @@ class CloseTab extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(i.problem, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(i.evidence),
-                Text('Qué hacer: ${i.fix}', style: const TextStyle(fontSize: 12, color: muted)),
+                Text('Qué hacer: ${i.fix}', style: TextStyle(fontSize: 12, color: context.pal.muted)),
               ]),
             ),
         ]),

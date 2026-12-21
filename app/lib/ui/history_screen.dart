@@ -72,7 +72,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     Dec sum(Dec? Function(DayTotals) f) => days.fold(Dec.zero, (a, d) => a + (f(d) ?? Dec.zero));
     final complete = days.every((d) => d.complete);
     final bal = v.cycle.finalCount.isEmpty ? null : CycleBalance.of(v.cycle, v.products);
-    final diff = bal == null ? null : diffLabel(bal.difference);
+    final diff = bal == null ? null : diffLabel(context, bal.difference);
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -86,7 +86,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 4),
                 Text(v.row.closed ? 'Cerrado' : 'Abierto',
-                    style: TextStyle(fontSize: 12, color: v.row.closed ? muted : positive)),
+                    style: TextStyle(fontSize: 12, color: v.row.closed ? context.pal.muted : context.pal.positive)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 20, runSpacing: 4, children: [
                   Figure('Dinero de Venta${complete ? '' : ' (parcial)'}', sum((d) => d.dineroVenta ?? _partial(d)).money()),

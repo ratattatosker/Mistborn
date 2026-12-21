@@ -45,13 +45,18 @@ void main() {
     await settle(t);
     expect(find.text(r'$35 540'), findsWidgets);
 
-    await t.tap(find.text('Pizzas'));
+    await t.tap(find.text('Ventas'));
     await settle(t);
     await t.tap(find.text('Pizzas'));
     await settle(t);
-    expect(find.text(r'$700'), findsWidgets); // ventas anotadas y caja esperada
-    expect(find.text(r'Sobra $34 840'), findsOneWidget);
-    expect(find.text('POSIBLES VENTAS SIN ANOTAR'), findsOneWidget);
+    await t.tap(find.text('Pizzas'));
+    await settle(t);
+    expect(find.text(r'$700'), findsWidgets); // caja esperada
+    await t.tap(find.text(r'Sobra $34 840'));
+    await settle(t);
+    expect(find.text('Posibles ventas sin anotar'), findsOneWidget);
+    await t.tapAt(const Offset(10, 10));
+    await settle(t);
 
     await t.tap(find.text('Inventario'));
     await settle(t);
@@ -66,8 +71,9 @@ void main() {
     await t.tap(find.text('Cierre'));
     await settle(t);
     expect(find.text('Copiar informe'), findsOneWidget);
-    expect(find.text('DINERO RECOGIDO'), findsOneWidget);
-    expect(find.text('CUADRE POR INVENTARIO'), findsOneWidget);
+    expect(find.text('Dinero recogido'), findsWidgets);
+    expect(find.text('Cuadre por inventario'), findsOneWidget);
+    expect(find.text('Dinero de Venta por día'), findsOneWidget);
     await t.runAsync(() => repo.db.close());
   });
 

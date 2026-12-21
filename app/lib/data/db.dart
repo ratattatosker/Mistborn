@@ -148,6 +148,8 @@ final _migrations = <List<String>>[
       UNIQUE(shift_id, product_id))''',
     for (final z in ['estante', 'exhibicion', 'venta', 'frio']) 'ALTER TABLE counts ADD COLUMN $z TEXT',
   ],
+  // v6: ajustes de la app (apariencia, datos precargados).
+  ['CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)'],
 ];
 
 int get schemaVersion => _migrations.length;

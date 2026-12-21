@@ -1,5 +1,6 @@
 import 'package:control_comercial/data/db.dart';
 import 'package:control_comercial/data/repo.dart';
+import 'package:control_comercial/data/seed.dart';
 import 'package:control_core/control_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -174,5 +175,18 @@ void main() {
     final c = await repo.createCycle(day1);
     final v = await repo.loadCycle(c);
     await expectLater(repo.addEntry(v.shifts[0].id, 999, d('1')), throwsA(anything));
+  });
+
+  test('precarga: inventario inicial real una sola vez', () async {
+    await seedIfEmpty(repo, today: DateTime(2026, 12, 21));
+    await seedIfEmpty(repo);
+    final ps = await repo.products();
+    expect(ps.length, 41);
+    expect((await repo.cycles()).length, 1);
+    final v = (await repo.loadCycle((await repo.cycles()).single.id));
+    final criollo = v.products.firstWhere((p) => p.name == 'Cigarro Criollo de Caja');
+    expect(criollo.unit, Dec.parse('0,05'));
+    expect(v.cycle.openingCount[criollo.id], Dec.parse('20,15'));
+    expect(v.products.firstWhere((p) => p.name == 'Raspadura').initialPrice, Dec.parse('120'));
   });
 }

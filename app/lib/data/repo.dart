@@ -128,6 +128,16 @@ class Repo {
 
   Future<void> _autoBackup(String reason) async => backups?.create(db, reason, automatic: true);
 
+  // ---------- Ajustes ----------
+
+  Future<String?> setting(String key) async {
+    final r = await db.query('settings', where: 'key = ?', whereArgs: [key]);
+    return r.isEmpty ? null : r.first['value'] as String;
+  }
+
+  Future<void> setSetting(String key, String value) =>
+      db.insert('settings', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
+
   // ---------- Catálogo ----------
 
   Future<List<ProductRow>> products({bool onlyActive = false}) async {
@@ -458,6 +468,15 @@ class Repo {
     if (r.isEmpty) return;
     await _assertEditable(r.first['shift_id'] as int);
     await db.delete(l.table, where: 'id = ?', whereArgs: [l.id]);
+  }
+
+  /// Fila guardada de una línea, para editarla.
+  Future<Map<String, Object?>> lineRow(Line l) async =>
+      (await db.query(l.table, where: 'id = ?', whereArgs: [l.id])).first;
+
+  /// Corrige campos de una línea (cantidad, importe, concepto, precio...).
+  Future<void> updateLine(Line l, Map<String, Object?> values) async {
+    await db.update(l.table, values, where: 'id = ?', whereArgs: [l.id]);
   }
 
   /// Entradas del turno a las que se puede vincular una reinversión.

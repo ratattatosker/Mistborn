@@ -2,6 +2,7 @@ import 'package:control_core/control_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
+import 'appearance_screen.dart';
 import 'backup_screen.dart';
 import 'catalog.dart';
 import 'close_tab.dart';
@@ -76,7 +77,7 @@ class _CycleShellState extends State<CycleShell> {
                 Text('Ciclo ${v.row.start.ddmmyyyy.substring(0, 5)} – ${v.row.end.ddmmyyyy}',
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(v.row.closed ? 'Cerrado' : 'Abierto',
-                    style: TextStyle(fontSize: 12, color: v.row.closed ? muted : positive)),
+                    style: TextStyle(fontSize: 12, color: v.row.closed ? context.pal.muted : context.pal.positive)),
               ]),
       ),
       drawer: _menu(),
@@ -120,7 +121,7 @@ class _CycleShellState extends State<CycleShell> {
   Widget _menu() {
     Widget card(IconData icon, String title, String sub, Widget screen) => Card(
           child: ListTile(
-            leading: CircleAvatar(backgroundColor: accent.withValues(alpha: 0.1), child: Icon(icon, color: accent)),
+            leading: CircleAvatar(backgroundColor: context.accentColor.withValues(alpha: 0.15), child: Icon(icon, color: context.accentColor)),
             title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(sub),
             onTap: () {
@@ -143,6 +144,7 @@ class _CycleShellState extends State<CycleShell> {
           if (v != null) card(Icons.move_to_inbox_outlined, 'Importaciones', 'Mensajes importados en este ciclo', ImportsScreen(repo, v!.row.id)),
           card(Icons.translate, 'Equivalencias', 'Lo que la app aprendió de los mensajes', AliasScreen(repo)),
           if (repo.backups != null) card(Icons.backup_outlined, 'Copias de seguridad', 'Crear, compartir y restaurar', BackupScreen(repo)),
+          card(Icons.palette_outlined, 'Apariencia', 'Temas, colores y tamaño de letra', AppearanceScreen(repo)),
         ]),
       ),
     );

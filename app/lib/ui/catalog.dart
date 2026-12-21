@@ -69,8 +69,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
             onTap: () => Navigator.pop(ctx, 'active'),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: negative),
-            title: const Text('Borrar', style: TextStyle(color: negative)),
+            leading: Icon(Icons.delete_outline, color: context.pal.negative),
+            title: Text('Borrar', style: TextStyle(color: context.pal.negative)),
             onTap: () => Navigator.pop(ctx, 'delete'),
           ),
         ]),
@@ -142,7 +142,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         itemBuilder: (_, i) {
                           final (p, price) = list[i];
                           return ListTile(
-                            title: Text(p.name, style: TextStyle(color: p.active ? null : muted)),
+                            title: Text(p.name, style: TextStyle(color: p.active ? null : context.pal.muted)),
                             subtitle: p.active && p.step == null
                                 ? null
                                 : Text([if (!p.active) 'oculto', if (p.step != null) 'toque = ${p.unit.format()}'].join(' · ')),

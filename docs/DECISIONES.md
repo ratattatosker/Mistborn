@@ -121,6 +121,17 @@ Decisiones del director. Algunas sustituyen reglas de la especificación (marcad
 - **Firma:** la APK se firma con una clave propia de la app. Codemagic la toma de las variables `CM_KEYSTORE_*`; en local, de `android/key.properties`. La clave no va al repositorio, que es público.
 - **Datos:** migración v5 (ventas, unidad de venta, zonas). Los datos de la v0.2 eran pruebas.
 
+## D-12 — Identidad visual oscura y turno de un vistazo (21/12/2026)
+El director juzgó fea la v0.3: todo se veía igual y los colores estaban apagados. Decisiones de la ronda de diseño visual:
+- **Tema:** oscuro por defecto. En el menú, «Apariencia» permite elegir fondo (Oscuro, Negro o Claro), color de acento (10 colores), tamaño de letra (Pequeña, Normal o Grande) y temas con nombre (Noche, Océano, Esmeralda, Lavanda, Atardecer, Día, Papel). Se guarda en la tabla `settings` (migración v6).
+- **Turnos:** el selector de los 6 turnos se mantiene (3 días × Mañana y Noche). Debajo hay dos pestañas:
+  - **Turno:** un cuadro grande con el informe en vivo (efectivo, diferencia, caja esperada, Dinero de Venta, gastos, reinversiones, acumulado del día y los movimientos). Tocar una línea abre «Editar» o «Borrar». Un botón copia el informe del turno con el texto exacto. Debajo, cinco tarjetas de colores: Entradas, Bajas y Gastos arriba; Reinversión y Cambio de precio, más grandes, abajo. Tocar una tarjeta añade directamente, con el menor número de toques.
+  - **Ventas:** pensada para ir rápido. Una barra fija muestra lo esperado, el efectivo y la diferencia; tocar la diferencia abre las posibles ventas sin anotar. Los productos son botones grandes de color, tres por fila, con icono y la cantidad vendida en grande. Un toque suma una unidad de venta; mantener pulsado permite escribir la cantidad.
+- **Iconos de producto:** se eligen por palabras del nombre (pizza, yogurt, cigarro, galleta, refresco...). Si ninguna coincide, se muestra la inicial en un cuadro de color estable para ese producto.
+- **Gráficos:** medidor de cuadre (sobra a la derecha en verde, falta a la izquierda en rojo), top productos con barras y, en Cierre, el Dinero de Venta por día con mañana y noche apiladas.
+- **Sugerencias de olvidos:** se descartan las combinaciones que piden más unidades de las que hubo (inventario inicial más entradas).
+- **Precarga:** en una instalación limpia, la APK crea el catálogo y el inventario inicial reales del director (41 productos con existencias, ciclo desde el día de instalación). Los precios salen del ciclo del 08–10/12, más los que dio el director: Caramelo duros de 30 a $30, Galletas Porleo a $250, Paniquiques Peque a $80 y Raspadura a $120. Los cigarros se venden de 0,05 en 0,05. La precarga ocurre una sola vez.
+
 ## Estado por fase (sección 19)
 | Fase | Estado |
 |---|---|
@@ -136,5 +147,5 @@ Decisiones del director. Algunas sustituyen reglas de la especificación (marcad
 | 9 Estadísticas y acabado | Parcial: copias, exportación y estadísticas básicas |
 
 ## Riesgos
-- La APK solo se compila en Codemagic (aquí no hay SDK de Android). No se ha probado en un móvil real.
-- Firma: `release` usa la firma de depuración de Flutter. Una actualización solo se instala encima si Codemagic firma con el mismo certificado.
+- La APK se compila en local y en Codemagic. Las pruebas de interfaz corren en el ordenador; en el móvil solo la prueba el director.
+- Firma: sin la clave propia (`android/key.properties` o `CM_KEYSTORE_*` en Codemagic), `release` usa la firma de depuración y no se instala encima de una APK firmada con la clave propia.
