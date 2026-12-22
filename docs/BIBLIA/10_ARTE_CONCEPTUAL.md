@@ -52,16 +52,16 @@ Las imágenes no están en el repositorio; los nombres de archivo son los del zi
 - **S-ART-05 — Cada rol se lee por la silueta, no por el color.**
   - Skaa: peto y gorra.
   - Guardia: escudo, casco, peso. Guarnición con peto, casco y capa negra; guardia de una Casa con sus colores y sin capa (director, 2026-12-22).
-  - Enemigos con poderes: camuflados entre los demás. Como mucho, un detalle que haya que buscar.
+  - Enemigos con poderes: camuflados entre los demás. Un solo detalle (bolsa, pañuelo, colgante o nudillos vendados) y la armadura forrada de cuero; los soldados corrientes llevan esas mismas cosas por turnos, así que es una pista y nunca una prueba. Lo que delata es el Bronce y las líneas azules.
   - Noble u obligador: abrigo largo hasta el suelo.
   - Vin: pequeña, con la capa en tiras.
   - En la bruma el color se pierde, la silueta no. Además, las siluetas del Estaño son todas de un mismo azul (#008CFF).
-- **S-ART-06 — Capa de bruma (repuesta el 2026-12-22; se queda como parte del protagonista original).** Hombros cerrados y 55 tiras en dos capas que cuelgan de 14 cadenas simuladas, capucha y ropa oscura (`player/mist_cloak.gd`). Solo visual. Corrige lo que motivó retirarla: las tiras se curvan, cuelgan rectas en reposo, siguen la columna y se apoyan en brazos, torso y piernas.
+- **S-ART-06 — Capa de bruma (repuesta el 2026-12-22; se queda como parte del protagonista original).** Hombros cerrados y 55 tiras en dos capas que cuelgan de 14 cadenas simuladas (`player/mist_cloak.gd`), sobre la capucha y la ropa pintadas del protagonista. Al caer se abren como un paraguas. Solo visual. Corrige lo que motivó retirarla: las tiras se curvan, cuelgan rectas en reposo, siguen la columna y se apoyan en brazos, torso y piernas.
 - **Retirada anterior (2026-12-09).** Se eliminó la capa procedural de Pass 23 (`mistcloak_cape.gd`) y las tiras de la figura de reserva. Motivo, según la revisión con capturas: 11 tiras rígidas que no se curvaban, pasaban de la horizontal (hasta ~110°), no reaccionaban al andar hacia atrás, no seguían la columna y atravesaban las piernas.
 - **S-ART-07 — El metal se ve.** Cascos, hebillas, escudos con remaches y espadas son lo que el jugador empujará y tirará (S-AC-07), así que deben brillar y leerse a distancia.
 
 ## Decisiones del director (2026-12-08)
-- **Modelos:** todos los personajes son `character.glb`. El tipo de NPC es solo un **filtro de color** sobre el modelo (guardia, skaa, mensajero). No se añaden piezas nuevas. Hecho en `humanoid_rig.gd` (`apply_tint`) y `test_person.gd` (`NPC_TINTS`).
+- **Modelos (sustituido el 2026-12-22):** todos usan el esqueleto y las animaciones de `character.glb`, y encima una malla pintada propia (`characters/character_looks.gd`, hecha con `tools/personajes/`). El antiguo **filtro de color** (`apply_tint`, `NPC_TINTS`) queda de reserva por si se instala un `character.glb` con otro esqueleto.
 - **Aterrizaje con moneda:** adoptado (S-PE-03), pero **la moneda solo sale con Espacio×2**, nunca con una pulsación.
 - **La capa de bruma es solo visual** (también en el GIF): el freno de capa con Z se retiró. Agacharse va en C.
 - **Saltos pequeños:** image33 no pide un recorrido rápido por tejados. Pide que, si quieres, puedas ir de tejado en tejado a saltitos sin metales, porque todos los metales se agotan. Hecho: ver S-ART-09.

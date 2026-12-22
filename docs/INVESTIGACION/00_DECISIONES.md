@@ -708,3 +708,17 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - F9 mide siempre de noche y añade las volutas.
 - Coste en render por software, a 1280×720 (solo comparativo): la noche queda como estaba (diferencia del 4 %, dentro del ruido) y la tarde cuesta un 25 % menos que la noche. Los copos y las volutas no se distinguen del ruido.
 - Compatibility: la ciudad pintada salía casi negra en cualquier PC, porque ese motor trabaja el color en sRGB y los sombreadores pintados en lineal. Corregido: los dos motores dan la misma imagen.
+
+**Entrega 3, personajes, guardias y vecinos (hecha):**
+
+- Nadie es ya un maniquí. Cada persona se esculpe y se pinta por código (`tools/personajes/`) y va sobre el mismo esqueleto y las mismas animaciones de `character.glb`, que no se toca. Las caras tienen ojos, cejas, labios, barba y edad pintados.
+- **Guarnición** (calle): peto, casco, capa negra corta y mangas rojas. **Casa Venture** (Fortaleza): tabardo partido en azul y hueso, cota de malla y casco con penacho, sin capa. El azul y el hueso los eligió el agente: el canon no da los colores de la Casa.
+- **Matabrumas:** embozado, coraza y escudo de tablones, nada de metal.
+- **Alománticos camuflados.** Llevan el uniforme de los demás y un solo detalle: bolsa (Lanzamonedas), pañuelo (Ojo de Estaño), colgante de madera (Buscador) o nudillos vendados (Bruto), siempre con la armadura forrada de cuero. Los soldados corrientes se turnan esos mismos detalles y uno de cada dos lleva también cuero, así que el detalle es una pista y nunca una prueba. El Bruto no abulta más que los demás. El Aplacador es un noble con bastón.
+- El casco se cae de verdad: debajo hay una cabeza con pelo. Porra, bastón, escudo y farol del cinto están esculpidos.
+- **Vecinos:** dos hombres y dos mujeres skaa, encorvados y con ropa teñida de cinco colores, un mensajero y, en el Bulevar, nobles erguidos y bien vestidos.
+- **Protagonista:** capucha amplia con pliegues, rostro en sombra, bandolera de frascos y vendas. Las tiras de la capa nacen en los hombros, cada una con su volumen; al caer se abren como un paraguas. La espalda ya no atraviesa la capa al agacharse: la tela medía su sitio desde los pies y no desde el pecho.
+- Personas y capa se iluminan como la ciudad: mapa de faroles, luna o sol en dos tonos y filo de luz. Se retira la luz de contorno que llevaba la cámara. Todos tienen una sombra suave en el suelo; la del jugador cae también cuando vuela y marca dónde va a aterrizar.
+- **Error antiguo corregido:** el golpe de los guardias no se veía. El fundido se quedaba congelado y pegaban desde la pose de reposo. El polvo del aterrizaje ya no son cuadrados grises.
+- Coste en render por software, a 1280×720 y con diez personas a la vista (solo comparativo): 34 ms ahora y 35 antes, con 28 llamadas de dibujo menos. En la HD 620 sigue sin medir.
+- **Sin hacer:** animaciones nuevas, silueta propia de cada alomántico (decidida para más adelante) y la figura de los obligadores.

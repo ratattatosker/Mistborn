@@ -254,6 +254,7 @@ func _raise_alarm() -> void:
 	for i in range(2):
 		var guard := GUARD.new()
 		guard.name = "Guard_Refuerzo_%d" % i
+		guard.house = &"venture"
 		var pts: Array[Vector3] = [Vector3(-4.0 + 8.0 * float(i), 0.0, -316.0), Vector3(DOOR_POINT.x - 3.0, 0.0, DOOR_POINT.z + 3.0 * float(i))]
 		guard.patrol = pts
 		guard.position = pts[0] + Vector3.UP * 0.1

@@ -1,0 +1,71 @@
+extends MultiMeshInstance3D
+class_name MistbornGroundShadows
+
+## A soft painted shadow under everybody near the camera, in one draw call: the city has no shadow maps.
+## Yours also falls on whatever is below you in the air, so you can see where you will land.
+
+const REACH := 45.0
+const FALL := 30.0
+const MOST := 32
+
+var _people: Array[Node] = []
+var _refresh := 0.0
+var _player: CharacterBody3D
+
+func _ready() -> void:
+	name = "GroundShadows"
+	top_level = true
+	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var quad := PlaneMesh.new()
+	quad.size = Vector2.ONE
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://scripts/characters/ground_shadow.gdshader")
+	quad.material = mat
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = quad
+	multimesh.instance_count = MOST
+	multimesh.visible_instance_count = 0
+
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	_refresh -= delta
+	if _refresh <= 0.0:
+		_refresh = 0.5
+		_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
+		_people = get_tree().get_nodes_in_group("mistborn_test_person") + get_tree().get_nodes_in_group("mistborn_guard")
+	var eye := camera.global_position
+	var n := 0
+	if _player != null and is_instance_valid(_player) and _player.is_visible_in_tree():
+		n = _lay(n, _player, eye)
+	for p in _people:
+		if n < MOST and is_instance_valid(p) and (p as Node3D).is_visible_in_tree():
+			n = _lay(n, p as CharacterBody3D, eye)
+	multimesh.visible_instance_count = n
+
+func _lay(n: int, body: CharacterBody3D, eye: Vector3) -> int:
+	var at := body.global_position
+	var far := at.distance_to(eye)
+	if far > REACH:
+		return n
+	var up := body.get_floor_normal() if body.is_on_floor() else Vector3.UP
+	var height := 0.0
+	if body == _player and not body.is_on_floor():
+		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, at + Vector3.DOWN * FALL, body.collision_mask, [body.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty():
+			return n
+		height = at.y - (hit["position"] as Vector3).y
+		at = hit["position"]
+		up = hit["normal"]
+	if up.length_squared() < 0.5:
+		up = Vector3.UP
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	var size := 1.25 + height * 0.05
+	multimesh.set_instance_transform(n, Transform3D(Basis(side * size, up, side.cross(up) * size), at + up * 0.03))
+	multimesh.set_instance_custom_data(n, Color((1.0 - smoothstep(REACH * 0.6, REACH, far)) * lerpf(1.0, 0.45, clampf(height / 12.0, 0.0, 1.0)), 0.0, 0.0))
+	return n + 1

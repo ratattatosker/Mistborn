@@ -1,18 +1,27 @@
 shader_type spatial;
 // Mistcloak: every vertex sits on a sheet spanned by the simulated guide chains of
-// mist_cloak.gd. UV = (guide, node) on that sheet; UV2 = (strip seed, depth below the sheet).
-render_mode cull_disabled, world_vertex_coords, specular_disabled;
+// mist_cloak.gd. UV = (guide, node) on that sheet; UV2 = (strip seed or -1 on the yoke,
+// height over the sheet).
+render_mode cull_disabled, world_vertex_coords, unshaded, shadows_disabled;
+#include "res://scripts/characters/people_light.gdshaderinc"
 
 const int GUIDES = 14;
 const int NODES = 7;
 uniform vec3 points[98];
-uniform vec4 cloth : source_color = vec4(0.29, 0.30, 0.33, 1.0);
-uniform vec4 edge : source_color = vec4(0.49, 0.51, 0.56, 1.0);
+uniform vec4 cloth : source_color = vec4(0.21, 0.215, 0.245, 1.0);
+uniform vec4 edge : source_color = vec4(0.46, 0.48, 0.54, 1.0);
+uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
 uniform float flutter = 0.0;
 uniform float clock = 0.0;
 uniform vec3 carry = vec3(0.0);
 varying float seed;
 varying float along;
+varying float side;  // -1..1 across a strip, 0 on the yoke
+varying vec3 world_pos;
+varying vec3 world_n;
+varying vec3 world_across;
+varying float strip;
+varying vec4 lamp;
 
 vec3 on_guide(int g, float t) {
 	int i = clamp(int(floor(t)), 0, NODES - 2);
@@ -30,6 +39,8 @@ vec3 sheet(float s, float t) {
 }
 
 void vertex() {
+	strip = step(0.0, UV2.x);
+	side = strip * (VERTEX.x - 1.0);
 	vec3 p = sheet(UV.x, UV.y);
 	float s0 = clamp(UV.x, 0.4, float(GUIDES) - 1.4);
 	vec3 across = sheet(s0 + 0.4, UV.y) - sheet(s0 - 0.4, UV.y);
@@ -40,16 +51,26 @@ void vertex() {
 	seed = UV2.x;
 	along = UV.y / float(NODES - 1);
 	float loose = along * along;
-	p += n * (UV2.y + loose * (0.02 + flutter * 0.07) * sin(clock * (3.0 + flutter * 9.0) + seed * 40.0 - UV.y * 1.7));
+	across = normalize(across + vec3(0.0001));
+	p += n * (UV2.y + loose * (0.02 + flutter * 0.10) * sin(clock * (3.0 + flutter * 9.0) + seed * 40.0 - UV.y * 1.7));
+	p += across * loose * (0.01 + flutter * 0.14) * sin(clock * (1.7 + flutter * 5.0) + seed * 23.0 - UV.y * 1.2);
 	VERTEX = p + carry;
 	NORMAL = n;
+	world_pos = VERTEX;
+	world_n = n;
+	world_across = across;
+	lamp = lamps_at(VERTEX);
 }
 
 void fragment() {
-	if (!FRONT_FACING) {
-		NORMAL = -NORMAL;
-	}
-	float weave = 0.85 + 0.15 * sin(UV.x * 90.0 + seed * 20.0);
-	ALBEDO = mix(cloth.rgb, edge.rgb, (0.25 + 0.75 * fract(seed * 7.3)) * smoothstep(0.35, 1.0, along)) * weave;
-	ROUGHNESS = 1.0;
+	// Every strip is lit as a rounded ribbon with its own tilt, so the light parts them; from far
+	// away or edge-on they melt together instead of flickering.
+	float near = strip * clamp(1.4 - fwidth(side) * 1.2, 0.0, 1.0);
+	vec3 n = normalize(world_n + world_across * (side * 0.75 + (fract(seed * 13.7) - 0.5) * 0.7) * near) * (FRONT_FACING ? 1.0 : -1.0);
+	vec3 eye = normalize(CAMERA_POSITION_WORLD - world_pos);
+	// Long strokes run down every strip; the lining and the root of each strip are darker.
+	float stroke = texture(brush, vec2(UV.x * 0.55 + seed * 3.7, UV.y * 0.09 + seed * 5.1)).r;
+	vec3 base = mix(color_in(cloth.rgb), color_in(edge.rgb), (0.2 + 0.8 * fract(seed * 7.3)) * smoothstep(0.30, 1.0, along));
+	base *= (0.55 + 0.9 * stroke) * (FRONT_FACING ? 1.0 : 0.6) * mix(0.75, 1.0, smoothstep(0.0, 0.35, along)) * (1.0 - mix(0.15, 0.45 * side * side, near));
+	ALBEDO = color_out(light_person(base, n, world_pos, eye, lamp, stroke - 0.5, 0.0, 0.8));
 }

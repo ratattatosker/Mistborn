@@ -1,0 +1,38 @@
+shader_type spatial;
+// People and what they carry: one painted texture shared by every look (tools/personajes).
+// Vertex colour: R = cloth that takes `dye` (glass of a lantern: glows), G = steel, B = how loose
+// the cloth hangs, A = shade (lining).
+render_mode unshaded, shadows_disabled;
+#include "res://scripts/characters/people_light.gdshaderinc"
+
+uniform sampler2D paint : source_color, filter_linear_mipmap;
+uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
+// Fixed slots: 0 and 1 are `echo` and `since` of tin_silhouette.gdshader, on the same meshes.
+instance uniform vec3 dye : source_color, instance_index(2) = vec3(1.0);
+instance uniform float steel : instance_index(3) = 1.0;  // 0 = the same armour in painted leather
+instance uniform float gust : instance_index(4) = 0.0;   // 0..1, how much loose cloth flies
+instance uniform float glow : instance_index(5) = 0.0;   // lanterns
+instance uniform float rim : instance_index(6) = 1.0;    // painted edge of light; more on the player
+
+varying vec3 world_pos;
+varying vec3 world_n;
+varying vec4 lamp;
+
+void vertex() {
+	float loose = COLOR.b;
+	float t = TIME * (2.0 + gust * 7.0) + NODE_POSITION_WORLD.x * 3.0;
+	VERTEX += NORMAL * sin(t + VERTEX.y * 6.0 + VERTEX.x * 9.0) * loose * (0.008 + gust * 0.045);
+	VERTEX.yz += vec2(0.10, -0.30) * loose * gust;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_n = MODEL_NORMAL_MATRIX * NORMAL;
+	lamp = lamps_at(world_pos);
+}
+
+void fragment() {
+	vec3 base = color_in(texture(paint, UV).rgb) * COLOR.a;
+	float tone = texture(brush, UV * 6.0).r - 0.5;
+	base *= mix(vec3(1.0), color_in(dye), COLOR.r) * mix(vec3(1.0), mix(vec3(0.42, 0.30, 0.22), vec3(0.78), steel), COLOR.g);
+	vec3 eye = normalize(CAMERA_POSITION_WORLD - world_pos);
+	vec3 color = light_person(base, normalize(world_n), world_pos, eye, lamp, tone, COLOR.g * steel, rim);
+	ALBEDO = color_out(color + base * COLOR.r * glow);
+}

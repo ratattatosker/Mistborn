@@ -33,6 +33,8 @@ const NPC_TINTS := {
 	&"guardia": Color(0.88, 0.42, 0.36),
 }
 var npc_kind: StringName = &""
+## Colours of the poor people's cloth (multiply the painted one).
+const DYES := [Color(1.0, 1.0, 1.0), Color(0.84, 0.74, 0.70), Color(0.74, 0.80, 0.88), Color(0.92, 0.80, 0.64), Color(0.70, 0.70, 0.74)]
 
 var rig: MistbornHumanoidRig
 var state: StringName = &"patrol"
@@ -76,6 +78,7 @@ func _ready() -> void:
 	if npc_kind == &"":
 		npc_kind = &"mensajero" if style == "run" else &"skaa"
 	rig.model_tint = NPC_TINTS.get(npc_kind, Color.WHITE)
+	_choose_clothes()
 	if style == "run":
 		rig.cloth_color = Color(0.30, 0.30, 0.34)
 	if cloth_tint.a > 0.0:
@@ -84,6 +87,17 @@ func _ready() -> void:
 	add_child(rig)
 	_voice_left = _rng.randf_range(12.0, 30.0)
 	call_deferred("_register")
+
+## The same person wears the same clothes every night.
+func _choose_clothes() -> void:
+	var h := absi(hash(name))
+	match npc_kind:
+		&"noble": rig.look = [&"noble_h", &"noble_m"][h % 2]
+		&"mensajero": rig.look = &"mensajero"
+		_: rig.look = [&"skaa_h1", &"skaa_m1", &"skaa_h2", &"skaa_m2"][h % 4]
+	if npc_kind != &"noble":
+		rig.dye = DYES[(h >> 4) % DYES.size()]
+	rig.scale = Vector3.ONE * (0.96 + 0.02 * float((h >> 8) % 5))
 
 func _register() -> void:
 	_bus = get_tree().get_first_node_in_group("mistborn_sound_bus")

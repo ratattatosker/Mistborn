@@ -790,8 +790,9 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			if length > 0.0:
 				var p := clampf(strike_phase, 0.0, 1.0)
 				var t := (p / 0.7) * strike_impact_fraction if p < 0.7 else lerpf(strike_impact_fraction, 1.0, (p - 0.7) / 0.3)
-				_animation_player.seek(t * length, false)
-			_set_clip_speed(0.0)
+				# One frame early at normal speed: at speed 0 the blend never ends and he hits from his idle pose.
+				_animation_player.seek(maxf(t * length - delta, 0.0), false)
+			_set_clip_speed(1.0)
 		&"down":
 			if entering:
 				_play_key("DEATH", 0.1, true)

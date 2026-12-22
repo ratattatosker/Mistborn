@@ -21,8 +21,8 @@ uniform float outline_alpha = 1.0;
 uniform float visible_tint_alpha = 0.18;
 // Director 2026-12-16: behind walls Tin shows only what it HEARS. `echo` (1 = just heard,
 // 0 = forgotten) fades the ghost; `since` (s since the sound) runs a bright band up the body.
-instance uniform float echo = 0.0;
-instance uniform float since = 99.0;
+instance uniform float echo : instance_index(0) = 0.0;
+instance uniform float since : instance_index(1) = 99.0;
 uniform float pulse_rise_seconds = 0.45;
 uniform float body_height = 1.9;
 

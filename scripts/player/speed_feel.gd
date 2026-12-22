@@ -109,18 +109,7 @@ func _build_motes() -> void:
 	# Additive: a mote only ever adds light (alpha-blended motes drawn over the mist pass
 	# showed as a black disc ahead of the camera after a push; director 2026-12-17).
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	# Soft round wisp, not a hard square.
-	var soft := Gradient.new()
-	soft.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	soft.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)])
-	var dot := GradientTexture2D.new()
-	dot.gradient = soft
-	dot.fill = GradientTexture2D.FILL_RADIAL
-	dot.fill_from = Vector2(0.5, 0.5)
-	dot.fill_to = Vector2(1.0, 0.5)
-	dot.width = 32
-	dot.height = 32
-	mat.albedo_texture = dot
+	mat.albedo_texture = soft_dot()
 	mat.disable_receive_shadows = true
 	mat.disable_fog = false
 	quad.material = mat
@@ -190,3 +179,17 @@ func get_wind_level() -> float:
 
 func get_hum_level() -> float:
 	return _hum_level
+
+## Soft round wisp, not a hard square.
+static func soft_dot() -> GradientTexture2D:
+	var soft := Gradient.new()
+	soft.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	soft.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)])
+	var dot := GradientTexture2D.new()
+	dot.gradient = soft
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	dot.width = 32
+	dot.height = 32
+	return dot

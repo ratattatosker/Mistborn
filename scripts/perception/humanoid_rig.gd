@@ -40,10 +40,14 @@ var _shin := {}
 const EXTERNAL_CHARACTER := preload("res://scripts/player/external_character.gd")
 var _model: MistbornExternalCharacter
 var _model_phase := 0.0
-## Director 2026-12-08: every NPC is the same character.glb; what kind of NPC it is
-## shows only as a colour filter multiplied over the model's own materials (set by
-## the owner before the rig enters the tree; white = the model as it is).
+## Painted look it wears (MistbornLooks, director 2026-12-22), set by the owner before the rig enters
+## the tree. With no look, or a character.glb with another skeleton, the model shows as it is with the
+## colour filter `model_tint` (director 2026-12-08).
+var look: StringName = &""
 var model_tint := Color.WHITE
+var dye := Color.WHITE  # colour of his cloth
+var steel := 1.0  # 0: his armour is painted leather
+var _gust := 0.0
 ## One tinted copy per (material, tint), shared by every NPC of that kind.
 static var _tinted_cache := {}
 
@@ -70,7 +74,19 @@ func _try_build_shared_model() -> void:
 	for mesh in _model.get_mesh_instances():
 		mesh.visibility_range_end = draw_distance
 		_parts.append(mesh)
-	apply_tint(_model.get_mesh_instances(), model_tint)
+	if not wear(look):
+		apply_tint(_model.get_mesh_instances(), model_tint)
+
+func wear(new_look: StringName) -> bool:
+	var dressed := false
+	if _model != null:
+		for mesh in _model.get_mesh_instances():
+			if MistbornLooks.wear(mesh, new_look):
+				look = new_look
+				dressed = true
+				mesh.set_instance_shader_parameter(&"dye", dye)
+				mesh.set_instance_shader_parameter(&"steel", steel)
+	return dressed
 
 ## Multiplies `tint` over the albedo of every surface of `meshes` (a colour filter:
 ## textures and shading stay; only standard materials are tinted). Returns how many
@@ -126,8 +142,6 @@ func _build_procedural_body() -> void:
 		_thigh[side] = th
 		_shin[side] = kn
 
-## Pass 21: attach an extra piece (helmet, weapon, lantern) to a joint. It
-## joins `_parts`, so Tin silhouettes include it.
 ## Joint positions in the world for hit zones (the animated skeleton, or the procedural
 ## body's joints). Keys: head, neck, chest, belly, pelvis and, per side _l/_r, upperarm,
 ## lowerarm, hand, thigh, calf, foot, ball.
@@ -159,25 +173,17 @@ func get_bone_points() -> Dictionary:
 		p["ball_" + s] = p["foot_" + s] + fwd * 0.13
 	return p
 
-func add_prop(joint: StringName, mesh: Mesh, pos: Vector3, color: Color, emissive: float = 0.0) -> MeshInstance3D:
-	var parent: Node3D = self
-	if _model != null:
-		var socket := _model.get_bone_attachment(joint)
-		parent = socket if socket != null else _model
-	else:
-		match joint:
-			&"neck": parent = _neck
-			&"spine": parent = _spine
-			&"hips": parent = _hips
-			&"hand_r": parent = _fore[1.0]
-			&"hand_l": parent = _fore[-1.0]
-	var m := _mat(color)
-	if emissive > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = emissive
-	_part(parent, mesh, pos, m)
-	return _parts[_parts.size() - 1]
+## A painted accessory (club, cane, shield, lantern) in his hand or on his belt; null without a model.
+func add_painted_prop(joint: StringName, prop: StringName, glow: float = 0.0) -> MeshInstance3D:
+	var socket := (_model.get_bone_attachment(joint) if _model != null else null) as BoneAttachment3D
+	if socket == null:
+		return null
+	var mi := MistbornLooks.prop(prop, socket)
+	mi.visibility_range_end = draw_distance
+	mi.set_instance_shader_parameter(&"glow", glow)
+	socket.add_child(mi)
+	_parts.append(mi)
+	return mi
 
 func set_tin_overlay(material: Material) -> void:
 	for p in _parts:
@@ -203,6 +209,10 @@ func advance(delta: float) -> void:
 		flinch = move_toward(flinch, 0.0, delta * 4.0)
 		rotation.x = 0.22 * sin(flinch * PI)
 	if _model != null:
+		var wind := clampf(speed / 6.0, 0.0, 1.0)
+		if absf(wind - _gust) > 0.05:  # loose cloth flies as he runs
+			_gust = move_toward(_gust, wind, delta * 2.5)
+			_parts[0].set_instance_shader_parameter(&"gust", _gust)
 		_model.npc_strike_variant = strike_variant
 		_model.drive_npc_gait(gait, speed, strike_phase, delta)
 		_model_phase = _model.get_npc_cycle_phase()

@@ -145,8 +145,7 @@ func strip_metal() -> void:
 		return
 	metal_stripped = true
 	helmet_on = false
-	if _helm != null:
-		_helm.visible = false
+	_refresh_uniform()
 	if armour != null:
 		armour.selectable = false
 		armour.show_in_allomantic_sight = false
@@ -164,7 +163,6 @@ const ARM_MIN_LATERAL := 0.20
 ## S-AC-10: life 100; the helmet takes the first coin to the head.
 var health := 100.0
 var helmet_on := true
-var _helm: Node3D
 const LEGS_MAX_HEIGHT := 0.85
 ## Audit 2026-12-08 (S-AC-07): Steel on the guard's armour throws him, Iron drags him to
 ## you. He weighs less than the player, so he is the one who moves (S-AC-01); pinned
@@ -268,30 +266,42 @@ func _ready() -> void:
 	_indicator.visible = false
 	add_child(_indicator)
 
+## Who he serves (director 2026-12-22): the Garrison in the streets, a House inside its keep.
+var house: StringName = &"guarnicion"
+## Allomancers go hidden: each carries one small thing that some plain soldiers carry too (pouch,
+## scarf, wooden charm, bandaged knuckles), and every other soldier covers his steel with leather.
+## A hint, never a proof: Bronze and the blue lines are what tells them apart.
+const CARRIES := {&"lanzamonedas": 1, &"ojo_estano": 2, &"buscador": 3, &"bruto": 4}
+var _uniform: StringName
+var _turn := 0  # plain soldiers take turns, so every detail is also worn by somebody harmless
+
+func _choose_clothes() -> void:
+	_turn = get_tree().get_nodes_in_group("mistborn_guard").filter(func(g: MistbornGuard) -> bool: return g.kind == &"soldado").size()
+	match kind:
+		&"matabrumas": _uniform = &"matabrumas"
+		&"aplacador": _uniform = &"noble_h"
+		_:
+			_uniform = StringName("%s_%d" % [house, CARRIES.get(kind, _turn % 5)])
+	rig.look = _uniform
+	rig.steel = _shine()
+
+func _shine() -> float:
+	return 1.0 if has_metal() and _turn % 2 == 1 else 0.0
+
+## The uniform as he is now: with or without helmet, with or without steel on him.
+func _refresh_uniform() -> void:
+	var bare: bool = _profile()["helmet"] and not helmet_on
+	rig.steel = _shine()
+	rig.wear(StringName(String(_uniform) + "_sin") if bare else _uniform)
+
 func _dress() -> void:
-	# Dark uniform, helmet, a cudgel and a dim lantern on the belt (emissive
-	# only: no extra light source on integrated graphics).
-	var helm := SphereMesh.new()
-	helm.radius = 0.14
-	helm.height = 0.18
-	helm.radial_segments = 10
-	helm.rings = 4
-	_helm = rig.add_prop(&"neck", helm, Vector3(0, 0.19, 0), Color(0.33, 0.32, 0.30))
-	_helm.visible = helmet_on
+	# A cudgel and a dim lantern on the belt (it glows but casts no light: integrated graphics).
+	var noble := kind == &"aplacador"
+	_club = rig.add_painted_prop(&"hand_r", &"baston" if noble else &"porra")
 	if _has_shield:
-		var shield := BoxMesh.new()
-		shield.size = Vector3(0.06, 0.8, 0.55)
-		rig.add_prop(&"hand_l", shield, Vector3(0.05, -0.1, 0.0), Color(0.36, 0.25, 0.14))
-	var club := CylinderMesh.new()
-	club.top_radius = 0.035
-	club.bottom_radius = 0.025
-	club.height = 0.7
-	club.radial_segments = 6
-	_club = rig.add_prop(&"hand_r", club, Vector3(0, -0.32, -0.25), Color(0.28, 0.20, 0.13))
-	_club.rotation.x = -PI * 0.5
-	var lantern := BoxMesh.new()
-	lantern.size = Vector3(0.1, 0.14, 0.1)
-	rig.add_prop(&"hips", lantern, Vector3(-0.2, -0.05, -0.08), Color(1.0, 0.62, 0.25), 2.2)
+		rig.add_painted_prop(&"hand_l", &"escudo")
+	if not noble:
+		rig.add_painted_prop(&"hips", &"farol", 2.2)
 	# Helmet, buckle and cudgel fittings: metal you can aim at like any light object.
 	if not has_metal():
 		return  # no metal: no Steel or Iron target, invisible to the blue lines
@@ -481,8 +491,7 @@ func reset_to_post() -> void:
 		armour.selectable = true
 		armour.show_in_allomantic_sight = true
 	helmet_on = bool(_profile()["helmet"])
-	if _helm != null:
-		_helm.visible = helmet_on
+	_refresh_uniform()
 	if _enabled:
 		collision_layer = 8
 	_spot_look = 0.0
@@ -617,8 +626,7 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 				return
 		&"helmet":
 			helmet_on = false  # the helmet flies off; the next coin to the head kills
-			if _helm != null:
-				_helm.visible = false
+			_refresh_uniform()
 		&"disarm", &"disarm_hand":
 			disarmed = true
 			if _club != null:
@@ -1070,7 +1078,7 @@ var _blow_times: Array[int] = []
 func punch_daze(zone: StringName, power: float, unaware: bool) -> float:
 	var base := base_zone(zone)
 	var mult: float = PUNCH_ZONE.get(base, 1.0)
-	if base == &"head" and helmet_on and _helm != null:
+	if base == &"head" and helmet_on:
 		mult *= HELMET_PUNCH
 	if _pewter():
 		mult *= 0.5  # Pewter in his body: he shrugs off blows
@@ -1143,12 +1151,12 @@ func _land_punch(from: Vector3, zone: StringName, power: float, sees: bool) -> S
 	var base := base_zone(zone)
 	daze += punch_daze(zone, power, not sees)
 	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
-	var bare_head := base == &"head" and not (helmet_on and _helm != null)
+	var bare_head := base == &"head" and not helmet_on
 	if base == &"head" and not bare_head:
 		_helmet_dents += 1
 		if _helmet_dents >= 3:
 			helmet_on = false  # knocked off
-			_helm.visible = false
+			_refresh_uniform()
 	elif base in ARM_ZONES and String(zone).ends_with("_r"):
 		_arm_bruise += 1
 		if _arm_bruise >= 3 and not disarmed:
@@ -1193,7 +1201,7 @@ func receive_stab(from: Vector3, zone: StringName, power: float) -> StringName:
 	if defended != &"":
 		return defended
 	var base := base_zone(zone)
-	if not sees or base in [&"chest", &"belly", &"pelvis", &"neck"] or (base == &"head" and not (helmet_on and _helm != null)):
+	if not sees or base in [&"chest", &"belly", &"pelvis", &"neck"] or (base == &"head" and not helmet_on):
 		_die()
 		_emit(global_position + Vector3.UP, 3.0, &"body")  # no cry: a glass blade is quiet
 		return &"kill"
@@ -1222,9 +1230,9 @@ func receive_allomantic_blow(metal: StringName, from: Vector3) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
 	var result := &"none"
-	if metal == &"steel" and helmet_on and _helm != null and has_metal():
+	if metal == &"steel" and helmet_on and has_metal():
 		helmet_on = false
-		_helm.visible = false
+		_refresh_uniform()
 		daze += 45.0
 		_stagger_left = 1.2
 		_stagger_gait = &"knockback"

@@ -185,3 +185,55 @@ func _test_tints() -> void:
 		{"guards": guards.size(), "kinds": kinds.keys(), "tinted_surfaces": n, "multiplied": ok_mult, "shared": shared, "shared_model_installed": (guards[0].get("rig") as MistbornHumanoidRig).uses_shared_model() if guards.size() > 0 else false})
 	mesh.free()
 	mesh2.free()
+	await _test_looks(guards, people)
+
+## Director 2026-12-22: everybody is dressed by who he serves; an Allomancer never shows it for sure.
+func _test_looks(guards: Array[Node], people: Array[Node]) -> void:
+	var wrong := []
+	var plain := {}  # what plain soldiers in leather carry
+	var hidden := {}
+	var shiny := 0
+	for g: MistbornGuard in guards:
+		var look := String(g.rig.look)
+		var house := "venture" if String(g.name).begins_with("Guard_Keep_") else "guarnicion"
+		var expected: String = {&"matabrumas": "matabrumas", &"aplacador": "noble_h"}.get(g.kind, house)
+		if not look.begins_with(expected) or (g.rig.steel > 0.0 and not g.has_metal()):
+			wrong.append([g.name, look, g.rig.steel])
+		if g.kind == &"soldado":
+			if g.rig.steel == 0.0:
+				plain[look.get_slice("_", 1)] = true
+			else:
+				shiny += 1
+		elif g.kind != &"matabrumas" and g.kind != &"aplacador":
+			hidden[look.get_slice("_", 1)] = g.name
+	_check("N2_guards_wear_the_colours_they_serve", wrong.is_empty(), {"wrong": wrong})
+	_check("N3_an_allomancer_carries_nothing_a_soldier_does_not", hidden.size() > 0 and plain.has_all(hidden.keys()) and shiny > 0,
+		{"soldiers": plain.keys(), "allomancers": hidden, "soldiers_in_steel": shiny})
+	var clothes := {}
+	for p in people:
+		clothes[(p.get("rig") as MistbornHumanoidRig).look] = String(p.get("npc_kind"))
+	_check("N4_neighbours_are_dressed", clothes.size() >= 4 and clothes.values().has("noble") and clothes.values().has("mensajero") and not clothes.has(&""), clothes)
+	var soldier: MistbornGuard = guards.filter(func(g: MistbornGuard) -> bool: return g.kind == &"soldado")[0]
+	soldier.strip_metal()
+	var bare := String(soldier.rig.look).ends_with("_sin") and soldier.rig.steel == 0.0
+	soldier.metal_stripped = false
+	soldier.helmet_on = true
+	soldier.call("_refresh_uniform")
+	_check("N5_the_helmet_comes_off", bare and not String(soldier.rig.look).ends_with("_sin"), {"look": soldier.rig.look})
+	# His blow must be seen: the hand travels while the strike advances.
+	var rig := RIG.new()
+	add_child(rig)
+	rig.gait = &"idle"
+	for i in 30:
+		rig.advance(0.033)
+	var hand: Node3D = rig.add_painted_prop(&"hand_r", &"porra").get_parent()
+	var from := hand.global_position
+	var far := 0.0
+	rig.gait = &"strike"
+	for i in 30:
+		rig.strike_phase = float(i) / 30.0
+		rig.advance(0.033)
+		await get_tree().process_frame
+		far = maxf(far, hand.global_position.distance_to(from))
+	_check("N6_a_guard_swings_his_club", far > 0.5, {"hand_travel": far})
+	rig.queue_free()

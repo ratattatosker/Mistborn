@@ -351,6 +351,21 @@ func _test_lunge_is_a_dash() -> void:
 		var tip := points[(g + 1) * MistbornMistCloak.NODES - 1]
 		hangs = hangs and tip.is_finite() and tip.y < top.y - 0.7 and tip.distance_to(top) < 1.8
 	_expect(hangs, "GM_cloak_hangs_at_rest", {"tip": points[6] - points[0]})
+	# Crouched, the strips of the middle lie on the back instead of sliding off inside the body.
+	Input.action_press("crouch")
+	await _wait(1.0)
+	points = (cloaks[0] as MistbornMistCloak).get_points()
+	var skeleton := cloaks[0].get_parent() as Skeleton3D
+	var chest := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("spine_03"))
+	var hip := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin
+	var spine := chest.origin - hip
+	var back := (chest * skeleton.get_bone_global_rest(skeleton.find_bone("spine_03")).affine_inverse()).basis * Vector3.FORWARD
+	back = (back - spine * back.dot(spine) / spine.length_squared()).normalized()
+	var lowest := INF
+	for g in [6, 7]:
+		lowest = minf(lowest, (points[g * MistbornMistCloak.NODES + 3] - hip).dot(back))
+	Input.action_release("crouch")
+	_expect(spine.normalized().y < 0.9 and lowest > 0.1, "GM_cloak_covers_the_back_when_crouched", {"off_the_spine": lowest})
 
 ## Director 2026-12-18: daggers, Allomancy and coins inside the combo, morale.
 func _test_combo_extras() -> void:

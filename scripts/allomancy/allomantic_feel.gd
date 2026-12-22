@@ -126,12 +126,13 @@ func _spawn_landing_dust(strength: float) -> void:
 	fade.set_color(1, Color(0.55, 0.52, 0.50, 0.0))
 	dust.color_ramp = fade
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.28, 0.28)
+	quad.size = Vector2(0.6, 0.6)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = preload("res://scripts/player/speed_feel.gd").soft_dot()
 	quad.material = mat
 	dust.mesh = quad
 	parent.add_child(dust)

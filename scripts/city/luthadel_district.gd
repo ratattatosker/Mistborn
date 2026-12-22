@@ -2219,6 +2219,7 @@ func _build_pass20_content() -> void:
 		masker.mask = m[2]
 		masker.loop_sound = m[3]
 		root.add_child(masker)
+	root.add_child(MistbornGroundShadows.new())
 	# Test people (not enemies): patrols on streets, two inside closed courtyards.
 	var people := [
 		["Plaza_A", [Vector3(-25, 0, -30), Vector3(25, 0, -30), Vector3(25, 0, 30), Vector3(-25, 0, 30)], "walk"],
@@ -2247,6 +2248,8 @@ func _build_pass20_content() -> void:
 			pts.append(p)
 		person.patrol = pts
 		person.style = d[2]
+		if d[0] == "Boulevard":  # the noble quarter
+			person.npc_kind = &"noble"
 		person.position = pts[0] + Vector3.UP * 0.1
 		person.call("set_draw_distance", get_people_draw_distance())
 		root.add_child(person)
@@ -2288,6 +2291,8 @@ func _build_pass20_content() -> void:
 		guard.name = "Guard_" + String(d[0])
 		# Canon proportion (research 2026-12-10): 5 soldiers, 1 hazekiller, 1 Tineye, 1 Pewter thug, 1 Seeker.
 		guard.kind = d[3] if d.size() > 3 else &"soldado"
+		if String(d[0]).begins_with("Keep_"):
+			guard.house = &"venture"
 		var pts: Array[Vector3] = []
 		for p in d[1]:
 			pts.append(p)
