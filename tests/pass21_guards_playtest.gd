@@ -604,6 +604,20 @@ func _test_patrol_moves_and_obstacles() -> void:
 	g.pause_chance = 0.0
 	var reached := await _wait_for(func(): return g.global_position.distance_to(b) < 1.5 or g.get_state() == &"pause", 25.0)
 	_expect(reached > 0.0, "GD22_patrol_walks_around_an_obstacle", {"t": reached, "pos": g.global_position - BASE})
+	# Far guards step less often, in longer strides: over two seconds they all cover the same ground.
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	var walked: Array[float] = []
+	var walkers: Array[MistbornGuard] = []
+	for away: float in [12.0, 45.0, 110.0]:
+		var from := BASE + Vector3(-60.0 + away, 0, -5)
+		walkers.append(_guard(from, 0.0, [from, from + Vector3(0, 0, -30)]))
+	await _frames(24)
+	var starts := walkers.map(func(w: MistbornGuard) -> Vector3: return w.global_position)
+	await _frames(120)
+	for i in range(3):
+		walked.append(walkers[i].global_position.distance_to(starts[i]))
+	_expect(walked.max() < walked.min() * 1.15 and walked.min() > 2.0, "GD22b_same_pace_at_any_distance",
+		{"metres": walked, "steps_every": walkers.map(func(w: MistbornGuard) -> int: return w._step_every)})
 
 func _test_guard_kinds() -> void:
 	# Canon types (research 2026-12-10): only the soldier carries metal; the hazekiller's

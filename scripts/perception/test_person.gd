@@ -15,8 +15,12 @@ class_name MistbornTestPerson
 const RIG := preload("res://scripts/perception/humanoid_rig.gd")
 ## Pass 22: beyond this distance from the player (and not reacting to a sound)
 ## a test person thinks and moves at 5 Hz in bigger steps, like the guards.
-const PERSON_FAR_DISTANCE := 90.0
-const PERSON_FAR_STEP := 0.2
+## How often a person steps, by distance to the player: every physics frame up close, every other one
+## where the step is too small on screen to notice, five times a second where nobody can see him.
+## Each has his own turn, so a crowd never lands on the same frame.
+const HALF_RATE_DISTANCE := 25.0
+const FAR_DISTANCE := 90.0
+const FAR_FRAMES := 12
 
 @export var patrol: Array[Vector3] = []
 @export_enum("walk", "run", "crouch") var style: String = "walk"
@@ -48,7 +52,9 @@ var _last_heard := {}
 var _rng := RandomNumberGenerator.new()
 var _bus: Node
 var suspicion_count := 0
-var _person_lod_accum := 0.0
+var _turn_offset := randi() % FAR_FRAMES
+var _step_every := 1
+var _time_owed := 0.0
 var _draw_distance := 110.0
 var _player_ref: Node3D
 ## Director 2026-12-10: a civilian who sees you fight, throw a coin or carry a body screams
@@ -123,12 +129,20 @@ func set_draw_distance(value: float) -> void:
 	if rig != null:
 		rig.set_draw_distance(value)
 
-func _person_is_far() -> bool:
-	if state == &"suspicious":
-		return false
+## Time to live through in this frame, 0 when it is not his turn. An alert person never drops to the slowest pace.
+func _step_time(real_delta: float, alert: bool) -> float:
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as Node3D
-	return _player_ref != null and _player_ref.global_position.distance_squared_to(global_position) > PERSON_FAR_DISTANCE * PERSON_FAR_DISTANCE
+	var far := _player_ref.global_position.distance_squared_to(global_position) if _player_ref != null else 0.0
+	_step_every = 1
+	if far > HALF_RATE_DISTANCE * HALF_RATE_DISTANCE:
+		_step_every = FAR_FRAMES if far > FAR_DISTANCE * FAR_DISTANCE and not alert else 2
+	_time_owed += real_delta
+	if (Engine.get_physics_frames() + _turn_offset) % _step_every != 0:
+		return 0.0
+	var owed := _time_owed
+	_time_owed = 0.0
+	return owed
 
 func get_last_heard() -> Dictionary:
 	return _last_heard
@@ -161,17 +175,9 @@ func on_sound_perceived(perception: Dictionary) -> void:
 # ------------------------------------------------------------------ logic
 
 func _physics_process(real_delta: float) -> void:
-	var stretch := 1.0
-	if _person_is_far():
-		_person_lod_accum += real_delta
-		if _person_lod_accum < PERSON_FAR_STEP:
-			return
-		stretch = _person_lod_accum / maxf(real_delta, 0.0001)
-		real_delta = _person_lod_accum
-		_person_lod_accum = 0.0
-	else:
-		_person_lod_accum = 0.0
-	var delta := real_delta * _world_scale
+	var step := _step_time(real_delta, state == &"suspicious")
+	var stretch := step / maxf(real_delta, 0.0001)
+	var delta := step * _world_scale
 	if delta <= 0.0:
 		return
 	var prev_phase := rig.get_phase()

@@ -33,11 +33,6 @@ signal awareness_state_changed(state: StringName)
 signal struck_player(damage: float)
 
 const SIGHT_INTERVAL := 0.1
-const FAR_STEP := 0.2
-const FAR_DISTANCE := 90.0
-const RIG_HALF_RATE_DISTANCE := 25.0
-var _rig_accum := 0.0
-var _rig_skip_next := false
 
 @export var sight_range_dusk: float = 38.0
 @export var sight_range_night: float = 26.0
@@ -222,7 +217,6 @@ var _deaths_seen := -1
 var _indicator: Label3D
 var _enabled := true
 var _settings_left := 0.0
-var _lod_accum := 0.0
 
 static var _vis_frame := -1
 static var _vis_value := 1.0
@@ -1677,20 +1671,9 @@ func _physics_body(real_delta: float) -> void:
 				var _told := wake_up()
 	if not _enabled or is_down() or state == &"held":
 		return
-	# Far guards (beyond what you can see or hear) think and move at 5 Hz in
-	# bigger steps; their bodies are not drawn that far away anyway.
-	var stretch := 1.0
-	var player_far := _is_far_from_player()
-	if player_far:
-		_lod_accum += real_delta
-		if _lod_accum < FAR_STEP:
-			return
-		stretch = _lod_accum / maxf(real_delta, 0.0001)
-		real_delta = _lod_accum
-		_lod_accum = 0.0
-	else:
-		_lod_accum = 0.0
-	var delta := real_delta * _world_scale
+	var step := _step_time(real_delta, state in [&"combat", &"investigate", &"search"])
+	var stretch := step / maxf(real_delta, 0.0001)
+	var delta := step * _world_scale
 	if delta <= 0.0:
 		return
 	_check_player_death()
@@ -1885,18 +1868,10 @@ func _physics_body(real_delta: float) -> void:
 		gait = &"run" if speed >= chase_speed else &"walk"
 	rig.gait = gait
 	rig.speed = speed if move.length() > 0.01 else 0.0
-	if player_far:
+	if _step_every == FAR_FRAMES:  # his body is not drawn that far away
 		_update_indicator()
 		return
-	# Beyond RIG_HALF_RATE_DISTANCE the body animates at half rate: too small on screen to notice.
-	_rig_accum += delta
-	var player := _get_player()
-	if _rig_skip_next and player != null and player.global_position.distance_squared_to(global_position) > RIG_HALF_RATE_DISTANCE * RIG_HALF_RATE_DISTANCE:
-		_rig_skip_next = false
-	else:
-		_rig_skip_next = true
-		rig.advance(_rig_accum)
-		_rig_accum = 0.0
+	rig.advance(delta)
 	if move.length() > 0.01 and rig.foot_down(prev_phase):
 		_emit(global_position + Vector3.UP * 0.05, 15.0 if speed >= chase_speed else 7.0, &"footstep")
 	_breath_left -= delta
@@ -2606,12 +2581,6 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
 
 # ------------------------------------------------------------------ misc
-
-func _is_far_from_player() -> bool:
-	if state == &"combat" or state == &"investigate" or state == &"search":
-		return false
-	var player := _get_player()
-	return player != null and player.global_position.distance_squared_to(global_position) > FAR_DISTANCE * FAR_DISTANCE
 
 func _get_player() -> CharacterBody3D:
 	if _player == null or not is_instance_valid(_player):

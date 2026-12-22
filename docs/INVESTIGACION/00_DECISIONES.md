@@ -721,4 +721,5 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - Personas y capa se iluminan como la ciudad: mapa de faroles, luna o sol en dos tonos y filo de luz. Se retira la luz de contorno que llevaba la cámara. Todos tienen una sombra suave en el suelo; la del jugador cae también cuando vuela y marca dónde va a aterrizar.
 - **Error antiguo corregido:** el golpe de los guardias no se veía. El fundido se quedaba congelado y pegaban desde la pose de reposo. El polvo del aterrizaje ya no son cuadrados grises.
 - Coste en render por software, a 1280×720 y con diez personas a la vista (solo comparativo): 34 ms ahora y 35 antes, con 28 llamadas de dibujo menos. En la HD 620 sigue sin medir.
+- Guardias y vecinos cuestan menos procesador: a más de 25 m se mueven en un fotograma sí y otro no, y los que están a más de 90 m se reparten los turnos en vez de pensar todos a la vez. Junto a una patrulla, la media baja un 15–20 % y el pico por fotograma se queda en la mitad.
 - **Sin hacer:** animaciones nuevas, silueta propia de cada alomántico (decidida para más adelante) y la figura de los obligadores.
