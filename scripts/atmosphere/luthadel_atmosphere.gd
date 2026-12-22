@@ -10,29 +10,42 @@ extends Node3D
 ##  - No pass is drawn over the finished image: strokes and edges are on the surfaces, the
 ##    colour grade is a table inside the tonemap and the vignette rides on the mist.
 ##  - The sky is one painted quad at the far plane, without a sky cubemap.
+##  - Nightfall: the game opens at dusk with ash falling under a red sun; then the last light
+##    climbs the walls, the lamps light up in a wave from the keep and the mist rises from the
+##    streets. One clock (`_show`) paints every moment between both palettes.
 
 const PALETTES: Array[Dictionary] = [
 	{
-		"sky_top": Color(0.10, 0.065, 0.07), "sky_low": Color(0.62, 0.17, 0.09),
-		"cloud_dark": Color(0.10, 0.075, 0.08), "cloud_lit": Color(0.60, 0.20, 0.13), "sun_glow": 0.9,
-		"sun": Color(1.0, 0.50, 0.38), "sun_energy": 0.62, "sun_rotation": Vector3(-13.0, -38.0, 0.0),
-		"above": Color(0.45, 0.43, 0.44), "below": Color(0.25, 0.20, 0.20), "ambient": 0.60,
+		"sky_top": Color(0.045, 0.036, 0.04), "sky_low": Color(0.62, 0.12, 0.05), "spread": 0.05,
+		"cloud_dark": Color(0.062, 0.052, 0.057), "cloud_lit": Color(1.0, 0.34, 0.13), "sun_glow": 0.28,
+		"cover": 0.13,
+		# The sun sets between Kredik Shaw and the keep, seen from the roof where you start.
+		"sun": Color(1.0, 0.33, 0.18), "sun_energy": 0.72, "sun_rotation": Vector3(-15.0, -158.5, 0.0),
+		"above": Color(0.47, 0.435, 0.44), "below": Color(0.33, 0.215, 0.205), "ambient": 0.80,
+		"mist": Color(0.33, 0.235, 0.225),
 		"lamp": Color(1.0, 0.66, 0.38), "lamp_energy": 0.7, "wet": 0.15,
 		"glow": Vector3(0.95, 0.75, 0.04),  # threshold, intensity, bloom
 	},
 	{
-		"sky_top": Color(0.022, 0.027, 0.042), "sky_low": Color(0.36, 0.385, 0.43),
+		"sky_top": Color(0.022, 0.027, 0.042), "sky_low": Color(0.36, 0.385, 0.43), "spread": 1.0, "cover": 0.0,
 		"cloud_dark": Color(0.075, 0.085, 0.115), "cloud_lit": Color(0.46, 0.49, 0.55), "sun_glow": 0.5,
 		"sun": Color(0.74, 0.80, 0.93), "sun_energy": 0.42, "sun_rotation": Vector3(-52.0, 32.0, 0.0),
 		"above": Color(0.42, 0.44, 0.485), "below": Color(0.25, 0.26, 0.295), "ambient": 0.57,
+		"mist": Color(0.36, 0.375, 0.40),
 		"lamp": Color(1.0, 0.78, 0.55), "lamp_energy": 1.45, "wet": 1.0,
 		"glow": Vector3(0.85, 1.25, 0.14),
 	},
 ]
+const ASH_SECONDS := 13.0        # dusk with ash before the sun starts to sink
+const NIGHTFALL_SECONDS := 16.0
+const SUN_GONE := 0.5            # shares of nightfall: the moon takes over from the sun
+const NIGHT_STARTS := 0.6        # guards, Tin and exposure count it as night
+const LAMPS_FROM := Vector2(0.0, -340.0)  # the keep lights up first
+const GRADE_STEPS := 8
 
 @export_category("Dusk fog")
-@export var fog_color: Color = Color(0.30, 0.17, 0.15)
-@export_range(0.0, 0.05, 0.0005) var fog_density: float = 0.0022
+@export var fog_color: Color = Color(0.215, 0.115, 0.105)
+@export_range(0.0, 0.05, 0.0005) var fog_density: float = 0.0013
 ## Street-level mist: fog gets denser below this height (m).
 @export var mist_height: float = 4.0
 @export_range(0.0, 1.0, 0.01) var mist_height_density: float = 0.035
@@ -55,8 +68,15 @@ var ambience := AMBIENCE_DUSK
 var _mist: Node3D
 var _preset: Dictionary = {}
 var _base_exposure := 1.0
-var _base_ambient := 0.55
 var _tin_level := -1
+var _tin_ambient := 1.0
+var _tin_fog := 1.0
+var _clock := INF                # seconds of nightfall; negative while only ash falls
+var _moment := 0.0               # 0 dusk .. 1 night
+var _sunline := -50.0
+var _sun_energy := 0.0
+var _look: Dictionary = {}       # palette of this moment
+var _air: MistbornPaintedAir
 # Pass 22: cached group lookups (these ran several times per frame).
 var _player_ref: Node
 var _tin_ref: Node
@@ -85,6 +105,9 @@ func _build_sky() -> void:
 	add_child(mi)
 
 func _process(delta: float) -> void:
+	if _clock < NIGHTFALL_SECONDS:
+		_clock += minf(delta, 0.1)  # a loading hitch does not skip the sunset
+		_show(clampf(_clock / NIGHTFALL_SECONDS, 0.0, 1.0))
 	_update_perception(delta)
 	# Tin opens the clouds over a second and a half.
 	var stars := 1.0 if _tin_level > 0 and ambience == AMBIENCE_MIST else 0.0
@@ -101,7 +124,6 @@ func apply_quality(preset: Dictionary) -> void:
 		return
 	if _environment != null:
 		_environment.glow_enabled = enable_glow and bool(preset.get("glow", true))
-		_environment.fog_density = fog_density * float(preset.get("fog_density_scale", 1.0))
 	_preset = preset
 	if _mist != null:
 		_mist.call("apply_quality", preset)
@@ -113,16 +135,33 @@ func _build_mist() -> void:
 	_mist = MIST_SCRIPT.new()
 	_mist.name = "MistVolume"
 	add_child(_mist)
+	_air = MistbornPaintedAir.new()
+	_air.name = "PaintedAir"
+	add_child(_air)
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
 		settings.changed.connect(_on_settings_changed)
-		ambience = int(settings.get_value("ambience"))
+		_moment = float(int(settings.get_value("ambience")))
 	_apply_ambience_state()
 
 func _on_settings_changed() -> void:
 	var settings := get_node_or_null("/root/GameSettings")
-	if settings != null and int(settings.get_value("ambience")) != ambience:
-		set_ambience(int(settings.get_value("ambience")))
+	if settings == null:
+		return
+	var wanted := int(settings.get_value("ambience"))
+	if wanted != (AMBIENCE_MIST if _clock < NIGHTFALL_SECONDS else ambience):
+		set_ambience(wanted)
+
+## The opening of the game: dusk with ash, then night. With the option at fixed dusk, nothing.
+func start_nightfall() -> void:
+	if ambience == AMBIENCE_DUSK:
+		return
+	set_ambience(AMBIENCE_DUSK)
+	_clock = -ASH_SECONDS
+
+func finish_nightfall() -> void:
+	if _clock < NIGHTFALL_SECONDS:
+		set_ambience(AMBIENCE_MIST)
 
 func get_ambience() -> int:
 	return ambience
@@ -134,55 +173,79 @@ func get_mist() -> Node3D:
 	return _mist
 
 func set_ambience(value: int) -> void:
-	ambience = clampi(value, AMBIENCE_DUSK, AMBIENCE_MIST)
-	_tin_level = -1
+	_clock = INF
+	_moment = 0.0 if value == AMBIENCE_DUSK else 1.0
 	_apply_ambience_state()
 
-## Switches every piece that differs between the two ambiences. The mist pass
-## owns all fog at night (environment fog off), so nothing is fogged twice.
 func _apply_ambience_state() -> void:
 	if _environment == null:
 		return
-	var env := _environment
 	hurt_saturation = 2.0  # re-apply the hurt tint on top of the new ambience
-	var night := ambience == AMBIENCE_MIST
-	if _mist != null:
-		_mist.call("set_enabled", night)
-	var look := PALETTES[ambience]
-	for key in ["cloud_dark", "cloud_lit", "sun_glow"]:
-		_sky.set_shader_parameter(key, look[key])
-	_sky.set_shader_parameter("top", look["sky_top"])
-	_sky.set_shader_parameter("low", look["sky_low"])
-	# Characters and props keep Godot's lights: same ambient and same sun as the city.
-	env.fog_enabled = not night
-	env.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0))
-	env.ambient_light_color = look["above"]
-	_base_ambient = look["ambient"]
-	env.ambient_light_energy = _base_ambient
-	env.tonemap_exposure = _base_exposure
-	env.adjustment_color_correction = _grades[ambience]
-	var glow: Vector3 = look["glow"]
-	env.glow_hdr_threshold = glow.x
-	env.glow_intensity = glow.y
-	env.glow_bloom = glow.z
-	_sun.light_color = look["sun"]
-	_sun.light_energy = look["sun_energy"]
-	_sun.rotation_degrees = look["sun_rotation"]
-	RenderingServer.global_shader_parameter_set("paint_wet", look["wet"])
-	_paint_key = Vector3.ZERO
-	_push_paint()
+	_set_night(_moment >= NIGHT_STARTS)
+	_show(_moment)
+
+## What the rest of the game reads as night: guards, light exposure, Tin and draw distance.
+func _set_night(night: bool) -> void:
+	ambience = AMBIENCE_MIST if night else AMBIENCE_DUSK
+	_mist.call("set_enabled", night)
 	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider") if is_inside_tree() else null
 	if city != null and city.has_method("set_night_mode"):
 		city.call("set_night_mode", night)
 	_tin_level = -1
 
+## Paints moment `t` of nightfall. The mist pass owns all fog at night (environment fog off),
+## so nothing is fogged twice.
+func _show(t: float) -> void:
+	_moment = t
+	if (t >= NIGHT_STARTS) != (ambience == AMBIENCE_MIST):
+		_set_night(t >= NIGHT_STARTS)
+	var k := smoothstep(0.05, 0.70, t)
+	for key: String in PALETTES[AMBIENCE_MIST]:
+		_look[key] = lerp(PALETTES[AMBIENCE_DUSK][key], PALETTES[AMBIENCE_MIST][key], k)
+	var moon := t >= SUN_GONE
+	var source := PALETTES[AMBIENCE_MIST if moon else AMBIENCE_DUSK]
+	_look["sun"] = source["sun"]
+	_look["sun_energy"] = float(source["sun_energy"]) * (smoothstep(SUN_GONE, 1.0, t) if moon else 1.0 - smoothstep(0.38, SUN_GONE, t))
+	_sun.light_color = source["sun"]
+	_sun.rotation_degrees = source["sun_rotation"]
+	if not moon:
+		_sun.rotation_degrees.x += 21.0 * smoothstep(0.0, SUN_GONE, t)
+	# A low sun only reaches the upper floors; as it sinks, its light climbs and leaves.
+	_sunline = -50.0 if moon else lerpf(9.0, 100.0, pow(t / SUN_GONE, 1.7))
+	RenderingServer.global_shader_parameter_set("paint_sunline", _sunline)
+	var lamps := 1e5 if t >= 1.0 else pow(maxf(t - 0.22, 0.0) / 0.38, 2.0) * 1300.0
+	RenderingServer.global_shader_parameter_set("paint_wave", Vector3(LAMPS_FROM.x, LAMPS_FROM.y, lamps))
+	RenderingServer.global_shader_parameter_set("paint_wet", _look["wet"])
+	for key: String in ["cloud_dark", "cloud_lit", "sun_glow", "spread", "cover"]:
+		_sky.set_shader_parameter(key, _look[key])
+	_sky.set_shader_parameter("top", _look["sky_top"])
+	_sky.set_shader_parameter("low", _look["sky_low"])
+	_sky.set_shader_parameter("disc", 0.0 if moon else 1.0)
+	var rise := smoothstep(0.30, 1.0, t)
+	_mist.call("set_rise", rise, lerpf(1.0, 2.4, smoothstep(SUN_GONE, 1.0, t)), _look["mist"])
+	_air.set_moment(1.0 - smoothstep(0.15, 0.65, t), rise, _linear(_look["mist"], 0.47))
+	# Characters and props keep Godot's lights: same ambient and same sun as the city.
+	var env := _environment
+	env.fog_enabled = t < 0.8
+	env.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * (1.0 - smoothstep(0.3, 0.8, t)) * _tin_fog
+	env.ambient_light_color = _look["above"]
+	env.ambient_light_energy = float(_look["ambient"]) * _tin_ambient
+	env.tonemap_exposure = _base_exposure
+	env.adjustment_color_correction = _grades[roundi(k * (GRADE_STEPS - 1))]
+	var glow: Vector3 = _look["glow"]
+	env.glow_hdr_threshold = glow.x
+	env.glow_intensity = glow.y
+	env.glow_bloom = glow.z
+	_paint_key = Vector3.ZERO
+	_push_paint()
+
 ## Hands the light of this moment to every painted shader. Only when it changes.
 func _push_paint() -> void:
-	var key := Vector3(_environment.ambient_light_energy, _sun.light_energy, _lamp_boost)
+	var key := Vector3(_environment.ambient_light_energy, _sun_energy, _lamp_boost)
 	if key.is_equal_approx(_paint_key):
 		return
 	_paint_key = key
-	var look := PALETTES[ambience]
+	var look := _look
 	RenderingServer.global_shader_parameter_set("paint_sun_dir", _sun.global_basis.z)
 	RenderingServer.global_shader_parameter_set("paint_sun", _linear(look["sun"], key.y))
 	RenderingServer.global_shader_parameter_set("paint_sky", _linear(look["above"], key.x))
@@ -195,9 +258,10 @@ static func _linear(c: Color, energy: float) -> Vector3:
 
 ## Colour grade baked in a table the tonemap reads: cool darks at night and red-black ones at
 ## dusk, more contrast and a little more saturation. It replaces the old full-screen pass.
-static func _build_grade(night: bool) -> ImageTexture3D:
+static func _build_grade(night: float) -> ImageTexture3D:
 	const N := 17
-	var shade := Vector3(0.89, 0.96, 1.11) if night else Vector3(1.10, 0.95, 0.95)
+	var shade := Vector3(1.10, 0.95, 0.95).lerp(Vector3(0.89, 0.96, 1.11), night)
+	var saturation := lerpf(0.90, 0.98, night)
 	var weights := Vector3(0.299, 0.587, 0.114)
 	var slices: Array[Image] = []
 	for b in range(N):
@@ -208,7 +272,7 @@ static func _build_grade(night: bool) -> ImageTexture3D:
 				var y := c.dot(weights)
 				var toned := c * Vector3.ONE.lerp(shade, (1.0 - smoothstep(0.0, 0.55, y)) * 0.7)
 				toned *= y / maxf(toned.dot(weights), 0.001)
-				toned = (Vector3.ONE * y).lerp(toned, 0.98 if night else 0.80)
+				toned = (Vector3.ONE * y).lerp(toned, saturation)
 				toned = toned.clamp(Vector3.ZERO, Vector3.ONE)
 				toned = toned.lerp(toned * toned * (Vector3.ONE * 3.0 - toned * 2.0), 0.35)
 				image.set_pixel(r, g, Color(toned.x, toned.y, toned.z))
@@ -232,9 +296,9 @@ func _update_perception(_delta: float) -> void:
 		var night := ambience == AMBIENCE_MIST
 		if _mist != null:
 			_mist.call("set_density_scale", float(tin.call("get_mist_density_scale")) if tin != null and night else 1.0)
-		_environment.ambient_light_energy = _base_ambient * (1.0 + (exposure_mult - 1.0) * 1.4)
-		if not night and _environment.fog_enabled:
-			_environment.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0)) * [1.0, 0.3, 0.3][level]
+		_tin_ambient = 1.0 + (exposure_mult - 1.0) * 1.4
+		_tin_fog = 1.0 if level == 0 else 0.3
+		_show(_moment)
 		var city := _get_city()
 		if city != null and city.has_method("set_visibility_budget"):
 			if night:
@@ -248,10 +312,14 @@ func _update_perception(_delta: float) -> void:
 	var tin_mult := float(tin.call("get_exposure_multiplier")) if tin != null else 1.0
 	if _environment.tonemap_exposure != _base_exposure:
 		_environment.tonemap_exposure = _base_exposure
-	if ambience == AMBIENCE_MIST and _sun != null:
-		var sun_energy := float(PALETTES[AMBIENCE_MIST]["sun_energy"]) * (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
-		if not is_equal_approx(_sun.light_energy, sun_energy):
-			_sun.light_energy = sun_energy
+	_sun_energy = float(_look["sun_energy"])
+	var character_sun := 1.0
+	if ambience == AMBIENCE_MIST:
+		_sun_energy *= (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
+	elif _player_ref != null:
+		# Characters are lit by Godot's sun, which knows nothing of the line of sunlight.
+		character_sun = smoothstep(_sunline - 1.0, _sunline + 2.0, (_player_ref as Node3D).global_position.y + 1.0)
+	_sun.light_energy = _sun_energy * character_sun
 	if tin != null:
 		tin.call("set_exposure_compensation", 1.0)
 	var city_lamps := _get_city()
@@ -294,7 +362,7 @@ func _build_environment() -> void:
 	env.fog_light_color = fog_color
 	env.fog_light_energy = 1.0
 	env.fog_sky_affect = 0.0
-	env.fog_sun_scatter = 0.18
+	env.fog_sun_scatter = 0.05
 	env.fog_height = mist_height
 	env.fog_height_density = mist_height_density
 
@@ -313,7 +381,8 @@ func _build_environment() -> void:
 	env.set_glow_level(6, 0.0)
 
 	env.adjustment_enabled = true
-	_grades = [_build_grade(false), _build_grade(true)]
+	for i in range(GRADE_STEPS):
+		_grades.append(_build_grade(float(i) / (GRADE_STEPS - 1)))
 	world_environment.environment = env
 	add_child(world_environment)
 	_environment = env

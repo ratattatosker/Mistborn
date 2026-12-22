@@ -13,6 +13,9 @@ uniform vec3 low : source_color = vec3(0.20, 0.225, 0.27);
 uniform vec3 cloud_dark : source_color = vec3(0.04, 0.05, 0.075);
 uniform vec3 cloud_lit : source_color = vec3(0.20, 0.225, 0.28);
 uniform float sun_glow = 0.5;
+uniform float spread = 1.0;  // how much of the sky lights its clouds: all of it, or only near the sun
+uniform float cover = 0.0;   // thicker clouds: the ash of dusk
+uniform float disc = 0.0;    // the red sun of dusk
 uniform float stars = 0.0;   // 0 closed night .. 1 Tin
 
 varying vec3 ray;
@@ -33,11 +36,15 @@ void fragment() {
 	vec2 cp = dir.xz / (h + 0.25) * 0.17;
 	vec2 a = texture(clouds, cp + vec2(0.0012, 0.0004) * TIME).rg;
 	vec2 b = texture(clouds, cp * 2.3 + vec2(0.0006, -0.0017) * TIME).rg;
-	float mass = smoothstep(0.34, 0.68, a.r * 0.7 + b.r * 0.3) * mix(1.0, 0.45, stars);
+	float mass = smoothstep(0.34 - cover, 0.68 - cover, a.r * 0.7 + b.r * 0.3) * mix(1.0, 0.45, stars);
 	vec3 sky = mix(low, top, sqrt(h));
-	vec3 cloud = mix(cloud_dark, cloud_lit, clamp(a.g * 0.7 + b.g * 0.5, 0.0, 1.0));
-	cloud = mix(cloud, low, exp(-h * 7.0) * 0.8);
 	float sun = max(dot(dir, paint_sun_dir), 0.0);
+	float near_sun = mix(sun * sun * sun, 1.0, spread);
+	sky = mix(top, sky, mix(0.35, 1.0, near_sun));
+	// Few edges catch the light of a low sun: black clouds with burning rims.
+	float rim = pow(clamp(a.g * 0.7 + b.g * 0.5, 0.0, 1.0), mix(3.2, 1.0, spread));
+	vec3 cloud = mix(cloud_dark, cloud_lit, rim * near_sun);
+	cloud = mix(cloud, sky, exp(-h * 7.0) * 0.8);
 	vec3 glow = paint_sun * (pow(sun, 7.0) * 0.35 + pow(sun, 90.0)) * sun_glow;
 	if (stars > 0.0) {
 		vec2 sp = dir.xz / (h + 0.6) * 34.0;
@@ -48,5 +55,12 @@ void fragment() {
 		float star = smoothstep(size, 0.0, d) * step(0.45, fract(r * 13.7));
 		sky += vec3(0.85, 0.92, 1.0) * star * stars * (0.7 + 0.3 * sin(TIME * (1.0 + r * 3.0) + r * 40.0));
 	}
-	ALBEDO = mix(sky, cloud, mass) + glow * (0.4 + mass * a.g * 1.6);
+	vec3 color = mix(sky, cloud, mass) + glow * (0.4 + mass * a.g * 1.6);
+	if (disc > 0.0) {
+		// A flat red disc with a brushed edge; the thickest clouds cross in front of it.
+		float away = distance(dir, paint_sun_dir) + (b.g - 0.5) * 0.012;
+		float body = (1.0 - smoothstep(0.072, 0.078, away)) * disc;
+		color = mix(color, vec3(1.0, 0.062, 0.014) * (0.8 + b.r * 0.6), body * (1.0 - mass * mass * 0.45));
+	}
+	ALBEDO = color;
 }

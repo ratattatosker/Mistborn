@@ -29,10 +29,13 @@ Las imágenes no están en el repositorio; los nombres de archivo son los del zi
   - Los efectos (humo, chispas, golpes, metal) son dibujos 2D de pocos fotogramas.
   - Suelo de 30 fps en la HD 620 y resolución siempre máxima: antes se recortan distancia y efectos.
 - **S-ART-01 — Dos paletas (director, 2026-12-22).**
-  - Tarde: negro, ceniza y rojo. Cae ceniza.
+  - Tarde: negro, ceniza y rojo. Cae ceniza. El sol rojo está bajo: solo alumbra los pisos altos y las calles quedan en sombra.
   - Noche: blanco, negro azulado y gris oscuro. La bruma es blanca vista desde los tejados.
   - La luz cálida y pálida de faroles y ventanas marca dónde hay gente y metal.
   - De noche el cielo está cerrado; las estrellas solo se ven con Estaño.
+  - La partida empieza de tarde con ceniza cayendo y anochece en unos 30 segundos, en este orden: la luz roja trepa por los muros y se va, los faroles se encienden en ola desde la Fortaleza Venture y la bruma sube desde las calles.
+  - La bruma no entra bajo techo (canon). Cerca de ti lleva volutas dibujadas que se apartan a tu paso.
+  - La ceniza depositada se ve siempre: montones al pie de los muros, tejados, cornisas y alféizares.
 - **S-ART-02 — Perfil de alturas.**
   - La ciudad sube por escalones legibles: casas bajas, torres y Kredik Shaw.
   - Las agujas son puntos de referencia para orientarse (P06) y anclas de Acero/Hierro.

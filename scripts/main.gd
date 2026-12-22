@@ -44,6 +44,7 @@ var _quality_manager: MistbornQualityManager
 
 var _renderer_switch_pending := false
 
+const INTRO_SECONDS := 6.0
 ## Demo opening camera (off in screenshot probes).
 @export var play_intro := true
 
@@ -668,8 +669,8 @@ func _apply_user_input() -> void:
 		rig.set("aim_sensitivity_scale", 0.66 * clampf(float(settings.get_value("aim_sensitivity")), 0.25, 4.0))
 
 
-## Demo opening: a camera high over the misty city glides down to the player (3.5 s).
-## Cosmetic only: input and simulation run as usual; skipped headless.
+## Opening shot: ash falls before the red sun, over the roofs, and the camera comes down to
+## the player. Cosmetic only: the simulation runs as usual; any key hurries it; skipped headless.
 func _play_intro() -> void:
 	await get_tree().process_frame
 	var game_cam := get_viewport().get_camera_3d()
@@ -679,15 +680,16 @@ func _play_intro() -> void:
 	intro.fov = game_cam.fov
 	add_child(intro)
 	var end := game_cam.global_transform
-	var start_pos := end.origin + Vector3.UP * 42.0 + end.basis.z * 38.0
-	intro.global_transform = Transform3D(Basis.IDENTITY, start_pos).looking_at(end.origin + Vector3.UP * 4.0 - end.basis.z * 30.0)
+	var eye := end.origin + Vector3.UP * 15.0 + end.basis.z * 20.0
+	# Between the keep and the sun, a little above the horizon.
+	var ahead := Vector3(-end.basis.z.x, 0.0, -end.basis.z.z).normalized().rotated(Vector3.UP, deg_to_rad(6.0))
+	var from := Transform3D(Basis.IDENTITY, eye).looking_at(eye + ahead + Vector3.UP * 0.20)
+	intro.global_transform = from
 	intro.make_current()
-	var from := intro.global_transform
-	var tw := create_tween()
-	tw.tween_method(func(t: float):
-		var e := smoothstep(0.0, 1.0, t)
-		var target := game_cam.global_transform
-		intro.global_transform = from.interpolate_with(target, e), 0.0, 1.0, 3.5)
-	await tw.finished
+	var t := 0.0
+	while t < INTRO_SECONDS:
+		await get_tree().process_frame
+		t += minf(get_process_delta_time(), 0.1) * (5.0 if Input.is_anything_pressed() else 1.0)
+		intro.global_transform = from.interpolate_with(game_cam.global_transform, smoothstep(0.35, 1.0, t / INTRO_SECONDS))
 	game_cam.make_current()
 	intro.queue_free()

@@ -214,6 +214,9 @@ func _ready() -> void:
 		var rig := _player.get_node_or_null("CameraRig")
 		if rig != null and rig.has_method("reset_for_playtest"):
 			rig.call("reset_for_playtest", rad_to_deg(START_YAW))
+		# The game opens at dusk (not the tutorial, nor headless runs).
+		if DisplayServer.get_name() != "headless" and bool(_main.get("play_intro")):
+			(_main.get_node("LuthadelAtmosphere") as LuthadelAtmosphere).start_nightfall()
 	_build_toast()
 	var settings := get_node_or_null("/root/GameSettings")
 	# First start: offer the tutorial once (never in headless test runs).
@@ -1365,6 +1368,20 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 ## west face, 14 x 12 m. Four ways in, one per metal: the guarded west door (Brass/Zinc),
 ## the skylight under an iron frame (Steel), the dark drain from the south with a patrol and
 ## a niche to wait in (Tin), and the rotten service door with an iron bolt (Pewter/Iron).
+# Places under a roof: mist, ash and sunlight stay outside (canon: the mist does not come in).
+const ROOMS: Array[AABB] = [
+	AABB(Vector3(-43.5, -0.2, -375.5), Vector3(13.0, 6.7, 11.0)),   # counting house
+	AABB(Vector3(-43.1, -0.2, -364.5), Vector3(2.1, 2.6, 18.5)),    # drain
+]
+
+## The room around a point, or an empty box out of doors.
+func get_room_at(point: Vector3) -> AABB:
+	var local := to_local(point)
+	for room in ROOMS:
+		if room.has_point(local):
+			return AABB(to_global(room.position), room.size)
+	return AABB()
+
 func _build_counting_house() -> void:
 	_building_count += 1
 	var c := Vector3(-37, 0, -370)
@@ -1403,7 +1420,7 @@ func _build_counting_house() -> void:
 		[Vector3(-39.75, 2.6, -354.0), Vector3(1.9, 0.4, 2.8), dark],
 	]
 	for w in solid:
-		mass.box(w[0], w[1], w[2], KIND_PAINT)
+		mass.box(w[0], w[1], w[2], KIND_PAINT, 0.0, 0.82, false)  # with ceilings: you walk inside
 		_col_box(w[0], w[1])
 	# Shelves of ledgers along the east wall.
 	detail.box(Vector3(-31.2, 1.2, -370.0), Vector3(1.0, 2.4, 8.0), Color(0.28, 0.20, 0.13), KIND_PAINT)
@@ -1778,12 +1795,12 @@ func _camera_position() -> Vector3:
 	return cam.global_position if cam != null else SPAWN
 
 func _update_light_pool() -> void:
-	var wanted := int(_preset.get("lamp_lights", 4))
+	var wanted := int(_preset.get("lamp_lights", 4)) if _night else 0  # at dusk no lamp is lit yet
 	var cam := _camera_position()
 	# Partial selection of the N nearest lantern positions (N ≤ 8).
 	var best: Array[int] = []
 	var best_d: Array[float] = []
-	for i in range(_lamp_positions.size()):
+	for i in range(_lamp_positions.size() if wanted > 0 else 0):
 		var d := _lamp_positions[i].distance_squared_to(cam)
 		if d > 3600.0 or _lamp_scale.get(_lamp_positions[i], 1.0) == 0.0:
 			continue
@@ -1803,8 +1820,8 @@ func _update_light_pool() -> void:
 		if i < best.size():
 			light.global_position = _lamp_positions[best[i]]
 			light.visible = true
-			light.light_energy = (2.2 if _night else 1.4) * _lamp_boost
-			light.omni_range = (14.0 if _night else 12.0) * float(_lamp_scale.get(_lamp_positions[best[i]], 1.0))
+			light.light_energy = 2.2 * _lamp_boost
+			light.omni_range = 14.0 * float(_lamp_scale.get(_lamp_positions[best[i]], 1.0))
 		else:
 			light.visible = false
 
@@ -1916,7 +1933,7 @@ func set_lamp_boost(value: float) -> void:
 	_lamp_boost = value
 	for light in _light_pool:
 		if light.visible:
-			light.light_energy = (2.2 if _night else 1.4) * _lamp_boost
+			light.light_energy = 2.2 * _lamp_boost
 
 ## Tin sharpens the eye: usable metal glints brighter.
 func set_metal_glint_boost(value: float) -> void:
@@ -2064,20 +2081,25 @@ func _build_lamp_halos() -> void:
 	sh.code = """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 global uniform vec3 paint_lamp;
+global uniform vec3 paint_wave;
 uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
 varying float far;
+varying float awake;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz),0,0,0), vec4(0,length(MODEL_MATRIX[1].xyz),0,0), vec4(0,0,1,0), vec4(0,0,0,1));
 	// The mist swallows the halo of far lamps; their flame stays as a point of light, so
 	// from the roofs you read the streets and the anchors under the sea of mist.
 	far = exp(-length(MODELVIEW_MATRIX[3].xyz) * 0.018);
+	// Nightfall: a lamp flares when the wave reaches it, then settles.
+	float since = paint_wave.z - distance(MODEL_MATRIX[3].xz, paint_wave.xy);
+	awake = smoothstep(0.0, 6.0, since) * (1.0 + 2.5 * exp(-max(since, 0.0) / 30.0));
 }
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
 	d += (texture(brush, UV * 0.55).r - 0.5) * 0.22;
 	float a = clamp(1.0 - d, 0.0, 1.0);
-	ALBEDO = paint_lamp * ((a * a * a * 0.55 + a * 0.05) * far + pow(a, 9.0) * 0.6 * (1.0 - far));
+	ALBEDO = paint_lamp * awake * ((a * a * a * 0.55 + a * 0.05) * far + pow(a, 9.0) * 0.6 * (1.0 - far));
 }"""
 	mat.shader = sh
 	mat.set_shader_parameter("brush", BUILDER.BRUSH)

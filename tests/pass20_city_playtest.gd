@@ -108,6 +108,29 @@ func _run() -> void:
 	await _frames(3)
 	_check("ambience_toggle_round_trip", dusk_ok and atmosphere.is_mist_night() and mist.is_enabled())
 
+	# Director 2026-12-22: the game opens at dusk with ash falling; then the lamps light up, the
+	# mist rises and it is night for guards and lamps too. A changed option does not cut it short.
+	var ash := atmosphere.find_child("AshFall", true, false) as Node3D
+	atmosphere.start_nightfall()
+	settings.set_value("fall_damage", true, false)
+	await _frames(3)
+	var opens := not atmosphere.is_mist_night() and not mist.is_enabled() and ash.visible and _city.find_children("LampLight_*", "OmniLight3D", true, false).all(func(l: Node) -> bool: return not (l as Node3D).visible)
+	atmosphere.set("_clock", LuthadelAtmosphere.NIGHTFALL_SECONDS * 0.59)
+	await _frames(1)
+	var still_dusk := not mist.is_enabled()
+	atmosphere.set("_clock", LuthadelAtmosphere.NIGHTFALL_SECONDS * 0.61)
+	await _frames(3)
+	var turned := mist.is_enabled() and atmosphere.is_mist_night()
+	atmosphere.set("_clock", LuthadelAtmosphere.NIGHTFALL_SECONDS - 0.01)
+	await _frames(5)
+	_check("nightfall_ash_then_lamps_then_mist", opens and still_dusk and turned and not ash.visible and not env.fog_enabled and is_equal_approx(moon.light_energy, 0.42), [opens, still_dusk, turned, moon.light_energy])
+	atmosphere.start_nightfall()
+	atmosphere.finish_nightfall()
+	_check("nightfall_can_be_finished", mist.is_enabled() and not ash.visible)
+	# Canon: the mist does not come indoors.
+	var counting_house: AABB = _city.get_room_at(Vector3(-37.0, 1.5, -368.0))
+	_check("mist_stays_out_of_rooms", counting_house.has_volume() and not _city.get_room_at(Vector3(-37.0, 8.5, -368.0)).has_volume() and not _city.get_room_at(Vector3(-46.0, 1.5, -370.0)).has_volume(), counting_house)
+
 	# Test people: present, moving, two inside closed courtyards.
 	var people := get_tree().get_nodes_in_group("mistborn_test_person")
 	var courtyard := 0

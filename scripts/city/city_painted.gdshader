@@ -19,6 +19,10 @@ global uniform vec3 paint_sky;       // ambient light from above
 global uniform vec3 paint_ground;    // ambient light from below
 global uniform vec3 paint_lamp;      // light of the street lamps
 global uniform float paint_wet;      // wet streets, 0..1
+global uniform float paint_sunline;  // height (m) from which a low sun reaches the walls
+global uniform vec3 paint_wave;      // lamps lit so far: xz centre, radius
+global uniform vec3 paint_room_from; // the room the camera is in: no sun nor moon inside
+global uniform vec3 paint_room_to;
 // R amount of light / 1.5 · GB offset to the lamp / 10 m · A height of the lamp / 64 m
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 
@@ -35,7 +39,7 @@ uniform float masonry_strength = 0.55;
 uniform vec3 brick_color : source_color = vec3(0.55, 0.27, 0.19);
 uniform float brick_patch = 0.62;
 uniform float tile_strength = 0.5;
-uniform vec3 ash_color : source_color = vec3(0.36, 0.36, 0.38);
+uniform vec3 ash_color : source_color = vec3(0.50, 0.49, 0.50);
 uniform float glow_energy = 2.4;
 uniform vec4 metal_glint : source_color = vec4(0.72, 0.82, 0.95, 1.0);
 uniform float metal_glint_strength = 0.55;
@@ -93,7 +97,8 @@ void fragment() {
 	// ---- lamps
 	vec4 lm = texture(lamp_map, world_pos.xz / LAMP_SPAN + 0.5);
 	vec3 to_lamp = vec3((lm.gb * 2.0 - 1.0) * LAMP_REACH, lm.a * 64.0 - world_pos.y).xzy;
-	float reach = lm.r * 1.5 * exp(-to_lamp.y * to_lamp.y * 0.02);
+	float awake = 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(world_pos.xz, paint_wave.xy));
+	float reach = lm.r * 1.5 * exp(-to_lamp.y * to_lamp.y * 0.02) * awake;
 	vec3 lamp_dir = normalize(to_lamp + vec3(0.0, 0.01, 0.0));
 
 	float gloss = 0.0;
@@ -102,6 +107,9 @@ void fragment() {
 
 	if (kind > 0.85) {
 		float big = wide.a;
+		// Where the ash lies: patches with a brushed edge.
+		float drift = big * 0.6 + b.a * 0.4 + tone * 0.10;
+		float ash = 0.0;
 		base *= mix(vec3(1.0), mix(patch_cool, patch_warm, clamp(0.5 + (b.g - 0.5) * 1.6 + (big - 0.5) * 1.8, 0.0, 1.0)), hue_strength);
 		if (deck < 0.5) {
 			// Soot runs down from the ledges; ash and damp darken the foot of the walls.
@@ -109,6 +117,7 @@ void fragment() {
 			float under = exp(-max(half_size.y - face.y, 0.0) * 0.3);
 			base *= 1.0 - smoothstep(0.5, 0.8, streak) * under * soot_strength;
 			base *= mix(vec3(1.0), vec3(0.62, 0.66, 0.74), (1.0 - smoothstep(0.0, 2.2, world_pos.y)) * base_grime * 2.0);
+			ash = smoothstep(0.04, -0.04, world_pos.y - 0.06 - max(drift - 0.40, 0.0) * 2.6);
 			if (near > 0.0) {
 				// Stone courses; where the render has fallen, brick shows through.
 				vec2 wp = vec2(run, world_pos.y);
@@ -132,10 +141,13 @@ void fragment() {
 			float row = face.y / 0.24;
 			float col = run / 0.28 + 0.5 * mod(floor(row), 2.0);
 			float shade = smoothstep(0.7, 1.0, fract(row)) * tile_strength;
+			ash = smoothstep(0.52, 0.60, drift - face.y / max(half_size.y, 0.1) * 0.10) * 0.8;
 			base *= mix(1.0, (1.0 - shade) * (0.84 + 0.32 * hash(vec2(floor(col), floor(row)))), near);
 		} else if (world_pos.y < 0.6) {
 			// Streets: wet cobbles, larger slabs on the pavements, puddles that mirror the lamps.
+			// Ash gathers where the puddles do not; the damp of the night turns it to dark paste.
 			float puddle = smoothstep(0.55, 0.66, big + tone * 0.10) * paint_wet;
+			ash = smoothstep(0.50, 0.40, big + tone * 0.16) * mix(0.75, 0.22, paint_wet);
 			base *= 1.0 - paint_wet * 0.25 - puddle * 0.55;
 			gloss = paint_wet * mix(0.35, 1.0, puddle);
 			if (near > 0.0) {
@@ -159,15 +171,19 @@ void fragment() {
 				float seam = max(smoothstep(0.5 - sw.x, 0.5, sf.x), smoothstep(0.5 - sw.y, 0.5, sf.y));
 				base *= mix(1.0, (0.85 + 0.30 * hash(floor(sg))) * (1.0 - seam * 0.5), near);
 			}
-			// Ash settled on decks and ledges.
-			base = mix(base, ash_color * (0.55 + b.r * 0.5), smoothstep(0.40, 0.62, big * 0.6 + b.a * 0.4) * 0.65);
+			// Ash settled on decks, thicker on ledges and sills.
+			ash = max(smoothstep(0.46, 0.56, drift), step(min(half_size.x, half_size.y), 0.5)) * 0.8;
 		}
+		base = mix(base, ash_color * (0.45 + b.r * 0.6), ash);
 		base *= 1.0 + tone * brush_strength;
 	}
 
 	// ---- painted light: a lit tone and a half-tone whose border follows the strokes.
 	float facing = dot(n, paint_sun_dir) + tone * 0.22;
 	float lit = smoothstep(0.0, 0.16, facing) * 0.55 + smoothstep(0.42, 0.58, facing) * 0.45;
+	lit *= smoothstep(-1.2, 1.2, world_pos.y - paint_sunline + tone * 5.0);
+	vec3 indoors = step(paint_room_from, world_pos) * step(world_pos, paint_room_to);
+	lit *= 1.0 - indoors.x * indoors.y * indoors.z;
 	float near_lamp = dot(n, lamp_dir) + tone * 0.6;
 	float pool = reach * (smoothstep(-0.1, 0.2, near_lamp) * 0.45 + smoothstep(0.35, 0.6, near_lamp) * 0.55);
 	vec3 light = mix(paint_ground, paint_sky, n.y * 0.5 + 0.5) + paint_sun * lit + paint_lamp * pool;
@@ -206,14 +222,14 @@ void fragment() {
 				lead = max(lead, 1.0 - smoothstep(0.05, 0.05 + bw.x, min(inner.x, inner.y)));
 				lead *= 0.05 / (0.05 + max(bw.x, bw.y));
 			}
+			float sheen = smoothstep(0.3, 0.05, abs(st.x * 0.5 + st.y * 0.4 + tone * 0.25 - 0.15));
+			emission = paint_sky * (0.12 + sheen * 0.30) * (1.0 - lead) * (1.0 - stone);
 			if (kind > 0.25) {
 				// Lit: brighter low and in the middle, darker where the curtains hang.
 				float inside = 1.15 - 0.35 * st.y - 0.45 * st.x * st.x + tone * 0.9;
-				emission = base * glow_energy * max(inside, 0.25) * (1.0 - lead * 0.85) * (1.0 - stone);
+				emission = mix(emission, base * glow_energy * max(inside, 0.25) * (1.0 - lead * 0.85) * (1.0 - stone), awake);
 				base = vec3(mix(0.02, 0.45, stone));
 			} else {
-				float sheen = smoothstep(0.3, 0.05, abs(st.x * 0.5 + st.y * 0.4 + tone * 0.25 - 0.15));
-				emission = paint_sky * (0.12 + sheen * 0.30) * (1.0 - lead);
 				base *= 0.6 + lead;
 				gloss = 0.5;
 			}

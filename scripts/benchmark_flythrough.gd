@@ -13,9 +13,9 @@ signal finished(summary: String)
 
 const WARMUP_SECONDS := 2.0
 const SETTLE_FRAMES := 4
-const EFFECTS: Array[String] = ["bruma", "glow", "halos", "luces", "detalle", "cielo", "personas", "distancia", "color"]
+const EFFECTS: Array[String] = ["bruma", "volutas", "glow", "halos", "luces", "detalle", "cielo", "personas", "distancia", "color"]
 const EFFECT_NAMES := {
-	"bruma": "bruma", "glow": "brillo (glow)", "halos": "halos de farol", "luces": "luces sobre personajes",
+	"bruma": "bruma", "volutas": "volutas de bruma", "glow": "brillo (glow)", "halos": "halos de farol", "luces": "luces sobre personajes",
 	"detalle": "piedra, tejas y adoquín", "cielo": "cielo pintado", "personas": "guardias y vecinos",
 	"distancia": "distancia al 60 %", "color": "color final",
 }
@@ -78,6 +78,9 @@ func _process(_delta: float) -> void:
 	_camera.make_current()
 
 func _run() -> void:
+	var atmosphere := get_tree().root.find_child("LuthadelAtmosphere", true, false) as LuthadelAtmosphere
+	if atmosphere != null:
+		atmosphere.finish_nightfall()  # the numbers are always those of the night
 	var flight := await _fly()
 	var costs: Array[Dictionary] = []
 	var views := _resolve_views()
@@ -213,8 +216,8 @@ static func set_effect(tree: SceneTree, effect: String, on: bool) -> void:
 		"bruma":
 			for mist in tree.get_nodes_in_group("mistborn_mist_volume"):
 				mist.visible = on
-		"halos", "cielo":
-			var node := root.find_child("LampHalos" if effect == "halos" else "PaintedSky", true, false) as Node3D
+		"halos", "cielo", "volutas":
+			var node := root.find_child({"halos": "LampHalos", "cielo": "PaintedSky", "volutas": "MistTongues"}[effect], true, false) as Node3D
 			if node != null:
 				node.visible = on
 		"luces":

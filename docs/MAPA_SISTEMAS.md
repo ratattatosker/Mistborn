@@ -44,7 +44,10 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 ## Estilo visual (Arcane)
 - Arquitectura pintada: sillares, ladrillo bajo el revoque y tejas en `scripts/city/city_painted.gdshader`; alféizares, dinteles, balcones, letreros y bajantes en `_facade` de `scripts/city/luthadel_district.gd` (generador propio `_deco`).
 - **Un solo material para toda la ciudad**, sin luces reales: `city/city_painted.gdshader` (pinceladas, filo de luz, adoquín mojado, ventanas, vidrieras, metal). El tipo de superficie va en el alfa del color (`KIND_*`) y la posición en la cara, en metros, en UV: `city/city_mesh_builder.gd`. Úsalo con `CityMeshBuilder.painted_material()`.
-- Texturas de pincel y nubes (`assets/paint/`): las pinta `tools/pintura/pintar.py`.
+- **Anochecer** (inicio de la partida): un solo reloj en `atmosphere/luthadel_atmosphere.gd` (`start_nightfall`, `finish_nightfall`, `_show(t)`: 0 tarde, 1 noche). La lanza `luthadel_district.gd`, no el tutorial ni headless. Para guardias, Estaño y luces es de noche desde `NIGHT_STARTS`. Plano inicial: `_play_intro` en `main.gd`.
+- Globales del anochecer: `paint_sunline` (altura desde la que llega el sol), `paint_wave` (faroles ya encendidos), `paint_room_from`/`paint_room_to` (recinto techado donde está la cámara: sin bruma, ceniza ni sol; lista `ROOMS` en `luthadel_district.gd`).
+- Copos de ceniza y volutas de bruma: `atmosphere/painted_air.gd` con `ash_fall.gdshader` y `mist_tongues.gdshader`. Una llamada de dibujo cada uno; se mueven enteros en el shader de vértices.
+- Texturas de pincel, nubes, copos y volutas (`assets/paint/`): las pinta `tools/pintura/pintar.py`.
 - Luz de los faroles: un mapa de 512² (`_bake_lamp_map` en `city/luthadel_district.gd`) que leen la ciudad y la bruma. Los `OmniLight3D` de `_light_pool` solo alumbran personajes y objetos.
 - Sol, ambiente, color de farol y humedad llegan a los shaders como **globales** (`[shader_globals]` de `project.godot`): las escribe `_push_paint()` de `atmosphere/luthadel_atmosphere.gd` a partir de `PALETTES` (0 tarde, 1 noche). Color final: tabla 3D de `_build_grade`.
 - Cielo pintado y estrellas con Estaño: `atmosphere/painted_sky.gdshader`. Kredik Shaw: `city/luthadel_skyline.gd`.

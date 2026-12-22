@@ -62,6 +62,22 @@ paint_mist={
 "type": "float",
 "value": 0.0
 }
+paint_sunline={
+"type": "float",
+"value": -50.0
+}
+paint_wave={
+"type": "vec3",
+"value": Vector3(0, -340, 100000)
+}
+paint_room_from={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+paint_room_to={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 lamp_map={
 "type": "sampler2D",
 "value": "res://assets/paint/no_lamps.png"

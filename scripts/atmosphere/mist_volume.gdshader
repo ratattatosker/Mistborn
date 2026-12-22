@@ -36,6 +36,9 @@ uniform float mist_brightness = 0.62;
 uniform float sea_light = 2.4;
 global uniform vec3 paint_sun_dir;      // towards the moon
 global uniform vec3 paint_lamp;         // light of the street lamps
+global uniform vec3 paint_wave;         // lamps lit so far: xz centre, radius
+global uniform vec3 paint_room_from;    // the room the camera is in (empty out of doors)
+global uniform vec3 paint_room_to;
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 uniform vec4 moon_color : source_color = vec4(0.62, 0.70, 0.88, 1.0);
 uniform float lamp_glow = 0.26;
@@ -119,6 +122,7 @@ vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
 	// Every lamp warms the mist around it: one read of the lamp map (see city_painted).
 	vec4 lamp = textureLod(lamp_map, p.xz / 1120.0 + 0.5, 0.0);
 	float dy = lamp.a * 64.0 - p.y;
+	lamp.r *= 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(p.xz, paint_wave.xy));
 	// Whitened: the mist stays mist, not orange smoke.
 	light += mix(vec3(dot(paint_lamp, vec3(0.333))), paint_lamp, 0.45) * lamp.r * exp(-dy * dy * 0.02) * lamp_glow * mix(0.6, 1.4, wisp);
 	return light;
@@ -129,60 +133,71 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 view_dir;
-	float scene_d = scene_distance(SCREEN_UV, INV_PROJECTION_MATRIX, view_dir);
-	vec3 cam = INV_VIEW_MATRIX[3].xyz;
-	vec3 ray = normalize((INV_VIEW_MATRIX * vec4(view_dir, 0.0)).xyz);
-	float march_end = min(scene_d, march_range);
-	float jitter = 0.5 + (interleaved_gradient_noise(FRAGCOORD.xy) - 0.5) * jitter_strength;
-	float T = 1.0;
-	vec3 acc = vec3(0.0);
-	float prev_t = 0.0;
-	// Adaptive step count: a wall 6 m away does not need the full march.
-	int n_steps = clamp(int(ceil(float(steps) * clamp(march_end / march_range, 0.4, 1.0))), 2, steps);
-	for (int i = 0; i < 16; i++) {
-		if (i >= n_steps) {
-			break;
-		}
-		float f = (float(i) + jitter) / float(n_steps);
-		float t = march_end * f * f;  // denser samples near the camera: wisps pass by
-		float dt = max(t - prev_t, 0.0);
-		prev_t = t;
-		vec3 p = cam + ray * t;
-		vec2 dw = mist_density(p);
-		dw.x *= smoothstep(near_clear_distance, near_clear_distance + max(near_fade_length, 0.01), t);
-		float a = 1.0 - exp(-dw.x * dt);
-		acc += T * a * in_scatter(p, ray, dw.y);
-		T *= 1.0 - a;
-		if (T < 0.03) {
-			break;  // opaque already: the rest of the march adds nothing visible
-		}
-	}
-	// Close the march to its end, then the homogeneous far mist.
-	float tail = march_end - prev_t;
-	if (tail > 0.0) {
-		vec3 p = cam + ray * march_end;
-		vec2 dw = mist_density(p);
-		float a = 1.0 - exp(-dw.x * tail);
-		acc += T * a * in_scatter(p, ray, dw.y);
-		T *= 1.0 - a;
-	}
-	if (scene_d > march_range) {
-		float far_len = min(scene_d, 700.0) - march_range;  // capped: the night sky shows above the sea
-		float y0 = cam.y + ray.y * march_range;
-		float y1 = y0 + ray.y * far_len;
-		float h = abs(y1 - y0) > 0.5 ? (height_integral(y1) - height_integral(y0)) / (y1 - y0) : height_share(y0);
-		float a = 1.0 - exp(-density * density_scale * h * 0.75 * far_len);
-		acc += T * a * mist_color.rgb * mist_brightness * mix(0.9, sea_light, smoothstep(1.0, 20.0, max(y0, y1)));
-		T *= 1.0 - a;
-	}
-	// The moon glows through the mist (forward scattering).
-	float md = max(dot(ray, paint_sun_dir), 0.0);
-	float moon = pow(md, 1500.0) * 2.2 + pow(md, 18.0) * 0.14;
-	acc += (1.0 - T) * moon_color.rgb * moon;
-	acc += glare * vec3(1.0, 0.95, 0.85) * 0.9;
 	vec2 corner = (SCREEN_UV - 0.5) * vec2(1.25, 1.0);
 	float frame = 1.0 - vignette * smoothstep(0.3, 0.85, length(corner));
-	ALBEDO = acc * frame;
-	ALPHA = 1.0 - (1.0 - clamp(1.0 - T + glare * 0.6, 0.0, 1.0)) * frame;
+	ALBEDO = vec3(0.0);
+	ALPHA = 1.0 - frame;
+	if (density_scale > 0.0) {
+		vec3 view_dir;
+		float scene_d = scene_distance(SCREEN_UV, INV_PROJECTION_MATRIX, view_dir);
+		vec3 cam = INV_VIEW_MATRIX[3].xyz;
+		vec3 ray = normalize((INV_VIEW_MATRIX * vec4(view_dir, 0.0)).xyz);
+		float march_end = min(scene_d, march_range);
+		float jitter = 0.5 + (interleaved_gradient_noise(FRAGCOORD.xy) - 0.5) * jitter_strength;
+		float T = 1.0;
+		vec3 acc = vec3(0.0);
+		// Under a roof the mist begins where the ray leaves the room: through doors and windows.
+		float inside = 0.0;
+		if (paint_room_to.x > paint_room_from.x) {
+			vec3 slope = mix(vec3(-1.0), vec3(1.0), step(vec3(0.0), ray)) * max(abs(ray), vec3(0.0001));
+			vec3 leave = (mix(paint_room_from, paint_room_to, step(vec3(0.0), ray)) - cam) / slope;
+			inside = clamp(min(leave.x, min(leave.y, leave.z)), 0.0, march_end);
+		}
+		float prev_t = inside;
+		// Adaptive step count: a wall 6 m away does not need the full march.
+		int n_steps = clamp(int(ceil(float(steps) * clamp((march_end - inside) / march_range, 0.4, 1.0))), 2, steps);
+		for (int i = 0; i < 16; i++) {
+			if (i >= n_steps) {
+				break;
+			}
+			float f = (float(i) + jitter) / float(n_steps);
+			float t = inside + (march_end - inside) * f * f;  // denser samples near the camera: wisps pass by
+			float dt = max(t - prev_t, 0.0);
+			prev_t = t;
+			vec3 p = cam + ray * t;
+			vec2 dw = mist_density(p);
+			dw.x *= smoothstep(near_clear_distance, near_clear_distance + max(near_fade_length, 0.01), t);
+			float a = 1.0 - exp(-dw.x * dt);
+			acc += T * a * in_scatter(p, ray, dw.y);
+			T *= 1.0 - a;
+			if (T < 0.03) {
+				break;  // opaque already: the rest of the march adds nothing visible
+			}
+		}
+		// Close the march to its end, then the homogeneous far mist.
+		float tail = march_end - prev_t;
+		if (tail > 0.0) {
+			vec3 p = cam + ray * march_end;
+			vec2 dw = mist_density(p);
+			float a = 1.0 - exp(-dw.x * tail);
+			acc += T * a * in_scatter(p, ray, dw.y);
+			T *= 1.0 - a;
+		}
+		if (scene_d > march_range) {
+			float far_len = min(scene_d, 700.0) - march_range;  // capped: the night sky shows above the sea
+			float y0 = cam.y + ray.y * march_range;
+			float y1 = y0 + ray.y * far_len;
+			float h = abs(y1 - y0) > 0.5 ? (height_integral(y1) - height_integral(y0)) / (y1 - y0) : height_share(y0);
+			float a = 1.0 - exp(-density * density_scale * h * 0.75 * far_len);
+			acc += T * a * mist_color.rgb * mist_brightness * mix(0.9, sea_light, smoothstep(1.0, 20.0, max(y0, y1)));
+			T *= 1.0 - a;
+		}
+		// The moon glows through the mist (forward scattering).
+		float md = max(dot(ray, paint_sun_dir), 0.0);
+		float moon = pow(md, 1500.0) * 2.2 + pow(md, 18.0) * 0.14;
+		acc += (1.0 - T) * moon_color.rgb * moon;
+		acc += glare * vec3(1.0, 0.95, 0.85) * 0.9;
+		ALBEDO = acc * frame;
+		ALPHA = 1.0 - (1.0 - clamp(1.0 - T + glare * 0.6, 0.0, 1.0)) * frame;
+	}
 }

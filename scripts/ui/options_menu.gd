@@ -172,7 +172,7 @@ func _build() -> void:
 	_button(keys_row, "reset_keys", "Teclas por defecto", _on_reset_keys)
 
 	_section(box, "JUEGO")
-	_option_row(box, "ambience", "Ambiente (F10)", ["Atardecer", "Noche de bruma"])
+	_option_row(box, "ambience", "Ambiente (F10)", ["Atardecer fijo", "Anochece al empezar"])
 	_check_row(box, "fall_damage", "Daño por caída (el Peltre te protege)")
 	_check_row(box, "pewter_reflex", "Reflejo de Peltre (un golpe fuerte gasta peltre antes que vida)")
 	_check_row(box, "steel_aim_on_release", "Acero al soltar (mantén Q para apuntar, suelta para empujar)")

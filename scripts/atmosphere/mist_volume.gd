@@ -11,6 +11,7 @@ class_name MistbornMistVolume
 ## Quality presets set the step count.
 
 const SHADER := preload("res://scripts/atmosphere/mist_volume.gdshader")
+const SEA_LEVEL := 7.0
 
 var _mesh: MeshInstance3D
 var _material: ShaderMaterial
@@ -21,6 +22,9 @@ var _push_t := 99.0
 var _push_origin := Vector3.ZERO
 var _was_pushing := false
 var _density_scale := 1.0
+var _rise := 1.0
+var _room := AABB()
+var _city_ref: Node
 var _clock := 0.0
 # Pass 22: cached group lookups (two of them ran every frame).
 var _world_time_ref: Node
@@ -62,9 +66,6 @@ func _ready() -> void:
 
 func set_enabled(value: bool) -> void:
 	_enabled = value
-	if _mesh != null:
-		_mesh.visible = value
-	set_process(value)
 	_push_density()
 
 func is_enabled() -> bool:
@@ -75,13 +76,26 @@ func get_material() -> ShaderMaterial:
 
 func set_density_scale(value: float) -> void:
 	_density_scale = value
-	if _material != null:
-		_material.set_shader_parameter("density_scale", value)
+	_push_density()
+
+## Nightfall: 0 = no mist yet, 1 = the whole sea. It climbs out of the ground, thin at first.
+## The quad stays: it also darkens the corners of the picture.
+func set_rise(value: float, sea_light: float, color: Color) -> void:
+	_rise = value
+	_material.set_shader_parameter("sea_level", lerpf(-12.0, SEA_LEVEL, value))
+	_material.set_shader_parameter("sea_light", sea_light)
+	_material.set_shader_parameter("mist_color", color)
 	_push_density()
 
 ## Shapes painted after the mist (Kredik Shaw) fade by the same density.
 func _push_density() -> void:
-	RenderingServer.global_shader_parameter_set("paint_mist", base_density * _density_scale if _enabled else 0.0)
+	var scale := _density_scale * smoothstep(0.0, 0.35, _rise)
+	if _material != null:
+		_material.set_shader_parameter("density_scale", scale)
+	RenderingServer.global_shader_parameter_set("paint_mist", base_density * scale)
+
+func get_clock() -> float:
+	return _clock
 
 func get_density_scale() -> float:
 	return _density_scale
@@ -106,6 +120,15 @@ func _process(delta: float) -> void:
 	var wt := _world_time_ref
 	_clock = float(wt.call("get_world_clock")) if wt != null else _clock + delta
 	_material.set_shader_parameter("world_time", _clock)
+	if _city_ref == null or not is_instance_valid(_city_ref):
+		_city_ref = get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	var eye := get_viewport().get_camera_3d()
+	if eye != null and _city_ref != null and _city_ref.has_method("get_room_at"):
+		var room: AABB = _city_ref.call("get_room_at", eye.global_position)
+		if room != _room:
+			_room = room
+			RenderingServer.global_shader_parameter_set("paint_room_from", room.position)
+			RenderingServer.global_shader_parameter_set("paint_room_to", room.end)
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
 		_metals_ref = _player_ref.get_node_or_null("Metals") if _player_ref != null else null

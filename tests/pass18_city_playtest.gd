@@ -97,6 +97,7 @@ func _run() -> void:
 	var detail := _city.find_child("Detail_*", true, false) as GeometryInstance3D
 	_check("preset_low_detail_range", detail != null and is_equal_approx(detail.visibility_range_end, 120.0), str(detail.visibility_range_end if detail else -1))
 	_player.global_position = Vector3(0, 2, 40)
+	settings.set_value("ambience", 1, false)  # at dusk no lamp is lit
 	_city.call("_update_light_pool")
 	var lit := 0
 	for c in _city.get_children():

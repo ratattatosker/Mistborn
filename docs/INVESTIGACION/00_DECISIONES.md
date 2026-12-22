@@ -696,3 +696,15 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - F9 nuevo. El texto de misión se parte en líneas y ya no pisa los metales.
 - Coste en render por software, calle a 1280×720 (solo comparativo): 188 ms al 80 % de resolución antes, 127 ms al 100 % ahora.
 - Pendiente de esta entrega: personajes con pincel y filo de luz (bloque de personajes) y la medida F9 en la HD 620.
+
+**Entrega 2, atardecer, ceniza y bruma (hecha):**
+
+- La partida abre con un plano del sol rojo tras Kredik Shaw y ceniza cayendo; la cámara baja al jugador en 6 s (cualquier tecla lo acelera).
+- A los 13 s empieza a anochecer y dura 16 s. La luz roja trepa por las fachadas y desaparece, los faroles y ventanas se encienden en ola desde la Fortaleza, y la bruma sube desde el suelo hasta cubrir las calles.
+- Al morir no se repite. La opción «Ambiente» (F10) deja el atardecer fijo o la noche. El tutorial es siempre de noche.
+- De tarde los faroles están apagados y los guardias ven como de día.
+- Ceniza pintada en tejados, cornisas, alféizares, calles secas y al pie de los muros. No cuesta geometría.
+- La bruma ya no entra en la contaduría ni en el desagüe, y la contaduría tiene techo visible por dentro.
+- F9 mide siempre de noche y añade las volutas.
+- Coste en render por software, a 1280×720 (solo comparativo): la noche queda como estaba (diferencia del 4 %, dentro del ruido) y la tarde cuesta un 25 % menos que la noche. Los copos y las volutas no se distinguen del ruido.
+- Pendiente: en Compatibility la ciudad sale mucho más oscura en esta máquina (ya pasaba); sin comprobar en la HD 620.

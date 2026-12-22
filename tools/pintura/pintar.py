@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Pinta las texturas del estilo Arcane del juego (assets/paint/). Uso: tools/pintura/pintar.py
+"""Pinta las texturas del estilo Arcane del juego (assets/paint/). Uso: tools/pintura/pintar.py [brush clouds ash wisps]
 
 Cada textura se pinta con miles de brochazos sobre un ruido base, como se pinta un cuadro:
 primero brocha ancha, al final pincel fino. Todas se repiten sin costura.
 
   brush.png   R valor de la pincelada · G tono (frío-cálido) · B cerda fina · A manchas grandes
   clouds.png  R masa de nube · G borde de luz de la nube
+  ash.png     cuatro copos de ceniza (2 × 2): R tono · G opacidad
+  wisps.png   cuatro lenguas de bruma, una por fila: R tono · G opacidad
 """
 import os
+import sys
 from multiprocessing import Pool
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "paint")
 
@@ -42,7 +45,6 @@ def axis(n, cells):
 
 def stroke(canvas, cx, cy, length, width, angle, values, opacity, rng):
     """Un brochazo: cuerpo recto con cerdas, puntas gastadas y borde irregular."""
-    n = canvas.shape[0]
     r = int(np.ceil((length + width) * 0.5)) + 2
     ys, xs = np.mgrid[-r:r + 1, -r:r + 1]
     c, s = np.cos(angle), np.sin(angle)
@@ -56,8 +58,8 @@ def stroke(canvas, cx, cy, length, width, angle, values, opacity, rng):
     ends = np.clip((1.0 - np.abs(u) - b * 0.35) * 6.0, 0, 1)
     side = np.clip((1.0 - np.abs(v)) * 4.0, 0, 1)
     a = ends * side * opacity * (0.55 + 0.45 * b)
-    iy = (int(cy) + ys) % n
-    ix = (int(cx) + xs) % n
+    iy = (int(cy) + ys) % canvas.shape[0]
+    ix = (int(cx) + xs) % canvas.shape[1]
     for k, val in enumerate(values):
         tone = val + (b - 0.5) * 0.10
         canvas[iy, ix, k] = canvas[iy, ix, k] * (1 - a) + tone * a
@@ -115,6 +117,76 @@ def clouds(n=1024):
     save(np.dstack([canvas, np.zeros((n, n))]), "clouds.png")
 
 
+def ash(n=128):
+    """Copos como papel quemado: alargados, de borde roto, con una arruga clara."""
+    rng = np.random.default_rng(5)
+    ys, xs = (np.mgrid[0:n, 0:n] + 0.5) / n * 2 - 1
+    cells = []
+    for _ in range(4):
+        thin = rng.uniform(1.3, 1.9)
+        turn, dist = np.arctan2(ys * thin, xs), np.hypot(xs, ys * thin)
+        edge = 0.80 + sum(rng.uniform(-0.5, 0.5) / k * np.cos(k * turn + rng.uniform(0, 7)) for k in (2, 3, 5, 7, 11, 17, 23))
+        body = np.clip((edge - dist) * n * 0.14, 0, 1) * np.clip((fbm(n, 9, 2, rng) - 0.22) * 9, 0, 1)
+        crease = np.exp(-((ys * thin + 0.25 * np.sin(4 * xs + rng.uniform(0, 7))) * 7) ** 2)
+        tone = 0.50 + 0.35 * crease + 0.5 * (fbm(n, 8, 3, rng) - 0.5) - 0.2 * ys
+        cells.append(np.dstack([tone, body, np.zeros((n, n))]))
+    save(np.vstack([np.hstack(cells[:2]), np.hstack(cells[2:])]), "ash.png")
+
+
+def curl(canvas, x, y, angle, length, width, turn, late, solid, rng):
+    """Un zarcillo recto que se enrosca en la punta; la luna le da por arriba."""
+    path, t = [], 0.0
+    while t < 1.0:
+        w = width * np.sin(np.pi * min(0.05 + t * 0.93, 1.0)) ** 0.6
+        pace = max(w * 0.22, 1.6)
+        bend = (turn * (late + 1) * t ** late + 0.5 * np.sin(t * 6.0)) * pace / length
+        angle += bend
+        x, y = x + np.cos(angle) * pace, y + np.sin(angle) * pace
+        t += pace / length
+        # Cerrado: brochazos cortos, para que sigan la curva.
+        reach = max(min(w * 2.6, 0.8 * pace / max(abs(bend), 1e-3)), pace * 2.4)
+        up = -1.0 if np.cos(angle) > 0 else 1.0
+        nx, ny = -np.sin(angle) * up, np.cos(angle) * up
+        a = solid * (1.0 - 0.3 * t)
+        stroke(canvas, x, y, reach, w, angle, [0.44 + rng.normal(0, 0.05), 1.0], a * 0.45, rng)
+        stroke(canvas, x - nx * w * 0.26, y - ny * w * 0.26, reach, w * 0.40, angle, [0.22, 1.0], a * 0.28, rng)
+        stroke(canvas, x + nx * w * 0.38, y + ny * w * 0.38, reach, w * 0.20, angle, [0.95, 1.0], a * 0.75, rng)
+        path.append((t, x, y, angle))
+    return path
+
+
+def wisp(seed, w=1024, h=256, pad=128):
+    """Una lengua de bruma: cuerpo largo y bajo que se deshace por abajo y levanta volutas."""
+    rng = np.random.default_rng(seed)
+    canvas = np.dstack([np.full((h + pad * 2, w + pad * 2), 0.5), np.zeros((h + pad * 2, w + pad * 2))])
+    trunk = []
+    # Casi todas las hebras se estiran con el viento; solo una o dos se enroscan.
+    for k in range(6):
+        turn = rng.uniform(3.4, 4.8) if k < 1 else rng.uniform(-0.5, 0.9)
+        trunk += curl(canvas, pad + w * rng.uniform(0.0, 0.38), pad + h * rng.uniform(0.50, 0.86), rng.uniform(-0.14, 0.03),
+                      w * rng.uniform(0.42, 0.66), h * rng.uniform(0.14, 0.34), -turn, 6 if k < 1 else 1.5, 0.42, rng)
+    for k in range(3):
+        t, x, y, angle = trunk[rng.integers(len(trunk))]
+        if 0.10 < t < 0.80:
+            curl(canvas, x, y, angle - rng.uniform(0.0, 0.4), w * rng.uniform(0.16, 0.34), h * rng.uniform(0.06, 0.12),
+                 -rng.uniform(1.5, 5.0), 2.2, 0.45, rng)
+    # Debajo, la misma forma muy difuminada: el trazo se funde con la bruma en volumen.
+    haze = Image.fromarray((canvas[..., 1] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(20))
+    haze = np.asarray(haze) / 255.0
+    line = canvas[..., 1] * 0.62
+    canvas[..., 1] = 1.0 - (1.0 - line) * (1.0 - haze * 0.75)
+    canvas[..., 0] = np.where(canvas[..., 1] > 0, (canvas[..., 0] * line + 0.42 * haze) / np.maximum(line + haze, 1e-3), 0.42)
+    canvas = canvas[pad:-pad, pad:-pad]
+    ys, xs = np.mgrid[0:h, 0:w]
+    xs, ys = (xs + 0.5) / w, (ys + 0.5) / h
+    canvas[..., 1] *= np.clip(np.minimum(xs, 1 - xs) * 7, 0, 1) * np.clip(ys * 9, 0, 1) * np.clip((1 - ys) * 3.4, 0, 1)
+    return np.dstack([canvas, np.zeros((h, w))])
+
+
+def wisps():
+    save(np.vstack([wisp(seed) for seed in (3, 8, 14, 21)]), "wisps.png")
+
+
 def save(a, name):
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, name), optimize=True)
@@ -124,6 +196,7 @@ def save(a, name):
 if __name__ == "__main__":
     # Mapa de luz vacío para las escenas sin faroles: luz 0, sin dirección.
     save(np.full((4, 4, 4), 0.5) * [0, 1, 1, 0], "no_lamps.png")
+    jobs = {"brush": brush, "clouds": clouds, "ash": ash, "wisps": wisps}
     with Pool(2) as pool:
-        for job in [pool.apply_async(brush), pool.apply_async(clouds)]:
+        for job in [pool.apply_async(jobs[name]) for name in sys.argv[1:] or jobs]:
             job.get()
