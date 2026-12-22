@@ -32,6 +32,41 @@ window/handheld/orientation=1
 
 theme/custom_font="res://assets/fonts/Inter-Medium.otf"
 
+[shader_globals]
+
+paint_sun_dir={
+"type": "vec3",
+"value": Vector3(0.33, 0.79, -0.52)
+}
+paint_sun={
+"type": "vec3",
+"value": Vector3(0.18, 0.21, 0.28)
+}
+paint_sky={
+"type": "vec3",
+"value": Vector3(0.047, 0.066, 0.098)
+}
+paint_ground={
+"type": "vec3",
+"value": Vector3(0.018, 0.022, 0.032)
+}
+paint_lamp={
+"type": "vec3",
+"value": Vector3(1.5, 0.67, 0.22)
+}
+paint_wet={
+"type": "float",
+"value": 1.0
+}
+paint_mist={
+"type": "float",
+"value": 0.0
+}
+lamp_map={
+"type": "sampler2D",
+"value": "res://assets/paint/no_lamps.png"
+}
+
 [rendering]
 
 rendering/rendering_device/fallback_to_opengl3=true

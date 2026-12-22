@@ -64,7 +64,7 @@ func _ready() -> void:
 	var culled_visuals := _configure_static_visual_culling()
 	print("TRAVERSAL_STATIC_BATCH | merged_meshes=%d | distance_culled=%d | profile=%s" % [merged_visuals, culled_visuals, ["High", "Balanced", "Performance"][clampi(visual_quality, 0, 2)]])
 	# Pass 15: far painted landmark (Kredik Shaw) for orientation.
-	var skyline: Node3D = preload("res://scripts/city/luthadel_skyline.gd").new()
+	var skyline: MeshInstance3D = preload("res://scripts/city/luthadel_skyline.gd").new()
 	skyline.name = "Kredik_Shaw_Skyline"
 	add_child(skyline)
 	_build_info_hud()

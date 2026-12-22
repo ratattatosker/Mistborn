@@ -18,7 +18,6 @@ class_name MistbornTutorialCourse
 ## rises and falls from lamp to lamp (it only takes the next metal once you are falling).
 
 const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
-const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")
 const ARCH := preload("res://scripts/city/luthadel_architecture_library.gd")
 const DIRECTOR := preload("res://scripts/tutorial/tutorial_director.gd")
 
@@ -85,20 +84,7 @@ func get_beacon(index: int) -> Node3D:
 # ======================================================================= build
 
 func build() -> void:
-	_material = ShaderMaterial.new()
-	_material.shader = CITY_SHADER
-	var noise_tex := NoiseTexture2D.new()
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.035
-	noise.fractal_octaves = 3
-	noise.seed = 77
-	noise_tex.width = 256
-	noise_tex.height = 256
-	noise_tex.seamless = true
-	noise_tex.generate_mipmaps = true
-	noise_tex.noise = noise
-	_material.set_shader_parameter("brush_noise", noise_tex)
+	_material = BUILDER.painted_material()
 	_builder = BUILDER.new()
 	_body = StaticBody3D.new()
 	_body.name = "CourseCollision"

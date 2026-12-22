@@ -7,7 +7,7 @@ shader_type spatial;
 // the view ray through an animated 3D noise volume (8 steps, exponential
 // spacing, dithered) gives real depth, wisps that pass by the camera and
 // integrate with geometry through the depth buffer. Lamp halos are in-scattering
-// from the nearest lamps computed inside the march, so light and mist interact.
+// from the lamp map read inside the march, so light and mist interact.
 // Beyond the march range the mist is treated as homogeneous (analytic).
 // Drawn first among transparents (render_priority -100): Sight threads, Tin
 // silhouettes and listening echoes are drawn after it and stay visible.
@@ -23,21 +23,24 @@ uniform float noise_scale = 0.07;
 uniform float wisp_contrast = 1.35;
 // Director 2026-12-22, "sea of mist": full density in the streets, thinning out above
 // sea_level so the roofs stand clear like islands and the keep shows from afar.
-uniform float height_floor = 0.04;      // what is left high up, as a share of the base
+uniform float height_floor = 0.012;     // what is left high up, as a share of the base
 uniform float height_falloff = 4.5;
 uniform float sea_level = 7.0;
 uniform float march_range = 42.0;
 uniform int steps = 8;
 uniform vec3 wind = vec3(0.9, 0.0, 0.35);
 uniform float world_time = 0.0;         // world clock: Focus/wheel slow the mist
-uniform vec4 mist_color : source_color = vec4(0.33, 0.335, 0.34, 1.0);  // canon: white-grey, not coloured
-uniform float mist_brightness = 0.72;
-uniform vec3 moon_dir = vec3(0.4, 0.75, -0.5);   // towards the moon
+uniform vec4 mist_color : source_color = vec4(0.36, 0.375, 0.40, 1.0);  // canon: white-grey, not coloured
+uniform float mist_brightness = 0.62;
+// The moon lights the top of the sea: white seen from the roofs, dim down in the streets.
+uniform float sea_light = 2.4;
+global uniform vec3 paint_sun_dir;      // towards the moon
+global uniform vec3 paint_lamp;         // light of the street lamps
+global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 uniform vec4 moon_color : source_color = vec4(0.62, 0.70, 0.88, 1.0);
-uniform vec4 lamp_color : source_color = vec4(1.0, 0.66, 0.36, 1.0);
-uniform vec4 lamps[8];                  // xyz position, w intensity (0 = unused)
-uniform int lamp_count = 0;
-uniform float lamp_falloff = 0.55;
+uniform float lamp_glow = 0.26;
+// Frame: the corners darken with the mist, so no other pass has to do it.
+uniform float vignette = 0.28;
 uniform vec3 swirl_center = vec3(0.0);
 uniform float swirl_strength = 0.0;     // 0..1 while burning metals
 uniform float swirl_radius = 6.0;
@@ -112,18 +115,12 @@ vec2 mist_density(vec3 p) {
 vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
 	// Moonlit from above: the mist is brighter higher up, darker in the streets;
 	// thick wisps catch more light, so they read as volumes, not as a flat veil.
-	vec3 light = mist_color.rgb * mist_brightness * mix(0.65, 1.35, smoothstep(0.0, 14.0, p.y)) * mix(0.7, 1.3, wisp);
-	for (int k = 0; k < 8; k++) {
-		if (k >= lamp_count) {
-			break;
-		}
-		vec4 l = lamps[k];
-		vec3 to = l.xyz - p;
-		float d2 = dot(to, to);
-		// The halo ends near the lamp: the mist between lamps keeps its own grey.
-		float edge = max(1.0 - d2 / 130.0, 0.0);
-		light += lamp_color.rgb * l.w * edge * edge / (1.0 + d2 * lamp_falloff);
-	}
+	vec3 light = mist_color.rgb * mist_brightness * mix(0.6, sea_light, smoothstep(1.0, 16.0, p.y)) * mix(0.6, 1.4, wisp);
+	// Every lamp warms the mist around it: one read of the lamp map (see city_painted).
+	vec4 lamp = textureLod(lamp_map, p.xz / 1120.0 + 0.5, 0.0);
+	float dy = lamp.a * 64.0 - p.y;
+	// Whitened: the mist stays mist, not orange smoke.
+	light += mix(vec3(dot(paint_lamp, vec3(0.333))), paint_lamp, 0.45) * lamp.r * exp(-dy * dy * 0.02) * lamp_glow * mix(0.6, 1.4, wisp);
 	return light;
 }
 
@@ -176,14 +173,16 @@ void fragment() {
 		float y1 = y0 + ray.y * far_len;
 		float h = abs(y1 - y0) > 0.5 ? (height_integral(y1) - height_integral(y0)) / (y1 - y0) : height_share(y0);
 		float a = 1.0 - exp(-density * density_scale * h * 0.75 * far_len);
-		acc += T * a * mist_color.rgb * mist_brightness;
+		acc += T * a * mist_color.rgb * mist_brightness * mix(0.9, sea_light, smoothstep(1.0, 20.0, max(y0, y1)));
 		T *= 1.0 - a;
 	}
 	// The moon glows through the mist (forward scattering).
-	float md = max(dot(ray, normalize(moon_dir)), 0.0);
+	float md = max(dot(ray, paint_sun_dir), 0.0);
 	float moon = pow(md, 1500.0) * 2.2 + pow(md, 18.0) * 0.14;
 	acc += (1.0 - T) * moon_color.rgb * moon;
 	acc += glare * vec3(1.0, 0.95, 0.85) * 0.9;
-	ALBEDO = acc;
-	ALPHA = clamp(1.0 - T + glare * 0.6, 0.0, 1.0);
+	vec2 corner = (SCREEN_UV - 0.5) * vec2(1.25, 1.0);
+	float frame = 1.0 - vignette * smoothstep(0.3, 0.85, length(corner));
+	ALBEDO = acc * frame;
+	ALPHA = 1.0 - (1.0 - clamp(1.0 - T + glare * 0.6, 0.0, 1.0)) * frame;
 }

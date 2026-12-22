@@ -8,16 +8,32 @@ class_name CityMeshBuilder
 ## surface type live in the vertex colour:
 ##   rgb = painted colour (sRGB, converted in the shader)
 ##   a   = surface kind: 1.0 paint · 0.66 usable metal (cold sheen) · 0.33 warm glow
+##         · 0.16 dark window glass
+## UV is the position on the face in metres, measured from its centre, so the shader knows
+## how far each pixel is from every edge (|UV| is half the size of the face) and paints the
+## light on the edges, the window bars and the soot without an extra pass. (0, 0) = no edges.
 ## Geometry is in world space; the MeshInstance that shows it sits at the origin.
+
+const SHADER := preload("res://scripts/city/city_painted.gdshader")
+const BRUSH := preload("res://assets/paint/brush.png")
 
 const KIND_PAINT := 1.0
 const KIND_METAL := 0.66
 const KIND_GLOW := 0.33
+const KIND_GLASS := 0.16
 
 var verts := PackedVector3Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
+var uvs := PackedVector2Array()
 var indices := PackedInt32Array()
+
+## The painted material shared by the city and the training course.
+static func painted_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = SHADER
+	material.set_shader_parameter("brush", BRUSH)
+	return material
 
 func is_empty() -> bool:
 	return verts.is_empty()
@@ -30,14 +46,14 @@ func _col(c: Color, kind: float, shade: float = 1.0) -> Color:
 
 ## Adds a convex polygon (fan) facing `n`. Winding is fixed here so callers never
 ## care about it (Godot treats clockwise as the front face).
-func _poly(points: Array[Vector3], n: Vector3, cols: Array[Color]) -> void:
+func _poly(points: Array[Vector3], n: Vector3, cols: Array[Color], face: Array[Vector2] = []) -> void:
 	var base := verts.size()
 	for i in range(points.size()):
 		verts.append(points[i])
 		normals.append(n)
 		colors.append(cols[i] if i < cols.size() else cols[0])
-	var face := (points[1] - points[0]).cross(points[2] - points[0])
-	var flip := face.dot(n) > 0.0
+		uvs.append(face[i] if i < face.size() else Vector2.ZERO)
+	var flip := (points[1] - points[0]).cross(points[2] - points[0]).dot(n) > 0.0
 	for i in range(1, points.size() - 1):
 		indices.append(base)
 		if flip:
@@ -47,11 +63,15 @@ func _poly(points: Array[Vector3], n: Vector3, cols: Array[Color]) -> void:
 			indices.append(base + i)
 			indices.append(base + i + 1)
 
+## Corner UVs of a w × h rectangle given bottom-left, bottom-right, top-right, top-left.
+static func _rect_uv(half_w: float, half_h: float) -> Array[Vector2]:
+	return [Vector2(-half_w, -half_h), Vector2(half_w, -half_h), Vector2(half_w, half_h), Vector2(-half_w, half_h)]
+
 func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, color: Color, kind: float = KIND_PAINT, bottom_shade: float = 1.0) -> void:
 	# a,b = bottom edge, c,d = top edge (any consistent loop order a-b-c-d).
 	var bottom := _col(color, kind, bottom_shade)
 	var top := _col(color, kind)
-	_poly([a, b, c, d], n, [bottom, bottom, top, top])
+	_poly([a, b, c, d], n, [bottom, bottom, top, top], _rect_uv(a.distance_to(b) * 0.5, a.distance_to(d) * 0.5))
 
 ## Vertical rectangle centred at `center`, spanning ±half_w along `right` and ±half_h
 ## up. Used for windows, doors and signs (one quad each).
@@ -59,14 +79,18 @@ func wall_rect(center: Vector3, right: Vector3, half_w: float, half_h: float, n:
 	var r := right * half_w
 	var u := Vector3.UP * half_h
 	var c := _col(color, kind)
-	_poly([center - r - u, center + r - u, center + r + u, center - r + u], n, [c, c, c, c])
+	_poly([center - r - u, center + r - u, center + r + u, center - r + u], n, [c, c, c, c], _rect_uv(half_w, half_h))
 
-func flat_rect(center: Vector3, half_x: float, half_z: float, color: Color, kind: float = KIND_PAINT) -> void:
+## `edges` false: the piece continues in its neighbour (streets), so no edge is painted.
+func flat_rect(center: Vector3, half_x: float, half_z: float, color: Color, kind: float = KIND_PAINT, edges: bool = true) -> void:
 	var c := _col(color, kind)
+	var face: Array[Vector2] = []
+	if edges:
+		face = _rect_uv(half_x, half_z)
 	_poly([
 		center + Vector3(-half_x, 0, -half_z), center + Vector3(half_x, 0, -half_z),
 		center + Vector3(half_x, 0, half_z), center + Vector3(-half_x, 0, half_z)
-	], Vector3.UP, [c, c, c, c])
+	], Vector3.UP, [c, c, c, c], face)
 
 ## Box with painted ambient occlusion: the bottom of every side face is darkened
 ## by `ao` (walls darken towards the street, like a painter would do it).
@@ -82,14 +106,14 @@ func box_basis(center: Vector3, basis: Basis, size: Vector3, color: Color, kind:
 	var up := _col(color, kind)
 	var low := _col(color, kind, ao)
 	# Sides (bottom verts darker).
-	_poly([center - x - y - z, center + x - y - z, center + x + y - z, center - x + y - z], -basis.z, [low, low, up, up])
-	_poly([center + x - y + z, center - x - y + z, center - x + y + z, center + x + y + z], basis.z, [low, low, up, up])
-	_poly([center - x - y + z, center - x - y - z, center - x + y - z, center - x + y + z], -basis.x, [low, low, up, up])
-	_poly([center + x - y - z, center + x - y + z, center + x + y + z, center + x + y - z], basis.x, [low, low, up, up])
-	_poly([center - x + y - z, center + x + y - z, center + x + y + z, center - x + y + z], basis.y, [top, top, top, top])
+	_poly([center - x - y - z, center + x - y - z, center + x + y - z, center - x + y - z], -basis.z, [low, low, up, up], _rect_uv(h.x, h.y))
+	_poly([center + x - y + z, center - x - y + z, center - x + y + z, center + x + y + z], basis.z, [low, low, up, up], _rect_uv(h.x, h.y))
+	_poly([center - x - y + z, center - x - y - z, center - x + y - z, center - x + y + z], -basis.x, [low, low, up, up], _rect_uv(h.z, h.y))
+	_poly([center + x - y - z, center + x - y + z, center + x + y + z, center + x + y - z], basis.x, [low, low, up, up], _rect_uv(h.z, h.y))
+	_poly([center - x + y - z, center + x + y - z, center + x + y + z, center - x + y + z], basis.y, [top, top, top, top], _rect_uv(h.x, h.z))
 	if not skip_bottom:
 		var bottom := _col(color, kind, 0.6)
-		_poly([center - x - y + z, center + x - y + z, center + x - y - z, center - x - y - z], -basis.y, [bottom, bottom, bottom, bottom])
+		_poly([center - x - y + z, center + x - y + z, center + x - y - z, center - x - y - z], -basis.y, [bottom, bottom, bottom, bottom], _rect_uv(h.x, h.z))
 
 ## Gable roof. Base centred at `base` (eave height), ridge parallel to the local X
 ## axis (the facade width `w`), `d` deep, `rise` tall.
@@ -103,12 +127,18 @@ func gable(base: Vector3, yaw: float, w: float, d: float, rise: float, roof_colo
 	var back_n := (Vector3.UP * (d * 0.5) + b.z * rise).normalized()
 	var eave := _col(roof_color, KIND_PAINT, 0.86)
 	var ridge := _col(roof_color, KIND_PAINT, 1.06)
-	_poly([base - x - z, base + x - z, ridge_b, ridge_a], front_n, [eave, eave, ridge, ridge])
-	_poly([base + x + z, base - x + z, ridge_a, ridge_b], back_n, [eave, eave, ridge, ridge])
+	var slope_uv := _rect_uv(w * 0.5, Vector2(d * 0.5, rise).length() * 0.5)
+	_poly([base - x - z, base + x - z, ridge_b, ridge_a], front_n, [eave, eave, ridge, ridge], slope_uv)
+	_poly([base + x + z, base - x + z, ridge_a, ridge_b], back_n, [eave, eave, ridge, ridge], slope_uv)
 	var g := _col(gable_color, KIND_PAINT)
 	var g_top := _col(gable_color, KIND_PAINT, 1.05)
-	_poly([base - x - z, base - x + z, ridge_a], -b.x, [g, g, g_top])
-	_poly([base + x + z, base + x - z, ridge_b], b.x, [g, g, g_top])
+	var g_uv := _triangle_uv(d * 0.5, rise * 0.5)
+	_poly([base - x - z, base - x + z, ridge_a], -b.x, [g, g, g_top], g_uv)
+	_poly([base + x + z, base + x - z, ridge_b], b.x, [g, g, g_top], g_uv)
+
+## Interpolated |UV.x| - |UV.x interpolated| is the distance to the sloped sides.
+static func _triangle_uv(half_w: float, half_h: float) -> Array[Vector2]:
+	return [Vector2(-half_w, -half_h), Vector2(half_w, -half_h), Vector2(0.0, half_h)]
 
 func pyramid(base: Vector3, yaw: float, w: float, d: float, height: float, color: Color, kind: float = KIND_PAINT) -> void:
 	var b := Basis(Vector3.UP, yaw)
@@ -125,13 +155,14 @@ func pyramid(base: Vector3, yaw: float, w: float, d: float, height: float, color
 		var mid := (a + c) * 0.5
 		if n.dot(mid - base) < 0.0:
 			n = -n
-		_poly([a, c, apex], n, [low, low, high])
+		_poly([a, c, apex], n, [low, low, high], _triangle_uv(a.distance_to(c) * 0.5, mid.distance_to(apex) * 0.5))
 
 func cylinder(base: Vector3, r_bottom: float, r_top: float, height: float, segments: int, color: Color, kind: float = KIND_PAINT, cap_top: bool = true, ao: float = 0.85) -> void:
 	var top_center := base + Vector3.UP * height
 	var low := _col(color, kind, ao)
 	var up := _col(color, kind)
 	var slope := (r_bottom - r_top) / maxf(height, 0.001)
+	var side_uv: Array[Vector2] = [Vector2(0.0, -height * 0.5), Vector2(0.0, -height * 0.5), Vector2(0.0, height * 0.5), Vector2(0.0, height * 0.5)]
 	for i in range(segments):
 		var a0 := TAU * float(i) / float(segments)
 		var a1 := TAU * float(i + 1) / float(segments)
@@ -139,7 +170,7 @@ func cylinder(base: Vector3, r_bottom: float, r_top: float, height: float, segme
 		var d1 := Vector3(cos(a1), 0, sin(a1))
 		var dm := (d0 + d1).normalized()
 		var n := (dm + Vector3.UP * slope).normalized()
-		_poly([base + d0 * r_bottom, base + d1 * r_bottom, top_center + d1 * r_top, top_center + d0 * r_top], n, [low, low, up, up])
+		_poly([base + d0 * r_bottom, base + d1 * r_bottom, top_center + d1 * r_top, top_center + d0 * r_top], n, [low, low, up, up], side_uv)
 	if cap_top and r_top > 0.001:
 		var cap: Array[Vector3] = []
 		var cap_cols: Array[Color] = []
@@ -162,7 +193,9 @@ func commit(material: Material, origin: Vector3 = Vector3.ZERO) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# Compressed: 20 bytes per vertex, as before without UVs (2.4 mm steps in a 160 m cell).
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 	mesh.surface_set_material(0, material)
 	return mesh

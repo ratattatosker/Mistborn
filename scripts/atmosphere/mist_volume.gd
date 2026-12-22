@@ -4,11 +4,11 @@ class_name MistbornMistVolume
 ## Pass 20 — drives the mist pass (mist_volume.gdshader).
 ##   - one full-screen quad, never culled, drawn first among transparents;
 ##   - 3D noise texture generated once (64³, seamless);
-##   - every 0.2 s: the 8 nearest lamps for the halos (from the city);
 ##   - every frame: world clock (Focus/wheel slow the mist), swirl around the
 ##     player while any metal burns or Steel/Iron is in use, a thinning wave
 ##     when a push/pull starts, Tin density scale and glare.
-## Quality presets set the step count and how many lamps light the mist.
+## The lamps come from the lamp map the city bakes (global `lamp_map`).
+## Quality presets set the step count.
 
 const SHADER := preload("res://scripts/atmosphere/mist_volume.gdshader")
 
@@ -16,20 +16,16 @@ var _mesh: MeshInstance3D
 var _material: ShaderMaterial
 var _noise: NoiseTexture3D
 var _enabled := false
-var _lamp_timer := 0.0
 var _swirl := 0.0
 var _push_t := 99.0
 var _push_origin := Vector3.ZERO
 var _was_pushing := false
 var _density_scale := 1.0
-var _lamp_count := 8
 var _clock := 0.0
-var lamps_used := 0
 # Pass 22: cached group lookups (two of them ran every frame).
 var _world_time_ref: Node
 var _player_ref: CharacterBody3D
 var _metals_ref: Node
-var _city_ref: Node
 ## Base extinction per metre (≈30 m visibility at street level without Tin).
 @export var base_density: float = 0.07
 
@@ -69,6 +65,7 @@ func set_enabled(value: bool) -> void:
 	if _mesh != null:
 		_mesh.visible = value
 	set_process(value)
+	_push_density()
 
 func is_enabled() -> bool:
 	return _enabled
@@ -80,6 +77,11 @@ func set_density_scale(value: float) -> void:
 	_density_scale = value
 	if _material != null:
 		_material.set_shader_parameter("density_scale", value)
+	_push_density()
+
+## Shapes painted after the mist (Kredik Shaw) fade by the same density.
+func _push_density() -> void:
+	RenderingServer.global_shader_parameter_set("paint_mist", base_density * _density_scale if _enabled else 0.0)
 
 func get_density_scale() -> float:
 	return _density_scale
@@ -97,7 +99,6 @@ func set_glare(value: float) -> void:
 
 func apply_quality(preset: Dictionary) -> void:
 	_material.set_shader_parameter("steps", int(preset.get("mist_steps", 8)))
-	_lamp_count = int(preset.get("mist_lamps", 8))
 
 func _process(delta: float) -> void:
 	if _world_time_ref == null or not is_instance_valid(_world_time_ref):
@@ -128,28 +129,3 @@ func _process(delta: float) -> void:
 		_material.set_shader_parameter("swirl_strength", _swirl)
 	_push_t += delta
 	_material.set_shader_parameter("push_wave", Vector4(_push_origin.x, _push_origin.y, _push_origin.z, _push_t if _push_t < 1.4 else 0.0))
-	_lamp_timer -= delta
-	if _lamp_timer <= 0.0:
-		_lamp_timer = 0.2
-		_update_lamps()
-
-func _update_lamps() -> void:
-	var cam := get_viewport().get_camera_3d()
-	if _city_ref == null or not is_instance_valid(_city_ref):
-		_city_ref = get_tree().get_first_node_in_group("mistborn_lamp_provider")
-	var city := _city_ref
-	var data := PackedVector4Array()
-	data.resize(8)
-	lamps_used = 0
-	if cam != null and city != null and city.has_method("get_nearest_lamps"):
-		var lamps: Array = city.call("get_nearest_lamps", cam.global_position, _lamp_count)
-		for i in range(mini(lamps.size(), 8)):
-			var p: Vector3 = lamps[i]
-			# Fade far lamps so swapping the set never pops.
-			var fade := 1.0 - smoothstep(35.0, 55.0, p.distance_to(cam.global_position))
-			if fade <= 0.0:
-				continue
-			data[lamps_used] = Vector4(p.x, p.y, p.z, 3.2 * fade)
-			lamps_used += 1
-	_material.set_shader_parameter("lamps", data)
-	_material.set_shader_parameter("lamp_count", lamps_used)

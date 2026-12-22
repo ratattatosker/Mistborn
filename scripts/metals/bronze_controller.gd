@@ -106,7 +106,8 @@ func _pulse(at: Vector3, metal: StringName) -> void:
 	mat.albedo_color = Color(col, 0.7)
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	get_tree().current_scene.add_child(ring)
+	var scene: Node = get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	scene.add_child(ring)
 	ring.global_position = at
 	ring.scale = Vector3.ONE * 0.3
 	var tw := ring.create_tween().set_parallel(true)
@@ -123,7 +124,7 @@ func _pulse(at: Vector3, metal: StringName) -> void:
 		label.pixel_size = 0.0012
 		label.font_size = 22
 		label.outline_size = 6
-		get_tree().current_scene.add_child(label)
+		scene.add_child(label)
 		label.global_position = at + Vector3.UP * 0.9
 		var lt := label.create_tween()
 		lt.tween_property(label, "modulate:a", 0.0, RIPPLE_SECONDS)

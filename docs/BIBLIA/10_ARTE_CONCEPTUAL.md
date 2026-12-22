@@ -23,10 +23,16 @@ Las imágenes no están en el repositorio; los nombres de archivo son los del zi
 
 ## Reglas
 
-- **S-ART-01 — Dos paletas.**
-  - Atardecer de ceniza: cielo rojo y naranja, siluetas negras.
-  - Noche de bruma: azul frío y luz ámbar de farol en charcos.
-  - La luz cálida de faroles y ventanas marca dónde hay gente y metal. Nuestras capturas actuales son demasiado planas en azul oscuro: faltan charcos de luz ámbar y ventanas encendidas.
+- **S-ART-00 — Pintado como Arcane (director, 2026-12-22).**
+  - La pincelada, la luz y los bordes se pintan sobre cada superficie. No hay filtro de pantalla: la imagen es nítida.
+  - Los volúmenes se separan con un filo de luz del color de la luz cercana, no con una línea de tinta.
+  - Los efectos (humo, chispas, golpes, metal) son dibujos 2D de pocos fotogramas.
+  - Suelo de 30 fps en la HD 620 y resolución siempre máxima: antes se recortan distancia y efectos.
+- **S-ART-01 — Dos paletas (director, 2026-12-22).**
+  - Tarde: negro, ceniza y rojo. Cae ceniza.
+  - Noche: blanco, negro azulado y gris oscuro. La bruma es blanca vista desde los tejados.
+  - La luz cálida y pálida de faroles y ventanas marca dónde hay gente y metal.
+  - De noche el cielo está cerrado; las estrellas solo se ven con Estaño.
 - **S-ART-02 — Perfil de alturas.**
   - La ciudad sube por escalones legibles: casas bajas, torres y Kredik Shaw.
   - Las agujas son puntos de referencia para orientarse (P06) y anclas de Acero/Hierro.
@@ -42,11 +48,12 @@ Las imágenes no están en el repositorio; los nombres de archivo son los del zi
   - Mismo sistema que el farol: deslumbra a quien aviva y la mira de frente.
 - **S-ART-05 — Cada rol se lee por la silueta, no por el color.**
   - Skaa: peto y gorra.
-  - Guardia: escudo, casco, peso.
+  - Guardia: escudo, casco, peso. Guarnición con peto, casco y capa negra; guardia de una Casa con sus colores y sin capa (director, 2026-12-22).
+  - Enemigos con poderes: camuflados entre los demás. Como mucho, un detalle que haya que buscar.
   - Noble u obligador: abrigo largo hasta el suelo.
   - Vin: pequeña, con la capa en tiras.
   - En la bruma el color se pierde, la silueta no. Además, las siluetas del Estaño son todas de un mismo azul (#008CFF).
-- **S-ART-06 — Capa de bruma (repuesta el 2026-12-22, a falta del visto bueno del director).** Hombros cerrados y 55 tiras en dos capas que cuelgan de 14 cadenas simuladas, capucha y ropa oscura (`player/mist_cloak.gd`). Solo visual. Corrige lo que motivó retirarla: las tiras se curvan, cuelgan rectas en reposo, siguen la columna y se apoyan en brazos, torso y piernas.
+- **S-ART-06 — Capa de bruma (repuesta el 2026-12-22; se queda como parte del protagonista original).** Hombros cerrados y 55 tiras en dos capas que cuelgan de 14 cadenas simuladas, capucha y ropa oscura (`player/mist_cloak.gd`). Solo visual. Corrige lo que motivó retirarla: las tiras se curvan, cuelgan rectas en reposo, siguen la columna y se apoyan en brazos, torso y piernas.
 - **Retirada anterior (2026-12-09).** Se eliminó la capa procedural de Pass 23 (`mistcloak_cape.gd`) y las tiras de la figura de reserva. Motivo, según la revisión con capturas: 11 tiras rígidas que no se curvaban, pasaban de la horizontal (hasta ~110°), no reaccionaban al andar hacia atrás, no seguían la columna y atravesaban las piernas.
 - **S-ART-07 — El metal se ve.** Cascos, hebillas, escudos con remaches y espadas son lo que el jugador empujará y tirará (S-AC-07), así que deben brillar y leerse a distancia.
 

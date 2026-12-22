@@ -220,8 +220,13 @@ func _on_draw() -> void:
 	_draw_jump_charge(size)
 	if _message_left > 0.0:
 		var a := clampf(_message_left / 0.6, 0.0, 1.0)
-		var w := S.text_width(_message, 15)
-		S.text(_draw, Vector2((size.x - w) * 0.5, size.y - 30.0), _message, 15, Color(S.INK, a))
+		# Wrapped in the middle of the screen: one long line ran over the metal gauges.
+		var font := S.font()
+		var w := minf(size.x * 0.5, 620.0)
+		var h := font.get_multiline_string_size(_message, HORIZONTAL_ALIGNMENT_CENTER, w, 15).y
+		var at := Vector2((size.x - w) * 0.5, size.y - 26.0 - h + font.get_ascent(15))
+		_draw.draw_multiline_string(font, at + Vector2.ONE, _message, HORIZONTAL_ALIGNMENT_CENTER, w, 15, -1, Color(S.SHADOW, S.SHADOW.a * a))
+		_draw.draw_multiline_string(font, at, _message, HORIZONTAL_ALIGNMENT_CENTER, w, 15, -1, Color(S.INK, a))
 
 ## 2026-12-16 (director: "no veo la vida que me queda"): a thin bar top left (Dark Souls),
 ## shown only in a fight, while hurt or just after a hit, and faded out otherwise

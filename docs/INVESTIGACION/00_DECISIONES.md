@@ -662,3 +662,37 @@ El director jugó la versión `08d9c91`: sin errores mecánicos, pero no le gust
   - Cada impacto suelta polvo; si el guardia bloquea, chispas.
 - **Coste** medido en render por software (solo comparativo): 5,4 → 4,9 fps en la calle y 5,7 → 5,1 en el tejado. En la HD 620 está sin medir.
 - **Sin hacer:** los guardias y vecinos siguen siendo el mismo modelo con un filtro de color (decisión del 2026-12-08).
+
+## 2026-12-22 — Estilo Arcane: cinco rondas de preguntas
+
+El director pide pulir todo lo visual, siempre lo más optimizado posible, porque se prueba en su PC (i3-7100U + HD 620). Aclara que de lo visual no hay nada decidido salvo una cosa: el estilo final es el pictórico de la serie **Arcane**, de Fortiche. Lo de abajo sustituye a cualquier decisión visual anterior que lo contradiga.
+
+- **Rendimiento.** La versión `31666f4` le va a 60 fps en Forward+ y muy lenta en Compatibility. El suelo es **30 fps estables**: ningún efecto puede romperlo. La **resolución es siempre la máxima**. Si el PC no llega, se recortan distancia y efectos.
+- **Medir.** F9 prueba cada efecto por separado durante un minuto y deja un texto que el director pega en el chat.
+- **Pincelada.** Como en la serie: brochazos sobre las propias superficies (paredes, suelo, ropa y piel), claros de cerca y fundidos de lejos. Sin filtro de pantalla.
+- **Contornos.** Filo de luz pintado en esquinas y siluetas, del color de la luz cercana, en vez de línea de tinta.
+- **Paleta.** Tarde: negro, ceniza y rojo. Noche: blanco, negro azulado y gris oscuro.
+- **Efectos dibujados en 2D.** Empujar y tirar de metal, golpes y bloqueos, bruma y humo, velocidad y vuelo, y lo que además quede bien.
+- **Día y noche.** La partida empieza de tarde, con ceniza cayendo del cielo, y con una transición rápida aparece la bruma.
+- **Cielo de noche.** Cerrado, con nubes pintadas. Las estrellas solo se ven quemando Estaño (canon).
+- **Ceniza.** Vuelve (anula el 2026-12-11): pintada en tejados, cornisas y rincones, y cae en copos solo de tarde.
+- **Calles.** Las cuatro capas: vida skaa, poder noble, industria y opresión. Todo agrupado para no gastar.
+- **Protagonista.** Personaje original, sin nada concreto pedido. Se quedan la capucha, el rostro en sombra y la capa.
+- **Modelos.** Todo por código.
+- **Guardias.** Según a quién sirven. En la calle, la Guarnición: peto, casco y capa negra. En la Fortaleza Venture, los colores de la Casa y sin capa.
+- **Enemigos con poderes.** Camuflados. Llevan algo distintivo, pero nadie debe poder señalar a un transeúnte y decir «es un Bruto». La silueta propia de cada uno queda para más adelante.
+- **Líneas de metal.** Hilos azules a pincel desde el pecho: gruesos los metales grandes, finos los pequeños, y el elegido brilla. Solo al usar Acero o Hierro o al apuntar.
+- **Interfaz.** Casi invisible, a pincel: vida, metales y objetivo se pintan cuando hacen falta y se borran. Minimapa más pequeño, como un plano a tinta.
+- **Animación.** No recuerda ahora qué le chirría; se le vuelve a preguntar cuando toque.
+- **Orden.** Primero «base Arcane y F9». Después: atardecer y bruma; personajes; metal, combate e interfaz; calles. Latón y Cinc van al terminar lo visual.
+
+**Entrega 1, base Arcane y F9 (hecha):**
+
+- La ciudad se pinta sola: brochazos, filos de luz, sillares, tejas, planchas de plomo, adoquín mojado, ventanas con barrotes y vidrieras emplomadas. Se quitan el filtro de pinceladas, la tinta y las sombras en tiempo real.
+- Los 1037 faroles iluminan calles, muros y bruma a la vez desde un mapa de luz. Antes solo alumbraban los 4 más cercanos.
+- Cielo pintado, estrellas con Estaño, Kredik Shaw como masa de agujas negras y mar de bruma blanco visto desde arriba.
+- Calidad automática nueva. Orden de recorte: distancia al 80 %, bruma simple y sin glow, distancia al 64 % y sin detalle de cerca. Un recorte que no mejora el tiempo se deshace.
+- El glow queda solo en calidad Alta: costaba una quinta parte del fotograma y los halos pintados dan casi la misma imagen.
+- F9 nuevo. El texto de misión se parte en líneas y ya no pisa los metales.
+- Coste en render por software, calle a 1280×720 (solo comparativo): 188 ms al 80 % de resolución antes, 127 ms al 100 % ahora.
+- Pendiente de esta entrega: personajes con pincel y filo de luz (bloque de personajes) y la medida F9 en la HD 620.

@@ -1,53 +1,52 @@
 class_name LuthadelAtmosphere
 extends Node3D
 
-## Pass 15 — stylised / painterly Luthadel at dusk.
+## The light of Luthadel, painted like Arcane (director 2026-12-22).
 ##
-## Art direction (short version):
-##  - A red-brown ash sky, a low ember sun as the key light and a cold blue sky fill.
-##    Warm lights vs. cold shadows is what makes it read "painted" instead of "grey".
-##  - Atmospheric perspective: distance fog the colour of the sky, plus a low height fog
-##    that pools in the streets as mist. It also hides the far culling distance.
-##  - Glow so lamps, windows and Allomantic threads bloom softly.
-##  - Everything is cheap: no SDFGI/SSAO/volumetrics, shadows off by default (HD 620).
+##  - Two palettes. Dusk: black, ash and red. Night: white mist, blue-black and dark grey,
+##    with the lamps as the only warm colour.
+##  - The city lights itself (city_painted.gdshader): this node hands every painted shader
+##    the same sun, ambient and lamp light through global uniforms (`paint_*`).
+##  - No pass is drawn over the finished image: strokes and edges are on the surfaces, the
+##    colour grade is a table inside the tonemap and the vignette rides on the mist.
+##  - The sky is one painted quad at the far plane, without a sky cubemap.
 
-@export_category("Sky & Light")
-@export var sky_top_color: Color = Color(0.16, 0.11, 0.12)
-@export var sky_horizon_color: Color = Color(0.66, 0.40, 0.27)
-@export var ground_horizon_color: Color = Color(0.36, 0.25, 0.21)
-@export var ground_bottom_color: Color = Color(0.06, 0.045, 0.045)
-@export var sun_color: Color = Color(1.0, 0.66, 0.44)
-@export_range(0.0, 3.0, 0.05) var sun_energy: float = 1.7
-@export var sun_rotation_degrees: Vector3 = Vector3(-26.0, -38.0, 0.0)
-@export var fill_color: Color = Color(0.46, 0.56, 0.78)
-@export_range(0.0, 2.0, 0.05) var fill_energy: float = 0.55
-@export_range(0.0, 2.0, 0.05) var ambient_energy: float = 0.75
-## Real-time sun shadows. Big readability win, but costly on integrated GPUs.
-@export var enable_sun_shadows: bool = false
-@export_range(20.0, 150.0, 5.0) var shadow_distance: float = 55.0
+const PALETTES: Array[Dictionary] = [
+	{
+		"sky_top": Color(0.10, 0.065, 0.07), "sky_low": Color(0.62, 0.17, 0.09),
+		"cloud_dark": Color(0.10, 0.075, 0.08), "cloud_lit": Color(0.60, 0.20, 0.13), "sun_glow": 0.9,
+		"sun": Color(1.0, 0.50, 0.38), "sun_energy": 0.62, "sun_rotation": Vector3(-13.0, -38.0, 0.0),
+		"above": Color(0.45, 0.43, 0.44), "below": Color(0.25, 0.20, 0.20), "ambient": 0.60,
+		"lamp": Color(1.0, 0.66, 0.38), "lamp_energy": 0.7, "wet": 0.15,
+		"glow": Vector3(0.95, 0.75, 0.04),  # threshold, intensity, bloom
+	},
+	{
+		"sky_top": Color(0.022, 0.027, 0.042), "sky_low": Color(0.36, 0.385, 0.43),
+		"cloud_dark": Color(0.075, 0.085, 0.115), "cloud_lit": Color(0.46, 0.49, 0.55), "sun_glow": 0.5,
+		"sun": Color(0.74, 0.80, 0.93), "sun_energy": 0.42, "sun_rotation": Vector3(-52.0, 32.0, 0.0),
+		"above": Color(0.42, 0.44, 0.485), "below": Color(0.25, 0.26, 0.295), "ambient": 0.57,
+		"lamp": Color(1.0, 0.78, 0.55), "lamp_energy": 1.45, "wet": 1.0,
+		"glow": Vector3(0.85, 1.25, 0.14),
+	},
+]
 
-@export_category("Fog & Mist")
-@export var fog_color: Color = Color(0.45, 0.35, 0.31)
-@export_range(0.0, 0.05, 0.0005) var fog_density: float = 0.0034
-@export_range(0.0, 1.0, 0.05) var fog_sky_affect: float = 0.35
+@export_category("Dusk fog")
+@export var fog_color: Color = Color(0.30, 0.17, 0.15)
+@export_range(0.0, 0.05, 0.0005) var fog_density: float = 0.0022
 ## Street-level mist: fog gets denser below this height (m).
 @export var mist_height: float = 4.0
 @export_range(0.0, 1.0, 0.01) var mist_height_density: float = 0.035
-
-@export_category("Grade")
 @export var enable_glow: bool = true
-@export_range(0.5, 1.5, 0.01) var contrast: float = 1.07
-@export_range(0.5, 1.6, 0.01) var saturation: float = 1.02
 
 var _environment: Environment
 var _sun: DirectionalLight3D
-var _fill: DirectionalLight3D
-var _sky_material: ProceduralSkyMaterial
-const PAINTERLY_SHADER := preload("res://scripts/atmosphere/painterly_post.gdshader")
-const INK_SHADER := preload("res://scripts/atmosphere/ink_outline.gdshader")
-const PAINT_SHADER := preload("res://scripts/atmosphere/painterly_paint.gdshader")
-var _painterly: ColorRect
-var _paint_strokes: MeshInstance3D
+var _sky: ShaderMaterial
+var _grades: Array[ImageTexture3D] = []
+var _paint_key := Vector3.ZERO
+var _lamp_boost := 1.0
+var _stars := 0.0
+const SKY_SHADER := preload("res://scripts/atmosphere/painted_sky.gdshader")
+const CLOUDS := preload("res://assets/paint/clouds.png")
 # Pass 20: ambience (0 = Atardecer, 1 = Noche de bruma).
 const MIST_SCRIPT := preload("res://scripts/atmosphere/mist_volume.gd")
 const AMBIENCE_DUSK := 0
@@ -67,63 +66,31 @@ func _ready() -> void:
 	add_to_group("quality_aware")
 	_build_environment()
 	_build_lights()
+	_build_sky()
 	_build_mist()
-	_build_painterly()
 
-## Director 2026-12-16: painted look (Arcane). A full-screen pass under the HUD.
-func _build_painterly() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = -10
-	add_child(layer)
-	var rect := ColorRect.new()
-	rect.name = "Painterly"
-	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = PAINTERLY_SHADER
-	var nt := NoiseTexture2D.new()
-	var nz := FastNoiseLite.new()
-	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	nz.frequency = 0.035
-	nz.seed = 31
-	nt.noise = nz
-	nt.width = 256
-	nt.height = 256
-	nt.seamless = true
-	mat.set_shader_parameter("noise_tex", nt)
-	rect.material = mat
-	layer.add_child(rect)
-	_painterly = rect
-	var ink := ShaderMaterial.new()
-	ink.shader = INK_SHADER
-	ink.render_priority = -110  # before the mist (-100): far lines fade into it
+func _build_sky() -> void:
+	_sky = ShaderMaterial.new()
+	_sky.shader = SKY_SHADER
+	_sky.set_shader_parameter("clouds", CLOUDS)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	var mi := MeshInstance3D.new()
-	mi.name = "InkOutline"
+	mi.name = "PaintedSky"
 	mi.mesh = quad
-	mi.material_override = ink
+	mi.material_override = _sky
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-100000, -100000, -100000), Vector3(200000, 200000, 200000))
 	mi.extra_cull_margin = 16384.0
 	add_child(mi)
-	var paint := ShaderMaterial.new()
-	paint.shader = PAINT_SHADER
-	paint.render_priority = -120  # first: the solid scene becomes strokes
-	var pm := MeshInstance3D.new()
-	pm.name = "PaintStrokes"
-	pm.mesh = quad
-	pm.material_override = paint
-	pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pm.custom_aabb = mi.custom_aabb
-	pm.extra_cull_margin = 16384.0
-	add_child(pm)
-	_paint_strokes = pm
-	if not _preset.is_empty():
-		pm.visible = bool(_preset.get("paint_strokes", true))
 
 func _process(delta: float) -> void:
 	_update_perception(delta)
+	# Tin opens the clouds over a second and a half.
+	var stars := 1.0 if _tin_level > 0 and ambience == AMBIENCE_MIST else 0.0
+	if not is_equal_approx(stars, _stars):
+		_stars = move_toward(_stars, stars, delta / 1.5)
+		_sky.set_shader_parameter("stars", _stars)
 
 func get_environment() -> Environment:
 	return _environment
@@ -136,27 +103,9 @@ func apply_quality(preset: Dictionary) -> void:
 		_environment.glow_enabled = enable_glow and bool(preset.get("glow", true))
 		_environment.fog_density = fog_density * float(preset.get("fog_density_scale", 1.0))
 	_preset = preset
-	if _paint_strokes != null:
-		_paint_strokes.visible = bool(preset.get("paint_strokes", true))
 	if _mist != null:
 		_mist.call("apply_quality", preset)
 	_apply_ambience_state()
-
-## Pass 22: sun shadows only at dusk. At night the moon is a dim fill (0.42) whose
-## shadows barely show, yet they cost a full depth pass over the city.
-func _apply_sun_shadows() -> void:
-	if _sun == null:
-		return
-	var shadows := bool(_preset.get("shadows", false)) and ambience != AMBIENCE_MIST
-	_sun.shadow_enabled = shadows
-	if shadows:
-		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		_sun.directional_shadow_max_distance = float(_preset.get("shadow_distance", 60.0))
-		_sun.shadow_blur = 1.2
-		_sun.shadow_opacity = 0.75
-
-func has_sun_shadows() -> bool:
-	return _sun != null and _sun.shadow_enabled
 
 # ======================================================== Pass 20 ambience
 
@@ -199,53 +148,74 @@ func _apply_ambience_state() -> void:
 	var night := ambience == AMBIENCE_MIST
 	if _mist != null:
 		_mist.call("set_enabled", night)
-	if night:
-		_sky_material.sky_top_color = Color(0.015, 0.018, 0.03)
-		_sky_material.sky_horizon_color = Color(0.07, 0.08, 0.10)
-		_sky_material.ground_horizon_color = Color(0.05, 0.055, 0.065)
-		_sky_material.ground_bottom_color = Color(0.02, 0.02, 0.025)
-		env.fog_enabled = false
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.33, 0.43, 0.47)  # Arcane: teal night, not navy
-		_base_ambient = 0.55
-		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-		_base_exposure = 1.0
-		env.adjustment_enabled = false
-		# Arcane: lights bleed a soft halo into the night (lower threshold, more bloom).
-		env.glow_hdr_threshold = 0.85
-		env.glow_intensity = 1.25
-		env.glow_bloom = 0.14
-		_sun.light_color = Color(0.58, 0.66, 0.88)
-		_sun.light_energy = 0.42
-		_sun.rotation_degrees = Vector3(-52.0, 32.0, 0.0)
-		_fill.visible = false
-	else:
-		_sky_material.sky_top_color = sky_top_color
-		_sky_material.sky_horizon_color = sky_horizon_color
-		_sky_material.ground_horizon_color = ground_horizon_color
-		_sky_material.ground_bottom_color = ground_bottom_color
-		env.fog_enabled = true
-		env.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0))
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		env.ambient_light_color = Color(0.48, 0.40, 0.42)
-		_base_ambient = ambient_energy
-		env.tonemap_mode = Environment.TONE_MAPPER_AGX
-		_base_exposure = 1.0
-		env.adjustment_enabled = true
-		env.glow_hdr_threshold = 0.95
-		env.glow_intensity = 0.75
-		env.glow_bloom = 0.04
-		_sun.light_color = sun_color
-		_sun.light_energy = sun_energy
-		_sun.rotation_degrees = sun_rotation_degrees
-		_fill.visible = true
+	var look := PALETTES[ambience]
+	for key in ["cloud_dark", "cloud_lit", "sun_glow"]:
+		_sky.set_shader_parameter(key, look[key])
+	_sky.set_shader_parameter("top", look["sky_top"])
+	_sky.set_shader_parameter("low", look["sky_low"])
+	# Characters and props keep Godot's lights: same ambient and same sun as the city.
+	env.fog_enabled = not night
+	env.fog_density = fog_density * float(_preset.get("fog_density_scale", 1.0))
+	env.ambient_light_color = look["above"]
+	_base_ambient = look["ambient"]
 	env.ambient_light_energy = _base_ambient
 	env.tonemap_exposure = _base_exposure
-	_apply_sun_shadows()
+	env.adjustment_color_correction = _grades[ambience]
+	var glow: Vector3 = look["glow"]
+	env.glow_hdr_threshold = glow.x
+	env.glow_intensity = glow.y
+	env.glow_bloom = glow.z
+	_sun.light_color = look["sun"]
+	_sun.light_energy = look["sun_energy"]
+	_sun.rotation_degrees = look["sun_rotation"]
+	RenderingServer.global_shader_parameter_set("paint_wet", look["wet"])
+	_paint_key = Vector3.ZERO
+	_push_paint()
 	var city := get_tree().get_first_node_in_group("mistborn_lamp_provider") if is_inside_tree() else null
 	if city != null and city.has_method("set_night_mode"):
 		city.call("set_night_mode", night)
 	_tin_level = -1
+
+## Hands the light of this moment to every painted shader. Only when it changes.
+func _push_paint() -> void:
+	var key := Vector3(_environment.ambient_light_energy, _sun.light_energy, _lamp_boost)
+	if key.is_equal_approx(_paint_key):
+		return
+	_paint_key = key
+	var look := PALETTES[ambience]
+	RenderingServer.global_shader_parameter_set("paint_sun_dir", _sun.global_basis.z)
+	RenderingServer.global_shader_parameter_set("paint_sun", _linear(look["sun"], key.y))
+	RenderingServer.global_shader_parameter_set("paint_sky", _linear(look["above"], key.x))
+	RenderingServer.global_shader_parameter_set("paint_ground", _linear(look["below"], key.x))
+	RenderingServer.global_shader_parameter_set("paint_lamp", _linear(look["lamp"], float(look["lamp_energy"]) * _lamp_boost))
+
+static func _linear(c: Color, energy: float) -> Vector3:
+	var l := c.srgb_to_linear()
+	return Vector3(l.r, l.g, l.b) * energy
+
+## Colour grade baked in a table the tonemap reads: cool darks at night and red-black ones at
+## dusk, more contrast and a little more saturation. It replaces the old full-screen pass.
+static func _build_grade(night: bool) -> ImageTexture3D:
+	const N := 17
+	var shade := Vector3(0.89, 0.96, 1.11) if night else Vector3(1.10, 0.95, 0.95)
+	var weights := Vector3(0.299, 0.587, 0.114)
+	var slices: Array[Image] = []
+	for b in range(N):
+		var image := Image.create(N, N, false, Image.FORMAT_RGB8)
+		for g in range(N):
+			for r in range(N):
+				var c := Vector3(r, g, b) / float(N - 1)
+				var y := c.dot(weights)
+				var toned := c * Vector3.ONE.lerp(shade, (1.0 - smoothstep(0.0, 0.55, y)) * 0.7)
+				toned *= y / maxf(toned.dot(weights), 0.001)
+				toned = (Vector3.ONE * y).lerp(toned, 0.98 if night else 0.80)
+				toned = toned.clamp(Vector3.ZERO, Vector3.ONE)
+				toned = toned.lerp(toned * toned * (Vector3.ONE * 3.0 - toned * 2.0), 0.35)
+				image.set_pixel(r, g, Color(toned.x, toned.y, toned.z))
+		slices.append(image)
+	var table := ImageTexture3D.new()
+	table.create(Image.FORMAT_RGB8, N, N, N, false, slices)
+	return table
 
 ## Tin: night vision (exposure + ambient), thinner mist, longer draw distance,
 ## glare. Applied only on change, except glare which follows the gaze.
@@ -279,20 +249,22 @@ func _update_perception(_delta: float) -> void:
 	if _environment.tonemap_exposure != _base_exposure:
 		_environment.tonemap_exposure = _base_exposure
 	if ambience == AMBIENCE_MIST and _sun != null:
-		var sun_energy := 0.42 * (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
+		var sun_energy := float(PALETTES[AMBIENCE_MIST]["sun_energy"]) * (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
 		if not is_equal_approx(_sun.light_energy, sun_energy):
 			_sun.light_energy = sun_energy
 	if tin != null:
 		tin.call("set_exposure_compensation", 1.0)
 	var city_lamps := _get_city()
+	_lamp_boost = 1.0 + (tin_mult - 1.0) * 1.5 + glare * 2.0
 	if city_lamps != null and city_lamps.has_method("set_lamp_boost"):
-		city_lamps.call("set_lamp_boost", 1.0 + (tin_mult - 1.0) * 1.5 + glare * 2.0)
+		city_lamps.call("set_lamp_boost", _lamp_boost)
+	_push_paint()
 	if _mist != null:
 		_mist.call("set_glare", glare)
 	_update_hurt_saturation()
 
 ## Hurt: the world loses its colour below 60 % health (down to 35 % saturation at 0).
-## Free: it rides the tonemap pass that already runs; off again once healed at night.
+## Free: it rides the tonemap pass that already runs.
 var hurt_saturation := 1.0
 func _update_hurt_saturation() -> void:
 	var vitals := _player_ref.get_node_or_null("Vitals") if _player_ref != null else null
@@ -301,9 +273,7 @@ func _update_hurt_saturation() -> void:
 	if is_equal_approx(k, hurt_saturation):
 		return
 	hurt_saturation = k
-	var night := ambience == AMBIENCE_MIST
-	_environment.adjustment_enabled = (not night) or k < 0.999
-	_environment.adjustment_saturation = (saturation if not night else 1.0) * k
+	_environment.adjustment_saturation = k
 
 func _get_city() -> Node:
 	if _city_ref == null or not is_instance_valid(_city_ref):
@@ -315,47 +285,21 @@ func _build_environment() -> void:
 	world_environment.name = "LuthadelEnvironment"
 	var env := Environment.new()
 
-	var sky_material := ProceduralSkyMaterial.new()
-	_sky_material = sky_material
-	sky_material.sky_top_color = sky_top_color
-	sky_material.sky_horizon_color = sky_horizon_color
-	sky_material.sky_curve = 0.12
-	sky_material.ground_horizon_color = ground_horizon_color
-	sky_material.ground_bottom_color = ground_bottom_color
-	sky_material.ground_curve = 0.08
-	sky_material.sun_angle_max = 14.0
-	sky_material.sun_curve = 0.06
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-	sky.radiance_size = Sky.RADIANCE_SIZE_64
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = ambient_energy
-	env.ambient_light_sky_contribution = 0.75
-	env.ambient_light_color = Color(0.48, 0.40, 0.42)
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.0
-	env.tonemap_white = 6.0
-
-	env.fog_enabled = true
 	env.fog_light_color = fog_color
 	env.fog_light_energy = 1.0
-	env.fog_density = fog_density
-	env.fog_sky_affect = fog_sky_affect
+	env.fog_sky_affect = 0.0
 	env.fog_sun_scatter = 0.18
 	env.fog_height = mist_height
 	env.fog_height_density = mist_height_density
-	env.fog_aerial_perspective = 0.35
 
 	env.glow_enabled = enable_glow
-	env.glow_intensity = 0.75
 	env.glow_strength = 0.95
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 0.95
 	env.glow_hdr_scale = 1.6
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.set_glow_level(0, 0.0)
@@ -369,41 +313,13 @@ func _build_environment() -> void:
 	env.set_glow_level(6, 0.0)
 
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.0
-	env.adjustment_contrast = contrast
-	env.adjustment_saturation = saturation
-
-	env.ssao_enabled = false
-	env.ssil_enabled = false
-	env.sdfgi_enabled = false
-	env.volumetric_fog_enabled = false
+	_grades = [_build_grade(false), _build_grade(true)]
 	world_environment.environment = env
 	add_child(world_environment)
 	_environment = env
 
 func _build_lights() -> void:
-	var sun := DirectionalLight3D.new()
-	_sun = sun
-	sun.name = "AshSun"
-	sun.rotation_degrees = sun_rotation_degrees
-	sun.light_color = sun_color
-	sun.light_energy = sun_energy
-	sun.light_angular_distance = 1.5
-	sun.shadow_enabled = enable_sun_shadows
-	if enable_sun_shadows:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = shadow_distance
-		sun.shadow_blur = 1.5
-		sun.shadow_opacity = 0.85
-	add_child(sun)
-
-	var fill := DirectionalLight3D.new()
-	_fill = fill
-	fill.name = "SkyFill"
-	# Opposite side and higher than the sun: cold light in the shadows.
-	fill.rotation_degrees = Vector3(-58.0, sun_rotation_degrees.y + 160.0, 0.0)
-	fill.light_color = fill_color
-	fill.light_energy = fill_energy
-	fill.light_specular = 0.15
-	fill.shadow_enabled = false
-	add_child(fill)
+	_sun = DirectionalLight3D.new()
+	_sun.name = "AshSun"
+	_sun.shadow_enabled = false
+	add_child(_sun)

@@ -9,7 +9,7 @@ func _ready() -> void:
 func _run() -> void:
 	var settings := get_node("/root/GameSettings")
 	settings.set_value("ambience", 1, false)
-	settings.set_value("auto_resolution", false, false)
+	settings.set_value("auto_quality", false, false)
 	add_child(CITY.instantiate())
 	for i in range(200):
 		await get_tree().process_frame

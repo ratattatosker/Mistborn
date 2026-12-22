@@ -132,10 +132,10 @@ func _build() -> void:
 	box.add_child(subtitle)
 
 	_section(box, "GRÁFICOS")
-	_option_row(box, "quality", "Calidad", ["Bajo · 60 % (≤540p)", "Medio · 80 % (≤720p)", "Alto · 100 % (≤900p)"])
-	_check_row(box, "auto_resolution", "Resolución dinámica (solo baja si así ganas FPS)")
+	_option_row(box, "quality", "Calidad", ["Bajo", "Medio", "Alto"])
+	_check_row(box, "auto_quality", "Recorte automático (distancia y efectos, nunca nitidez)")
 	_slider_row(box, "draw_distance", "Distancia de dibujado (×)", 0.5, 2.0, 0.05)
-	_option_row(box, "target_fps", "Objetivo de FPS", ["30", "60"])
+	_option_row(box, "target_fps", "FPS que hay que mantener", ["30", "60"])
 	_check_row(box, "vsync", "Sincronización vertical (puede fijar 30 FPS en equipos justos)")
 	_check_row(box, "fullscreen", "Pantalla completa")
 	_check_row(box, "show_perf", "Mostrar panel de rendimiento (F3)")

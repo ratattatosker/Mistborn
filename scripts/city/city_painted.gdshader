@@ -1,145 +1,236 @@
 shader_type spatial;
+render_mode unshaded, shadows_disabled;
 
-// Pass 18 — the one material of the city (Compatibility-friendly).
+// The one material of the city, painted like the backgrounds of Arcane (director 2026-12-22):
+// brush strokes, light and edges are painted ON each surface, not filtered over the screen.
 //
 //  * Colour comes from the vertex colour (sRGB). Alpha is the surface kind:
-//      1.0 paint · 0.66 usable metal · 0.33 warm glow (windows, lanterns).
-//  * "Brush" variation: two world-space noise lookups (triplanar on walls, planar
-//    on floors) modulate the colour, so flat walls read as painted, not as boxes.
-//  * Light is painted in two soft bands with a wrapped terminator; shadows are
-//    cooled by the blue sky fill light. Usable metal gets a cold rim + highlight
-//    so it is recognisable WITHOUT Allomantic Sight.
+//      1.0 paint · 0.66 usable metal · 0.33 warm glow (windows, lanterns) · 0.16 dark glass.
+//  * UV is the position on the face in metres from its centre (see CityMeshBuilder), so the
+//    light on the edges, the window bars and the soot need no extra pass and no depth.
+//  * It lights itself (unshaded): two painted tones of moon or sun, ambient, and the light of
+//    EVERY street lamp from one map (LuthadelDistrict bakes it), for the price of one texture
+//    read. No real light, cluster or shadow is evaluated for the city.
+//  * Strokes live in assets/paint/brush.png; they melt with distance through its mipmaps.
 
-uniform sampler2D brush_noise : filter_linear_mipmap, repeat_enable;
-uniform float brush_scale = 0.11;
-uniform float brush_strength = 0.30;
-uniform float glow_energy = 2.6;
-uniform vec4 metal_glint : source_color = vec4(0.55, 0.72, 1.0, 1.0);
-uniform float metal_glint_strength = 0.55;
-uniform float band_softness : hint_range(0.01, 0.5) = 0.16;
-uniform float wrap_amount : hint_range(0.0, 1.0) = 0.35;
-// Director 2026-12-16 (Arcane): painted weathering. Large warm/cool colour patches,
-// soot streaks running down the walls and a darker, cooler base where the ash settles.
-uniform vec3 patch_warm : source_color = vec3(1.08, 0.96, 0.84);
-uniform vec3 patch_cool : source_color = vec3(0.86, 0.96, 1.08);
-uniform float patch_strength = 0.8;
-uniform float streak_strength = 0.35;
+global uniform vec3 paint_sun_dir;   // towards the moon or the sun
+global uniform vec3 paint_sun;       // its light (linear)
+global uniform vec3 paint_sky;       // ambient light from above
+global uniform vec3 paint_ground;    // ambient light from below
+global uniform vec3 paint_lamp;      // light of the street lamps
+global uniform float paint_wet;      // wet streets, 0..1
+// R amount of light / 1.5 · GB offset to the lamp / 10 m · A height of the lamp / 64 m
+global uniform sampler2D lamp_map : filter_linear, repeat_disable;
+
+uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
+uniform float brush_strength = 0.85;
+uniform float hue_strength = 0.8;
+uniform vec3 patch_warm : source_color = vec3(1.0, 0.95, 0.88);
+uniform vec3 patch_cool : source_color = vec3(0.92, 0.96, 1.0);
+uniform float edge_width = 0.05;     // metres of painted light on the edges
+uniform float edge_strength = 0.8;
+uniform float soot_strength = 0.55;
 uniform float base_grime = 0.35;
-// Director 2026-12-16 (architecture): painted masonry. Stone courses on every wall,
-// patches of fallen render that show brick, and tile courses on sloped roofs. Faded
-// out with distance so the joints never shimmer.
-uniform float masonry_strength = 0.7;
+uniform float masonry_strength = 0.55;
 uniform vec3 brick_color : source_color = vec3(0.55, 0.27, 0.19);
-uniform float brick_patch = 0.7;
+uniform float brick_patch = 0.62;
 uniform float tile_strength = 0.5;
+uniform vec3 ash_color : source_color = vec3(0.36, 0.36, 0.38);
+uniform float glow_energy = 2.4;
+uniform vec4 metal_glint : source_color = vec4(0.72, 0.82, 0.95, 1.0);
+uniform float metal_glint_strength = 0.55;
+// The painted detail of streets, walls and tiles ends here (m); 0 = none (quality).
+uniform float detail_end = 40.0;
+
+const float LAMP_SPAN = 1120.0;
+const float LAMP_REACH = 10.0;
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
+varying vec4 face;
 
 vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	face = vec4(UV, abs(UV));
+	COLOR.rgb = to_linear(COLOR.rgb);
 }
 
 void fragment() {
 	float kind = COLOR.a;
-	bool is_glow = kind < 0.5;
-	bool is_metal = kind >= 0.5 && kind < 0.85;
+	vec3 base = COLOR.rgb;
+	vec3 n = world_nrm;
+	vec3 an = abs(n);
+	float dist = length(VERTEX);
+	float deck = step(0.7, an.y);    // streets and roofs; the rest are walls
+	float level = step(0.97, an.y);
+	float run = an.x > an.z ? world_pos.z : world_pos.x;
+	// Every plane slides its sheet of strokes, so the 5 m pattern never lines up.
+	float plane = dot(world_pos, n);
+	vec2 sheet = mix(vec2(run, world_pos.y), world_pos.xz, deck) + 2.0 * vec2(sin(plane * 1.7), cos(plane * 2.3));
+	vec4 b = texture(brush, sheet * 0.2, -0.7);
+	// Far away the same strokes 6 times larger: they stay visible and the 5 m sheet never tiles.
+	vec4 wide = texture(brush, sheet * 0.031 + 0.37);
+	float tone = mix(b.r, wide.r, smoothstep(30.0, 110.0, dist)) - 0.5;
 
-	vec3 an = abs(world_nrm);
-	vec2 uv_floor = world_pos.xz * brush_scale * 2.6;
-	vec2 uv_wall = (an.x > an.z ? world_pos.zy : world_pos.xy) * brush_scale;
-	float up_w = smoothstep(0.55, 0.8, an.y);
-	vec2 uv = mix(uv_wall, uv_floor, up_w);
-	float n1 = texture(brush_noise, uv).r;
-	// Stretched second lookup: long horizontal strokes on walls.
-	float n2 = texture(brush_noise, uv * vec2(0.35, 2.6) + vec2(0.37, 0.11)).r;
-	float stroke = (n1 * 0.65 + n2 * 0.35) - 0.5;
+	// ---- light of the edges: distance to each side, thinner than a pixel = fainter.
+	vec2 half_size = face.zw;
+	vec2 inner = half_size - abs(face.xy) + step(half_size, vec2(0.0001)) * 100.0;
+	vec2 fw = fwidth(face.xy) + 0.0005;
+	vec2 width = min(vec2(edge_width), half_size * 0.22) * (0.5 + b.b);
+	vec2 line = (1.0 - smoothstep(width, width + fw, inner)) * width / (width + fw);
+	// Walls catch it on the top edge, never at the foot.
+	float edge = max(line.x * 0.75, line.y * max(step(0.0, face.y), deck)) * (0.45 + b.b * 0.8);
 
-	vec3 base = to_linear(COLOR.rgb);
-	base *= 1.0 + stroke * brush_strength * mix(1.0, 0.32, up_w);
+	// ---- lamps
+	vec4 lm = texture(lamp_map, world_pos.xz / LAMP_SPAN + 0.5);
+	vec3 to_lamp = vec3((lm.gb * 2.0 - 1.0) * LAMP_REACH, lm.a * 64.0 - world_pos.y).xzy;
+	float reach = lm.r * 1.5 * exp(-to_lamp.y * to_lamp.y * 0.02);
+	vec3 lamp_dir = normalize(to_lamp + vec3(0.0, 0.01, 0.0));
+
+	float gloss = 0.0;
+	vec3 emission = vec3(0.0);
+	float near = clamp((detail_end - dist) / (detail_end * 0.6 + 0.01), 0.0, 1.0);
+
 	if (kind > 0.85) {
-		// Colour patches, a few metres across.
-		float pn = texture(brush_noise, world_pos.xz * 0.012 + world_pos.y * 0.004).r;
-		base *= mix(vec3(1.0), mix(patch_cool, patch_warm, smoothstep(0.3, 0.7, pn)), patch_strength);
-		// Soot streaks: noise stretched along the vertical on walls.
-		float sk = texture(brush_noise, vec2((an.x > an.z ? world_pos.z : world_pos.x) * 0.9, world_pos.y * 0.035)).r;
-		float streak = smoothstep(0.55, 0.85, sk) * (1.0 - up_w);
-		base *= 1.0 - streak * streak_strength;
-		// Ash at the foot of the walls.
-		float foot = (1.0 - smoothstep(0.0, 2.2, world_pos.y)) * (1.0 - up_w);
-		base = mix(base, base * vec3(0.62, 0.66, 0.74), foot * base_grime * 2.0);
-
-		float dist = length(VERTEX);
-		float near = 1.0 - smoothstep(14.0, 38.0, dist);
-		float wall_w = 1.0 - up_w;
-		if (near > 0.0 && wall_w > 0.0) {
-			vec2 wp = vec2(an.x > an.z ? world_pos.z : world_pos.x, world_pos.y);
-			// Render patches: where the plaster has fallen, brick shows through.
-			float rn = texture(brush_noise, wp * 0.09 + vec2(3.1, 0.7)).r;
-			float bare = smoothstep(brick_patch, brick_patch + 0.04, rn);
-			float rim = smoothstep(brick_patch - 0.05, brick_patch, rn) - bare;
-			// Joints: big stone courses on the render, small bricks in the patches.
-			vec2 cell = mix(vec2(1.1, 0.55), vec2(0.30, 0.12), bare);
-			vec2 g = wp / cell;
-			g.x += 0.5 * mod(floor(g.y), 2.0);
-			vec2 f = abs(fract(g) - 0.5);
-			vec2 fw = fwidth(g) * 1.2 + vec2(0.05, 0.1) * mix(1.0, 1.8, bare);
-			float joint = max(smoothstep(0.5 - fw.x, 0.5, f.x), smoothstep(0.5 - fw.y, 0.5, f.y));
-			// Each block or brick a slightly different tone.
-			float id = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5453);
-			vec3 stone = base * (0.93 + id * 0.14);
-			float lb = dot(base, vec3(0.299, 0.587, 0.114));
-			vec3 brick = brick_color / dot(brick_color, vec3(0.299, 0.587, 0.114)) * lb * (0.9 + id * 0.3);
-			vec3 wallc = mix(stone, mix(stone, brick, 0.55), bare);
-			wallc *= 1.0 - joint * masonry_strength * mix(0.6, 1.0, bare);
-			wallc *= 1.0 + rim * 0.25;  // the broken plaster edge catches the light
-			base = mix(base, wallc, near * wall_w);
+		float big = wide.a;
+		base *= mix(vec3(1.0), mix(patch_cool, patch_warm, clamp(0.5 + (b.g - 0.5) * 1.6 + (big - 0.5) * 1.8, 0.0, 1.0)), hue_strength);
+		if (deck < 0.5) {
+			// Soot runs down from the ledges; ash and damp darken the foot of the walls.
+			float streak = texture(brush, vec2(run * 0.23, world_pos.y * 0.02)).b;
+			float under = exp(-max(half_size.y - face.y, 0.0) * 0.3);
+			base *= 1.0 - smoothstep(0.5, 0.8, streak) * under * soot_strength;
+			base *= mix(vec3(1.0), vec3(0.62, 0.66, 0.74), (1.0 - smoothstep(0.0, 2.2, world_pos.y)) * base_grime * 2.0);
+			if (near > 0.0) {
+				// Stone courses; where the render has fallen, brick shows through.
+				vec2 wp = vec2(run, world_pos.y);
+				float worn = b.a * 0.5 + big * 0.5 + tone * 0.12;
+				float bare = smoothstep(brick_patch, brick_patch + 0.03, worn);
+				float rim = smoothstep(brick_patch - 0.03, brick_patch, worn) - bare;
+				vec2 g = wp / mix(vec2(1.1, 0.55), vec2(0.30, 0.12), bare);
+				g.x += 0.5 * mod(floor(g.y), 2.0);
+				vec2 f = abs(fract(g) - 0.5);
+				vec2 gw = fwidth(g) * 1.2 + vec2(0.05, 0.1) * mix(1.0, 1.8, bare);
+				float joint = max(smoothstep(0.5 - gw.x, 0.5, f.x), smoothstep(0.5 - gw.y, 0.5, f.y));
+				float id = hash(floor(g));
+				float grey = dot(base, vec3(0.299, 0.587, 0.114));
+				vec3 brick = brick_color * grey * 3.0 * (0.8 + id * 0.4);
+				vec3 wall = mix(base * (0.88 + id * 0.24), brick, bare * 0.6);
+				wall *= 1.0 - joint * masonry_strength * mix(0.6, 1.0, bare) * (0.6 + b.b * 0.8);
+				base = mix(base, wall * (1.0 + rim * 0.35), near);
+			}
+		} else if (level < 0.5) {
+			// Tile courses on sloped roofs.
+			float row = face.y / 0.24;
+			float col = run / 0.28 + 0.5 * mod(floor(row), 2.0);
+			float shade = smoothstep(0.7, 1.0, fract(row)) * tile_strength;
+			base *= mix(1.0, (1.0 - shade) * (0.84 + 0.32 * hash(vec2(floor(col), floor(row)))), near);
+		} else if (world_pos.y < 0.6) {
+			// Streets: wet cobbles, larger slabs on the pavements, puddles that mirror the lamps.
+			float puddle = smoothstep(0.55, 0.66, big + tone * 0.10) * paint_wet;
+			base *= 1.0 - paint_wet * 0.25 - puddle * 0.55;
+			gloss = paint_wet * mix(0.35, 1.0, puddle);
+			if (near > 0.0) {
+				vec2 cell = world_pos.y > 0.015 ? vec2(0.86, 0.58) : vec2(0.46, 0.30);
+				vec2 cg = world_pos.xz / cell;
+				cg.x += 0.5 * mod(floor(cg.y), 2.0);
+				vec2 cf = fract(cg) - 0.5;
+				float id = hash(floor(cg));
+				vec2 ce = smoothstep(vec2(0.36), vec2(0.5), abs(cf));
+				base *= mix(1.0, (0.74 + id * 0.52) * (1.0 - max(ce.x, ce.y) * 0.75), near * (1.0 - puddle * 0.6));
+				vec3 stone = vec3(cf.x * 0.7 + (id - 0.5) * 0.25, 1.0, cf.y * 0.7 + (fract(id * 7.0) - 0.5) * 0.25);
+				n = normalize(mix(n, stone, near * (1.0 - puddle * 0.85)));
+			}
+		} else {
+			// Flat roofs: sheets of lead with raised seams.
+			if (near > 0.0 && min(half_size.x, half_size.y) > 2.0) {
+				vec2 sg = face.xy / vec2(1.1, 2.8);
+				sg.y += 0.5 * mod(floor(sg.x), 2.0);
+				vec2 sf = abs(fract(sg) - 0.5);
+				vec2 sw = fwidth(sg) + vec2(0.04, 0.014);
+				float seam = max(smoothstep(0.5 - sw.x, 0.5, sf.x), smoothstep(0.5 - sw.y, 0.5, sf.y));
+				base *= mix(1.0, (0.85 + 0.30 * hash(floor(sg))) * (1.0 - seam * 0.5), near);
+			}
+			// Ash settled on decks and ledges.
+			base = mix(base, ash_color * (0.55 + b.r * 0.5), smoothstep(0.40, 0.62, big * 0.6 + b.a * 0.4) * 0.65);
 		}
-		// Tile courses on sloped roofs (flat decks and streets stay plain).
-		float slope = smoothstep(0.6, 0.7, an.y) * (1.0 - smoothstep(0.93, 0.97, an.y));
-		if (near > 0.0 && slope > 0.0) {
-			float ty = world_pos.y / 0.16;
-			float tx = (an.x > an.z ? world_pos.z : world_pos.x) / 0.28 + 0.5 * mod(floor(ty), 2.0);
-			float row = smoothstep(0.75, 1.0, fract(ty));
-			float tid = fract(sin(floor(tx) * 17.1 + floor(ty) * 3.7) * 43758.5453);
-			base *= (1.0 - row * tile_strength * near * slope) * mix(1.0, 0.88 + tid * 0.24, near * slope);
+		base *= 1.0 + tone * brush_strength;
+	}
+
+	// ---- painted light: a lit tone and a half-tone whose border follows the strokes.
+	float facing = dot(n, paint_sun_dir) + tone * 0.22;
+	float lit = smoothstep(0.0, 0.16, facing) * 0.55 + smoothstep(0.42, 0.58, facing) * 0.45;
+	float near_lamp = dot(n, lamp_dir) + tone * 0.6;
+	float pool = reach * (smoothstep(-0.1, 0.2, near_lamp) * 0.45 + smoothstep(0.35, 0.6, near_lamp) * 0.55);
+	vec3 light = mix(paint_ground, paint_sky, n.y * 0.5 + 0.5) + paint_sun * lit + paint_lamp * pool;
+	vec3 rim_light = light + paint_sky + paint_lamp * reach * 0.5;
+
+	if (kind < 0.85) {
+		if (kind > 0.5) {
+			// Usable metal: cold sheen and bright edges, readable without Allomantic Sight.
+			base = base * (1.25 + tone * 0.5) + vec3(0.02, 0.025, 0.035);
+			gloss = 0.7;
+			vec3 to_eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+			float fres = pow(1.0 - clamp(dot(n, to_eye), 0.0, 1.0), 3.0);
+			// Flat pieces (grates) are always seen at a graze: less sheen, or they glare.
+			emission = to_linear(metal_glint.rgb) * (fres * mix(0.6, 0.12, deck) + edge * 0.18) * metal_glint_strength;
+		} else {
+			// Glass: frame, bars and panes painted from the size of the window.
+			vec2 st = face.xy / max(half_size, vec2(0.001));
+			vec2 bars = vec2(abs(face.x), abs(fract(face.y / 0.62 + 0.5) - 0.5) * 0.62);
+			float lead = 0.0;
+			float stone = 0.0;
+			if (half_size.y > 2.5 && half_size.x < 1.9) {
+				// Great windows of the keeps: lozenges of coloured glass under a pointed arch.
+				vec2 q = face.xy / vec2(0.65, 0.95);
+				vec2 d = vec2(q.x + q.y, q.x - q.y);
+				vec2 df = abs(fract(d) - 0.5);
+				float id = hash(floor(d));
+				float px = fwidth(d.x) + 0.001;
+				float close = 0.25 / (0.25 + px);
+				lead = smoothstep(0.43 - px, 0.43, max(df.x, df.y)) * close;
+				base = mix(base, base.brg, step(0.75, id) * close) * mix(1.0, 0.55 + id * 0.9, close);
+				float arch = length(vec2(abs(face.x) + half_size.x, max(face.y - half_size.y + half_size.x * 1.74, 0.0)));
+				stone = smoothstep(half_size.x * 2.0 - 0.08, half_size.x * 2.0, arch);
+			} else if (half_size.y > 0.5 && half_size.x < 1.9) {
+				vec2 bw = fwidth(face.xy) + 0.001;
+				lead = max(1.0 - smoothstep(0.022, 0.022 + bw.x, bars.x) * 1.0, 1.0 - smoothstep(0.018, 0.018 + bw.y, bars.y));
+				lead = max(lead, 1.0 - smoothstep(0.05, 0.05 + bw.x, min(inner.x, inner.y)));
+				lead *= 0.05 / (0.05 + max(bw.x, bw.y));
+			}
+			if (kind > 0.25) {
+				// Lit: brighter low and in the middle, darker where the curtains hang.
+				float inside = 1.15 - 0.35 * st.y - 0.45 * st.x * st.x + tone * 0.9;
+				emission = base * glow_energy * max(inside, 0.25) * (1.0 - lead * 0.85) * (1.0 - stone);
+				base = vec3(mix(0.02, 0.45, stone));
+			} else {
+				float sheen = smoothstep(0.3, 0.05, abs(st.x * 0.5 + st.y * 0.4 + tone * 0.25 - 0.15));
+				emission = paint_sky * (0.12 + sheen * 0.30) * (1.0 - lead);
+				base *= 0.6 + lead;
+				gloss = 0.5;
+			}
+			edge = 0.0;
 		}
 	}
 
-
-	ALBEDO = base;
-	ROUGHNESS = 0.92;
-	METALLIC = 0.0;
-	SPECULAR = 0.25;
-
-	if (is_metal) {
-		ALBEDO = base * 1.25 + vec3(0.02, 0.025, 0.035);
-		ROUGHNESS = 0.38;
-		METALLIC = 0.2;
-		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-		EMISSION = to_linear(metal_glint.rgb) * fres * metal_glint_strength;
+	vec3 color = base * light;
+	color = mix(color, (base * 0.8 + 0.05) * rim_light * 1.9, clamp(edge, 0.0, 1.0) * edge_strength);
+	if (gloss > 0.0) {
+		vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		float mirror = pow(max(dot(n, normalize(lamp_dir + eye)), 0.0), 38.0) * reach * 1.4;
+		float moon = pow(max(dot(n, normalize(paint_sun_dir + eye)), 0.0), 60.0);
+		float graze = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
+		// Wet stone also mirrors the lit mist around the lamp, wide and soft.
+		vec3 halo = paint_lamp * reach * graze * 0.6;
+		color += (paint_lamp * mirror + paint_sun * moon + paint_sky * graze * 0.8 + halo) * gloss * (0.7 + tone);
 	}
-	if (is_glow) {
-		ALBEDO = base * 0.3;
-		EMISSION = base * glow_energy * (0.85 + n1 * 0.3);
-	}
-}
-
-void light() {
-	float ndl = dot(NORMAL, LIGHT);
-	float wrapped = (ndl + wrap_amount) / (1.0 + wrap_amount);
-	// Two painted tones: shadow side, half-tone and lit side.
-	float band = smoothstep(0.0, band_softness, wrapped) * 0.55
-		+ smoothstep(0.42, 0.42 + band_softness, wrapped) * 0.45;
-	DIFFUSE_LIGHT += band * ATTENUATION * LIGHT_COLOR / PI;
-	if (ROUGHNESS < 0.5) {
-		vec3 h = normalize(LIGHT + VIEW);
-		float spec = pow(clamp(dot(NORMAL, h), 0.0, 1.0), 48.0);
-		SPECULAR_LIGHT += smoothstep(0.3, 0.6, spec) * ATTENUATION * LIGHT_COLOR * 0.6;
-	}
+	ALBEDO = color + emission;
 }

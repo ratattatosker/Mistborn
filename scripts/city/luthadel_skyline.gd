@@ -1,105 +1,70 @@
 class_name LuthadelSkyline
-extends Node3D
+extends MeshInstance3D
 
-## Pass 15 — far landmarks painted as silhouettes against the ash sky.
-## Kredik Shaw ("hill of a thousand spires") sits beyond the southern edge of the district
-## and is visible from everywhere, so the player always has a compass. The spires use an
-## unshaded silhouette shader that ignores fog and blends toward the horizon colour with
-## height, like a matte painting. ~40 cones and prisms, no collision: very cheap.
+## Kredik Shaw, "the hill of a thousand spires", seen from the whole city: a compass and a
+## promise. One mesh and one draw call, no collision. It is painted after the mist, so it
+## stands above the sea of mist like a black cut-out whose foot sinks into it.
 
-const SILHOUETTE_SHADER_CODE := """
+const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
+const SHADER_CODE := """
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled, cull_back;
-uniform vec4 base_color : source_color = vec4(0.10, 0.06, 0.07, 1.0);
-uniform vec4 haze_color : source_color = vec4(0.52, 0.28, 0.19, 1.0);
-uniform float haze_amount = 0.42;
-uniform float haze_height = 260.0;
-uniform vec4 window_color : source_color = vec4(1.0, 0.55, 0.22, 1.0);
-varying float world_y;
-varying vec3 world_pos;
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_y = world_pos.y;
+render_mode unshaded, fog_disabled, shadows_disabled, depth_draw_never;
+global uniform vec3 paint_sun_dir;
+global uniform vec3 paint_sun;
+global uniform vec3 paint_sky;
+global uniform float paint_mist;
+uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
+uniform vec3 window_color : source_color = vec3(1.0, 0.62, 0.30);
+varying vec3 at;
+varying float facing;
+varying float veil;
+// Mist crossed from the ground up to height y (same sea as mist_volume.gdshader).
+float column(float y) {
+	return 0.012 * y + 0.988 * (min(y, 7.0) + 4.5 * (1.0 - exp(-max(y - 7.0, 0.0) / 4.5)));
 }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+void vertex() {
+	at = VERTEX;
+	facing = dot(NORMAL, paint_sun_dir);
+	vec3 far = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 eye = INV_VIEW_MATRIX[3].xyz;
+	float climb = max(abs(far.y - eye.y), 1.0);
+	veil = exp(-max(paint_mist * abs(column(far.y) - column(eye.y)) / climb * distance(far, eye) - 1.0, 0.0));
+}
 void fragment() {
-	float h = clamp(world_y / haze_height, 0.0, 1.0);
-	vec3 col = mix(base_color.rgb, haze_color.rgb, haze_amount * (1.0 - h * 0.6));
-	// Sparse lit windows: tiny warm specks low on the towers.
-	vec2 cell = floor(vec2(world_pos.x + world_pos.z, world_y) / vec2(3.0, 5.0));
-	float lit = step(0.985, hash(cell)) * (1.0 - smoothstep(40.0, 140.0, world_y));
-	col = mix(col, window_color.rgb * 2.0, lit);
-	ALBEDO = col;
+	float tone = texture(brush, vec2(at.x + at.z, at.y) * 0.004).r - 0.5;
+	vec3 col = paint_sky * 0.10 + paint_sun * smoothstep(0.1, 0.35, facing + tone * 0.6) * 0.07;
+	vec2 cell = floor(vec2(at.x + at.z, at.y) / vec2(3.0, 5.0));
+	float lit = step(0.986, fract(sin(dot(cell, vec2(41.3, 289.1))) * 43758.5453)) * (1.0 - smoothstep(60.0, 190.0, at.y));
+	ALBEDO = col + window_color * lit;
+	ALPHA = 0.97 * smoothstep(8.0, 100.0, at.y) * veil;
 }
 """
 
 @export var center: Vector3 = Vector3(0.0, 0.0, -1150.0)
-@export var spire_count: int = 34
+@export var spire_count: int = 90
 @export var skyline_seed: int = 1177
 
 func _ready() -> void:
-	var shader := Shader.new()
-	shader.code = SILHOUETTE_SHADER_CODE
-	var material := ShaderMaterial.new()
-	material.shader = shader
 	var rng := RandomNumberGenerator.new()
 	rng.seed = skyline_seed
-
-	# Hill / base mass.
-	_add_box(Vector3(0.0, 18.0, 0.0), Vector3(420.0, 36.0, 180.0), material)
-	_add_box(Vector3(0.0, 48.0, 0.0), Vector3(240.0, 40.0, 120.0), material)
-	# Central palace keep.
-	_add_box(Vector3(0.0, 95.0, 0.0), Vector3(90.0, 80.0, 60.0), material)
-
+	var b := BUILDER.new()
+	# The hill and the palace: stepped blocks, narrower as they rise.
+	for step: Vector3 in [Vector3(430.0, 36.0, 190.0), Vector3(270.0, 72.0, 130.0), Vector3(120.0, 125.0, 80.0), Vector3(58.0, 180.0, 46.0)]:
+		b.box(Vector3(0.0, step.y * 0.5, 0.0), step, Color.BLACK)
 	for i in range(spire_count):
-		var t := float(i) / float(maxi(spire_count - 1, 1))
-		var x := lerpf(-190.0, 190.0, t) + rng.randf_range(-14.0, 14.0)
-		var z := rng.randf_range(-60.0, 60.0)
-		var centrality := clampf(1.0 - absf(x) / 200.0, 0.0, 1.0)
-		var height := lerpf(70.0, 270.0, pow(centrality, 1.4)) * rng.randf_range(0.75, 1.1)
-		var radius := rng.randf_range(4.0, 9.0) * lerpf(0.8, 1.3, centrality)
-		_add_spire(Vector3(x, 30.0, z), height, radius, material)
-
-	# A few flanking towers so the silhouette isn't a single comb.
-	for i in range(6):
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var x := side * rng.randf_range(230.0, 330.0)
-		_add_spire(Vector3(x, 0.0, rng.randf_range(-40.0, 40.0)), rng.randf_range(60.0, 120.0), rng.randf_range(5.0, 8.0), material)
-
-func _add_spire(base: Vector3, height: float, radius: float, material: Material) -> void:
-	var shaft_h := height * 0.72
-	var shaft := CylinderMesh.new()
-	shaft.top_radius = radius * 0.75
-	shaft.bottom_radius = radius
-	shaft.height = shaft_h
-	shaft.radial_segments = 6
-	shaft.rings = 1
-	shaft.material = material
-	var shaft_node := MeshInstance3D.new()
-	shaft_node.mesh = shaft
-	shaft_node.position = center + base + Vector3(0.0, shaft_h * 0.5, 0.0)
-	shaft_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(shaft_node)
-	var tip_h := height - shaft_h
-	var tip := CylinderMesh.new()
-	tip.top_radius = 0.0
-	tip.bottom_radius = radius * 0.9
-	tip.height = tip_h
-	tip.radial_segments = 6
-	tip.rings = 1
-	tip.material = material
-	var tip_node := MeshInstance3D.new()
-	tip_node.mesh = tip
-	tip_node.position = center + base + Vector3(0.0, shaft_h + tip_h * 0.5, 0.0)
-	tip_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(tip_node)
-
-func _add_box(local_center: Vector3, size: Vector3, material: Material) -> void:
-	var box := BoxMesh.new()
-	box.size = size
-	box.material = material
-	var node := MeshInstance3D.new()
-	node.mesh = box
-	node.position = center + local_center
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+		var x := rng.randf_range(-215.0, 215.0)
+		var core := pow(clampf(1.0 - absf(x) / 225.0, 0.0, 1.0), 1.5)
+		var base := Vector3(x, 12.0, rng.randf_range(-80.0, 80.0) * (0.4 + core * 0.6))
+		var height := lerpf(55.0, 300.0, core) * rng.randf_range(0.45, 1.0)
+		var radius := rng.randf_range(3.0, 7.5) * lerpf(0.7, 1.25, core)
+		b.cylinder(base, radius, radius * 0.72, height * 0.7, 6, Color.BLACK, 1.0, false)
+		b.cylinder(base + Vector3.UP * height * 0.7, radius * 0.95, 0.05, height * 0.3, 6, Color.BLACK, 1.0, false)
+	var material := ShaderMaterial.new()
+	var shader := Shader.new()
+	shader.code = SHADER_CODE
+	material.shader = shader
+	material.render_priority = -90
+	material.set_shader_parameter("brush", BUILDER.BRUSH)
+	mesh = b.commit(material)
+	position = center
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

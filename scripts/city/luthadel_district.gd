@@ -23,7 +23,7 @@ class_name LuthadelDistrict
 ##     and MistbornTargetable; buildings share one static body per cell.
 
 const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
-const CITY_SHADER := preload("res://scripts/city/city_painted.gdshader")
+const NO_LAMPS := preload("res://assets/paint/no_lamps.png")
 const WATER_SHADER := preload("res://scripts/city/canal_water.gdshader")
 const ARCH := preload("res://scripts/city/luthadel_architecture_library.gd")
 const VIAL := preload("res://scripts/metals/metal_vial.gd")
@@ -33,6 +33,7 @@ const CART := preload("res://scripts/metals/heavy_cart.gd")
 const TEST_PERSON := preload("res://scripts/perception/test_person.gd")
 const GUARD := preload("res://scripts/ai/guard.gd")
 const MASKER := preload("res://scripts/perception/ambient_masker.gd")
+const SKYLINE := preload("res://scripts/city/luthadel_skyline.gd")
 const TUTORIAL_OFFER := preload("res://scripts/tutorial/tutorial_offer.gd")
 
 const HALF := 560.0
@@ -62,11 +63,12 @@ const START_YAW := deg_to_rad(14.5)
 const KIND_PAINT := BUILDER.KIND_PAINT
 const KIND_METAL := BUILDER.KIND_METAL
 const KIND_GLOW := BUILDER.KIND_GLOW
+const KIND_GLASS := BUILDER.KIND_GLASS
 
 const IRON := Color(0.19, 0.19, 0.21)
 const IRON_RUST := Color(0.30, 0.20, 0.15)
 const LANTERN := Color(1.0, 0.70, 0.40)
-const PAVEMENT := Color(0.39, 0.36, 0.33)
+const PAVEMENT := Color(0.38, 0.37, 0.355)
 const WOOD := Color(0.30, 0.22, 0.16)
 
 @export var seed_value: int = 1789
@@ -149,7 +151,7 @@ const STYLES := {
 	"noble": {
 		"base": Color(0.58, 0.54, 0.48),
 		"walls": [Color(0.74, 0.69, 0.60), Color(0.70, 0.66, 0.60), Color(0.78, 0.72, 0.62), Color(0.66, 0.64, 0.62)],
-		"roofs": [Color(0.27, 0.30, 0.35), Color(0.30, 0.31, 0.34), Color(0.24, 0.26, 0.30)],
+		"roofs": [Color(0.27, 0.28, 0.30), Color(0.30, 0.30, 0.31), Color(0.24, 0.25, 0.27)],
 		"trim": Color(0.86, 0.82, 0.72), "floor_h": 4.2, "floors": Vector2i(3, 5), "tall_chance": 0.15,
 		"bay": 3.6, "win": Vector2(1.15, 2.2), "lit": 0.32, "shutters": false, "belts": true,
 		"roof_types": ["hip", "hip", "flat", "gable"], "roof_metal": 0.6, "metal_kind": "finial",
@@ -272,6 +274,11 @@ func build() -> void:
 	_build_walls()
 	_build_manholes()
 	_build_lamp_halos()
+	_bake_lamp_map()
+	var skyline := SKYLINE.new()
+	skyline.name = "KredikShaw"
+	skyline.center = Vector3(-330.0, 0.0, -820.0)
+	add_child(skyline)
 	mission = HEIST.new()
 	mission.name = "HeistMission"
 	add_child(mission)
@@ -294,9 +301,7 @@ func _make_materials() -> void:
 	_noise_texture.seamless = true
 	_noise_texture.generate_mipmaps = true
 	_noise_texture.noise = noise
-	_material = ShaderMaterial.new()
-	_material.shader = CITY_SHADER
-	_material.set_shader_parameter("brush_noise", _noise_texture)
+	_material = BUILDER.painted_material()
 	_water_material = ShaderMaterial.new()
 	_water_material.shader = WATER_SHADER
 	_water_material.set_shader_parameter("ripple_noise", _noise_texture)
@@ -585,7 +590,8 @@ func _build_ground() -> void:
 				color = Color(0.33, 0.31, 0.30)  # plains outside the wall
 			for part in _split_canal(z0, z1):
 				var c := Vector3((x0 + x1) * 0.5, 0.0, (part.x + part.y) * 0.5)
-				_mass_at(c).flat_rect(c, MASS_CELL * 0.5, (part.y - part.x) * 0.5, color)
+				# 2 cm of overlap: no gap between cells once their vertices are compressed.
+				_mass_at(c).flat_rect(c, MASS_CELL * 0.5 + 0.02, (part.y - part.x) * 0.5 + 0.02, color, KIND_PAINT, false)
 	# Collision: ground slabs north and south of the canal + the canal bed.
 	_col_box(Vector3(0, -0.5, (-extent + CANAL_Z0) * 0.5), Vector3(extent * 2.0, 1.0, CANAL_Z0 + extent))
 	_col_box(Vector3(0, -0.5, (CANAL_Z1 + extent) * 0.5), Vector3(extent * 2.0, 1.0, extent - CANAL_Z1))
@@ -737,7 +743,7 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 					var shop := face + right * off + Vector3.UP * 1.5
 					detail.wall_rect(shop + n * 0.05, right, minf(spacing * 0.42, 1.6), 1.1, n, trim)
 					var lit_shop := _rng.randf() < float(style["lit"]) * 1.6
-					detail.wall_rect(shop + n * 0.08, right, minf(spacing * 0.36, 1.4), 0.95, n, _window_color(lit_shop), KIND_GLOW if lit_shop else KIND_PAINT)
+					detail.wall_rect(shop + n * 0.08, right, minf(spacing * 0.36, 1.4), 0.95, n, _window_color(lit_shop), KIND_GLOW if lit_shop else KIND_GLASS)
 					if _deco.randf() < 0.4:
 						# Hanging shop sign on an iron bracket.
 						var sp := face + right * (off + spacing * 0.5 - 0.2)
@@ -747,7 +753,7 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 			var center := face + right * off + Vector3.UP * (fh * float(f) + fh * 0.56)
 			var lit := _rng.randf() < float(style["lit"])
 			detail.wall_rect(center + n * 0.04, right, win.x * 0.5 + 0.13, win.y * 0.5 + 0.15, n, trim)
-			detail.wall_rect(center + n * 0.07, right, win.x * 0.5, win.y * 0.5, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+			detail.wall_rect(center + n * 0.07, right, win.x * 0.5, win.y * 0.5, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
 			# Sill and lintel: depth for the ink outline, a shadow line under every window.
 			detail.box(center - Vector3.UP * (win.y * 0.5 + 0.2) + n * 0.1, Vector3(win.x + 0.4, 0.1, 0.22), trim, KIND_PAINT, fy, 0.9, false)
 			detail.box(center + Vector3.UP * (win.y * 0.5 + 0.22) + n * 0.07, Vector3(win.x + 0.46, 0.18, 0.16), trim, KIND_PAINT, fy, 0.9)
@@ -1031,7 +1037,7 @@ func _shed(c: Vector3, yaw: float, w: float, d: float, style: Dictionary) -> voi
 		for i in range(bays):
 			var off := -w * 0.5 + (w / float(bays)) * (float(i) + 0.5)
 			var lit := _rng.randf() < float(style["lit"])
-			detail.wall_rect(face + b.x * off + Vector3.UP * (height * 0.68) + n * 0.06, b.x, 1.0, 1.5, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+			detail.wall_rect(face + b.x * off + Vector3.UP * (height * 0.68) + n * 0.06, b.x, 1.0, 1.5, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
 		detail.wall_rect(face + Vector3.UP * 3.0 + n * 0.06, b.x, 3.0, 3.0, n, _vary(WOOD))
 		detail.wall_rect(face + Vector3.UP * 6.2 + n * 0.08, b.x, 3.3, 0.2, n, IRON)
 	if _rng.randf() < float(style["roof_metal"]) * 2.0:
@@ -1312,7 +1318,7 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 			var wc := c + n * (tw * 0.5) + Vector3.UP * (9.0 * float(level) + 4.0) + n * 0.06
 			var lit := _rng.randf() < 0.45
 			detail.wall_rect(wc, right, 1.0, 1.9, n, Color(0.82, 0.78, 0.70))
-			(mass if lit else detail).wall_rect(wc + n * 0.04, right, 0.75, 1.65, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+			(mass if lit else detail).wall_rect(wc + n * 0.04, right, 0.75, 1.65, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
 		# Iron balcony half way up: an anchor on every face of the tower.
 		var balcony := c + n * (tw * 0.5 + 1.0) + Vector3.UP * (th * 0.62)
 		detail.box(balcony, Vector3(6.0, 0.25, 2.0), stone_dark, KIND_PAINT, atan2(n.x, n.z))
@@ -1806,17 +1812,14 @@ func apply_quality(preset: Dictionary) -> void:
 	if preset.is_empty():
 		return
 	_preset = preset
-	# Pass 22: no shadow casters at night (the moon's shadows are not drawn, see
-	# luthadel_atmosphere.gd), and the mist budget is scaled per preset instead of
-	# replacing it, so Bajo/Medio/Alto still differ in the mist.
-	var shadows := bool(preset.get("shadows", false)) and not _night
+	_material.set_shader_parameter("detail_end", float(preset.get("surface_detail", 40.0)))
+	# Pass 22: the mist budget is scaled per preset instead of replacing it, so
+	# Bajo/Medio/Alto still differ in the mist.
 	var budget := get_effective_visibility_budget()
 	for mi in _mass_instances:
 		mi.visibility_range_end = minf(float(preset["far_range"]), budget.x)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in _detail_instances:
 		mi.visibility_range_end = minf(float(preset["detail_range"]), budget.y)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in _prop_instances:
 		mi.visibility_range_end = minf(float(preset["prop_range"]), budget.z)
 	var people_range := get_people_draw_distance()
@@ -1840,6 +1843,10 @@ func get_effective_visibility_budget() -> Vector3:
 ## How far people and guards are drawn: the preset's range, or less in the mist.
 func get_people_draw_distance() -> float:
 	return minf(float(_preset.get("people_range", 110.0)), get_effective_visibility_budget().z)
+
+## F9: the same street and roof every time, [from, towards].
+func get_benchmark_views() -> Array:
+	return [[Vector3(5.0, 2.1, -88.0), Vector3(9.0, 4.2, -200.0)], [Vector3(38.0, 24.0, -186.0), Vector3(0.0, 34.0, -370.0)]]
 
 func get_benchmark_path() -> Array[Vector3]:
 	return [
@@ -1899,12 +1906,8 @@ func get_visibility_budget() -> Vector3:
 	return _visibility_budget
 
 func set_night_mode(value: bool) -> void:
-	var changed := value != _night
 	_night = value
-	if changed and not _preset.is_empty():
-		apply_quality(_preset)
-	else:
-		_update_light_pool()
+	_update_light_pool()
 
 ## Tin: lamps look brighter to a Tineye (and glare when flared).
 func set_lamp_boost(value: float) -> void:
@@ -1947,7 +1950,7 @@ func break_lamp_near(point: Vector3, max_d: float) -> Vector3:
 	add_child(cover)
 	cover.global_position = lamp + Vector3.UP * 0.15
 	_lamp_covers[lamp] = cover
-	_lamp_changed()
+	_lamps_changed([lamp])
 	return lamp
 
 func get_broken_lamp_near(point: Vector3, max_d: float) -> Vector3:
@@ -1963,7 +1966,7 @@ func relight_lamp(lamp: Vector3) -> void:
 	if cover != null:
 		cover.queue_free()
 	_lamp_covers.erase(lamp)
-	_lamp_changed()
+	_lamps_changed([lamp])
 
 func _lamp_near(point: Vector3, max_d: float, broken: bool) -> Vector3:
 	var best := Vector3.INF
@@ -1989,34 +1992,95 @@ func _check_player_death() -> void:
 		for cover: Node in _lamp_covers.values():
 			cover.queue_free()
 		_lamp_covers.clear()
+		var restored := _lamp_scale.keys()
 		_lamp_scale.clear()
-		_lamp_changed()
+		_lamps_changed(restored)
 	_deaths_seen = deaths
 
-func _lamp_changed() -> void:
+func _lamps_changed(lamps: Array) -> void:
 	_nearest_cache_pos = Vector3(INF, INF, INF)
 	_update_light_pool()
 	_update_lamp_halos()
+	for lamp: Vector3 in lamps:
+		var reach := Vector2i.ONE * (int(LAMP_REACH / LAMP_TEXEL) + 2)
+		_bake_lamp_map(Rect2i(_lamp_texel(lamp) - reach, reach * 2))
+
+## Director 2026-12-22 (Arcane): the light of EVERY lamp in one small texture that streets,
+## walls and mist read once (city_painted.gdshader, mist_volume.gdshader). Each texel keeps
+## how much light arrives and the mean offset to the lamps: one read gives distance and
+## direction. Its reach is the stealth one (light_exposure.gd), so what looks lit is lit.
+const LAMP_MAP_SIZE := 512
+const LAMP_TEXEL := HALF * 2.0 / LAMP_MAP_SIZE
+const LAMP_REACH := 10.0
+const LAMP_HEIGHT_RANGE := 64.0
+var _lamp_image: Image
+var _lamp_texture: ImageTexture
+
+func _lamp_texel(p: Vector3) -> Vector2i:
+	return Vector2i(int((p.x + HALF) / LAMP_TEXEL), int((p.z + HALF) / LAMP_TEXEL))
+
+func _bake_lamp_map(area: Rect2i = Rect2i(0, 0, LAMP_MAP_SIZE, LAMP_MAP_SIZE)) -> void:
+	area = area.intersection(Rect2i(0, 0, LAMP_MAP_SIZE, LAMP_MAP_SIZE))
+	if _lamp_image == null:
+		_lamp_image = Image.create(LAMP_MAP_SIZE, LAMP_MAP_SIZE, false, Image.FORMAT_RGBA8)
+	_lamp_image.fill_rect(area, Color(0.0, 0.5, 0.5, 6.0 / LAMP_HEIGHT_RANGE))
+	var sums := PackedVector4Array()
+	sums.resize(area.size.x * area.size.y)
+	for lamp in _lamp_positions:
+		var reach := LAMP_REACH * float(_lamp_scale.get(lamp, 1.0))
+		var c := _lamp_texel(lamp)
+		var r := int(reach / LAMP_TEXEL) + 1
+		var box := Rect2i(c - Vector2i(r, r), Vector2i(r, r) * 2 + Vector2i.ONE).intersection(area)
+		if reach <= 0.0 or not box.has_area():
+			continue
+		for j in range(box.position.y, box.end.y):
+			var dz := lamp.z + HALF - (float(j) + 0.5) * LAMP_TEXEL
+			for i in range(box.position.x, box.end.x):
+				var dx := lamp.x + HALF - (float(i) + 0.5) * LAMP_TEXEL
+				var k := 1.0 - (dx * dx + dz * dz) / (reach * reach)
+				if k > 0.0:
+					sums[(j - area.position.y) * area.size.x + i - area.position.x] += Vector4(1.0, dx, dz, lamp.y) * k * k
+	for at in range(sums.size()):
+		var s := sums[at]
+		if s.x > 0.0:
+			_lamp_image.set_pixel(area.position.x + at % area.size.x, area.position.y + at / area.size.x, Color(
+				s.x / 1.5, s.y / s.x / LAMP_REACH * 0.5 + 0.5, s.z / s.x / LAMP_REACH * 0.5 + 0.5, s.w / s.x / LAMP_HEIGHT_RANGE))
+	if _lamp_texture == null:
+		_lamp_texture = ImageTexture.create_from_image(_lamp_image)
+		RenderingServer.global_shader_parameter_set("lamp_map", _lamp_texture)
+	else:
+		_lamp_texture.update(_lamp_image)
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("lamp_map", NO_LAMPS)
 
 ## Old-game trick: a soft glow sprite per lamp instead of a real light (one draw call for all).
 var _halos: MultiMeshInstance3D
 func _build_lamp_halos() -> void:
 	var quad := QuadMesh.new()
-	quad.size = Vector2(3.2, 3.2)
+	quad.size = Vector2(5.0, 5.0)
 	var mat := ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
+global uniform vec3 paint_lamp;
+uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
+varying float far;
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	MODELVIEW_MATRIX = MODELVIEW_MATRIX * mat4(vec4(length(MODEL_MATRIX[0].xyz),0,0,0), vec4(0,length(MODEL_MATRIX[1].xyz),0,0), vec4(0,0,1,0), vec4(0,0,0,1));
+	// The mist swallows the halo of far lamps; their flame stays as a point of light, so
+	// from the roofs you read the streets and the anchors under the sea of mist.
+	far = exp(-length(MODELVIEW_MATRIX[3].xyz) * 0.018);
 }
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
-	float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.2);
-	ALBEDO = vec3(1.0, 0.68, 0.32) * a * 0.55;
+	d += (texture(brush, UV * 0.55).r - 0.5) * 0.22;
+	float a = clamp(1.0 - d, 0.0, 1.0);
+	ALBEDO = paint_lamp * ((a * a * a * 0.55 + a * 0.05) * far + pow(a, 9.0) * 0.6 * (1.0 - far));
 }"""
 	mat.shader = sh
+	mat.set_shader_parameter("brush", BUILDER.BRUSH)
 	quad.material = mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

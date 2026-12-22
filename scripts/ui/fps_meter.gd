@@ -26,7 +26,6 @@ const TOGGLES := [
 ]
 var _off := {}
 var _toggle_down := {}
-var _glow_restore := -1
 
 func _ready() -> void:
 	layer = 80
@@ -79,9 +78,8 @@ func _process(delta: float) -> void:
 		var down := Input.is_key_pressed(t[0])
 		if down and not _toggle_down.get(t[1], false) and _panel.visible:
 			_off[t[1]] = not _off.get(t[1], false)
+			BENCHMARK_SCRIPT.set_effect(get_tree(), t[1], not _off[t[1]])
 		_toggle_down[t[1]] = down
-	if _panel.visible and not _off.is_empty():
-		_apply_toggles()
 
 	_push_frame_time(delta)
 	_sample_time += delta
@@ -114,33 +112,6 @@ func get_window_stats() -> Dictionary:
 		"worst_ms": sorted[count - 1] * 1000.0,
 	}
 
-func _apply_toggles() -> void:
-	var tree := get_tree()
-	var off_mist: bool = _off.get("bruma", false)
-	for mist in tree.get_nodes_in_group("mistborn_mist_volume"):
-		if mist.visible == off_mist:
-			mist.visible = not off_mist
-	var root := tree.current_scene if tree.current_scene != null else tree.root
-	var halos := root.find_child("LampHalos", true, false) as Node3D
-	if halos != null:
-		halos.visible = not _off.get("halos", false)
-	var env := get_viewport().find_world_3d().environment if get_viewport().find_world_3d() != null else null
-	if env == null:
-		var we := root.find_child("WorldEnvironment", true, false) as WorldEnvironment
-		env = we.environment if we != null else null
-	if env != null:
-		if _off.get("glow", false) and _glow_restore == -1:
-			_glow_restore = 1 if env.glow_enabled else 0
-			env.glow_enabled = false
-		elif not _off.get("glow", false) and _glow_restore != -1:
-			env.glow_enabled = _glow_restore == 1
-			_glow_restore = -1
-	var mask := 0 if _off.get("luces", false) else 0xFFFFF
-	for i in 8:
-		var light := root.find_child("LampLight_%d" % i, true, false) as Light3D
-		if light != null:
-			light.light_cull_mask = mask
-
 func build_report() -> String:
 	var stats := get_window_stats()
 	var fps := Engine.get_frames_per_second()
@@ -161,8 +132,8 @@ func build_report() -> String:
 	if qm != null:
 		quality_text = qm.get_quality_name()
 		var internal: Vector2i = qm.get_internal_resolution()
-		scale_text = "%.2fx (%dx%d)" % [qm.get_render_scale(), internal.x, internal.y]
-		auto_text = String(qm.get_dynamic_resolution_state()) if qm.is_auto_resolution_active() else "no"
+		scale_text = "%dx%d" % [internal.x, internal.y]
+		auto_text = String(qm.get_auto_quality_state()) if qm.is_auto_quality_active() else "no"
 		var gpu_ms: float = qm.get_gpu_ms()
 		work_text = "Trabajo CPU %.1f ms   GPU %s\n" % [qm.get_cpu_ms(), ("%.1f ms" % gpu_ms) if gpu_ms > 0.05 else "n/d"]
 		bottleneck_text = qm.get_bottleneck_text()
@@ -185,8 +156,8 @@ func build_report() -> String:
 	for t in TOGGLES:
 		parts.append("%s %s %s" % [OS.get_keycode_string(t[0]), t[1], "NO" if _off.get(t[1], false) else "sí"])
 	text += "Apagar: " + " · ".join(parts.slice(0, 2)) + "\n        " + " · ".join(parts.slice(2)) + "\n"
-	text += "Resolución dinámica: %s\n" % auto_text
-	text += "F3 ocultar · F7 calidad · F9 benchmark · Esc opciones"
+	text += "Recorte automático: %s\n" % auto_text
+	text += "F3 ocultar · F7 calidad · F9 prueba (1 min) · Esc opciones"
 	if not _last_benchmark_text.is_empty():
 		text += "\n\n" + _last_benchmark_text
 	return text

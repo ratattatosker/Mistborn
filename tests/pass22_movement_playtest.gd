@@ -95,17 +95,11 @@ func _test_presets_differ() -> void:
 	if _settings == null:
 		_expect(false, "Q1_settings_autoload_present", {})
 		return
-	var old_quality := int(_settings.get_value("quality"))
-	var at_720: Array[float] = []
-	var at_1080: Array[float] = []
-	for q in range(3):
-		_settings.set_value("quality", q, false)
-		at_720.append(_settings.get_preset_render_scale(720.0))
-		at_1080.append(_settings.get_preset_render_scale(1080.0))
-	_settings.set_value("quality", old_quality, false)
-	var ok_720 := is_equal_approx(at_720[0], 0.60) and is_equal_approx(at_720[1], 0.80) and is_equal_approx(at_720[2], 1.0)
-	var ok_1080 := is_equal_approx(at_1080[0], 0.5) and absf(at_1080[1] - 0.6667) < 0.001 and absf(at_1080[2] - 0.8333) < 0.001
-	_expect(ok_720 and ok_1080, "Q1_presets_render_different_resolutions_at_720p_and_1080p", {"720": at_720, "1080": at_1080})
+	var full := is_equal_approx(get_viewport().scaling_3d_scale, 1.0)
+	var detail: Array = _settings.PRESETS.map(func(p: Dictionary) -> float: return p["surface_detail"])
+	for preset: Dictionary in _settings.PRESETS:
+		full = full and not preset.has("render_scale")
+	_expect(full and detail[0] < detail[1] and detail[1] < detail[2], "Q1_every_preset_draws_at_full_resolution", {"detail": detail})
 	var night_ok := true
 	var people_ok := true
 	for q in range(2):
@@ -130,36 +124,32 @@ func _test_dynamic_resolution_rules() -> void:
 	add_child(qm)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	qm.set("_base_scale", 1.0)
-	qm.set("_ceiling", 1.0)
-	qm.set("_dynamic_scale", 1.0)
 	qm.set("_clock", 100.0)
-	# CPU-bound slow frame: 25 ms, 23 ms of it CPU. Lowering pixels cannot help.
-	qm.set("_window_frame_ms", 25.0)
-	qm.set("_window_cpu_ms", 23.0)
-	qm.set("_window_gpu_ms", 0.0)
-	qm.call("_decide")
-	var cpu_kept := is_equal_approx(float(qm.get("_dynamic_scale")), 1.0)
-	# GPU-bound slow frame (CPU only 8 ms): it lowers the scale and probes.
-	qm.set("_window_frame_ms", 25.0)
-	qm.set("_window_cpu_ms", 8.0)
-	qm.call("_decide")
-	var lowered := float(qm.get("_dynamic_scale")) < 0.999 and bool(qm.get("_probe_active"))
-	# The next second is not faster: the reduction is undone and held off.
-	qm.set("_window_frame_ms", 24.8)
-	qm.call("_decide")
-	var reverted := is_equal_approx(float(qm.get("_dynamic_scale")), 1.0) and float(qm.get("_no_gain_left")) > 0.0
-	# A reduction that pays off is kept.
-	qm.set("_no_gain_left", 0.0)
-	qm.set("_window_frame_ms", 25.0)
-	qm.call("_decide")
-	qm.set("_window_frame_ms", 20.0)
-	qm.call("_decide")
-	var kept := float(qm.get("_dynamic_scale")) < 0.999
+	var decide := func(frame_ms: float, cpu_ms: float) -> int:
+		qm.set("_window_frame_ms", frame_ms)
+		qm.set("_window_cpu_ms", cpu_ms)
+		qm.call("_decide")
+		return qm.get_cut_level()
+	# 50 ms with a 30 fps target: distance goes first, and stays because it pays off.
+	var first: int = decide.call(50.0, 10.0)
+	var preset: Dictionary = qm.get_effective_preset()
+	var shorter := float(preset["detail_range"]) < float(qm.get_preset()["detail_range"])
+	var second: int = decide.call(30.0, 10.0)
+	# Limited by the CPU: the next cut (simple mist) could not help, so nothing changes.
+	var cpu_kept: int = decide.call(45.0, 43.0)
+	# The next cut brings nothing: undone and held off.
+	decide.call(45.0, 10.0)
+	var undone: int = decide.call(44.9, 10.0)
+	var held: int = decide.call(45.0, 10.0)
+	# With room to spare an effect comes back after a few seconds.
+	var back := undone
+	for i in range(5):
+		back = decide.call(18.0, 8.0)
+	var scale := get_viewport().scaling_3d_scale
 	qm.queue_free()
-	_expect(cpu_kept, "Q5_cpu_bound_frame_never_lowers_resolution", {})
-	_expect(lowered and reverted, "Q6_reduction_without_gain_is_undone", {})
-	_expect(kept, "Q7_reduction_that_pays_off_is_kept", {})
+	_expect(first == 1 and shorter and second == 1, "Q5_a_slow_frame_shortens_distance_first", {"first": first, "second": second})
+	_expect(cpu_kept == 1 and undone == 1 and held == 1, "Q6_a_cut_without_gain_is_undone", {"cpu": cpu_kept, "undone": undone, "held": held})
+	_expect(back == 0 and is_equal_approx(scale, 1.0), "Q7_effects_come_back_and_resolution_never_drops", {"back": back, "scale": scale})
 
 # ------------------------------------------------------------------ force range
 
@@ -561,6 +551,7 @@ func _test_benchmark_report() -> void:
 	Engine.max_fps = 62
 	var bench := BENCHMARK.new()
 	bench.duration_seconds = 1.0
+	bench.effect_seconds = 0.02
 	var state := {"summary": ""}
 	bench.finished.connect(func(text: String) -> void: state["summary"] = text)
 	add_child(bench)
@@ -571,7 +562,7 @@ func _test_benchmark_report() -> void:
 	var summary := String(state["summary"])
 	var restored := Engine.max_fps == 62
 	var player_back := _player.process_mode != Node.PROCESS_MODE_DISABLED
-	_expect(labels_ok and uncapped and restored and player_back and summary.contains("Límite:") and summary.contains("CPU ") and summary.contains("sin VSync"), "B1_F9_runs_uncapped_reports_cpu_gpu_and_limit_then_restores", {"labels": labels_ok, "uncapped_during": uncapped, "cap_restored": restored, "player_back": player_back, "summary": summary})
+	_expect(labels_ok and uncapped and restored and player_back and summary.contains("Límite:") and summary.contains("CPU ") and summary.contains("sin VSync") and summary.contains("bruma:"), "B1_F9_runs_uncapped_reports_cpu_gpu_and_limit_then_restores", {"labels": labels_ok, "uncapped_during": uncapped, "cap_restored": restored, "player_back": player_back, "summary": summary})
 
 func _has_mouse(action: StringName, button: MouseButton) -> bool:
 	for event in InputMap.action_get_events(action):
