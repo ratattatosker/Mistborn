@@ -46,7 +46,8 @@ Las imágenes no están en el repositorio; los nombres de archivo son los del zi
   - Noble u obligador: abrigo largo hasta el suelo.
   - Vin: pequeña, con la capa en tiras.
   - En la bruma el color se pierde, la silueta no. Además, las siluetas del Estaño son todas de un mismo azul (#008CFF).
-- **S-ART-06 — RETIRADO (director, 2026-12-09): no hay capa de bruma.** Se eliminó la capa procedural de Pass 23 (`mistcloak_cape.gd`) y las tiras de la figura de reserva. Motivo, según la revisión con capturas: 11 tiras rígidas que no se curvaban, pasaban de la horizontal (hasta ~110°), no reaccionaban al andar hacia atrás, no seguían la columna y atravesaban las piernas.
+- **S-ART-06 — Capa de bruma (repuesta el 2026-12-22, a falta del visto bueno del director).** Hombros cerrados y 55 tiras en dos capas que cuelgan de 14 cadenas simuladas, capucha y ropa oscura (`player/mist_cloak.gd`). Solo visual. Corrige lo que motivó retirarla: las tiras se curvan, cuelgan rectas en reposo, siguen la columna y se apoyan en brazos, torso y piernas.
+- **Retirada anterior (2026-12-09).** Se eliminó la capa procedural de Pass 23 (`mistcloak_cape.gd`) y las tiras de la figura de reserva. Motivo, según la revisión con capturas: 11 tiras rígidas que no se curvaban, pasaban de la horizontal (hasta ~110°), no reaccionaban al andar hacia atrás, no seguían la columna y atravesaban las piernas.
 - **S-ART-07 — El metal se ve.** Cascos, hebillas, escudos con remaches y espadas son lo que el jugador empujará y tirará (S-AC-07), así que deben brillar y leerse a distancia.
 
 ## Decisiones del director (2026-12-08)
@@ -70,7 +71,7 @@ Las imágenes no están en el repositorio; los nombres de archivo son los del zi
   - una sola importación;
   - cambiar de modelo más adelante no toca la lógica.
 - Riesgo si solo se recolorea: de noche, en la bruma y con siluetas azules del Estaño, no se distingue a un guardia de un noble. Eso rompe el sigilo (Pass 21) y la lectura de quién lleva metal (S-AC-07).
-- ~~El jugador conserva la capa de bruma, para no confundirlo nunca con un NPC.~~ La capa se quitó el 2026-12-09. **Pendiente:** cómo se distingue al jugador de un NPC sin capa.
+- ~~El jugador conserva la capa de bruma, para no confundirlo nunca con un NPC.~~ La capa se quitó el 2026-12-09. Desde el 2026-12-22 la capa y la capucha vuelven a distinguirlo.
 
 ### S-PE-03-B — Aterrizaje con moneda («parry a la caída»)
 - Es la alternativa a la Z con Peltre de Pass 24. Coincide con el GIF image30 y con el canon (Vin frena caídas empujando monedas).

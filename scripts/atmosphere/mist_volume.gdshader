@@ -21,8 +21,11 @@ uniform float density = 0.07;           // base extinction per metre (≈30 m vi
 uniform float density_scale = 1.0;      // Tin: 1 / 0.28 / 0.07
 uniform float noise_scale = 0.07;
 uniform float wisp_contrast = 1.35;
-uniform float height_floor = 0.40;      // density never below 40 % of the base, even high up
-uniform float height_falloff = 45.0;
+// Director 2026-12-22, "sea of mist": full density in the streets, thinning out above
+// sea_level so the roofs stand clear like islands and the keep shows from afar.
+uniform float height_floor = 0.04;      // what is left high up, as a share of the base
+uniform float height_falloff = 4.5;
+uniform float sea_level = 7.0;
 uniform float march_range = 42.0;
 uniform int steps = 8;
 uniform vec3 wind = vec3(0.9, 0.0, 0.35);
@@ -44,7 +47,7 @@ uniform float glare = 0.0;              // Tin flare looking at a lamp
 // camera sitting inside a dense patch never fills the screen (no white/black frames).
 // Zero density up to near_clear_distance, full density near_fade_length later.
 uniform float near_clear_distance = 0.6;
-uniform float near_fade_length = 2.5;
+uniform float near_fade_length = 12.0;  // figures near the player stay readable
 // Director 2026-12-16: full-strength per-pixel jitter reads as a screen-door grid (no TAA here).
 // 0 = no jitter (no visible banding in the city at 8 steps), 1 = the old grid.
 uniform float jitter_strength : hint_range(0.0, 1.0) = 0.0;
@@ -66,6 +69,16 @@ float scene_distance(vec2 uv, mat4 inv_proj, out vec3 view_dir) {
 	return length(vp);
 }
 
+// Share of the base density at height y, and its integral from 0 to y (for long rays).
+float height_share(float y) {
+	return mix(height_floor, 1.0, exp(-max(y - sea_level, 0.0) / height_falloff));
+}
+
+float height_integral(float y) {
+	float over = max(y - sea_level, 0.0);
+	return height_floor * y + (1.0 - height_floor) * (min(y, sea_level) + height_falloff * (1.0 - exp(-over / height_falloff)));
+}
+
 // Returns (density, wisp value 0..1).
 vec2 mist_density(vec3 p) {
 	// Allomantic swirl: the mist curls around a burning Allomancer.
@@ -82,7 +95,7 @@ vec2 mist_density(vec3 p) {
 	uvw.xz += vec2(sin(q.y * 0.11 + world_time * 0.05), cos(q.y * 0.09 - world_time * 0.04)) * 0.35;
 	float n = texture(noise3d, uvw).r;
 	float wisps = clamp((n - 0.36) * wisp_contrast * 2.4, 0.0, 1.8);
-	float h = mix(height_floor, 1.0, exp(-max(p.y - 1.5, 0.0) / height_falloff));
+	float h = height_share(p.y);
 	float dens = density * h * (0.22 + wisps);
 	// Steel/Iron push: a ring of thinner mist expanding from the push.
 	if (push_wave.w > 0.0 && push_wave.w < 1.4) {
@@ -99,7 +112,7 @@ vec2 mist_density(vec3 p) {
 vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
 	// Moonlit from above: the mist is brighter higher up, darker in the streets;
 	// thick wisps catch more light, so they read as volumes, not as a flat veil.
-	vec3 light = mist_color.rgb * mist_brightness * mix(0.65, 1.35, smoothstep(0.0, 45.0, p.y)) * mix(0.7, 1.3, wisp);
+	vec3 light = mist_color.rgb * mist_brightness * mix(0.65, 1.35, smoothstep(0.0, 14.0, p.y)) * mix(0.7, 1.3, wisp);
 	for (int k = 0; k < 8; k++) {
 		if (k >= lamp_count) {
 			break;
@@ -107,7 +120,9 @@ vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
 		vec4 l = lamps[k];
 		vec3 to = l.xyz - p;
 		float d2 = dot(to, to);
-		light += lamp_color.rgb * l.w / (1.0 + d2 * lamp_falloff);
+		// The halo ends near the lamp: the mist between lamps keeps its own grey.
+		float edge = max(1.0 - d2 / 130.0, 0.0);
+		light += lamp_color.rgb * l.w * edge * edge / (1.0 + d2 * lamp_falloff);
 	}
 	return light;
 }
@@ -156,8 +171,10 @@ void fragment() {
 		T *= 1.0 - a;
 	}
 	if (scene_d > march_range) {
-		float far_len = min(scene_d, 4000.0) - march_range;
-		float h = mix(height_floor, 1.0, exp(-max(cam.y + ray.y * march_range - 1.5, 0.0) / height_falloff));
+		float far_len = min(scene_d, 700.0) - march_range;  // capped: the night sky shows above the sea
+		float y0 = cam.y + ray.y * march_range;
+		float y1 = y0 + ray.y * far_len;
+		float h = abs(y1 - y0) > 0.5 ? (height_integral(y1) - height_integral(y0)) / (y1 - y0) : height_share(y0);
 		float a = 1.0 - exp(-density * density_scale * h * 0.75 * far_len);
 		acc += T * a * mist_color.rgb * mist_brightness;
 		T *= 1.0 - a;

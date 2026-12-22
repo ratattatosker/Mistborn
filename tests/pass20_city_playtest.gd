@@ -90,7 +90,9 @@ func _run() -> void:
 	# Director 2026-12-08 (no Tin flaring): burning alone clears the mist on the real mist
 	# volume, Ctrl adds nothing, and it is undone when Tin stops.
 	_check("tin_burning_clears_mist_ctrl_adds_nothing", density_burn <= 0.1 and is_equal_approx(density_flare, density_burn) and is_equal_approx(mist.get_density_scale(), 1.0), [density_burn, density_flare])
-	_check("tin_extends_draw_distance_in_mist", budget_burn.x > budget_off.x * 2.0, [budget_off, budget_burn])
+	# Director 2026-12-22 (sea of mist): the keep shows above the mist without Tin, so what Tin
+	# extends most is how far props and people are drawn.
+	_check("tin_extends_draw_distance_in_mist", budget_burn.x > budget_off.x and budget_burn.z > budget_off.z * 2.0, [budget_off, budget_burn])
 	_check("tin_night_vision_exposure", exposure_flare > 1.4, exposure_flare)
 	_player.get_router().select_metal(&"steel")
 

@@ -73,6 +73,10 @@ extends Node3D
 @export_range(0.0, 2.5, 0.05) var look_ahead_max_distance: float = 0.45
 @export_range(1.0, 14.0, 0.5) var look_ahead_smoothing: float = 3.0
 
+@export_range(0.0, 3.0, 0.1) var fight_distance_bonus: float = 1.3
+@export_range(0.0, 1.5, 0.05) var fight_shoulder: float = 1.0
+var _fight_blend := 0.0
+
 @export_category("Biblia S-CAM")
 ## -1: follow Player.bible_controls · 0: classic Pass 15 camera · 1: bible camera.
 @export_range(-1, 1, 1) var bible_camera_override: int = -1
@@ -387,6 +391,11 @@ func _process(delta: float) -> void:
 		if total_speed > 14.0:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
 	var desired_shoulder := lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
+	# Director 2026-12-22: in a melee your own body hid the guard in front of you.
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
+	_fight_blend = move_toward(_fight_blend, 1.0 if melee != null and melee.in_fight else 0.0, delta / 0.6)
+	distance_bonus += fight_distance_bonus * _fight_blend
+	desired_shoulder = lerpf(desired_shoulder, fight_shoulder, _fight_blend)
 	if bible and focus_ease > 0.0:
 		# S-CAM-01: over the shoulder while Focus is held (eased with the Focus blend).
 		var full_distance := base_distance + distance_bonus

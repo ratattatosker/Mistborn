@@ -48,12 +48,14 @@ de hitos (Kredik Shaw, murallas, torres de nobles).
 **Decisión del director (2026-12-08): bruma canónica.** Que la bruma tape la ciudad desde el aire es
 correcto: lo anterior de las capas queda subordinado a eso. La lectura del mundo la dan el Estaño, las
 líneas azules y la luz de los faroles, no una bruma rala en altura.
+**Sustituida (director, 2026-12-22): mar de bruma.** Densa en las calles y clara por encima de los
+tejados bajos: los tejados asoman como islas y la Fortaleza se ve desde lejos.
 **Ref.** dirección de arte de Luthadel del proyecto; R03 (ciudad vertical construida para el movimiento).
 
 ## P07 — El cuerpo cuenta la física
 **Regla.** Cada estado de fuerza tiene pose: empujar hacia abajo (brazos/ piernas hacia
 la moneda), tirar (brazo extendido al ancla), caída libre, frenado, aterrizaje con
-Peltre (rodilla al suelo, polvo). Sin capa de bruma: el director la quitó del juego el 2026-12-09.
+Peltre (rodilla al suelo, polvo). La capa de bruma volvió el 2026-12-22 (S-ART-06): ondea con la velocidad.
 **Ref.** R01 (la animación es parte del tacto), R22 (Prototype/Hulk: el cuerpo comunica poder).
 
 ## P08 — Los recursos piden decisiones, no cobran impuestos

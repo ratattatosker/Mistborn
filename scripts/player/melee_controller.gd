@@ -21,7 +21,9 @@ extends Node
 @export var counter_action: StringName = &"counter"
 @export var punch_range: float = 2.5
 ## Arkham reach: a blow aimed at a guard up to this far away carries you to him.
-@export var lunge_range: float = 5.5
+@export var lunge_range: float = 4.5
+## The lunge is a real dash (m/s), never a jump cut (director 2026-12-22).
+@export var lunge_speed: float = 13.0
 @export var pewter_power: float = 1.6
 @export var punch_cooldown: float = 0.32
 ## A pause longer than this ends the combo (the jab-cross-hook order starts again).
@@ -55,6 +57,17 @@ var _aim_press_ms := -100000
 var _dagger: MeshInstance3D
 var _last_blow_ms := -100000
 var _guard_up := false
+var _lunge_guard: Node3D
+var _lunge_left := 0.0
+var _windup_left := 0.0
+var _press_left := 0.0
+var _fight_check := 0.0
+## A hostile guard is close: the camera opens up (camera_rig.gd).
+var in_fight := false
+## Seconds from the click to the fist arriving; the blow counts then, not before.
+const WINDUP := 0.11
+const PRESS_BUFFER := 0.25
+const FIGHT_RADIUS := 7.0
 
 var _player: CharacterBody3D
 var _cooldown_left := 0.0
@@ -68,6 +81,12 @@ func _physics_process(delta: float) -> void:
 	_lockout_left = maxf(_lockout_left - delta, 0.0)
 	if _player == null:
 		return
+	_fight_check -= delta
+	if _fight_check <= 0.0:
+		_fight_check = 0.2
+		in_fight = nearest_hostile(FIGHT_RADIUS) != null
+	if _lunge_guard != null:
+		_step_lunge(delta)
 	var router := _player.get_node_or_null("Allomancy")
 	var wheel_open := router != null and bool(router.call("is_wheel_open"))
 	if wheel_open:
@@ -92,7 +111,9 @@ func _physics_process(delta: float) -> void:
 		_aim_press_ms = Time.get_ticks_msec()
 	elif Input.is_action_just_released(&"combat_aim") and Time.get_ticks_msec() - _aim_press_ms <= QUICK_COIN_TAP_MS and _combo_live():
 		try_quick_coin()
-	if Input.is_action_just_pressed(punch_action) and not _is_aiming():
+	_press_left = PRESS_BUFFER if Input.is_action_just_pressed(punch_action) and not _is_aiming() else maxf(_press_left - delta, 0.0)
+	if _press_left > 0.0 and _cooldown_left <= 0.0 and _lunge_guard == null:
+		_press_left = 0.0
 		try_punch()
 
 func _perf_panel_open() -> bool:
@@ -151,7 +172,7 @@ func try_allomantic_blow(metal: StringName) -> bool:
 	allomantic_blows += 1
 	_last_blow_ms = Time.get_ticks_msec()
 	combo += 1
-	_close_in(guard)
+	_face(guard)
 	_animate("SPELL_SHOOT" if metal == &"steel" else "HEAVY_ATTACK")
 	_feel(&"staggered", guard.global_position + Vector3.UP * 1.5)
 	return true
@@ -264,34 +285,62 @@ func try_punch() -> bool:
 	var now := Time.get_ticks_msec()
 	combo = combo + 1 if now - _last_blow_ms <= int(_combo_window() * 1000.0) else 1
 	_last_blow_ms = now
-	_close_in(guard)
+	_face(guard)
+	if mode == &"daggers":
+		_animate(["CLUB_A", "CLUB_B"][(combo - 1) % 2])
+	else:
+		_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3])
+	_lunge_guard = guard
+	_lunge_left = 0.45
+	_windup_left = WINDUP
+	return true
+
+func _strike(guard: Node3D) -> void:
 	last_zone = _aimed_zone(guard)
 	var power := pewter_power if _pewter_on() else 1.0
 	if mode == &"daggers":
 		stabs += 1
 		last_result = StringName(guard.call("receive_stab", _player.global_position, last_zone, power))
-		_animate(["CLUB_A", "CLUB_B"][(combo - 1) % 2])
 	else:
 		punches += 1
 		last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))
-		_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3])
 	_feel(last_result, guard.global_position + Vector3.UP * 1.3)
 	if last_result in [&"blocked", &"dodged"]:
 		combo = 0  # he read you: the chain is broken
-	return true
 
-## Arkham lunge: carry the player to arm's length of `guard`, facing him.
-func _close_in(guard: Node3D) -> void:
+## Arkham lunge: dash to arm's length of the guard; the blow lands on arrival.
+func _step_lunge(delta: float) -> void:
+	var guard := _lunge_guard
+	if not is_instance_valid(guard) or not bool(guard.call("is_hostile")):
+		_lunge_guard = null
+		return
+	_lunge_left -= delta
+	_windup_left -= delta
+	var gap := _face(guard) - 1.1
+	if gap > 0.05 and _lunge_left > 0.0:
+		var to := guard.global_position - _player.global_position
+		to.y = 0.0
+		_player.move_and_collide(to.normalized() * minf(gap, lunge_speed * delta))
+		return
+	if _windup_left > 0.0:
+		return
+	_lunge_guard = null
+	if gap <= 0.8:
+		_strike(guard)
+	else:
+		combo = 0  # something stood in the way: the blow meets air
+
+## Turns the player towards `guard`; returns the flat distance to him.
+func _face(guard: Node3D) -> float:
 	var to := guard.global_position - _player.global_position
 	to.y = 0.0
 	var d := to.length()
 	if d < 0.01:
-		return
+		return 0.0
 	var visual := _player.get_node_or_null("Visual") as Node3D
 	if visual != null:
 		visual.global_rotation.y = atan2(-to.x, -to.z)
-	if d > 1.3:
-		_player.move_and_collide(to / d * (d - 1.1))
+	return d
 
 ## With Pewter, a blow to the head of an unconscious guard at your feet kills him.
 func _try_finisher() -> bool:
@@ -333,6 +382,7 @@ func _feel(result: StringName, at: Vector3) -> void:
 		rig.call("add_shake", {&"blocked": 0.12, &"hit": 0.22, &"staggered": 0.32, &"guard_broken": 0.32, &"ko": 0.45, &"kill": 0.3}.get(result, 0.2))
 	if DisplayServer.get_name() == "headless":
 		return
+	_burst(at, result == &"blocked")
 	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
 	if wt == null:
 		return
@@ -340,6 +390,34 @@ func _feel(result: StringName, at: Vector3) -> void:
 	wt.call("request_lease", id, 0.03, 0.03)
 	var hold := 0.09 if result == &"ko" else 0.06
 	get_tree().create_timer(hold, true, false, true).timeout.connect(func(): if is_instance_valid(wt): wt.call("release_lease", id))
+
+## Flecks thrown from the point of impact, away from you: sparks on a guard's block, dust else.
+func _burst(at: Vector3, sparks: bool) -> void:
+	var p := CPUParticles3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.035, 0.035)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_color = Color(1.0, 0.75, 0.4) if sparks else Color(0.75, 0.72, 0.68)
+	quad.material = mat
+	p.mesh = quad
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 16
+	p.lifetime = 0.35
+	p.spread = 50.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.5
+	p.gravity = Vector3.DOWN * 9.0
+	p.scale_amount_min = 0.4
+	var away := at - _player.global_position
+	away.y = 0.6
+	p.direction = away.normalized()
+	p.finished.connect(p.queue_free)
+	_player.get_parent().add_child(p)
+	p.global_position = at - away.normalized() * 0.25
+	p.emitting = true
 
 ## Called by a guard whose blow lands on you: true if your guard (R held) takes it.
 func block_hit(from: Vector3, heavy: bool) -> bool:

@@ -50,13 +50,14 @@ const SPAWN := Vector3(0.0, 0.25, 46.0)
 ## Director 2026-12-11: the game starts on a roof. Picked by a probe: a large flat roof with a
 ## parapet, level within 3 m and no wall within 25 m at eye height in 8 directions (the earlier
 ## spot sat inside a sawtooth roof whose collision was a hidden slab).
-const START := Vector3(141.0, 21.5, -158.0)
+## Director 2026-12-22: closer, facing the lit keep, with the boulevard's lamps as the way in.
+const START := Vector3(39.0, 21.5, -191.0)
 ## Demo mission: the ledger sits in the yard of Fortaleza Venture.
 const MISSION_LEDGER := Vector3(-33.0, 0.95, -372.0)  # on the desk of the counting house
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
 var mission: Node3D
-## Facing the city's lit roofs and spires.
-const START_YAW := deg_to_rad(180.0)
+## Facing Fortaleza Venture.
+const START_YAW := deg_to_rad(14.5)
 
 const KIND_PAINT := BUILDER.KIND_PAINT
 const KIND_METAL := BUILDER.KIND_METAL
@@ -1290,7 +1291,8 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 			var col: Color = [Color(0.95, 0.45, 0.25), Color(0.40, 0.55, 0.95), Color(0.95, 0.80, 0.35), Color(0.70, 0.35, 0.80)][(i + side) % 4]
 			var wc := face + right * off + Vector3.UP * (bh * 0.55) + n * 0.06
 			detail.wall_rect(wc, right, 1.7, 5.6 * s, n, Color(0.80, 0.76, 0.68))
-			detail.wall_rect(wc + n * 0.04, right, 1.3, 5.2 * s, n, col, KIND_GLOW)
+			# Far range: the lit glass is the landmark you steer by from the roofs.
+			mass.wall_rect(wc + n * 0.04, right, 1.3, 5.2 * s, n, col, KIND_GLOW)
 			detail.pyramid(wc + Vector3.UP * (5.2 * s), atan2(n.x, n.z), 2.6, 0.2, 1.2, Color(0.80, 0.76, 0.68))
 	# Central tower.
 	var tw := 22.0 * s
@@ -1310,7 +1312,7 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 			var wc := c + n * (tw * 0.5) + Vector3.UP * (9.0 * float(level) + 4.0) + n * 0.06
 			var lit := _rng.randf() < 0.45
 			detail.wall_rect(wc, right, 1.0, 1.9, n, Color(0.82, 0.78, 0.70))
-			detail.wall_rect(wc + n * 0.04, right, 0.75, 1.65, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
+			(mass if lit else detail).wall_rect(wc + n * 0.04, right, 0.75, 1.65, n, _window_color(lit), KIND_GLOW if lit else KIND_PAINT)
 		# Iron balcony half way up: an anchor on every face of the tower.
 		var balcony := c + n * (tw * 0.5 + 1.0) + Vector3.UP * (th * 0.62)
 		detail.box(balcony, Vector3(6.0, 0.25, 2.0), stone_dark, KIND_PAINT, atan2(n.x, n.z))

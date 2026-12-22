@@ -647,3 +647,18 @@ Petición del director: «sigue con la IA enemiga». Aplica las respuestas sobre
   - Mientras te aplaca, las barras de detección y el pulso se ven tenues: no notas el peligro.
   - Calma a sus guardias (les sube la moral) mientras aplaca o pelea y le dura el metal.
 - **Buscador:** pelea como un soldado ligero, como ya hacía. Sin metal deja de oír los pulsos de Bronce.
+
+## 2026-12-22 — «No me gusta»: aburrido y no parece Mistborn
+
+El director jugó la versión `08d9c91`: sin errores mecánicos, pero no le gusta (combate, guardias, movimiento y aspecto); es aburrida y no parece Mistborn. Pidió arreglar eso antes de seguir con Latón y Cinc. Las capturas mostraron un maniquí desnudo, una bruma marrón que tapaba la Fortaleza y a un guardia a 3 m, y un inicio sin nada a la vista.
+
+- **Personaje.** El director quitó la capa el día 9 porque el modelo no era bueno y preguntó si ahora se puede hacer bien. Hay una propuesta en el juego, **pendiente de su visto bueno**: capa de tiras simulada, capucha y ropa oscura. `character.glb` no se modifica: la ropa es una copia de su malla, algo más ancha.
+- **Mar de bruma** (elegido por el director). Densa hasta unos 7 m de altura y casi limpia por encima de unos 20 m. Sustituye a la «bruma canónica» del 2026-12-08, que tapaba la ciudad desde el aire. La luz de los faroles ya no tiñe toda la calle de marrón. Lo que ven los guardias no cambia. Sin Estaño la ciudad se dibuja hasta 700 m (antes 170); el Estaño sigue ampliando sobre todo la distancia a la que se ven personas y objetos.
+- **Inicio** (elegido: «solo un buen comienzo»). Tejado a unos 130 m de la Fortaleza Venture, mirándola, con las vidrieras encendidas y la hilera de faroles del Bulevar de Kenton como camino de anclajes.
+- **Combate** (director: «pegar a un guardia un poco alejado me teletransporta»; «bien animado y pulido visualmente estaría bien»):
+  - El acercamiento era un salto de hasta 4,4 m en un fotograma. Ahora es una embestida a 13 m/s, de 4,5 m como mucho, y el golpe cuenta al llegar.
+  - Todo golpe cuenta 0,11 s después del clic, cuando llega el puño. Un clic hecho hasta 0,25 s antes de poder pegar no se pierde.
+  - Con un enemigo a menos de 7 m la cámara se aleja 1,3 m y se abre a un lado, para que tu cuerpo no tape al guardia.
+  - Cada impacto suelta polvo; si el guardia bloquea, chispas.
+- **Coste** medido en render por software (solo comparativo): 5,4 → 4,9 fps en la calle y 5,7 → 5,1 en el tejado. En la HD 620 está sin medir.
+- **Sin hacer:** los guardias y vecinos siguen siendo el mismo modelo con un filtro de color (decisión del 2026-12-08).

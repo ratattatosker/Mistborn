@@ -48,6 +48,7 @@ func _run() -> void:
 	await _test_aimed_coin_zones()
 	await _test_coin_needs_aim()
 	await _test_punch()
+	await _test_lunge_is_a_dash()
 	await _test_combo_extras()
 	await _test_counter()
 	await _test_takedowns()
@@ -310,6 +311,42 @@ func _test_punch() -> void:
 	_expect(not bool(without) and bool(with_pewter) and down.is_dead(), "GM11b_pewter_blow_finishes_an_unconscious_guard", {"zone": zone, "without": without, "with": with_pewter, "state": String(down.get_state()), "dbg": dbg})
 	await _clear()
 
+## Director 2026-12-22: hitting a guard 4 m away teleported you. It is a dash, and the blow
+## lands on arrival. The cloak follows the dash and hangs down again afterwards.
+func _test_lunge_is_a_dash() -> void:
+	var melee := _player.get_node("Melee") as MistbornMeleeController
+	var guard := await _guard(BASE + Vector3(-60, 0.1, -4.0))
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	guard.set_physics_process(false)
+	guard.call("_enter_combat", _player)
+	guard.defends = false
+	var before := melee.punches
+	var last := _player.global_position
+	var longest := 0.0
+	var struck_from := INF
+	Input.action_press("coin_throw")
+	for i in 40:
+		await get_tree().physics_frame
+		longest = maxf(longest, _player.global_position.distance_to(last))
+		last = _player.global_position
+		if melee.punches > before and struck_from == INF:
+			struck_from = last.distance_to(guard.global_position)
+	Input.action_release("coin_throw")
+	_expect(melee.punches == before + 1 and longest < 0.4 and struck_from < 2.0, "GM_lunge_is_a_dash_not_a_teleport", {"longest_step": longest, "struck_from": struck_from, "punches": melee.punches - before})
+	await _clear()
+	await _wait(1.0)
+	var cloaks := _player.find_children("MistCloak", "", true, false)
+	if cloaks.is_empty():
+		_expect(false, "GM_cloak_hangs_at_rest", {"cloak": "missing"})
+		return
+	var points: PackedVector3Array = (cloaks[0] as MistbornMistCloak).get_points()
+	var hangs := true
+	for g in MistbornMistCloak.GUIDES:
+		var top := points[g * MistbornMistCloak.NODES]
+		var tip := points[(g + 1) * MistbornMistCloak.NODES - 1]
+		hangs = hangs and tip.is_finite() and tip.y < top.y - 0.7 and tip.distance_to(top) < 1.8
+	_expect(hangs, "GM_cloak_hangs_at_rest", {"tip": points[6] - points[0]})
+
 ## Director 2026-12-18: daggers, Allomancy and coins inside the combo, morale.
 func _test_combo_extras() -> void:
 	var metals := _player.get_node("Metals") as MistbornMetalReserves
@@ -398,7 +435,7 @@ func _test_combo_extras() -> void:
 	yielder.call("_enter_combat", _player)
 	yielder.knows_allomancer = true
 	yielder.disarmed = true
-	yielder.health = 20.0
+	yielder.health = 10.0  # 20 sat on the threshold: he yielded or fled depending on whether the first guard was back
 	var yielded := false
 	for i in range(120):
 		await _main.get_tree().physics_frame

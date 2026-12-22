@@ -269,7 +269,7 @@ func _update_perception(_delta: float) -> void:
 		if city != null and city.has_method("set_visibility_budget"):
 			if night:
 				# Pass 25: burning Tin already sees as far as flaring did.
-				city.call("set_visibility_budget", [Vector3(170.0, 95.0, 60.0), Vector3(900.0, 230.0, 130.0), Vector3(900.0, 230.0, 130.0)][level])
+				city.call("set_visibility_budget", [Vector3(700.0, 220.0, 60.0), Vector3(900.0, 230.0, 130.0), Vector3(900.0, 230.0, 130.0)][level])
 			else:
 				city.call("set_visibility_budget", Vector3(INF, INF, INF))
 	# Night vision WITHOUT touching tonemap exposure: measured in Compatibility,

@@ -260,6 +260,8 @@ func _load_external_character() -> void:
 	if not npc_mode:
 		_create_gameplay_sockets()
 		_create_power_pose()
+		if _skeleton != null:
+			MistbornMistCloak.dress(_skeleton)
 	_prepare_material_fade()
 
 	# Imported humanoid assets often put the origin at hips or leave a small
@@ -1145,7 +1147,7 @@ func _ground_model_to_visual_floor() -> void:
 	var min_y := INF
 	var inverse_visual := global_transform.affine_inverse()
 	for mesh in meshes:
-		if mesh == null or mesh.mesh == null:
+		if mesh == null or mesh.mesh == null or mesh.top_level:  # the cloak lives in world space
 			continue
 		var aabb := mesh.get_aabb()
 		for x in [aabb.position.x, aabb.end.x]:

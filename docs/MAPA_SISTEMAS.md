@@ -8,6 +8,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Viento, motas, zumbido de Acero/Hierro, estela del jugador (`GODOT48`): `player/speed_feel.gd`.
 - Golpe y contraataque del jugador (`pick_target`, `try_punch`, `_feel` = pausa de impacto, `block_hit` = guardia con R, `_try_finisher`, `try_counter`): `player/melee_controller.gd`. Daño del puño en el guardia: `receive_punch`, `punch_daze`, `DEFENSE`, turnos de ataque `_hold_attack_token` en `ai/guard.gd`. Modos puños/dagas (`set_mode`, teclas `combat_mode_fists`/`combat_mode_daggers`), golpe alomántico `try_allomantic_blow`, moneda rápida `try_quick_coin`: `player/melee_controller.gd`; en el guardia `receive_stab`, `receive_allomantic_blow`, moral `_morale_step`/`_morale_break`/`_bring_help`/`_waiting_for_help`. Puntos de control de misión: `checkpoint`, `_resume` en `mission/heist_mission.gd`. Animaciones UAL2: `assets/characters/ual2_combat.res` (claves en `ANIMATION_MAP` de `player/external_character.gd`).
 - Modelo del personaje y andar de los PNJ (`drive_npc_gait`): `player/external_character.gd`; animaciones (`play_action`): `player/body_controller.gd`.
+- Capa de bruma, capucha y ropa del jugador: `player/mist_cloak.gd` (simulación y mallas) y `mist_cloak.gdshader`; la viste `player/external_character.gd`.
 - Vida, daño, caídas, aterrizaje con moneda: `metals/player_vitals.gd`.
 
 ## Alomancia
