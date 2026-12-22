@@ -15,6 +15,7 @@ const DRAG := 2.4
 const STIFFNESS := 14.0  # how fast a strip stops swinging against the one above it
 const HALF_OPENING := deg_to_rad(148.0)  # measured from the back: the cloak is open in front
 const TELEPORT := 3.0
+const SLACK := 0.04
 const MIN_STEP := 0.006
 ## Body the cloth rests on: bone, next bone, radius, side (-1 right, 1 left, 0 both).
 const CAPSULES := [
@@ -119,6 +120,8 @@ func step(dt: float) -> void:
 	if dt > 0.0:
 		_last_dt = dt
 	var pull := breeze * (1.0 - damp) * dt + Vector3.DOWN * GRAVITY * dt * dt
+	var right := chest.basis.x.normalized()
+	var up := chest.basis.y.normalized()
 	for g in GUIDES:
 		var side := signf(_rest[g * NODES + 1].x)
 		var out := chest.basis * (_rest[g * NODES + 1] * Vector3(1.0, 0.0, 1.0)).normalized()
@@ -154,14 +157,29 @@ func step(dt: float) -> void:
 					var hanging := smoothstep(0.55, 0.85, -axis.y / maxf(axis.length(), 0.001))
 					if need > 0.0 and d2 < 0.1:
 						p += o * need * hanging
-				elif c < ARM_LOW and d2 < r * r:
-					# Off the ribs towards its own side, so the back never parts like a curtain.
+				elif c < ARM_LOW:
+					# Always on its own side of the trunk, even if a sharp pose left it on the other
+					# one: otherwise the back parts like a curtain after a landing.
 					var o := (out - axis * out.dot(axis) / maxf(axis.length_squared(), 0.0001)).normalized()
-					p += o * maxf(r - q.dot(o), 0.0)
+					var along := q.dot(o)
+					var across2 := d2 - along * along
+					if across2 < r * r and d2 < 0.25:
+						p += o * maxf(sqrt(r * r - across2) - along, 0.0)
 				elif d2 < r * r and d2 > 0.000001:
 					p += q * (r / sqrt(d2) - 1.0)
+			# Sewn side by side: a strip may drift from its place, more so towards the hem, not cross over.
+			var drift := (p - chest.origin).dot(right) - _rest[i].x
+			p -= right * (drift - clampf(drift, -SLACK * n, SLACK * n))
 			_prev[i] += p - free  # being pushed aside by the body must not fling the cloth
-			p = parent + (p - parent).normalized() * SEGMENT
+			# Cloth bends but never folds back on itself: a hard stop would leave a strip over the shoulder.
+			var dir := (p - parent).normalized()
+			var before := (parent - _pos[i - 2]).normalized()
+			var fold := (0.0 if n == PINNED else 0.25) - dir.dot(before)
+			if fold > 0.0:
+				dir = (dir + before * fold).normalized()
+			if n == PINNED:  # the edge of the yoke lies on the shoulder, it never stands up
+				dir = (dir - up * maxf(dir.dot(up) + 0.15, 0.0)).normalized()
+			p = parent + dir * SEGMENT
 			p.y = maxf(p.y, floor_y)
 			_pos[i] = p
 			above = p - old
@@ -267,12 +285,12 @@ static func _hood(skeleton: Skeleton3D) -> BoneAttachment3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
 	# Rings from the face opening to the point at the back: z, half width, height, centre y.
-	var rings := [[0.15, 0.108, 0.150, 1.665], [0.135, 0.122, 0.168, 1.665], [0.06, 0.135, 0.180, 1.665], [-0.03, 0.14, 0.190, 1.665], [-0.11, 0.130, 0.178, 1.655], [-0.18, 0.095, 0.130, 1.635], [-0.235, 0.02, 0.035, 1.59]]
+	var rings := [[0.15, 0.108, 0.150, 1.665], [0.135, 0.122, 0.168, 1.665], [0.06, 0.135, 0.180, 1.665], [-0.03, 0.14, 0.190, 1.665], [-0.11, 0.130, 0.178, 1.655], [-0.185, 0.105, 0.145, 1.63], [-0.225, 0.0, 0.0, 1.58]]
 	var point := func(k: int, c: int) -> Vector3:
-		var a := lerpf(-0.36 * PI, 1.36 * PI, float(c) / 18.0)
+		var a := lerpf(-0.42 * PI, 1.42 * PI, float(c) / 18.0)
 		var r: Array = rings[k]
 		var peak := 1.0 + 0.1 * pow(maxf(sin(a), 0.0), 6.0)
-		return Vector3(cos(a) * r[1], r[3] + sin(a) * r[2] * peak, r[0] - 0.05 * maxf(-sin(a), 0.0))
+		return Vector3(cos(a) * r[1], r[3] + sin(a) * r[2] * peak, r[0] - 0.33 * r[2] * maxf(-sin(a), 0.0) * (1.0 if r[0] > 0.0 else 0.0))
 	_grid(st, point, rings.size() - 1, 18)
 	var cowl := func(k: int, c: int) -> Vector3:
 		var a := TAU * float(c) / 24.0

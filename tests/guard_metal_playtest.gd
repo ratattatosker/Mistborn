@@ -334,11 +334,16 @@ func _test_lunge_is_a_dash() -> void:
 	Input.action_release("coin_throw")
 	_expect(melee.punches == before + 1 and longest < 0.4 and struck_from < 2.0, "GM_lunge_is_a_dash_not_a_teleport", {"longest_step": longest, "struck_from": struck_from, "punches": melee.punches - before})
 	await _clear()
-	await _wait(1.0)
 	var cloaks := _player.find_children("MistCloak", "", true, false)
 	if cloaks.is_empty():
 		_expect(false, "GM_cloak_hangs_at_rest", {"cloak": "missing"})
 		return
+	# A hard stop flings the strips forward; they must fall back into place, not stay over a shoulder.
+	for i in 30:
+		_player.global_position += Vector3(0.1, 0.0, -0.3)
+		await get_tree().physics_frame
+	await _reset(BASE + Vector3(-60, 0.1, 0))
+	await _wait(1.5)
 	var points: PackedVector3Array = (cloaks[0] as MistbornMistCloak).get_points()
 	var hangs := true
 	for g in MistbornMistCloak.GUIDES:
