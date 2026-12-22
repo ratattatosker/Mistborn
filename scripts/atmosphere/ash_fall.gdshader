@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, skip_vertex_transform, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://scripts/atmosphere/paint_space.gdshaderinc"
 
 // Ash falling around the camera. Every flake wraps inside one of three boxes (at arm's reach,
 // the street, the block), sways like a leaf and tumbles: all in here, one draw call.
@@ -49,6 +50,6 @@ void vertex() {
 
 void fragment() {
 	vec2 flake = texture(flakes, UV).rg;
-	ALBEDO = (paint_sky * 1.5 + paint_sun * sunlit * 0.5) * (0.35 + flake.r);
+	ALBEDO = color_out((paint_sky * 1.5 + paint_sun * sunlit * 0.5) * (0.35 + flake.r));
 	ALPHA = flake.g;
 }

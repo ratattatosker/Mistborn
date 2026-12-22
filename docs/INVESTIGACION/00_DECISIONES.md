@@ -707,4 +707,4 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - La bruma ya no entra en la contaduría ni en el desagüe, y la contaduría tiene techo visible por dentro.
 - F9 mide siempre de noche y añade las volutas.
 - Coste en render por software, a 1280×720 (solo comparativo): la noche queda como estaba (diferencia del 4 %, dentro del ruido) y la tarde cuesta un 25 % menos que la noche. Los copos y las volutas no se distinguen del ruido.
-- Pendiente: en Compatibility la ciudad sale mucho más oscura en esta máquina (ya pasaba); sin comprobar en la HD 620.
+- Compatibility: la ciudad pintada salía casi negra en cualquier PC, porque ese motor trabaja el color en sRGB y los sombreadores pintados en lineal. Corregido: los dos motores dan la misma imagen.

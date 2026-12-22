@@ -13,6 +13,7 @@ shader_type spatial;
 // silhouettes and listening echoes are drawn after it and stay visible.
 
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_premul_alpha;
+#include "res://scripts/atmosphere/paint_space.gdshaderinc"
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler3D noise3d : filter_linear, repeat_enable;
@@ -118,7 +119,7 @@ vec2 mist_density(vec3 p) {
 vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
 	// Moonlit from above: the mist is brighter higher up, darker in the streets;
 	// thick wisps catch more light, so they read as volumes, not as a flat veil.
-	vec3 light = mist_color.rgb * mist_brightness * mix(0.6, sea_light, smoothstep(1.0, 16.0, p.y)) * mix(0.6, 1.4, wisp);
+	vec3 light = color_in(mist_color.rgb) * mist_brightness * mix(0.6, sea_light, smoothstep(1.0, 16.0, p.y)) * mix(0.6, 1.4, wisp);
 	// Every lamp warms the mist around it: one read of the lamp map (see city_painted).
 	vec4 lamp = textureLod(lamp_map, p.xz / 1120.0 + 0.5, 0.0);
 	float dy = lamp.a * 64.0 - p.y;
@@ -189,15 +190,19 @@ void fragment() {
 			float y1 = y0 + ray.y * far_len;
 			float h = abs(y1 - y0) > 0.5 ? (height_integral(y1) - height_integral(y0)) / (y1 - y0) : height_share(y0);
 			float a = 1.0 - exp(-density * density_scale * h * 0.75 * far_len);
-			acc += T * a * mist_color.rgb * mist_brightness * mix(0.9, sea_light, smoothstep(1.0, 20.0, max(y0, y1)));
+			acc += T * a * color_in(mist_color.rgb) * mist_brightness * mix(0.9, sea_light, smoothstep(1.0, 20.0, max(y0, y1)));
 			T *= 1.0 - a;
 		}
 		// The moon glows through the mist (forward scattering).
 		float md = max(dot(ray, paint_sun_dir), 0.0);
 		float moon = pow(md, 1500.0) * 2.2 + pow(md, 18.0) * 0.14;
-		acc += (1.0 - T) * moon_color.rgb * moon;
+		acc += (1.0 - T) * color_in(moon_color.rgb) * moon;
 		acc += glare * vec3(1.0, 0.95, 0.85) * 0.9;
+		float cover = clamp(1.0 - T + glare * 0.6, 0.0, 1.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		acc = color_out(acc / max(cover, 0.001)) * cover;  // premultiplied, so convert what it covers
+#endif
 		ALBEDO = acc * frame;
-		ALPHA = 1.0 - (1.0 - clamp(1.0 - T + glare * 0.6, 0.0, 1.0)) * frame;
+		ALPHA = 1.0 - (1.0 - cover) * frame;
 	}
 }

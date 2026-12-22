@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, cull_disabled;
+#include "res://scripts/atmosphere/paint_space.gdshaderinc"
 
 // Painted sky (director 2026-12-22): slow brush-stroke clouds over a two-colour gradient.
 // One quad at the far plane, so it is only shaded where no building covers it, and Godot
@@ -37,13 +38,14 @@ void fragment() {
 	vec2 a = texture(clouds, cp + vec2(0.0012, 0.0004) * TIME).rg;
 	vec2 b = texture(clouds, cp * 2.3 + vec2(0.0006, -0.0017) * TIME).rg;
 	float mass = smoothstep(0.34 - cover, 0.68 - cover, a.r * 0.7 + b.r * 0.3) * mix(1.0, 0.45, stars);
-	vec3 sky = mix(low, top, sqrt(h));
+	vec3 zenith = color_in(top);
+	vec3 sky = mix(color_in(low), zenith, sqrt(h));
 	float sun = max(dot(dir, paint_sun_dir), 0.0);
 	float near_sun = mix(sun * sun * sun, 1.0, spread);
-	sky = mix(top, sky, mix(0.35, 1.0, near_sun));
+	sky = mix(zenith, sky, mix(0.35, 1.0, near_sun));
 	// Few edges catch the light of a low sun: black clouds with burning rims.
 	float rim = pow(clamp(a.g * 0.7 + b.g * 0.5, 0.0, 1.0), mix(3.2, 1.0, spread));
-	vec3 cloud = mix(cloud_dark, cloud_lit, rim * near_sun);
+	vec3 cloud = mix(color_in(cloud_dark), color_in(cloud_lit), rim * near_sun);
 	cloud = mix(cloud, sky, exp(-h * 7.0) * 0.8);
 	vec3 glow = paint_sun * (pow(sun, 7.0) * 0.35 + pow(sun, 90.0)) * sun_glow;
 	if (stars > 0.0) {
@@ -62,5 +64,5 @@ void fragment() {
 		float body = (1.0 - smoothstep(0.072, 0.078, away)) * disc;
 		color = mix(color, vec3(1.0, 0.062, 0.014) * (0.8 + b.r * 0.6), body * (1.0 - mass * mass * 0.45));
 	}
-	ALBEDO = color;
+	ALBEDO = color_out(color);
 }

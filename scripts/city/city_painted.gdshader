@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+#include "res://scripts/atmosphere/paint_space.gdshaderinc"
 
 // The one material of the city, painted like the backgrounds of Arcane (director 2026-12-22):
 // brush strokes, light and edges are painted ON each surface, not filtered over the screen.
@@ -110,7 +111,7 @@ void fragment() {
 		// Where the ash lies: patches with a brushed edge.
 		float drift = big * 0.6 + b.a * 0.4 + tone * 0.10;
 		float ash = 0.0;
-		base *= mix(vec3(1.0), mix(patch_cool, patch_warm, clamp(0.5 + (b.g - 0.5) * 1.6 + (big - 0.5) * 1.8, 0.0, 1.0)), hue_strength);
+		base *= mix(vec3(1.0), mix(color_in(patch_cool), color_in(patch_warm), clamp(0.5 + (b.g - 0.5) * 1.6 + (big - 0.5) * 1.8, 0.0, 1.0)), hue_strength);
 		if (deck < 0.5) {
 			// Soot runs down from the ledges; ash and damp darken the foot of the walls.
 			float streak = texture(brush, vec2(run * 0.23, world_pos.y * 0.02)).b;
@@ -131,7 +132,7 @@ void fragment() {
 				float joint = max(smoothstep(0.5 - gw.x, 0.5, f.x), smoothstep(0.5 - gw.y, 0.5, f.y));
 				float id = hash(floor(g));
 				float grey = dot(base, vec3(0.299, 0.587, 0.114));
-				vec3 brick = brick_color * grey * 3.0 * (0.8 + id * 0.4);
+				vec3 brick = color_in(brick_color) * grey * 3.0 * (0.8 + id * 0.4);
 				vec3 wall = mix(base * (0.88 + id * 0.24), brick, bare * 0.6);
 				wall *= 1.0 - joint * masonry_strength * mix(0.6, 1.0, bare) * (0.6 + b.b * 0.8);
 				base = mix(base, wall * (1.0 + rim * 0.35), near);
@@ -174,7 +175,7 @@ void fragment() {
 			// Ash settled on decks, thicker on ledges and sills.
 			ash = max(smoothstep(0.46, 0.56, drift), step(min(half_size.x, half_size.y), 0.5)) * 0.8;
 		}
-		base = mix(base, ash_color * (0.45 + b.r * 0.6), ash);
+		base = mix(base, color_in(ash_color) * (0.45 + b.r * 0.6), ash);
 		base *= 1.0 + tone * brush_strength;
 	}
 
@@ -248,5 +249,5 @@ void fragment() {
 		vec3 halo = paint_lamp * reach * graze * 0.6;
 		color += (paint_lamp * mirror + paint_sun * moon + paint_sky * graze * 0.8 + halo) * gloss * (0.7 + tone);
 	}
-	ALBEDO = color + emission;
+	ALBEDO = color_out(color + emission);
 }

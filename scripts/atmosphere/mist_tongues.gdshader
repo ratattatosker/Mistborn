@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, skip_vertex_transform, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+#include "res://scripts/atmosphere/paint_space.gdshaderinc"
 
 // Tongues of mist drawn by hand: they creep along the streets and lick the top of the sea,
 // grow, curl and dissolve, and part around the player. All in the vertex shader, one draw call.
@@ -73,6 +74,6 @@ void fragment() {
 #endif
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
 	vec2 mist = texture(tongues, UV).rg;
-	ALBEDO = light * (0.45 + mist.r * 1.3);
+	ALBEDO = color_out(light * (0.45 + mist.r * 1.3));
 	ALPHA = mist.g * strength * clamp((VERTEX.z - behind.z / behind.w) * 0.8, 0.0, 1.0);
 }

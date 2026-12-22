@@ -9,6 +9,7 @@ const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
 const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled, depth_draw_never;
+#include "res://scripts/atmosphere/paint_space.gdshaderinc"
 global uniform vec3 paint_sun_dir;
 global uniform vec3 paint_sun;
 global uniform vec3 paint_sky;
@@ -37,7 +38,7 @@ void fragment() {
 	vec3 col = paint_sky * 0.10 + paint_sun * smoothstep(0.1, 0.35, facing + tone * 0.6) * smoothstep(-4.0, 4.0, at.y - paint_sunline + tone * 20.0) * 0.07;
 	vec2 cell = floor(vec2(at.x + at.z, at.y) / vec2(3.0, 5.0));
 	float lit = step(0.986, fract(sin(dot(cell, vec2(41.3, 289.1))) * 43758.5453)) * (1.0 - smoothstep(60.0, 190.0, at.y)) * step(580.0, paint_wave.z);
-	ALBEDO = col + window_color * lit;
+	ALBEDO = color_out(col + color_in(window_color) * lit);
 	ALPHA = 0.97 * smoothstep(8.0, 100.0, at.y) * veil;
 }
 """
