@@ -140,6 +140,12 @@ func _run() -> void:
 		_player.get_node("Vitals").set("health", 100.0)
 		lost_in += 1
 	_check("coinshot_hunts_over_the_roofs_and_loses_you_in_the_mist", waited and hunted and lost_in < 900, [waited, hunted, snappedf(near, 0.1), hunter.leaps, lost_in, hunter.global_position])
+	# His purse is the length of the hunt: the last coin gone, he stays where he is.
+	hunter.hunt_down(_player)
+	var purse := hunter.coins_left
+	hunter.coins_left = 1
+	var dry: bool = hunter.hunt != null and hunter.call("_spend_coin") and hunter.hunt.step(_player, 0.1) == &"look"
+	_check("coinshot_out_of_coins_gives_up_the_hunt", dry and purse == MistbornCoinshotHunt.COINS and hunter.hunt == null and hunter.get_state() == &"search", [dry, purse, hunter.get_state()])
 	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.3, -125)
 	for i in range(180):
 		await _frames(1)

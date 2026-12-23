@@ -4,7 +4,7 @@ extends RefCounted
 ## The Coinshot who comes after you over the roofs (director 2026-12-23, "sales volando"). He flies
 ## as you do, a coin at a time: he lands a few metres from you, shoots, and leaps again. He loses
 ## you in the mist (down in the streets he sees no further than any man; above it he sees far),
-## by distance, by Brass or Zinc, or because you bring him down.
+## by distance, by Brass or Zinc, because you bring him down, or when his purse is empty.
 
 const LEAP_RANGE := 26.0
 const RISE := 24.0
@@ -17,7 +17,8 @@ const SIGHT := 75.0
 const SIGHT_IN_MIST := 15.0
 const LOSES_YOU := 4.5
 const GIVES_UP := 95.0
-const COINS := 80
+## Half a minute of hunt: every leap and every shot takes a coin. With none he stays on his roof.
+const COINS := 30
 const PERCHES: Array[Vector3] = [Vector3.ZERO, Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 5), Vector3(0, 0, -5),
 	Vector3(8, 0, 8), Vector3(-8, 0, 8), Vector3(8, 0, -8), Vector3(-8, 0, -8)]
 
@@ -30,8 +31,6 @@ var _trail := 0.0
 
 func _init(me: MistbornGuard) -> void:
 	_me = me
-	_me.coins_left = COINS
-	_me.metal_left = 600.0
 
 func _watch(player: CharacterBody3D, delta: float) -> bool:
 	var sees := _sees(player, _me.global_position.distance_to(player.global_position))
@@ -57,6 +56,9 @@ func in_the_air(player: CharacterBody3D, delta: float) -> void:
 func step(player: CharacterBody3D, delta: float) -> StringName:
 	var sees := _watch(player, delta)
 	var to := player.global_position - _me.global_position
+	if not _me.has_power():
+		_me._begin_search(_me.last_known)
+		return &"look"
 	if _unseen > LOSES_YOU or to.length() > GIVES_UP or _stuck > 3:
 		_give_up()
 		return &"look"
@@ -126,6 +128,7 @@ func _clear(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> boo
 		and space.intersect_ray(PhysicsRayQueryParameters3D.create(top, to + Vector3.UP * 0.6, 1)).is_empty()
 
 func _fly(to: Vector3) -> void:
+	_me._spend_coin()
 	var from := _me.global_position
 	var top := _top(from, to)
 	var up := sqrt(2.0 * FALL * (top - from.y))

@@ -1424,7 +1424,7 @@ func nerve() -> float:
 	_allies_near = allies
 	var m: float = float(MORALE_BASE.get(kind, 0.6)) + 0.08 * minf(allies, 3) + (0.15 if mancer else 0.0) + (0.2 if soothed else 0.0)
 	# Director 2026-12-23: it is your powers they fear. One man with his fists is just a thief.
-	if allies == 0:
+	if allies == 0 and hunt == null:  # the Coinshot who hunts you works alone
 		m -= 0.2 if knows_allomancer else 0.05
 	if knows_allomancer:
 		m -= 0.1
@@ -2301,6 +2301,8 @@ var hunt: MistbornCoinshotHunt
 
 func hunt_down(player: CharacterBody3D) -> void:
 	hunter = true
+	coins_left = MistbornCoinshotHunt.COINS
+	metal_left = 600.0
 	knows_allomancer = true
 	_enter_combat(player)
 	say("¡A los tejados! ¡Ya es mío!")
@@ -2936,7 +2938,7 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	alarms_raised += 1
 	_speech_left = 0.0  # what he was saying is over
 	_set_state(&"combat")
-	if hunter:
+	if hunter and has_power():
 		hunt = MistbornCoinshotHunt.new(self)
 	_combat_time = 0.0
 	_report_zone(1)
