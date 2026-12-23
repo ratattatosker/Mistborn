@@ -143,6 +143,7 @@ func _process(delta: float) -> void:
 	var busy := _message_paint.step(_message_left > 0.0, delta)
 	busy = _place_paint.step(_place_left > 0.0, delta) or busy
 	busy = _objective_paint.step(_objective != "" and (_objective_left > 0.0 or asked), delta) or busy
+	busy = busy or not _shown_marks().is_empty()
 	if _player != null and _player.get_vitals() != null:
 		var vitals := _player.get_vitals()
 		busy = _health_paint.step(_wants_health(vitals, delta) or asked, delta) or busy
@@ -236,6 +237,7 @@ func _on_draw() -> void:
 		S.sign_at(_draw, S.Sign.COIN, Vector2(right - w - 16.0, y), 20.0, col)
 	_draw_place(size)
 	_draw_objective()
+	_draw_marks(size)
 	_draw_impact_warning(size, vitals)
 	_draw_jump_charge(size)
 	_draw_message(size)
@@ -281,6 +283,42 @@ func _draw_objective() -> void:
 		var from := at + Vector2(24.0, 27.0)
 		_draw.draw_multiline_string(S.font(), from + Vector2.ONE, _objective_how, HORIZONTAL_ALIGNMENT_LEFT, 380.0, 13, -1, Color(S.SHADOW, a))
 		_draw.draw_multiline_string(S.font(), from, _objective_how, HORIZONTAL_ALIGNMENT_LEFT, 380.0, 13, -1, Color(ink, ink.a * 0.85))
+
+## Where to go, seen in the world: a job's marks always, the heist's only while its words show.
+func _shown_marks() -> Array[Node]:
+	return get_tree().get_nodes_in_group("mistborn_objective").filter(func(n: Node) -> bool: return n.has_meta(&"job") or _objective_paint.alpha > 0.0)
+
+## A gold diamond with the distance, and the seconds left when they count; a point at the edge of
+## the screen while it is out of view.
+func _draw_marks(size: Vector2) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _player == null:
+		return
+	var room := size * 0.5 - Vector2(70.0, 80.0)
+	for mark: Node3D in _shown_marks():
+		var far := mark.global_position.distance_to(_player.global_position)
+		var a := clampf((far - 4.0) / 6.0, 0.0, 0.9) * (1.0 if mark.has_meta(&"job") else _objective_paint.alpha)
+		if a <= 0.0:
+			continue
+		var gold := Color(S.GOLD, a)
+		var local := cam.global_transform.affine_inverse() * mark.global_position
+		var from_middle := cam.unproject_position(mark.global_position) - size * 0.5
+		var out := local.z >= 0.0 or absf(from_middle.x) > room.x or absf(from_middle.y) > room.y
+		if out:
+			var way := Vector2(local.x, -local.y).normalized() if local.z >= 0.0 else from_middle.normalized()
+			from_middle = way * minf(room.x / maxf(absf(way.x), 0.001), room.y / maxf(absf(way.y), 0.001))
+			S.sign_at(_draw, S.Sign.POINT, size * 0.5 + from_middle, 24.0, Color(S.SHADOW, a), way.angle())
+			S.sign_at(_draw, S.Sign.POINT, size * 0.5 + from_middle, 20.0, gold, way.angle())
+		else:
+			S.sign_at(_draw, S.Sign.DIAMOND, size * 0.5 + from_middle, 21.0, Color(S.SHADOW, a))
+			S.sign_at(_draw, S.Sign.DIAMOND, size * 0.5 + from_middle, 17.0, gold)
+		var at := size * 0.5 + from_middle + Vector2(0.0, 26.0)
+		var words := "%d m" % roundi(far)
+		S.text(_draw, at - Vector2(S.text_width(words, 13) * 0.5, 0.0), words, 13, gold)
+		if mark.has_meta(&"clock"):
+			var left := float(mark.get_meta(&"clock"))
+			var clock := "%.1f" % left if left < 10.0 else str(ceili(left))
+			S.text(_draw, at + Vector2(-S.text_width(clock, 24, S.TITLE_FONT) * 0.5, 24.0), clock, 24, Color(S.DANGER if left < 6.0 else S.INK, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
 
 ## 2026-12-16 (director: "no veo la vida que me queda"): a stroke top left, painted only in
 ## a fight, while hurt or just after a hit. Its width follows max health; the part just lost

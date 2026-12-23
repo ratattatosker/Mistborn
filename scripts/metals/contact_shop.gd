@@ -2,7 +2,7 @@ extends CanvasLayer
 class_name MistbornContactShop
 ## The crew's contact at a refuge (director 2026-12-10: buy vials and metal dust, and make
 ## flasks; paid with the same coins Steel throws). Opens when you rest (G); 1–7 buy or make;
-## G again or Esc closes (the refuge service toggles it). Stock: 3 of each item, restocked every time you rest.
+## 8 takes or drops the night's jobs (night_jobs.gd). G again or Esc closes (the refuge service toggles it). Stock: 3 of each item, restocked every time you rest.
 ##
 ## Balance: dust costs half a vial but only becomes a flask at a refuge, so planning ahead
 ## is cheaper than buying on the way. A night's purses (~9 guards × 8–15) pay ~8 vials or
@@ -75,6 +75,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		buy(int(key.physical_keycode - KEY_1))
 	elif key.physical_keycode == KEY_7:
 		craft()
+	elif key.physical_keycode == KEY_8 and _jobs() != null:
+		close()
+		if _jobs().is_active():
+			_jobs().stop()
+		else:
+			_jobs().start()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -115,6 +121,9 @@ func craft() -> int:
 	_say("Fabricados %d frascos" % n if n > 0 else "Sin polvo, o sin sitio")
 	return n
 
+func _jobs() -> MistbornNightJobs:
+	return get_tree().get_first_node_in_group("mistborn_jobs") as MistbornNightJobs
+
 func _say(text: String) -> bool:
 	_note = text
 	_refresh()
@@ -134,6 +143,8 @@ func _refresh() -> void:
 	if flask != null:
 		dust_line = " (polvo: Peltre %d · Estaño %d · Acero y Hierro %d)" % [flask.call("get_dust", &"pewter"), flask.call("get_dust", &"tin"), flask.call("get_dust", &"steel_iron")]
 	lines.append("7  Fabricar frascos con el polvo" + dust_line)
+	if _jobs() != null:
+		lines.append("8  Dejar los encargos" if _jobs().is_active() else "8  Pedir un encargo: cortos, por los tejados, uno detrás de otro")
 	lines.append("")
 	lines.append(_note if _note != "" else "G o Esc: salir")
 	_label.text = "\n".join(lines)

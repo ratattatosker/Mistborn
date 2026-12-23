@@ -56,7 +56,9 @@ const START := Vector3(39.0, 21.5, -191.0)
 ## Demo mission: the ledger sits in the yard of Fortaleza Venture.
 const MISSION_LEDGER := Vector3(-33.0, 0.95, -372.0)  # on the desk of the counting house
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
-var mission: Node3D
+var mission: MistbornHeistMission
+## Short jobs around the city once the heist is over, or from a refuge (night_jobs.gd).
+var jobs: MistbornNightJobs
 ## Facing Fortaleza Venture.
 const START_YAW := deg_to_rad(14.5)
 
@@ -290,6 +292,10 @@ func build() -> void:
 	mission.name = "HeistMission"
 	add_child(mission)
 	mission.global_position = MISSION_LEDGER
+	jobs = MistbornNightJobs.new()
+	jobs.name = "Encargos"
+	add_child(jobs)
+	mission.finished.connect(func(_summary: Dictionary) -> void: jobs.start(MistbornHeistMission.CARD_SECONDS))
 	if build_far_filler:
 		_build_far_filler()
 	_build_pass20_content()
@@ -1996,6 +2002,9 @@ func is_in_canal(pos: Vector3) -> bool:
 
 static func canal_contains_local(local: Vector3) -> bool:
 	return local.z > CANAL_Z0 and local.z < CANAL_Z1 and local.y < WATER_Y + 0.4
+
+func get_lamp_positions() -> PackedVector3Array:
+	return _lamp_positions
 
 func get_lamp_scale(lamp: Vector3) -> float:
 	return float(_lamp_scale.get(lamp, 1.0))

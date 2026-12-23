@@ -21,6 +21,7 @@ const RUMOR_RANGE := 30.0
 const RUMOR_GAP := 4.5
 const ALARM_RANGE := 150.0
 const FAST_SECONDS := 240.0
+const CARD_SECONDS := 9.0
 const GUARD := preload("res://scripts/ai/guard.gd")
 const HUNTER_POST := Vector3(-28.2, 29.3, -370.0)  # the keep's parapet, right above the skylight
 ## The counting house as built by `LuthadelDistrict._build_counting_house` (keep them in step).
@@ -62,6 +63,8 @@ var last_summary: Dictionary = {}
 ## back to their posts (they reset on your death). Vector3.INF = none yet.
 var checkpoint := Vector3.INF
 var checkpoints_used := 0
+## A short job is on (night_jobs.gd): the book waits, without its mark or its words.
+var held := false
 
 func _ready() -> void:
 	add_to_group("mistborn_mission")
@@ -139,8 +142,13 @@ func _mark(on_ledger: bool) -> void:
 	for n: Node in [_ledger, _hint]:
 		if n.is_in_group("mistborn_objective"):
 			n.remove_from_group("mistborn_objective")
-	if state == &"steal":
+	if state == &"steal" and not held:
 		(_ledger if on_ledger else _hint).add_to_group("mistborn_objective")
+
+func hold(on: bool) -> void:
+	held = on
+	_mark(rumors_heard > 0)
+	_tell_objective()
 
 func _guard_totals() -> Dictionary:
 	var t := {"kills": 0, "knockouts": 0, "deserters": 0}
@@ -337,6 +345,8 @@ func _finish() -> void:
 
 ## The objective of this stage, painted by the HUD now and whenever the wheel is open.
 func _tell_objective() -> void:
+	if held:
+		return
 	var title := ""
 	var how := ""
 	if state == &"steal":
@@ -389,7 +399,7 @@ func _show_summary(s: Dictionary) -> void:
 	box.add_child(label)
 	_panel.add_child(middle)
 	add_child(_panel)
-	get_tree().create_timer(12.0).timeout.connect(_panel.queue_free)
+	get_tree().create_timer(CARD_SECONDS).timeout.connect(_panel.queue_free)
 
 func get_ledger_position() -> Vector3:
 	return _ledger.global_position

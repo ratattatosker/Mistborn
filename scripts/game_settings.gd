@@ -87,6 +87,7 @@ const DEFAULTS := {
 	"fall_damage": true,
 	# Pass 20
 	"ambience": 1,
+	"jobs_best_run": 0,  # progress: most short jobs done in a row (night_jobs.gd)
 	"bronze_skill": 0.0,  # progress: seconds spent hearing pulses (Bronze reading level)
 	"enhanced_listen": false,
 	# S-ES-01 (director 2026-12-10): mist left while Tin burns, 0 = none, 1 = as without Tin.
@@ -182,7 +183,7 @@ func set_value(key: String, value: Variant, persist: bool = true) -> void:
 	changed.emit()
 
 ## Restores the options; tutorial progress and the best run are not options.
-const PROGRESS_KEYS := ["tutorial_done", "tutorial_offered", "tutorial_best_time", "bronze_skill"]
+const PROGRESS_KEYS := ["tutorial_done", "tutorial_offered", "tutorial_best_time", "bronze_skill", "jobs_best_run"]
 
 func reset_to_defaults() -> void:
 	var kept := {}
@@ -228,5 +229,6 @@ func _sanitize() -> void:
 	values["enhanced_listen_range"] = clampf(float(values["enhanced_listen_range"]), 10.0, 30.0)
 	values["enhanced_listen_scan"] = clampf(float(values["enhanced_listen_scan"]), 1.0, 5.0)
 	values["tutorial_best_time"] = maxf(float(values["tutorial_best_time"]), 0.0)
+	values["jobs_best_run"] = maxi(int(values["jobs_best_run"]), 0)
 	for key in ["auto_quality", "vsync", "fullscreen", "invert_y", "show_perf", "show_controls", "fall_damage", "enhanced_listen", "pewter_flare_on_sprint", "guards_enabled", "detection_indicators", "aim_assist", "pewter_reflex", "steel_aim_on_release", "flight_fast_fall", "tutorial_done", "tutorial_offered"]:
 		values[key] = bool(values[key])
