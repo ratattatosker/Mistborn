@@ -524,7 +524,6 @@ func reset_to_post() -> void:
 	_resetting = true
 	surrendered = false
 	leg_hits = 0
-	_bruto_head_left = 0.0
 	chase_speed = float(_profile()["chase"])
 	metal_out = false
 	metal_left = COMBAT_METAL_SECONDS
@@ -690,13 +689,18 @@ func on_sound_perceived(perception: Dictionary) -> void:
 
 ## A coin flying into the guard. Damage by zone (director, S-AC-09): the head kills; the
 ## torso knocks him down; the legs only stagger him. Then he is very alert and shouts.
-func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vector3.INF) -> void:
+## Director 2026-12-23: "una moneda a la cabeza mata, fin de la historia": helmet, shield or Pewter.
+## `returning`: your own coin on its way back to your hand; it takes him from behind, where no
+## breastplate or shield helps, and opens him.
+func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vector3.INF, returning := false) -> void:
+	last_coin_outcome = &"miss"
 	if not _enabled or is_dead():
 		return
 	if is_down():
 		# Director 2026-12-18: what kills a man standing kills him on the ground.
 		var d := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.DOWN
 		if hit_point.is_finite() and base_zone(hit_zone_on_ray(hit_point - d * 1.5, d)) in [&"head", &"neck"]:
+			last_coin_outcome = &"kill"
 			finish_on_ground()
 		return
 	var dir := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.FORWARD
@@ -704,6 +708,8 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	if hit_point.is_finite():
 		zone = hit_zone_on_ray(hit_point - dir * 1.5, dir)
 	var outcome := coin_outcome(zone, dir)
+	if returning and OUTCOMES[outcome]["mult"] == 0.0 and not outcome in LETHAL:
+		outcome = &"chest"
 	last_coin_outcome = outcome
 	_impact_burst(hit_point if hit_point.is_finite() else global_position + Vector3.UP * 1.3, -dir, OUTCOMES[outcome]["mult"] == 0.0)
 	# Damage 40 (<= 15 m) to 30 (35 m), x the zone, +-5 % on non-lethal hits (2026-12-10,
@@ -719,18 +725,14 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 		stagger = 0.8
 	match outcome:
 		&"kill", &"kill_silent":
-			if _pewter() and _bruto_head_left <= 0.0:
-				_bruto_head_left = 10.0  # needs a second shot to the head within 10 s
-				stagger = 1.0
-			else:
-				_die()
-				_emit(global_position + Vector3.UP, 6.0, &"body")
-				if outcome == &"kill":
-					_emit(global_position + Vector3.UP * 1.5, 6.0, &"voice")
-				return
-		&"helmet":
-			helmet_on = false  # the helmet flies off; the next coin to the head kills
-			_refresh_uniform()
+			if helmet_on:
+				helmet_on = false  # it flies off him
+				_refresh_uniform()
+			_die(dir * 5.5)
+			_emit(global_position + Vector3.UP, 6.0, &"body")
+			if outcome == &"kill":
+				_emit(global_position + Vector3.UP * 1.5, 6.0, &"voice")
+			return
 		&"disarm", &"disarm_hand":
 			disarmed = true
 			if _club != null:
@@ -746,39 +748,46 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 				_begin_investigate(global_position - Vector3(dir.x, 0.0, dir.z).normalized() * 8.0, true)
 			return
 	health -= dmg * mult
+	# Disarmed and badly hurt: he gives up (he can still shout for help).
+	if disarmed and health <= 40.0 and health > 0.0 and kind != &"bruto":
+		surrendered = true
 	_bleeding = true
 	_bleed_from = global_position
 	MistbornBloodTrail.get_or_create(get_tree()).add_drop(global_position, get_instance_id())
 	if health <= 0.0:
-		_die()
+		_die(dir * 4.0)
 		_emit(global_position + Vector3.UP, 6.0, &"body")
 		return
 	last_hit_ms = Time.get_ticks_msec()
-	var always: bool = outcome in [&"helmet", &"thigh", &"knee", &"disarm", &"disarm_hand"]
+	var always: bool = returning or outcome in [&"thigh", &"knee", &"disarm", &"disarm_hand"]
 	if state == &"combat" and not always and not _wear_poise(COIN_POISE * (0.5 if _pewter() else 1.0)):
 		# Poise holds: he flinches and keeps fighting (his swing is not cancelled).
 		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 		return
 	stuns += 1
-	_stun_left = stagger
-	_strike_t = -1.0
 	var shove: float = OUTCOMES[outcome]["shove"]
 	velocity = Vector3(dir.x, 0.0, dir.z).normalized() * minf(speed * 0.12, 4.0) * shove
+	rig.jolt(velocity.normalized() * 0.2)
+	if state == &"combat":
+		# In a fight he stays in it, wide open: now you can finish him (director 2026-12-23).
+		_cancel_swing()
+		_stagger_left = maxf(stagger, 1.2 if returning else 0.9)
+		_stagger_gait = &"knockback"
+		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+		return
+	_stun_left = stagger
+	_strike_t = -1.0
 	if not sees_player:
 		dread.scare(0.25)
 	awareness = maxf(awareness, 0.85)
 	focus_point = global_position - Vector3(dir.x, 0.0, dir.z).normalized() * 8.0
 	_set_state(&"stunned")
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
-	# Disarmed and badly hurt: he gives up (he can still shout for help).
-	if disarmed and health <= 40.0 and kind != &"bruto":
-		surrendered = true
-
+const LETHAL: Array[StringName] = [&"kill", &"kill_silent"]
 ## What a coin on `zone` coming along `dir` does to this guard (also the aim label).
 const OUTCOMES := {
 	&"kill": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "CABEZA · LETAL"},
 	&"kill_silent": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "CUELLO · LETAL · EN SILENCIO"},
-	&"helmet": {"mult": 0.0, "stagger": 2.0, "shove": 0.6, "label": "CASCO · SALTA"},
 	&"bounce": {"mult": 0.0, "stagger": 0.3, "shove": 0.3, "label": "CORAZA · REBOTA"},
 	&"shield": {"mult": 0.0, "stagger": 0.3, "shove": 0.3, "label": "ESCUDO · PARA"},
 	&"disarm": {"mult": 0.5, "stagger": 0.6, "shove": 0.5, "label": "BRAZO · DESARMA"},
@@ -803,9 +812,6 @@ func coin_outcome(zone: StringName, dir: Vector3) -> StringName:
 		return &"shield"
 	match base:
 		&"head":
-			# The face stays bare under a helmet: from the front, low on the head, it kills.
-			if helmet_on and not (from_front and last_zone_point.is_finite() and last_zone_point.y < _head_y() + 0.08):
-				return &"helmet"
 			return &"kill"
 		&"neck":
 			return &"kill_silent"
@@ -824,10 +830,6 @@ func coin_outcome(zone: StringName, dir: Vector3) -> StringName:
 		&"foot":
 			return &"limp"
 	return &"chest"
-
-func _head_y() -> float:
-	var pts := rig.get_bone_points()
-	return (pts.get("head", global_position + Vector3.UP * 1.6) as Vector3).y
 
 func _near_knee(zone: StringName) -> bool:
 	var side := String(zone).right(1)
@@ -856,10 +858,9 @@ const HIT_CAPSULES := [
 var last_zone_point := Vector3.INF
 var last_coin_outcome := &""
 ## Accumulated wounds (2026-12-10): two leg wounds and he cannot chase; disarmed and at
-## <= 40 life he surrenders. The Pewter thug needs two coins to the head within 10 s.
+## <= 40 life he surrenders.
 var leg_hits := 0
 var surrendered := false
-var _bruto_head_left := 0.0
 
 ## The zone the ray (from, dir) meets first on this guard, or &"miss" (between the legs, past
 ## an arm...). Zone names of limbs end in _l or _r.
@@ -892,6 +893,39 @@ func hit_zone_on_ray(from: Vector3, dir: Vector3) -> StringName:
 				best_t = hit
 				best = StringName(String(cap[0]) + suffix)
 	last_zone_point = from + d * best_t if best_t < INF else Vector3.INF
+	return best
+
+## The first guard the ray meets, by the bones you see and not by his upright capsule (director
+## 2026-12-23: a coin to the head kills, also while he lies flat or leans out): {man, zone, point,
+## distance}, or {}.
+static func on_ray(tree: SceneTree, from: Vector3, dir: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var d := dir.normalized()
+	for g in tree.get_nodes_in_group("mistborn_guard"):
+		var man := g as MistbornGuard
+		if man == null or not man.visible or not man._enabled:
+			continue
+		var to := man.global_position + Vector3.UP * 0.9 - from
+		var along := to.dot(d)
+		if along < -1.5 or along > reach + 1.5 or (to - d * along).length() > 1.9:
+			continue
+		var zone := man.hit_zone_on_ray(from, d)
+		if zone == &"miss":
+			continue
+		var far := from.distance_to(man.last_zone_point)
+		if far <= reach and far < float(best.get("distance", INF)):
+			best = {"man": man, "zone": zone, "point": man.last_zone_point, "distance": far}
+	return best
+
+const NEAR_BONES: Array[String] = ["neck", "chest", "belly", "pelvis", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r"]
+
+## The part of him nearest to the ray (from, dir), for a shot that only just misses.
+func nearest_part(from: Vector3, dir: Vector3) -> Vector3:
+	var pts := rig.get_bone_points()
+	var best: Vector3 = pts["head"] + ((pts["head"] as Vector3) - (pts["neck"] as Vector3)).normalized() * 0.12
+	for bone in NEAR_BONES:
+		if dir.angle_to((pts[bone] as Vector3) - from) < dir.angle_to(best - from):
+			best = pts[bone]
 	return best
 
 ## Distance along the ray to where it first passes within `radius` of segment ab (INF if never).
@@ -960,20 +994,18 @@ func _take_purse() -> void:
 		wallet.call("add_coins", purse)
 		purse_taken = true
 
-func _die() -> void:
+func _die(push := Vector3.ZERO) -> void:
 	kills += 1
-	_fall(&"dead")
+	_fall(&"dead", push)
 	_impact_slowmo()
 
-## Demo feel: 0.3 s of slow motion on a kill or a crush (skipped headless: tests keep real time).
+## 0.3 s of slow motion, only on the blow that ends the fight (director 2026-12-23: with it on
+## every kill nothing weighed).
 func _impact_slowmo() -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
-	if wt == null:
-		return
-	wt.call("request_lease", &"impact_slowmo", 0.25, 0.4)
-	get_tree().create_timer(0.3, true, false, true).timeout.connect(func(): if is_instance_valid(wt): wt.call("release_lease", &"impact_slowmo"))
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g != self and bool(g.call("is_hostile")) and (g as Node3D).global_position.distance_to(global_position) < 20.0:
+			return
+	get_tree().call_group("mistborn_world_time_controller", "hold", &"impact_slowmo", 0.25, 0.4, 0.3)
 
 ## Knocked out by hand (S-PE-04/05): down for the night; hands never kill.
 ## A finishing blow on an unconscious guard (coin to the head, Pewter blow to the head).
@@ -984,11 +1016,32 @@ func finish_on_ground() -> void:
 	_set_state(&"dead")
 	_emit(global_position + Vector3.UP * 0.3, 6.0, &"body")
 
-func _knock_out() -> void:
+func _knock_out(push := Vector3.ZERO) -> void:
 	knockouts += 1
-	_fall(&"unconscious")
+	_fall(&"unconscious", push)
 
-func _fall(down_state: StringName) -> void:
+## Director 2026-12-23 ("no pesa"): the blow that ends him throws his body (`push`, m/s) and it
+## slides to a stop, or falls off the roof he stood on.
+var _tumble_left := 0.0
+const TUMBLE_SECONDS := 2.0
+const TUMBLE_DRAG := 7.0
+
+func _tumble(delta: float) -> void:
+	_tumble_left -= delta
+	var flat := Vector2(velocity.x, velocity.z)
+	if is_on_floor():
+		flat = flat.move_toward(Vector2.ZERO, TUMBLE_DRAG * delta)
+	velocity = Vector3(flat.x, -0.1 if is_on_floor() else velocity.y - fall_pull * delta, flat.y)
+	var v := velocity
+	velocity *= _world_scale
+	move_and_slide()
+	velocity = Vector3.ZERO if is_on_wall() and is_on_floor() else v
+	if is_on_floor() and flat.length() < 0.1:
+		_tumble_left = 0.0
+	elif not is_on_floor():
+		_tumble_left = maxf(_tumble_left, 0.2)
+
+func _fall(down_state: StringName, push := Vector3.ZERO) -> void:
 	_drop_attack_token()
 	note_trouble(get_tree(), global_position)
 	# Who did it: he remembers it if he had you clearly in view (for whoever wakes him).
@@ -1004,13 +1057,16 @@ func _fall(down_state: StringName) -> void:
 	_stun_left = 0.0
 	_stagger_left = 0.0
 	_strike_t = -1.0
-	velocity = Vector3.ZERO
+	velocity = push * Vector3(1.0, 0.0, 1.0)
+	_tumble_left = TUMBLE_SECONDS
 	_push_velocity = Vector3.ZERO
 	sees_player = false
 	awareness = 0.0  # a guard on the ground no longer watches you (no lingering indicator)
 	_set_state(down_state)
 	if rig.uses_shared_model():
-		rig.gait = &"down"  # Death01 plays out (advanced below while down)
+		# Thrown, he flies off his feet and lands on his back; else he crumples (Death01). It plays
+		# out below while he is down.
+		rig.gait = &"knockback" if push.length() > 3.0 else &"down"
 		_down_anim_left = 3.0
 	else:
 		rig.rotation.x = -PI * 0.5
@@ -1936,6 +1992,8 @@ func _physics_body(real_delta: float) -> void:
 	if is_down() and _down_anim_left > 0.0:
 		_down_anim_left -= real_delta
 		rig.advance(real_delta)
+	if is_down() and _tumble_left > 0.0 and not carried and not sunk:
+		_tumble(real_delta * _world_scale)
 	if _enabled and (is_down() or state == &"held"):
 		_check_player_death()  # the dead and the knocked out stand up again too
 		_take_purse()
@@ -1959,7 +2017,6 @@ func _physics_body(real_delta: float) -> void:
 	_step_emotion(delta)
 	dread.advance(delta)
 	_strike_cool = maxf(_strike_cool - delta, 0.0)
-	_bruto_head_left = maxf(_bruto_head_left - delta, 0.0)
 	var prev_phase := rig.get_phase()
 	var move := Vector3.ZERO
 	var speed := walk_speed

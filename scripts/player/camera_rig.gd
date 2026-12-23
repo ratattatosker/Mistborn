@@ -104,14 +104,15 @@ var _fight_blend := 0.0
 @export_range(1.4, 4.5, 0.05) var bible_focus_distance: float = 3.3
 @export_range(0.0, 1.5, 0.05) var bible_focus_shoulder: float = 0.9
 @export_range(0.0, 0.6, 0.02) var bible_focus_height_bonus: float = 0.12
-## E-3 Foco de combate (right click held, S-CAM-01): close over the shoulder, narrow lens,
-## slower mouse in proportion (×0.66 ≈ tan 21° / tan 30°) so the aim feels the same.
-## Director 2026-12-11: 30° and 2.2 m made him dizzy; now 42° and 3 m, eased over 0.25 s.
-@export_range(15.0, 60.0, 1.0) var aim_fov: float = 42.0
-@export_range(1.2, 4.0, 0.05) var aim_distance: float = 3.0
-@export_range(0.2, 1.0, 0.01) var aim_sensitivity_scale: float = 0.66
-## Aiming sits further off the shoulder so the body leaves the middle of the screen.
-@export_range(0.0, 1.5, 0.05) var aim_shoulder: float = 1.15
+## Aiming (right click held, S-CAM-01), as in God of War (director 2026-12-23: "la cámara y la mira"
+## felt wrong): in at once, close over the shoulder, and whatever was under the crosshair stays
+## under it (_keep_crosshair). It used to slide 0.6 m aside for a whole second.
+## Director 2026-12-11: a 30° lens made him dizzy. The mouse slows with the lens (tan 25° / tan 30°).
+@export_range(15.0, 60.0, 1.0) var aim_fov: float = 50.0
+@export_range(1.2, 4.0, 0.05) var aim_distance: float = 2.2
+@export_range(0.2, 1.0, 0.01) var aim_sensitivity_scale: float = 0.8
+@export_range(0.0, 1.5, 0.05) var aim_shoulder: float = 0.8
+@export_range(0.05, 0.6, 0.01) var aim_seconds: float = 0.14
 
 ## S-AC-08: largest shake offset (m) at full trauma; scaled by speed_effects_scale.
 @export_range(0.0, 0.2, 0.005) var shake_max_offset: float = 0.06
@@ -143,6 +144,11 @@ var _power_kick := 0.0
 var _current_shoulder := 0.55
 var _focus_blend := 0.0
 var _aim_blend := 0.0
+## How far what is under the crosshair is (m from the lens), while the aim moves in or out.
+var _aim_depth := 40.0
+var _was_aiming := false
+## A shot pushes the lens back and it returns at once (0..1). It never moves the crosshair.
+var _recoil := 0.0
 var _follow_y := 1.55
 
 func _ready() -> void:
@@ -354,11 +360,19 @@ func _process(delta: float) -> void:
 	_focus_blend = move_toward(_focus_blend, 1.0 if focus_now else 0.0, delta / 0.18)
 	var focus_ease := _focus_blend * _focus_blend * (3.0 - 2.0 * _focus_blend)
 	target_fov -= focus_fov_zoom * focus_ease
-	_aim_blend = move_toward(_aim_blend, 1.0 if _is_combat_aiming() else 0.0, delta / 0.25)
+	var aiming := _is_combat_aiming()
+	if aiming != _was_aiming:
+		_was_aiming = aiming
+		_aim_depth = _depth_under_crosshair()
+	_aim_blend = move_toward(_aim_blend, 1.0 if aiming else 0.0, delta / aim_seconds)
+	var snap := AIM_RATE if aiming or _aim_blend > 0.0 else 0.0
+	_recoil *= exp(-RECOIL_DECAY * delta)
 	var aim_ease := _aim_blend * _aim_blend * (3.0 - 2.0 * _aim_blend)
-	target_fov = lerpf(target_fov, aim_fov, aim_ease)
-	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-(fov_smoothing + 9.0 * _launch) * delta))
+	target_fov = lerpf(target_fov, aim_fov, aim_ease) + 2.5 * _recoil
+	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-(fov_smoothing + 9.0 * _launch + snap) * delta))
 
+	var pivot_was := position
+	var lens_was := _camera.position
 	# ---- Vertical framing (small and slow) ------------------------------------------
 	var desired_follow_height := follow_height
 	if motion_framing_active and vertical_framing_amount > 0.0:
@@ -421,17 +435,19 @@ func _process(delta: float) -> void:
 		var full_aim_distance := base_distance + distance_bonus
 		distance_bonus = lerpf(full_aim_distance, aim_distance, aim_ease) - base_distance
 		desired_shoulder = lerpf(desired_shoulder, aim_shoulder, aim_ease)
-	_current_shoulder = lerpf(_current_shoulder, desired_shoulder, 1.0 - exp(-3.0 * delta))
+	_current_shoulder = lerpf(_current_shoulder, desired_shoulder, 1.0 - exp(-(3.0 + snap) * delta))
 	var desired_distance := _solve_camera_distance(base_distance + distance_bonus, _current_shoulder)
 	# Pull in fast when something blocks the camera; ease back out slowly.
-	var distance_rate := distance_smoothing * (3.0 if desired_distance < _current_distance else 1.0)
+	var distance_rate := distance_smoothing * (3.0 if desired_distance < _current_distance else 1.0) + snap
 	_current_distance = lerpf(_current_distance, desired_distance, 1.0 - exp(-distance_rate * delta))
 	var shoulder_scale := clampf(_current_distance / maxf(base_distance, 0.01), 0.35, 1.0)
 	if bible and focus_ease > 0.0:
 		shoulder_scale = lerpf(shoulder_scale, 1.0, focus_ease)
 	if aim_ease > 0.0:
 		shoulder_scale = lerpf(shoulder_scale, 1.0, aim_ease)
-	_camera.position = Vector3(_current_shoulder * shoulder_scale, 0.0, _current_distance)
+	_camera.position = Vector3(_current_shoulder * shoulder_scale, 0.0, _current_distance + RECOIL_BACK * _recoil)
+	if snap > 0.0:
+		_keep_crosshair(pivot_was, lens_was)
 	# S-AC-08 shake: smooth pseudo-noise offset in the lens plane, decays in real time.
 	_shake_trauma = maxf(_shake_trauma - shake_decay * delta, 0.0)
 	if _shake_trauma > 0.0001:
@@ -454,6 +470,35 @@ func _process(delta: float) -> void:
 			fade = remap(_current_distance, min_camera_distance, 2.6, 0.35, 1.0)
 		if _player.has_method("set_camera_occlusion_fade"):
 			_player.set_camera_occlusion_fade(fade)
+
+const AIM_RATE := 16.0
+const RECOIL_BACK := 0.22
+const RECOIL_DECAY := 11.0
+
+func add_recoil(strength: float) -> void:
+	if is_bible_camera():
+		_recoil = clampf(_recoil + strength * speed_effects_scale, 0.0, 1.2)
+
+func _depth_under_crosshair() -> float:
+	var from := _camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - _camera.global_basis.z * 60.0, 1 | 8, [_player.get_rid()] if _player != null else [])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return 40.0 if hit.is_empty() else from.distance_to(hit["position"])
+
+## The lens moved off its pivot this frame: turn the head by as much, so the crosshair stays on
+## the same thing. Mouse movement of this frame is already in the rotation and is kept.
+func _keep_crosshair(pivot_was: Vector3, lens_was: Vector3) -> void:
+	var to := pivot_was + basis * (lens_was + Vector3.FORWARD * _aim_depth) - position
+	var flat := Vector2(to.x, to.z).length()
+	var side := _camera.position.x
+	if flat < absf(side) + 0.6:
+		return
+	var yaw := atan2(-to.x, -to.z) + asin(side / flat)
+	var pitch := clampf(atan2(to.y, sqrt(flat * flat - side * side)), deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
+	_yaw += angle_difference(rotation.y, yaw)
+	_pitch += pitch - rotation.x
+	rotation.y = yaw
+	rotation.x = pitch
 
 func _is_focus_active() -> bool:
 	if _player == null:

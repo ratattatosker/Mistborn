@@ -24,6 +24,7 @@ extends Node
 const FOCUS_LEASE := &"focus"
 
 var _leases: Dictionary = {}  # StringName -> Vector2(world, player)
+var _hold_ends := {}  # StringName -> ms
 var _current_scale: float = 1.0
 var _target_scale: float = 1.0
 var _player_target_scale: float = 1.0
@@ -54,6 +55,18 @@ func _physics_process(delta: float) -> void:
 func request_lease(id: StringName, world_scale: float, player_scale: float = 1.0) -> void:
 	_leases[id] = Vector2(clampf(world_scale, 0.02, 1.0), clampf(player_scale, 0.02, 1.0))
 	_recompute()
+
+## The world and you hold still for a blow, `seconds` of real time; of two at once, the longer
+## counts. Skipped headless: tests keep real time.
+func hold(id: StringName, world: float, you: float, seconds: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	request_lease(id, world, you)
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	_hold_ends[id] = maxi(end, int(_hold_ends.get(id, 0)))
+	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void:
+		if Time.get_ticks_msec() >= int(_hold_ends.get(id, 0)) - 8:
+			release_lease(id))
 
 func release_lease(id: StringName) -> void:
 	if _leases.erase(id):

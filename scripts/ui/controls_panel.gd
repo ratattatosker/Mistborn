@@ -124,12 +124,13 @@ func refresh() -> void:
 	else:
 		_add("Espacio", "×2: moneda abajo y empuje", true)
 	# Q / E.
+	var coins_out: bool = melee != null and not (melee as MistbornMeleeController).coins_in_reach().is_empty()
 	if carrying:
 		_add("Q · E", "Empujar · tirar del metal", false)
 	elif aiming and not mind:
-		_add("Q · E", "Empujar · tirar de la pieza", true)
+		_add("Q · E", "Empujar · traer tus monedas" if coins_out else "Empujar · tirar de la pieza", true)
 	elif on_floor and hostile:
-		_add("Q · E", "Despedirlo y saltar al siguiente · quitarle la porra", true)
+		_add("Q · E", "Despedirlo y saltar al siguiente · " + ("traer tus monedas a través de él" if coins_out else "quitarle la porra"), true)
 	else:
 		_add("Q · E", "Empujar · tirar del metal" if on_floor else "Rebotar (al cerrarse el aro) · caer hacia el metal", true)
 	# Right click.
@@ -141,7 +142,7 @@ func refresh() -> void:
 	if mind:
 		_add("T", "Lanzar moneda para distraer", true)
 	elif aiming and not carrying:
-		_add("Clic izq.", "Lanzar moneda", true)
+		_add("Clic izq.", "Lanzar moneda (a la cabeza mata)", true)
 		_add("V", "Puñado de monedas (5)", true)
 		_add("T", "Lanzar moneda para distraer", true)
 	elif hostile and not carrying:

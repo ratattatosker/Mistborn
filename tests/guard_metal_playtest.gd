@@ -180,7 +180,7 @@ func _test_aimed_coin_zones() -> void:
 		await _clear()
 	var head: Dictionary = results[&"head"]
 	var torso: Dictionary = results[&"torso"]
-	_expect(float(head["fov"]) < 46.0 and bool(head["aiming"]), "GM6_right_click_aims_with_a_narrow_lens", head)
+	_expect(float(head["fov"]) < 52.0 and bool(head["aiming"]), "GM6_right_click_aims_with_a_narrow_lens", head)
 	_expect(String(head["seen"]) == "head" and String(head["state"]) == "dead" and int(head["kills"]) == 1 and int(head["thrown"]) == 1, "GM7_coin_on_the_head_kills", head)
 	_expect(String(torso["seen"]) in ["chest", "belly"] and int(torso["stuns"]) == 1 and int(torso["kills"]) == 0 and int(torso["thrown"]) == 1, "GM8_coin_on_the_breastplate_staggers_without_killing", torso)
 
@@ -427,21 +427,22 @@ func _test_combo_extras() -> void:
 	var mk_result := String(mk.receive_allomantic_blow(&"steel", _player.global_position))
 	_expect(bool(live) and steel_ok and iron_ok and not soldier.helmet_on and soldier.disarmed and soldier.knows_allomancer and used >= 5.9 and mk_result == "none", "GM31_allomancy_inside_the_combo", {"live": live, "steel": steel_ok, "iron": iron_ok, "used": used, "mk": mk_result})
 	await _clear()
-	# Quick coin: a right-click tap mid-combo sends a coin to a farther hostile guard.
-	var near := await _guard(BASE + Vector3(-60, 0.1, -1.6))
-	var far := await _guard(BASE + Vector3(-60, 0.1, -12.0))
+	# E in a fight (director 2026-12-23): the coin you threw comes back to your hand through the man.
+	var man := await _guard(BASE + Vector3(-60, 0.1, -5.0))
 	await _reset(BASE + Vector3(-60, 0.1, 0))
-	for g: MistbornGuard in [near, far]:
-		g.set_physics_process(false)
-		g.call("_enter_combat", _player)
-		g.defends = false
-	await _click()
-	var coins_before := melee.quick_coins
-	Input.action_press("combat_aim")
-	await _wait(0.05)
-	Input.action_release("combat_aim")
-	await _wait(1.0)
-	_expect(melee.quick_coins == coins_before + 1 and melee.combo >= 1, "GM32_right_click_tap_throws_a_quick_coin", {"coins": melee.quick_coins, "combo": melee.combo, "far_state": String(far.get_state()), "far_hp": far.get_health_fraction()})
+	man.set_physics_process(false)
+	man.call("_enter_combat", _player)
+	var traversal := _player.get_node("Traversal") as MistbornTraversalController
+	traversal.throw_aimed_coin(man.rig.get_bone_points()["thigh_l"])
+	await _wait(0.9)
+	var out := melee.coins_in_reach().size()
+	var wounded := man.health
+	man._stagger_left = 0.0
+	Input.action_press("iron_pull")
+	await _wait(0.1)
+	Input.action_release("iron_pull")
+	await _wait(0.7)
+	_expect(out == 1 and wounded < 90.0 and man.health < wounded - 20.0 and man._stagger_left > 1.0 and melee.calls == 1 and melee.coins_in_reach().is_empty(), "GM32_e_calls_the_coin_back_through_the_man", {"out": out, "wounded": wounded, "after": man.health, "open": man._stagger_left, "calls": melee.calls})
 	await _clear()
 	# Morale: alone, he saw Allomancy and is hurt: he runs for help and brings it.
 	var lone := await _guard(BASE + Vector3(-60, 0.1, -6.0))

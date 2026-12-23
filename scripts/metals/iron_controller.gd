@@ -138,6 +138,10 @@ func physics_step(delta: float) -> void:
 			_rearm_left = held_rearm_interval
 			_rearm_exclude = null
 			_rearm_exclude_left = 0.0
+			# Aiming or fighting, E first calls your coins back (director 2026-12-23).
+			if bool(_player.get_node("Melee").call("pull_in_fight")):
+				_rearm_suppressed = true
+				return
 		_secondary = _is_steel_holding_metal()
 		var initial_target: MistbornTargetable = _get_secondary_target() if _secondary else _get_target()
 		if not _is_valid_target(initial_target):

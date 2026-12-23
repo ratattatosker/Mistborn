@@ -131,7 +131,7 @@ func _build_help() -> void:
 		"Q  ACERO: te lanza hacia donde vas. Cayendo, púlsala al cerrarse el aro: cuanto más caes y más cerca está el metal, más fuerte sales",
 		"Q mantenida  rebota sola en cada farol; donde no hay metal gasta una moneda. Suéltala para aterrizar",
 		"E  HIERRO: tira del metal que marca la retícula. También para caer más deprisa y rebotar más",
-		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (cabeza: letal)",
+		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (a la cabeza mata) · E  te la trae, hiriendo a quien pille",
 		"Clic izq. sin apuntar  golpe (guardia que te ha visto, cerca) · R con el icono  contraataque",
 		"Peleando, Q  despide al que tienes pegado; con una dirección, además saltas sobre el siguiente",
 		"F  derribar por detrás · en el aire, caer sobre el guardia que miras · coger y soltar un cuerpo",
@@ -279,6 +279,8 @@ func _draw_overlay(canvas: Control) -> void:
 	_draw_reticle(canvas, center, any_on_screen)
 	if _aims_at_metal():
 		_draw_aim_label(canvas, center, dt)
+	_draw_shot_mark(canvas, center, dt)
+	_draw_coins_out(canvas, center, dt)
 	_draw_hover_state(canvas, size)
 	_draw_prey(canvas)
 	_draw_throw_ring(canvas, dt)
@@ -366,9 +368,9 @@ func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array,
 		_reticle_status = _targeting.get_reticle_metal_status()
 	if _reticle_status.is_empty():
 		return
-	var target := _reticle_status.get("target") as MistbornTargetable
-	if target == null or not is_instance_valid(target):
+	if not is_instance_valid(_reticle_status.get("target")):
 		return
+	var target := _reticle_status["target"] as MistbornTargetable
 	for entry in entries:
 		if entry["target"] == target:
 			return
@@ -404,6 +406,49 @@ func _draw_reticle(canvas: Control, center: Vector2, has_target: bool) -> void:
 	canvas.draw_circle(center, 2.6, Color(0, 0, 0, 0.35 * c.a))
 	canvas.draw_circle(center, 1.8, c)
 
+## What your shot did, on the crosshair (director 2026-12-23: "no se nota el disparo"): red, he
+## is dead; ink, wounded; faint, it bounced off iron. No mark: it hit nobody.
+var _mark_of := 0
+var _mark_t := 1.0
+func _draw_shot_mark(canvas: Control, center: Vector2, dt: float) -> void:
+	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController if _player != null else null
+	if traversal == null or traversal.shot_result in [&"", &"miss"]:
+		return
+	var dead := traversal.shot_result in MistbornGuard.LETHAL
+	if traversal.aimed_coins_thrown != _mark_of:
+		_mark_of = traversal.aimed_coins_thrown
+		_mark_t = 0.0
+	_mark_t += dt / (0.5 if dead else 0.32)
+	var t := _mark_t
+	if t >= 1.0:
+		return
+	var col := S.COMBAT if dead else (S.INK_DIM if traversal.shot_result in [&"bounce", &"shield"] else S.INK)
+	col.a *= 1.0 - t * t
+	var near := 8.0 + 9.0 * sqrt(t)
+	for i in range(4):
+		var way := Vector2.RIGHT.rotated(PI * (0.25 + 0.5 * i))
+		S.stroke(canvas, center + way * near, center + way * (near + (17.0 if dead else 11.0)), 8.0 if dead else 5.5, col, 6)
+
+## The coins E would bring back to your hand now (melee_controller.gd), while you aim or fight.
+var _coins_out := 0
+var _coins_out_left := 0.0
+func _draw_coins_out(canvas: Control, center: Vector2, dt: float) -> void:
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
+	if melee == null or not (_aims_at_metal() or melee.in_fight):
+		_coins_out = 0
+		_coins_out_left = 0.0
+		return
+	_coins_out_left -= dt
+	if _coins_out_left <= 0.0:
+		_coins_out_left = 0.2
+		_coins_out = mini(melee.coins_in_reach().size(), 6)
+	if _coins_out == 0:
+		return
+	var from := center + Vector2(-6.0 * (_coins_out + 1), 52.0)
+	S.text(canvas, from + Vector2(-8.0, 5.0), "E", 14, COL_INK)
+	for i in range(_coins_out):
+		S.sign_at(canvas, S.Sign.COIN, from + Vector2(14.0 + 13.0 * i, 0.0), 16.0, Color(COL_BLUE, 0.9))
+
 ## E-3: what the coin will do before you let it go ("CABEZA · LETAL"). Ray at 10 Hz.
 func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 	_aim_label_left -= dt
@@ -427,7 +472,7 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 	var col := Color(COL_INK, 0.9)
 	if _aim_label.contains("LETAL"):
 		col = S.COMBAT
-	elif _aim_label.contains("DESARMA") or _aim_label.contains("CAE") or _aim_label.contains("COJEA") or _aim_label.contains("SALTA"):
+	elif _aim_label.contains("DESARMA") or _aim_label.contains("CAE") or _aim_label.contains("COJEA"):
 		col = S.DANGER
 	elif _aim_label.contains("REBOTA") or _aim_label.contains("PARA") or _aim_label.contains("FALLO"):
 		col = Color(COL_INK, 0.5)
@@ -453,6 +498,8 @@ func _guard_within(at: Vector3, r: float) -> bool:
 		var n := g as Node3D
 		if n == null or not n.visible or (g.has_method("is_down") and bool(g.call("is_down"))):
 			continue
+		if g.has_method("is_hostile") and bool(g.call("is_hostile")):
+			continue  # he is on you already: what he hears no longer matters
 		if n.global_position.distance_to(at) <= r:
 			return true
 	return false

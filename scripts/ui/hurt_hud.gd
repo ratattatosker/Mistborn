@@ -62,13 +62,8 @@ func _on_struck(from: Vector3, weight: float) -> void:
 		rig.call("add_shake", 0.35 * weight)
 	_hold_time(&"hitstop", 0.03, 0.03, 0.08)
 
-## Skipped headless: tests keep real time.
 func _hold_time(id: StringName, world: float, you: float, seconds: float) -> void:
-	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
-	if wt == null or DisplayServer.get_name() == "headless":
-		return
-	wt.call("request_lease", id, world, you)
-	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void: if is_instance_valid(wt): wt.call("release_lease", id))
+	get_tree().call_group("mistborn_world_time_controller", "hold", id, world, you, seconds)
 
 func _process(delta: float) -> void:
 	if _player == null:

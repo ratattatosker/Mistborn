@@ -663,16 +663,14 @@ func _test_coin_hit_stuns() -> void:
 	var t_knee := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
 	var knee := g.last_coin_outcome == &"knee" and g.leg_hits == 2 and g.chase_speed < 2.5
 	_expect(bounce and t < 0.6 and thigh and knee and t_knee > 1.2, "GD16_breastplate_bounces_thigh_staggers_knee_drops_two_legs_no_chase", {"t": t, "t_knee": t_knee, "hp": g.health, "outcome": String(g.last_coin_outcome), "chase": g.chase_speed})
-	# Right hand: he drops the cudgel. Head: the helmet flies; the second coin kills; the dead stop watching.
+	# Right hand: he drops the cudgel. Head: it kills, helmet or no helmet; the dead stop watching.
 	_shoot(g, "hand_r", "hand_r", back)
 	var hand := g.last_coin_outcome == &"disarm_hand" and g.disarmed
 	await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
 	g.awareness = 0.9
 	_shoot(g, "head", "head", back)
-	var helmet_off := g.last_coin_outcome == &"helmet" and not g.helmet_on and not g.is_dead()
-	_shoot(g, "head", "head", back)
-	_expect(hand and helmet_off and g.is_dead() and g.get_awareness() == 0.0, "GD16b_hand_disarms_helmet_then_head_kills_and_the_dead_stop_watching", {"hand": hand, "helmet_off": helmet_off, "outcome": String(g.last_coin_outcome)})
-	# Neck kills in silence; a coin between the legs misses; the Pewter thug needs two head shots.
+	_expect(hand and g.is_dead() and not g.helmet_on and g.get_awareness() == 0.0, "GD16b_hand_disarms_a_coin_to_the_helmet_kills_and_the_dead_stop_watching", {"hand": hand, "helmet": g.helmet_on, "outcome": String(g.last_coin_outcome)})
+	# Neck kills in silence; a coin between the legs misses; the Pewter thug dies of one to the head too.
 	var n := _guard(BASE + Vector3(6, 0, 0))
 	var thug := GUARD.new() as MistbornGuard
 	thug.kind = &"bruto"
@@ -687,9 +685,7 @@ func _test_coin_hit_stuns() -> void:
 	thug.receive_coin_hit(30.0, back, miss_from + back * 1.5)
 	var miss := thug.last_coin_outcome == &"miss" and thug.health == 250.0
 	_shoot(thug, "head", "head", back)
-	var first := not thug.is_dead()
-	_shoot(thug, "head", "head", back)
-	_expect(neck and miss and first and thug.is_dead(), "GD22_neck_kills_silently_miss_between_legs_thug_needs_two_head_shots", {"neck": neck, "n_out": String(n.last_coin_outcome), "n_state": String(n.get_state()), "pts": [n.rig.get_bone_points()["neck"], n.rig.get_bone_points()["head"], n.rig.get_bone_points()["chest"]], "miss": miss, "first_alive": first, "thug": String(thug.get_state())})
+	_expect(neck and miss and thug.is_dead(), "GD22_neck_kills_silently_miss_between_legs_a_coin_to_the_head_kills_the_thug", {"neck": neck, "n_out": String(n.last_coin_outcome), "n_state": String(n.get_state()), "pts": [n.rig.get_bone_points()["neck"], n.rig.get_bone_points()["head"], n.rig.get_bone_points()["chest"]], "miss": miss, "thug": String(thug.get_state())})
 	# Disarmed and at <= 40 life, he surrenders.
 	var s := _guard(BASE + Vector3(12, 0, 0))
 	await _frames(2)
@@ -699,7 +695,8 @@ func _test_coin_hit_stuns() -> void:
 	await _wait(1.5)
 	_expect(s.surrendered and String(s.get_state()) == "surrender", "GD23_disarmed_and_badly_hurt_he_surrenders", {"state": String(s.get_state()), "hp": s.health})
 	# 2026-12-16 poise: in a fight a coin on the breastplate only makes him flinch; the third
-	# breaks his poise and staggers him. A hit he never saw coming always staggers (GD16).
+	# breaks his poise and leaves him open, still in the fight. A hit he never saw coming always
+	# staggers (GD16).
 	var f := _guard(BASE + Vector3(18, 0, 0))
 	await _frames(2)
 	f.call("_enter_combat", _player)
@@ -707,7 +704,7 @@ func _test_coin_hit_stuns() -> void:
 	var flinch_only := String(f.get_state()) == "combat" and f.flinches == 1 and f.stuns == 0
 	_shoot(f, "chest", "neck", back)
 	_shoot(f, "chest", "neck", back)
-	_expect(flinch_only and String(f.get_state()) == "stunned" and f.stuns == 1 and f.flinches == 2, "GD24_in_a_fight_hits_wear_poise_and_only_a_break_staggers", {"state": String(f.get_state()), "stuns": f.stuns, "flinches": f.flinches, "poise": f.poise, "outcome": String(f.last_coin_outcome)})
+	_expect(flinch_only and String(f.get_state()) == "combat" and f._stagger_left > 0.8 and f.stuns == 1 and f.flinches == 2, "GD24_in_a_fight_hits_wear_poise_and_only_a_break_staggers", {"state": String(f.get_state()), "stuns": f.stuns, "flinches": f.flinches, "poise": f.poise, "outcome": String(f.last_coin_outcome)})
 
 ## A coin to the middle of the segment between two joints of `g`, travelling along `dir`.
 func _shoot(g: MistbornGuard, a: String, b: String, dir: Vector3) -> void:

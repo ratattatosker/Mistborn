@@ -915,6 +915,11 @@ func _update_sight_lines() -> void:
 		highlight = get_cached_prediction(&"steel")
 		if highlight == null:
 			highlight = get_cached_prediction(&"iron")
+	# Aiming a coin, only that one counts (director 2026-12-23: a web of them crossed the view).
+	if not has_active_action and not _sight_active and _is_aiming_a_power():
+		for target: MistbornTargetable in wanted:
+			wanted[target][0] *= 0.55
+			wanted[target][1] *= 0.4
 	var chosen := {}
 	if highlight != null:
 		chosen[highlight] = (-1.0 if _allomantic_action_name == &"iron" else 1.0) if has_active_action else 0.0

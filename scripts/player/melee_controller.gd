@@ -14,11 +14,12 @@ extends Node
 ## - Keys 1 / 2 (not aiming, F3 closed): fists or glass daggers. Daggers are quick and
 ##   short, and kill through his guard (director: "letales siempre"); silent.
 ## - Mid-combo: Q Pushes his breastplate: he is thrown back (a wall behind him finishes him)
-##   and WASD takes you off him, onto the next man that way if there is one. E Pulls
-##   his cudgel away (6 Steel / Iron). A blow that arrives at SLAM_SPEED (run on Pewter, fly)
-##   throws him too. A short tap of right click throws a quick coin at a farther
-##   hostile guard without breaking the combo.
-## - Every blow lands with a 60 ms hit-stop, camera shake and its own sound.
+##   and WASD takes you off him, onto the next man that way if there is one. A blow that
+##   arrives at SLAM_SPEED (run on Pewter, fly) throws him too.
+## - E while you aim or fight (director 2026-12-23, as Kratos calls his axe): every coin you
+##   have out flies back to your hand through whoever stands in the way; with none out, it
+##   takes the cudgel of the man in front.
+## - Every blow lands with a hit-stop, camera shake and its own sound.
 @export var punch_action: StringName = &"coin_throw"
 @export var counter_action: StringName = &"counter"
 @export var punch_range: float = 2.5
@@ -51,14 +52,10 @@ var combo := 0
 var mode := &"fists"
 var stabs := 0
 var allomantic_blows := 0
-var quick_coins := 0
 const ALLOMANTIC_BLOW_COST := 6.0
-const QUICK_COIN_TAP_MS := 220
-const QUICK_COIN_RANGE := 25.0
 const DAGGER_COOLDOWN := 0.22
 const DAGGER_COMBO_SECONDS := 0.9
 const DAGGER_LUNGE := 4.0
-var _aim_press_ms := -100000
 var _dagger: MeshInstance3D
 var _last_blow_ms := -100000
 var _guard_up := false
@@ -129,12 +126,6 @@ func _physics_process(delta: float) -> void:
 			set_mode(&"fists")
 		elif Input.is_action_just_pressed(&"combat_mode_daggers"):
 			set_mode(&"daggers")
-	if Input.is_action_just_pressed(&"iron_pull") and (_combo_live() or _face_to_face()):
-		try_allomantic_blow(&"iron")
-	if Input.is_action_just_pressed(&"combat_aim"):
-		_aim_press_ms = Time.get_ticks_msec()
-	elif Input.is_action_just_released(&"combat_aim") and Time.get_ticks_msec() - _aim_press_ms <= QUICK_COIN_TAP_MS and _combo_live():
-		try_quick_coin()
 	_press_left = PRESS_BUFFER if Input.is_action_just_pressed(punch_action) and not _is_aiming() else maxf(_press_left - delta, 0.0)
 	if _press_left > 0.0 and _cooldown_left <= 0.0 and _lunge_guard == null:
 		_press_left = 0.0
@@ -288,33 +279,53 @@ func sky_blow(guard: Node3D, hard: bool) -> void:
 	guard.call("fall_upon", hard, 4.0 if _pewter_on() else 10.0)
 	_feel(&"ko" if hard else &"staggered", guard.global_position + Vector3.UP * 1.2)
 
-## Right-click tap mid-combo: one coin at the chest of a farther hostile guard.
-func try_quick_coin() -> bool:
-	var traversal := _player.get_node_or_null("Traversal")
-	if traversal == null:
-		return false
+## Iron asks here first on every fresh E: true when E was spent on the fight. Looking up it never
+## is: then E takes you out of there.
+const CALL_RANGE := 35.0
+const CALL_COST := 3.0
+const LOOKING_UP := 0.2
+var calls := 0
+
+func pull_in_fight() -> bool:
 	var cam := _camera()
-	var forward := -cam.global_basis.z if cam != null else _wish_direction()
-	var best: Node3D = null
-	var best_score := -INF
-	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		var guard := g as Node3D
-		if guard == null or not bool(guard.call("is_hostile")):
-			continue
-		var to := guard.global_position + Vector3.UP * 1.25 - _player.global_position
-		var d := to.length()
-		if d <= punch_range + 0.5 or d > QUICK_COIN_RANGE:
-			continue
-		var score := forward.dot(to / d) - d * 0.01
-		if score > best_score:
-			best_score = score
-			best = guard
-	if best == null or traversal.call("throw_aimed_coin", best.global_position + Vector3.UP * 1.25) == null:
+	if not _is_aiming() and (not in_fight and not _combo_live() or cam != null and -cam.global_basis.z.y > LOOKING_UP):
 		return false
-	quick_coins += 1
-	_last_blow_ms = Time.get_ticks_msec()  # the combo goes on
-	_animate("THROW")
-	return true
+	if call_coins() > 0:
+		return true
+	return not _is_aiming() and (_combo_live() or _face_to_face()) and try_allomantic_blow(&"iron")
+
+## The coins of yours that E would bring back now: at rest, near and with a clear way.
+func coins_in_reach() -> Array[MistbornCoin]:
+	var out: Array[MistbornCoin] = []
+	var hand := (_player as MistbornPlayerController).get_allomantic_origin()
+	var space := _player.get_world_3d().direct_space_state
+	for c in get_tree().get_nodes_in_group("mistborn_coin_body"):
+		var coin := c as MistbornCoin
+		if coin == null or not coin.can_return():
+			continue
+		var to := hand - coin.global_position
+		if to.length() > CALL_RANGE:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(coin.global_position + to.normalized() * 0.2, hand, 1, [_player.get_rid()])
+		if space.intersect_ray(q).is_empty():
+			out.append(coin)
+	return out
+
+## Calls them back. How many are on their way.
+func call_coins() -> int:
+	var metals := _player.get_node_or_null("Metals")
+	if metals == null or float(metals.call("get_amount", &"iron")) < CALL_COST:
+		return 0
+	var coins := coins_in_reach()
+	if coins.is_empty():
+		return 0
+	metals.call("consume", &"iron", CALL_COST)
+	calls += 1
+	for coin in coins:
+		coin.begin_return(_player as MistbornPlayerController)
+	_animate("SPELL_ENTER")
+	get_tree().call_group("mistborn_sfx", "play", "coin_back", -7.0)
+	return coins.size()
 
 func _is_fallen() -> bool:
 	var vitals := _player.get_node_or_null("Vitals") as MistbornPlayerVitals
@@ -509,13 +520,7 @@ func _feel(result: StringName, at: Vector3) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_burst(at, result)
-	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
-	if wt == null:
-		return
-	var id := &"hitstop"
-	wt.call("request_lease", id, 0.03, 0.03)
-	var hold := 0.09 if result == &"ko" else 0.06
-	get_tree().create_timer(hold, true, false, true).timeout.connect(func(): if is_instance_valid(wt): wt.call("release_lease", id))
+	get_tree().call_group("mistborn_world_time_controller", "hold", &"hitstop", 0.03, 0.03, 0.09 if result == &"ko" else 0.06)
 
 ## A star of ink where it lands; sparks when a guard takes it on his stick.
 func _burst(at: Vector3, result: StringName) -> void:

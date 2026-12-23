@@ -134,7 +134,7 @@ func throw_aimed_coin(aim_point: Vector3) -> MistbornCoin:
 			coin.queue_free()
 		return null
 	aimed_coins_thrown += 1
-	_throw_feedback(origin, coin.global_position)
+	_throw_feedback(origin, coin.last_hit_point, coin.struck)
 	return coin
 
 ## Director 2026-12-18 (T): toss a coin by hand toward the crosshair (at most TOSS_RANGE)
@@ -170,8 +170,17 @@ func toss_coin(aim_point: Vector3) -> MistbornCoin:
 		visual.call("play_action", "THROW")
 	return coin
 
-## The coin flick you see and hear: a hand gesture, a soft clink and a streak to the hit.
-func _throw_feedback(origin: Vector3, hit: Vector3) -> void:
+## What the last aimed coin did to a man (guard.gd OUTCOMES); the crosshair says it
+## (allomancy_hud.gd). &"" = it hit nobody.
+var shot_result := &""
+
+## The shot, seen, heard and felt (director 2026-12-23: "no se nota el disparo"): your hand and
+## the camera kick, a streak crosses to the hit, and what it did there has its own sound.
+func _throw_feedback(origin: Vector3, hit: Vector3, struck: StringName) -> void:
+	shot_result = struck
+	var rig := _player.get_node_or_null("CameraRig")
+	if rig != null and rig.has_method("add_recoil"):
+		rig.call("add_recoil", 1.0)
 	var visual := _player.get_node_or_null("Visual")
 	var from := origin
 	if visual != null:
@@ -183,7 +192,13 @@ func _throw_feedback(origin: Vector3, hit: Vector3) -> void:
 				from = hand
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	if sfx != null:
-		sfx.call("play", "coin_clink", -8.0, 1.7)
+		sfx.call("play", "coin_shot", -5.0, randf_range(0.95, 1.06))
+		if struck != &"" and struck != &"miss":
+			var dead: bool = struck in MistbornGuard.LETHAL
+			sfx.call("play", "coin_kill" if dead else ("coin_bounce" if struck in [&"bounce", &"shield"] else "coin_hit"), -2.0 if dead else -5.0)
+			get_tree().call_group("mistborn_world_time_controller", "hold", &"hitstop", 0.03, 0.2, 0.07 if dead else 0.04)
+			if rig != null:
+				rig.call("add_shake", 0.34 if dead else 0.16)
 	# What you see of the shot (director 2026-12-11: "nada me deja saber cuándo lancé"): a
 	# streak of electric blue from the hand to the hit, and sparks there.
 	var way := hit - from
@@ -192,6 +207,7 @@ func _throw_feedback(origin: Vector3, hit: Vector3) -> void:
 		return
 	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.STREAK, (from + hit) * 0.5, far, Color(0.35, 0.78, 1.0, 1.0), 0.16 + far / 90.0,
 		MistbornBrushFx.Pose.ALONG, way, Vector3.ZERO, 0.0, false, 0.34 / far)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.PUSH, from + way / far * 0.35, 0.75, Color(0.55, 0.84, 1.0, 1.0), 0.2, MistbornBrushFx.Pose.ALONG, way)
 	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, hit, 0.5 + far * 0.03, Color(0.62, 0.86, 1.0, 1.0), 0.3)
 
 ## Where the last aimed coin was sent (HUD: the noise ring expands there).

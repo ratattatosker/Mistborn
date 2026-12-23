@@ -184,8 +184,7 @@ func _build_streak() -> void:
 	_streak.visible = false
 	add_child(_streak)
 
-func _update_streak() -> void:
-	var v := linear_velocity
+func _update_streak(v := linear_velocity) -> void:
 	var speed := v.length()
 	var on := speed > 10.0 and visible
 	_streak.visible = on
@@ -201,6 +200,9 @@ func _update_streak() -> void:
 const TOSS_NOISE := 20.0
 var _toss_left := -1.0
 var tossed := false
+## What an aimed coin did to the man it hit (guard.gd OUTCOMES), or &"".
+var struck := &""
+var last_hit_point := Vector3.ZERO
 
 func begin_toss(target: Vector3) -> void:
 	if _player_ref == null or not is_instance_valid(_player_ref):
@@ -220,6 +222,63 @@ func begin_toss(target: Vector3) -> void:
 	_toss_left = t
 	linear_velocity = to / t + Vector3.UP * 0.5 * g * t
 	angular_velocity = Vector3(randf_range(-12.0, 12.0), 0.0, randf_range(-12.0, 12.0))
+
+## E while you aim or fight (director 2026-12-23, like Kratos's axe): the coin flies back to your
+## hand and wounds whoever stands in the way, from behind.
+const RETURN_START := 14.0
+const RETURN_TOP := 44.0
+const RETURN_ACCELERATION := 120.0
+var _home: MistbornPlayerController
+var _return_speed := 0.0
+var _return_done: Array[MistbornGuard] = []
+## It takes whoever is this near its way (m): you call it from where you stand, not at a man.
+const RETURN_WIDTH := 0.7
+
+func is_returning() -> bool:
+	return _home != null
+
+## Out in the world, at rest, and yours to call back.
+func can_return() -> bool:
+	return visible and _home == null and (_shot or tossed) and not _steel_special_response_pending and _toss_left <= 0.0
+
+func begin_return(player: MistbornPlayerController) -> void:
+	_home = player
+	_return_speed = RETURN_START
+	_return_done.clear()
+	freeze = true
+	auto_collect_on_contact = false
+	_targetable.selectable = false
+	_projectile_material.emission_enabled = true
+	_projectile_material.emission = Color(0.35, 0.72, 1.0)
+	_projectile_material.emission_energy_multiplier = 2.5
+
+func _return_step(delta: float) -> void:
+	if not is_instance_valid(_home):
+		_home = null
+		return
+	var hand := _home.get_allomantic_origin()
+	var to := hand - global_position
+	if to.length() < 0.7:
+		get_tree().call_group("mistborn_sfx", "play", "coin_catch", -9.0, randf_range(0.94, 1.08))
+		collect_into_inventory(_home)
+		_home = null
+		return
+	_return_speed = minf(_return_speed + RETURN_ACCELERATION * delta, RETURN_TOP)
+	# It rises to the height of your chest first, so it takes a man in the back and not the heels.
+	var flat := Vector3(to.x, 0.0, to.z)
+	var way := to if flat.length() < 1.5 else flat.normalized() + Vector3.UP * clampf(to.y * 1.6, -1.0, 1.0)
+	var next := global_position + way.normalized() * minf(_return_speed * delta, to.length())
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var man := g as MistbornGuard
+		if man == null or man.is_down() or man in _return_done:
+			continue
+		var at := Geometry3D.get_closest_point_to_segment(man.global_position + Vector3.UP * 0.95, global_position, next)
+		if Vector2(at.x - man.global_position.x, at.z - man.global_position.z).length() < RETURN_WIDTH and absf(at.y - man.global_position.y - 0.95) < 1.0:
+			_return_done.append(man)
+			man.receive_coin_hit(_return_speed, way.normalized(), Vector3(man.global_position.x, at.y, man.global_position.z), true)
+	global_position = next
+	if _streak != null:
+		_update_streak(way.normalized() * _return_speed)
 
 func _toss_landed() -> void:
 	_toss_left = -1.0
@@ -248,6 +307,9 @@ func _physics_process(delta: float) -> void:
 	# World gameplay logic advances in scaled time. Focus keeps this value above
 	# zero, so projectiles, collision checks and pickup locks continue to progress.
 	var world_delta := delta * _world_time_scale
+	if _home != null:
+		_return_step(delta * maxf(_world_time_scale, 0.35))  # in Focus it does not crawl home
+		return
 	_pickup_lock_left = maxf(_pickup_lock_left - world_delta, 0.0)
 	_process_projectile_collision(delta)
 	_process_auto_pickup()
@@ -382,12 +444,18 @@ func begin_aimed_shot(origin: Vector3, direction: Vector3, max_distance: float) 
 	var exclude_ids: Array[RID] = [get_rid()]
 	if _player_ref != null and is_instance_valid(_player_ref):
 		exclude_ids.append(_player_ref.get_rid())
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		exclude_ids.append((g as CollisionObject3D).get_rid())
 	query.exclude = exclude_ids
 	var hit := world.direct_space_state.intersect_ray(query)
+	var man := MistbornGuard.on_ray(get_tree(), origin, dir, max_distance if hit.is_empty() else origin.distance_to(hit["position"]))
+	if not man.is_empty():
+		hit = {"position": man["point"], "normal": -dir, "collider": man["man"]}
 	if hit.is_empty():
 		return false
 	_steel_special_response_pending = false
 	global_position = hit["position"]
+	last_hit_point = hit["position"]
 	_settle_on_hit(hit, dir * AIMED_SHOT_SPEED, true)
 	finish_steel_special_interaction()
 	return true
@@ -471,6 +539,7 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 				MistbornGuard.flash_at(get_tree(), lamp)
 	if collider_variant is CharacterBody3D and (collider_variant as Node).has_method("receive_coin_hit"):
 		(collider_variant as Node).call("receive_coin_hit", impact_speed, impact_velocity.normalized(), hit_position if hit_position is Vector3 else global_position)
+		struck = StringName((collider_variant as Node).get("last_coin_outcome"))
 	elif impact_speed > 8.0:
 		# Director 2026-12-18: a coin into a downed man's head still kills; he lies below
 		# the guards' collision layer, so look for him by the landing point.
@@ -515,8 +584,21 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 		set_base_gravity_scale(1.0)
 		if not _steel_special_response_pending and _projectile_material != null:
 			_projectile_material.emission_enabled = false
+	elif shot and _aimed and struck != &"":
+		# Through flesh it comes out behind him, where E brings it back through him; off iron it
+		# drops in front.
+		_ground_contact = false
+		_steel_special_protected = false
+		set_base_gravity_scale(1.0)
+		linear_damp = 0.6
+		freeze = false
+		var way := impact_velocity.normalized()
+		var stopped := struck in [&"bounce", &"shield"]
+		linear_velocity = way * (-2.5 if stopped else 6.5) + Vector3.UP * (2.0 if stopped else 0.8)
+		if not stopped:
+			global_position += way * 0.7
 	elif shot:
-		# A shot that hit a person: no support, the coin just rests there until it vanishes.
+		# A shot that hit something without support: the coin just rests there.
 		_ground_contact = false
 		linear_velocity = Vector3.ZERO
 		freeze = true
@@ -608,6 +690,9 @@ func get_debug_state() -> Dictionary:
 func prepare_for_pool() -> void:
 	_shot = false
 	_aimed = false
+	struck = &""
+	_home = null
+	tossed = false
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE
@@ -640,6 +725,9 @@ func prepare_for_pool() -> void:
 func prepare_for_world() -> void:
 	_shot = false
 	_aimed = false
+	struck = &""
+	_home = null
+	tossed = false
 	if _visual_mesh != null and is_instance_valid(_visual_mesh):
 		_visual_mesh.rotation_degrees = Vector3(8.0, 0.0, 0.0)
 		_visual_mesh.scale = Vector3.ONE
