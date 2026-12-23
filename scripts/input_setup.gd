@@ -65,6 +65,7 @@ static func ensure_defaults() -> void:
 	# performance panel uses 1-4 instead.
 	_replace_key_action("combat_mode_fists", KEY_1)
 	_replace_key_action("combat_mode_daggers", KEY_2)
+	_add_key_action("feel_report", KEY_5)
 	# Aiming with Brass and Zinc in hand, 1-4 push a feeling into the guard (emotion_controller.gd).
 	for i: int in 4:
 		_replace_key_action("mind_%d" % (i + 1), KEY_1 + i as Key)

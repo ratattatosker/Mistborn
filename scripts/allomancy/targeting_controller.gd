@@ -405,6 +405,45 @@ func _hold_tall_metals() -> void:
 				best = off_centre
 				target.hold_height = target.tall * share
 
+## Why a press got nothing: the metals nearest the crosshair and nearest you, and what stopped them.
+func why_none(action_name: StringName) -> String:
+	var here := _allomantic_origin()
+	var aimed: MistbornTargetable
+	var closest: MistbornTargetable
+	var off_centre := INF
+	var away := INF
+	for target: MistbornTargetable in _get_targetables():
+		if not target.selectable or not target.is_metallic:
+			continue
+		var point := target.get_allomantic_visual_point()
+		var off := INF if _camera.is_position_behind(point) else _screen_normalized(point)
+		if off < off_centre:
+			off_centre = off
+			aimed = target
+		if here.distance_to(point) < away:
+			away = here.distance_to(point)
+			closest = target
+	if closest == null:
+		return "no hay metal en %.0f m" % (FORCE_MODEL.START_RANGE + NEARBY_MARGIN)
+	var text := "el más cercano, " + _why_not(closest, action_name)
+	return text if aimed == null or aimed == closest else "junto a la mira, %s; %s" % [_why_not(aimed, action_name), text]
+
+func _why_not(target: MistbornTargetable, action_name: StringName) -> String:
+	var point := target.get_allomantic_visual_point()
+	var distance := _allomantic_origin().distance_to(point)
+	var reason := "a la vista y no sirve"
+	if not (target.steel_pushable if action_name == &"steel" else target.iron_pullable):
+		reason = "no se puede " + ("empujar" if action_name == &"steel" else "tirar de él")
+	elif target.felt_distance(distance) > FORCE_MODEL.START_RANGE:
+		reason = "llega a %.0f m" % (FORCE_MODEL.START_RANGE * target.carries)
+	elif _camera.is_position_behind(point):
+		reason = "detrás de la cámara"
+	elif not _has_line_of_sight(target, point):
+		reason = "tapado"
+	elif action_name == &"iron" and _screen_normalized(point) > wide_screen_radius:
+		reason = "lejos de la mira"
+	return "%s a %.0f m (%s)" % [target.display_name, distance, reason]
+
 func _get_targetables() -> Array[MistbornTargetable]:
 	if _player != null and is_instance_valid(_player) and _player.global_position.distance_squared_to(_nearby_center) > NEARBY_RECENTER_DISTANCE * NEARBY_RECENTER_DISTANCE:
 		_refresh_nearby_cache()

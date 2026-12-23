@@ -83,6 +83,7 @@ func _ready() -> void:
 		_build_minimap()
 	_build_coordinate_readout()
 	_build_fps_meter()
+	add_child(MistbornFeelReport.new())
 	_build_options_menu()
 	var metal_hud := MetalHUDScript.new()
 	metal_hud.name = "MetalHUD"

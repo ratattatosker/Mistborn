@@ -123,5 +123,16 @@ func _run() -> void:
 	menu.call("set_open", false)
 	_check("menu_pause_resume", paused and not get_tree().paused)
 
+	# Key 5 writes down the last seconds: what was pressed and what the metal answered.
+	var note := get_tree().root.find_children("*", "MistbornFeelReport", true, false)[0] as MistbornFeelReport
+	_player.global_position = Vector3(0, 400, 0)
+	await get_tree().physics_frame
+	Input.action_press("iron_pull")
+	for i in 20:
+		await get_tree().physics_frame
+	Input.action_release("iron_pull")
+	var written := note.report()
+	_check("feel_report", written.contains("pulsas E") and written.contains("E no coge nada: no hay metal"), written.right(300))
+
 	print("PASS18_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)

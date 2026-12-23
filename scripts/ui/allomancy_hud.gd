@@ -152,6 +152,7 @@ func _build_help() -> void:
 		"",
 		"SISTEMA",
 		"Esc  opciones y tutorial · F1  esta ficha · F10  atardecer / noche de bruma",
+		"5  «esto no me gusta»: anota los últimos 5 segundos, con foto, para pegarlo en el chat",
 		"Desarrollo: F3 rendimiento · F4 flotación · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
 	_style_label(label, 14, COL_INK)
