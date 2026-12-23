@@ -27,8 +27,6 @@ var _strokes_level := 0.0
 ## you while you fly fast, so you can read the arc you just drew.
 var _trail: Node3D
 const TRAIL_SPEED := 12.0
-## GODOT48: off while on Godot 4.7.2 (director 2026-12-16); true after migrating.
-const GODOT48_TRAILS := false
 var _headless := false
 var _wind_level := 0.0
 var _hum_level := 0.0
@@ -40,7 +38,7 @@ func _ready() -> void:
 	_wind = _make_loop("mist_wind")
 	_hum = _make_loop("power_hum")
 	_build_strokes()
-	if GODOT48_TRAILS and not _headless and _player != null and ClassDB.class_exists("Trail3D"):
+	if not _headless and _player != null:
 		_trail = ClassDB.instantiate("Trail3D") as Node3D
 		_trail.set("lifetime", 0.7)
 		_trail.set("width", 0.07)

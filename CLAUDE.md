@@ -1,6 +1,6 @@
 # Mistborn — guía del agente
 
-Juego de sigilo en Godot 4.7.2 (GDScript), renderer Forward+, equipo objetivo i3-7100U + Intel HD 620. El usuario es el director: responde siempre en español.
+Juego de sigilo en Godot 4.8 (GDScript), renderer Forward+, equipo objetivo i3-7100U + Intel HD 620. El usuario es el director: responde siempre en español.
 
 ## Presupuesto de tokens (máxima prioridad)
 
@@ -18,7 +18,7 @@ Cada token cuenta; la potencia se conserva con lecturas precisas, no con lectura
 
 ## Godot sin pantalla
 
-- Motor: **4.7.2**. Godot 4.8 está aplazado (director, 2026-12-16): `grep -rn GODOT48 scripts` muestra lo que se activa al migrar (Trail3D) y el commit `7193455` es la migración a rehacer.
+- Motor: **4.8** (director, 2026-12-23). Si `godot --version` dice otra cosa, instala el binario oficial de GitHub y comprueba su SHA-512 (está en `.github/workflows/regression.yml`).
 - Importar tras crear un script con `class_name`: `timeout 900 godot --headless --path . --import` (si sale «Could not parse global class», repetir).
 - Una suite: `tools/t.sh <suite>` (la busca en `tests/` o `scenes/`, pone el tiempo de espera y deja solo fallos y resultado; el log va a `$LOG`).
 - Regresión (20 suites): `R=<scratchpad>/reglogNN; mkdir -p $R; LOG_DIR=$R timeout 1700 tools/run_regression.sh > $R/out.txt 2>&1`; última línea `REGRESSION failed=0 of 20`.

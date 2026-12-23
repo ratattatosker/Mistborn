@@ -1,10 +1,10 @@
 # Mistborn — Luthadel (prototipo de movimiento alomántico)
 
-Prototipo en Godot 4.7.2 (renderer Compatibility por defecto; F8 reinicia en Forward+).
+Prototipo en Godot 4.8 (renderer Compatibility por defecto; F8 reinicia en Forward+).
 Build actual: ver `BUILD_ID.txt` y `VERSION.txt`.
 
 ## Abrir y jugar
-- Abre `project.godot` con Godot 4.7.2 y pulsa F5. La escena principal es `scenes/luthadel.tscn`.
+- Abre `project.godot` con Godot 4.8 y pulsa F5. La escena principal es `scenes/luthadel.tscn`.
 - Controles y novedades de la build: `00_LEEME_PRIMERO.md`. En el juego, F1 muestra los controles.
 - Tutorial jugable: T en el primer arranque, o Esc → Tutorial.
 
@@ -19,7 +19,7 @@ Build actual: ver `BUILD_ID.txt` y `VERSION.txt`.
   Imprime PASS/FAIL por suite y termina con código 0 solo si todas pasan.
   GitHub la ejecuta en cada push (`.github/workflows/regression.yml`).
 - Números de movimiento, Acero y Hierro (sin pasa/falla): `godot --headless --path . res://tests/feel_metrics_probe.tscn`. Con `-- --legacy` al final mide los números de antes de la investigación de gravedad.
-- Sesiones de Claude Code en la nube: el entorno «mistborn» instala Godot 4.7.2 en `/usr/local/bin/godot` al arrancar (descarga oficial de GitHub, comprobada con SHA-512) e importa el proyecto.
+- Sesiones de Claude Code en la nube: el entorno «mistborn» instala Godot 4.8 en `/usr/local/bin/godot` al arrancar (descarga oficial de GitHub, comprobada con SHA-512) e importa el proyecto.
 - Pruebas estáticas en Python: `cd tools && python3 -m unittest test_traversal_district_static`.
 
 ## Estructura

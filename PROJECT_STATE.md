@@ -1,6 +1,6 @@
 # Estado activo del proyecto — Pass 25
 
-- **Build:** `MISTBORN_004_PASS_025_BETA_FEEDBACK` · versión `0.1.0-pass25` · Godot 4.7.2.
+- **Build:** `MISTBORN_004_PASS_025_BETA_FEEDBACK` · versión `0.1.0-pass25` · Godot 4.8.
 - **Escena principal:** `scenes/luthadel.tscn` (ciudad de Pass 18). Distrito antiguo de pruebas: `scenes/traversal_test.tscn`.
 - **Renderer por defecto:** Compatibility (OpenGL 3). F8 reinicia en Forward+.
 - **Ambiente por defecto:** Noche de bruma (F10 alterna con Atardecer de ceniza).
@@ -34,7 +34,7 @@
 | Alomancia dinámica (director): golpe al empezar Q, E y la moneda; empuje que se agota; Q mantenida encadena en arcos (engancha al caer); sobre un trípode el golpe va recto arriba y te equilibras arriba; Hierro llega sin vaivén; salto con moneda sin jetpack (tope ~19 m); Espacio×2 en el aire = rebote; gravedad completa en vuelo; Estaño sin avivar (quemar = avivar de antes); tutorial reajustado | implementado, probado (sonda, 11/11, tutorial 14/14, regresión); sin probar con una persona | `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` |
 | Ataques del jugador (S-PE-04), cargar cuerpos, cazadores de alománticos, desarme, navmesh, Zinc/Latón/Cobre/Bronce | no existe | — |
 
-## Validación vigente (Godot 4.7.2, ejecutada)
+## Validación vigente (Godot 4.8, ejecutada)
 Pass 25 feedback 20/20 · Ciudad a saltitos 3/3 · Biblia Peltre/Estaño 7/7 · Biblia Acero/Hierro 12/12 · Tutorial 14/14 · Pass 22 32/32 · Player Core 46/46 · Traversal Feel 22/22 · Pass 16–17 12/12 · Pass 18 14/14 · Pass 19 19/19 · Pass 20 sistemas 56/56 · Pass 20 ciudad 14/14 · Pass 21 guardias 22/22 · Pass 21 ciudad 6/6 · Guardias y metal 5/5 · Gravedad y números 11/11. Regresión del 2026-12-08: 19 suites, 0 fallos.
 Player Core pasa de 51 a 46 porque se retiraron 5 pruebas del código eliminado en Pass 22.
 Sin medir: FPS en la HD 620 (usar F9), sensación con teclado y ratón, audio en altavoces.
