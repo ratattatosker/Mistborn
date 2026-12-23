@@ -131,6 +131,8 @@ func _run() -> void:
 	var hunted := hunter.hunt != null and hunter.leaps >= 1 and near < 16.0
 	for g in guards:
 		g.set_physics_process(false)  # nobody else tells him where you are
+		if g.is_in_combat():
+			g.call("_set_state", &"search")  # (frozen in a fight, he would never lose you)
 	_player.global_position = Vector3(-46.0, 0.02, -300.0)
 	_player.velocity = Vector3.ZERO
 	hunter.sees_player = false  # nobody is in two places from one frame to the next
@@ -152,7 +154,8 @@ func _run() -> void:
 		if String(mission.get("state")) == "done":
 			break
 	var summary: Dictionary = mission.get("last_summary")
-	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections") and summary.has("challenges"), summary)
+	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections") and summary.has("challenges"),
+		[summary, mission.get("state"), hunter.get_state(), hunter.sees_player, hunter.global_position.distance_to(_player.global_position), guards.filter(func(g: MistbornGuard) -> bool: return g.is_in_combat()).size()])
 	_player.global_position = back
 	# The chase stirred the whole keep: a new night for what comes next.
 	mission.call("_dismiss_hunter")

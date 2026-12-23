@@ -29,7 +29,7 @@ Escena: `scenes/tutorial.tscn`. Código: `scripts/tutorial/`. Prueba: `tests/tut
 | 2 | ACERO | Q / clic izq. | Subir al balcón de 12 m empujando la placa del suelo. |
 | 3 | LIGERO Y PESADO | Q a un objeto suelto | Mover el lingote: lo ligero sale volando, lo pesado te mueve a ti. |
 | 4 | HIERRO | E / clic dcho. | Subir al tejado alto tirando del poste de hierro del borde. |
-| 5 | CADENA | Q mantenido, en carrera | Cruzar el vacío empujando farolas que salen de la bruma: subes, caes y la farola siguiente te vuelve a lanzar. |
+| 5 | CAER Y REBOTAR | Q al cerrarse el aro | Saltar al vacío, caer hacia una farola y pulsar Q en el último momento. Mantener Q también cruza, con menos fuerza. |
 | 6 | SALTO CON MONEDA | Espacio + Espacio mantenido | Subir 14 m a una torre sin metal. |
 | 7 | CAÍDAS | Espacio×2 justo antes de tocar el suelo (círculo blanco); más arriba es un rebote | Bajar 24 m al patio sin hacerte daño. El daño por caída está activo solo aquí. Si llegas con el Reflejo de Peltre en vez de con la moneda, te pide repetir. |
 | 8 | VISIÓN | V | Subir a la muralla; su ancla está fuera de la vista, arriba a la derecha. |
@@ -58,6 +58,8 @@ Medidas con el bot. Si cambia la física, hay que volver a medir.
 > - **Salto con moneda:** toque ~7,5 m; 0,5 s ~14 m; 1 s ~17,6 m; tope ~19 m. Soltar mientras subes corta la subida.
 > - **Caídas:** Espacio×2 dentro de la ventana de aterrizaje (0,35 s antes de un golpe que duele; ~7,5 m a 22 m/s) frena la caída a 5 m/s. Más arriba es un rebote: desde −23 m/s te deja en ~+7 m/s (el golpe se limita a 30 m/s) y vuelves a caer desde algo más alto. Por eso la lección pide hacerlo con el círculo en blanco.
 > - **Mantener Espacio tras un salto** ya no empuja el metal de debajo (`implicit_push_below` apagado). La pista de la lección 2 ya no lo menciona.
+
+> **2026-12-23, caer y rebotar** (`docs/INVESTIGACION/00_DECISIONES.md`, segunda ronda). La lección 5 enseña el golpe justo: un solo rebote dorado en la primera farola llega al tejado, también con 0,1 s de retraso; con Q mantenida son dos rebotes normales. La geometría no ha cambiado.
 
 > Pass 25 (feedback beta) subió la gravedad a 15 m/s², el vuelo a ×0,60 y la fuerza ×1,86 (`docs/PASS_25_FEEDBACK_BETA.md`). Se volvieron a medir el Acero hacia arriba, el salto con moneda de la prueba cronometrada y su tiempo. Las demás medidas son anteriores.
 

@@ -2179,7 +2179,7 @@ func _physics_body(real_delta: float) -> void:
 	rig.fighting = state == &"combat" or (state == &"patrol" and dread.step >= MistbornDread.Step.HUDDLED)
 	rig.backwards = rig.fighting and move.dot(-global_basis.z) < -0.2
 	rig.speed = speed if move.length() > 0.01 else 0.0
-	if _step_every == FAR_FRAMES:  # his body is not drawn that far away
+	if _step_every >= ALERT_FAR_FRAMES:  # his body is not drawn that far away, nor his steps heard
 		return
 	rig.advance(delta)
 	if move.length() > 0.01 and rig.foot_down(prev_phase):
