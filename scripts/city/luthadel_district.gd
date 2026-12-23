@@ -1990,7 +1990,7 @@ func _check_player_death() -> void:
 	var vitals := player.get_node_or_null("Vitals") if player != null else null
 	if vitals == null:
 		return
-	var deaths := int(vitals.get("death_count"))
+	var deaths := int(vitals.get("respawns"))
 	if _deaths_seen >= 0 and deaths != _deaths_seen and not _lamp_scale.is_empty():
 		for cover: Node in _lamp_covers.values():
 			cover.queue_free()

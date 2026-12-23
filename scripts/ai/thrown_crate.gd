@@ -52,8 +52,8 @@ func _physics_process(delta: float) -> void:
 		if melee != null and melee.has_method("block_hit") and thrower != null and bool(melee.call("block_hit", thrower.global_position, false)):
 			dmg *= 0.3
 		var vitals := player.get_node_or_null("Vitals")
-		if vitals != null and vitals.has_method("apply_damage"):
-			vitals.call("apply_damage", dmg)
+		if vitals != null and vitals.has_method("take_blow"):
+			vitals.call("take_blow", dmg, player.global_position - velocity.normalized(), 0.8, "Un cajón lanzado por un bruto")
 		if player.has_method("apply_allomantic_kick"):
 			player.call("apply_allomantic_kick", Vector3(velocity.x, 0.0, velocity.z).normalized() + Vector3.UP * 0.3, 6.0)
 		_burst(to)

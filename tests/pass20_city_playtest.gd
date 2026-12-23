@@ -63,6 +63,8 @@ func _run() -> void:
 	await _frames(3)
 	flask.set_stock(&"pewter", 1)
 	_player.get_vitals().apply_damage(1000.0)
+	while _player.get_vitals().is_fallen():
+		await _frames(1)
 	await _frames(2)
 	var at_refuge := _player.global_position.distance_to(_city.refuges[0].get_respawn_point()) < 1.0
 	_check("death_respawns_at_refuge_flasks_kept", at_refuge and flask.get_stock(&"pewter") == 1, _player.global_position)

@@ -69,7 +69,8 @@ func _physics_process(delta: float) -> void:
 	if _phase != Phase.IDLE and _phase != Phase.TAKEDOWN and _body != null and is_instance_valid(_body) \
 			and _body.has_method("is_down") and not bool(_body.call("is_down")):
 		_release_body()
-	if Input.is_action_just_pressed(body_action) and not wheel_open:
+	var vitals := _player.get_node_or_null("Vitals") as MistbornPlayerVitals
+	if Input.is_action_just_pressed(body_action) and not wheel_open and not (vitals != null and vitals.is_fallen()):
 		_on_press()
 	match _phase:
 		Phase.TAKEDOWN:

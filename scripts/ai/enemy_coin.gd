@@ -60,8 +60,8 @@ func _physics_process(delta: float) -> void:
 	# The player: a capsule ~1.8 m tall around its origin.
 	if not reflected and player != null and _segment_hits(from, to, player.global_position + Vector3.UP * 0.9, 0.55):
 		var vitals := player.get_node_or_null("Vitals")
-		if vitals != null and vitals.has_method("apply_damage"):
-			vitals.call("apply_damage", damage)
+		if vitals != null and vitals.has_method("take_blow"):
+			vitals.call("take_blow", damage, player.global_position - velocity.normalized(), 0.7, "La moneda de un lanzamonedas")
 		queue_free()
 		return
 	if reflected and shooter != null and is_instance_valid(shooter) and _segment_hits(from, to, shooter.global_position + Vector3.UP * 1.4, 0.6):

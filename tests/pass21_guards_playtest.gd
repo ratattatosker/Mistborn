@@ -549,6 +549,7 @@ func _test_death_resets_guards() -> void:
 	ko.call("_knock_out")
 	var both_down := dead.is_dead() and ko.is_down()
 	_vitals.apply_damage(1000.0)
+	await _wait_for(func(): return not _vitals.is_fallen(), 4.0)
 	await _frames(4)
 	var up := not dead.is_down() and not ko.is_down() and dead.helmet_on and dead.health == 100.0
 	_expect((g.get_state() == &"patrol" or g.get_state() == &"pause") and g.get_awareness() == 0.0 and g.global_position.distance_to(BASE + Vector3(2, 0.1, 0)) < 0.5 and both_down and up, "GD17_player_death_resets_guards_to_posts", {"state": String(g.get_state()), "both_down": both_down, "up": up, "dead": String(dead.get_state()), "ko": String(ko.get_state()), "helm": dead.helmet_on, "hp": dead.health})

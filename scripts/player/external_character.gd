@@ -840,7 +840,7 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 		&"strike":
 			# Guards swing their club (Sword_Attack); Punch_Cross if the model lacks it.
 			var key := "SWORD_ATTACK" if _clip_length("SWORD_ATTACK") > 0.0 else "HEAVY_ATTACK"
-			var variant := ["", "CLUB_A", "CLUB_B", "CLUB_C"][clampi(npc_strike_variant, 0, 3)] as String
+			var variant := ["", "CLUB_A", "CLUB_B", "CLUB_C", "LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][clampi(npc_strike_variant, 0, 6)] as String
 			if not variant.is_empty() and _clip_length(variant) > 0.0:
 				key = variant
 			_play_key(key, 0.1)
@@ -950,6 +950,11 @@ func play_action(key: String, contact_in := -1.0) -> bool:
 			_set_clip_speed(contact / contact_in)
 	_action_left = _clip_length(key) * 0.85 - skipped
 	return true
+
+## Goes down and stays down (the player's death).
+func fall(seconds: float) -> void:
+	if play_action("DEATH"):
+		_action_left = seconds
 
 ## A blow shakes the whole body against the pose, also while time stands still for the hit.
 func jolt(push: Vector3) -> void:

@@ -229,7 +229,8 @@ func _test_punch() -> void:
 	var pew: Dictionary = counts[true]
 	_expect(calm_ok and int(plain["ko"]) == 1 and int(plain["kills"]) == 0 and int(plain["blows"]) >= 3 and int(plain["blows"]) <= 10, "GM10_golpes_knock_out_a_hostile_guard_and_none_on_a_calm_one", plain)
 	_expect(int(pew["ko"]) == 1 and int(pew["blows"]) < int(plain["blows"]), "GM11_with_pewter_fewer_golpes_are_enough", {"plain": plain, "pewter": pew})
-	# Zone and armour, straight on the API: bare head > torso > helmeted head; the thug shrugs.
+	# Zone and armour, straight on the API: a bare head is the soft spot, bare knuckles do little to a
+	# breastplate (director 2026-12-23) and Pewter's fists do; the thug shrugs.
 	var g2 := await _guard(BASE + Vector3(-60, 0.1, -6.0))
 	g2.set_physics_process(false)
 	var torso := g2.punch_daze(&"chest", 1.0, false)
@@ -239,7 +240,9 @@ func _test_punch() -> void:
 	var unaware := g2.punch_daze(&"chest", 1.0, true)
 	g2.kind = &"bruto"
 	var thug := g2.punch_daze(&"chest", 1.0, false)
-	_expect(bare > torso and torso > helmed and unaware > torso and thug < torso * 0.6 and int(ceil(100.0 / torso)) in [5, 6, 7], "GM10b_zone_and_armour_scale_a_blow", {"torso": torso, "helmed": helmed, "bare": bare, "unaware": unaware, "thug": thug})
+	g2.kind = &"soldado"
+	var strong := g2.punch_daze(&"chest", 1.6, false)
+	_expect(bare > helmed and helmed > torso and unaware > torso * 3.0 and thug < bare * 0.6 and int(ceil(100.0 / torso)) >= 10 and int(ceil(100.0 / strong)) in [3, 4, 5], "GM10b_zone_and_armour_scale_a_blow", {"torso": torso, "helmed": helmed, "bare": bare, "unaware": unaware, "thug": thug, "pewter": strong})
 	await _clear()
 	# He defends a blow he sees coming: blocks and sidesteps, more when you hit in one beat.
 	seed(4)
@@ -249,16 +252,18 @@ func _test_punch() -> void:
 	g3.call("_enter_combat", _player)
 	g3.rotation.y = PI  # facing you
 	var tally := {}
-	for i in range(40):
+	var strong_tally := {}
+	for i in range(80):
+		var into := tally if i % 2 == 0 else strong_tally
 		g3.sees_player = true
 		g3.set("_defend_left", 0.0)
 		g3.set("_stagger_left", 0.0)
 		g3.set("_strike_t", -1.0)
 		g3.poise = 100.0
 		g3.daze = 0.0
-		var r := String(g3.receive_punch(_player.global_position, &"chest", 1.0))
-		tally[r] = int(tally.get(r, 0)) + 1
-	_expect(int(tally.get("blocked", 0)) + int(tally.get("guard_broken", 0)) >= 6 and int(tally.get("dodged", 0)) >= 1 and int(tally.get("hit", 0)) + int(tally.get("staggered", 0)) >= 10, "GM10c_guard_blocks_and_dodges_blows_he_sees", tally)
+		var r := String(g3.receive_punch(_player.global_position, &"chest", 1.0 if i % 2 == 0 else 1.6))
+		into[r] = int(into.get(r, 0)) + 1
+	_expect(int(tally.get("blocked", 0)) >= 28 and int(tally.get("dodged", 0)) >= 1 and int(strong_tally.get("hit", 0)) + int(strong_tally.get("staggered", 0)) >= 10 and g3.ripostes >= 5, "GM10c_he_stops_bare_fists_and_answers_but_not_pewter", {"bare": tally, "pewter": strong_tally, "ripostes": g3.ripostes})
 	await _clear()
 	# Arkham turns: four guards on you, never more than two swinging; the rest circle.
 	var crowd: Array[MistbornGuard] = []
@@ -282,6 +287,7 @@ func _test_punch() -> void:
 		most = maxi(most, striking)
 		await _main.get_tree().physics_frame
 	_expect(most >= 1 and most <= 2 and circled > 20, "GM10d_at_most_two_attack_the_rest_circle", {"most": most, "circled": circled})
+	_player.get_vitals().rest()
 	await _clear()
 	# Finishing blow: with Pewter, a blow to an unconscious guard's head kills him.
 	var down := await _guard(BASE + Vector3(-60, 0.1, -1.0))

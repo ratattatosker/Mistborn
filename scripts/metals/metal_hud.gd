@@ -7,7 +7,6 @@ class_name MistbornMetalHUD
 ##  - Top left: health (in a fight, hurt or just hit) and the objective when it changes.
 ##  - Top centre: the name of a place, the first time you walk into it.
 ##  - Bottom right: a stroke with its sign per finite metal that is burning, and the coins.
-##  - Wounds: brush strokes around the edges of the screen, pulsing when "al límite".
 ##  - Falls: a ring around the reticle (amber hurts, red a lot, pulsing red can kill).
 ##  - Messages: one quiet line, bottom centre.
 
@@ -25,10 +24,8 @@ const IMPACT_WARNING_LEAD_DEADLY := 2.5
 
 var _player: MistbornPlayerController
 var _draw: Control
-var _flash := 0.0
 var _message := ""
 var _message_left := 0.0
-var _heartbeat_left := 0.0
 var _connected := false
 ## Pass 22: last impact-warning level drawn (a soft ping when it first turns red).
 var _warning_level := 0
@@ -36,7 +33,6 @@ var _warning_level := 0
 var _gauges: Dictionary = {}
 var _coins_last := -1
 var _coins_left := 0.0
-var _hurt := 0.0
 var _place := ""
 var _place_left := 0.0
 var _objective := ""
@@ -87,11 +83,6 @@ func _connect() -> void:
 		return
 	_connected = true
 	var vitals := _player.get_vitals()
-	vitals.damaged.connect(func(_a: float, _h: float) -> void:
-		var tin := _player.get_tin()
-		if tin == null or not tin.suppresses_pain():
-			_flash = 1.0)
-	vitals.died.connect(func() -> void: show_message("HAS CAÍDO", 2.5))
 	vitals.pewter_reflex.connect(func(spent: float, _absorbed: float) -> void:
 		show_message("REFLEJO DE PELTRE · −%d peltre" % int(ceil(spent)), 1.6)
 		var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
@@ -144,7 +135,6 @@ func _on_pewter_state(state: StringName) -> void:
 func _process(delta: float) -> void:
 	if not _connected:
 		_connect()
-	_flash = maxf(_flash - delta * 1.6, 0.0)
 	_message_left = maxf(_message_left - delta, 0.0)
 	_coins_left = maxf(_coins_left - delta, 0.0)
 	_place_left = maxf(_place_left - delta, 0.0)
@@ -155,18 +145,10 @@ func _process(delta: float) -> void:
 	busy = _objective_paint.step(_objective != "" and (_objective_left > 0.0 or asked), delta) or busy
 	if _player != null and _player.get_vitals() != null:
 		var vitals := _player.get_vitals()
-		_hurt = move_toward(_hurt, 1.0 - vitals.get_health_fraction(), delta * 1.5)
 		busy = _health_paint.step(_wants_health(vitals, delta) or asked, delta) or busy
-		if vitals.is_critical():
-			_heartbeat_left -= delta
-			if _heartbeat_left <= 0.0:
-				_heartbeat_left = 0.9
-				var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
-				if sfx != null:
-					sfx.call("play", "heartbeat")
 		busy = _update_gauges(delta, asked) or busy
 		busy = _coins_paint.step((_coins_left > 0.0 or asked) and _coins_last >= 0, delta) or busy
-		busy = busy or _hurt > 0.01 or _flash > 0.01 or not _player.is_on_floor() or _player.get_jump_charge() > 0.02
+		busy = busy or not _player.is_on_floor() or _player.get_jump_charge() > 0.02
 	if busy or _busy:
 		_draw.queue_redraw()
 	_busy = busy
@@ -218,7 +200,6 @@ func _on_draw() -> void:
 		return
 	var size := _draw.size
 	var vitals := _player.get_vitals()
-	_draw_wounds(vitals)
 	_draw_health(vitals)
 	var metals := _player.get_metals()
 	var right := size.x - 32.0
@@ -333,15 +314,6 @@ func _draw_health(vitals: MistbornPlayerVitals) -> void:
 	S.stroke(_draw, from - Vector2(8.0, 0.0), to + Vector2(8.0, 0.0), 24.0, Color(S.UNDER, 0.8 * a), 6, k)
 	S.stroke(_draw, from, to, 14.0, Color(1.0, 0.86, 0.62, 0.75 * a), 1, _hp_chip * k)
 	S.stroke(_draw, from, to, 14.0, Color(S.COMBAT, a), 1, vitals.get_health_fraction() * k)
-
-## Wounds: red brush strokes around the edges of the screen (no number).
-func _draw_wounds(vitals: MistbornPlayerVitals) -> void:
-	var amount := clampf(_hurt, 0.0, 1.0)
-	if vitals.is_critical():
-		amount = maxf(amount, 0.75 + 0.25 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 140.0)))
-	amount = maxf(amount, _flash * 0.8)
-	if amount > 0.01:
-		S.edges(_draw, Color(0.40, 0.03, 0.02, 0.5 * amount))
 
 ## The painted sign of a metal, `r` px from its centre to its edge.
 static func draw_metal_glyph(canvas: CanvasItem, metal: StringName, c: Vector2, r: float, col: Color) -> void:

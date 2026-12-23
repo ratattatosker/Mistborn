@@ -271,7 +271,7 @@ func _watch_death() -> void:
 	var vitals := _player.get_node_or_null("Vitals")
 	if vitals == null:
 		return
-	var deaths := int(vitals.get("death_count"))
+	var deaths := int(vitals.get("respawns"))
 	if _deaths_seen >= 0 and deaths != _deaths_seen and state != &"done":
 		if checkpoint.is_finite():
 			_resume()

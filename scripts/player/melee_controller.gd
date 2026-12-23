@@ -32,6 +32,9 @@ extends Node
 @export var counter_window_pewter: float = 0.45
 ## Without a counterable swing, R does nothing for this long (no mashing through).
 @export var counter_miss_lockout: float = 0.5
+## After turning one swing your arms need this long for the next (director 2026-12-23: two men are
+## too many without metals). With Pewter, no time at all.
+@export var counter_recovery: float = 0.6
 
 var punches := 0
 var counters := 0
@@ -75,11 +78,25 @@ var _lockout_left := 0.0
 
 func _ready() -> void:
 	_player = get_parent() as CharacterBody3D
+	var vitals := _player.get_node_or_null("Vitals") as MistbornPlayerVitals if _player != null else null
+	if vitals != null:
+		vitals.struck.connect(_on_struck)
+
+## Their blow stops yours (director 2026-12-23), unless Pewter keeps you on your feet or you
+## took it on your arms.
+func _on_struck(_from: Vector3, weight: float) -> void:
+	if _pewter_on() or weight < 0.5:
+		return
+	_lunge_guard = null
+	_press_left = 0.0
+	combo = 0
+	_cooldown_left = maxf(_cooldown_left, 0.45)
 
 func _physics_process(delta: float) -> void:
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	_lockout_left = maxf(_lockout_left - delta, 0.0)
-	if _player == null:
+	if _player == null or _is_fallen():
+		_lunge_guard = null
 		return
 	_fight_check -= delta
 	if _fight_check <= 0.0:
@@ -207,6 +224,10 @@ func try_quick_coin() -> bool:
 	_last_blow_ms = Time.get_ticks_msec()  # the combo goes on
 	_animate("THROW")
 	return true
+
+func _is_fallen() -> bool:
+	var vitals := _player.get_node_or_null("Vitals") as MistbornPlayerVitals
+	return vitals != null and vitals.is_fallen()
 
 func _is_aiming() -> bool:
 	var focus := _player.get_node_or_null("Focus")
@@ -465,6 +486,7 @@ func try_counter() -> bool:
 		_lockout_left = counter_miss_lockout
 		return false
 	counters += 1
+	_lockout_left = 0.0 if _pewter_on() else counter_recovery
 	guard.call("receive_counter", _pewter_on())
 	_animate("HEAVY_ATTACK")
 	return true

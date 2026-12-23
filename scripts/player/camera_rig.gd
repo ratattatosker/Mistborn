@@ -181,6 +181,18 @@ func add_shake(amount: float) -> void:
 		return
 	_shake_trauma = clampf(_shake_trauma + maxf(amount, 0.0), 0.0, 1.0)
 
+## A blow snaps your head away from it (`from`, world) and it springs back (director 2026-12-23).
+var _kick := Vector3.ZERO
+func add_kick(from: Vector3, strength: float) -> void:
+	if not is_bible_camera():
+		return
+	var to := from - _player.global_position
+	to.y = 0.0
+	to = to.normalized()
+	var side := to.dot(global_basis.x)
+	var ahead := -to.dot(global_basis.z)
+	_kick = Vector3(ahead * 0.075, side * 0.05, side * 0.10) * strength * speed_effects_scale
+
 func get_shake_trauma() -> float:
 	return _shake_trauma
 
@@ -405,6 +417,11 @@ func _process(delta: float) -> void:
 	elif _camera.h_offset != 0.0 or _camera.v_offset != 0.0:
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
+	if _kick != Vector3.ZERO:
+		_kick *= exp(-9.0 * delta)
+		if _kick.length() < 0.0005:
+			_kick = Vector3.ZERO
+		_camera.rotation = _kick
 
 	if _player != null:
 		var fade := 1.0

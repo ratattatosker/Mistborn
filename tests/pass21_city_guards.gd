@@ -64,6 +64,8 @@ func _run() -> void:
 	# 2026-12-18: dying mid-escape brings you back at the ledger, ledger kept, alarm calmed.
 	await _frames(30)
 	_player.get_node("Vitals").call("apply_damage", 1000.0)
+	while bool(_player.get_node("Vitals").call("is_fallen")):
+		await _frames(1)
 	await _frames(4)
 	var cp: Vector3 = mission.get("checkpoint")
 	_check("mission_checkpoint_after_death", String(mission.get("state")) == "escape" and int(mission.get("checkpoints_used")) == 1 and _player.global_position.distance_to(cp) < 1.0 and not bool(mission.get("alarm_raised")), [String(mission.get("state")), _player.global_position, cp])
@@ -289,6 +291,8 @@ func _run() -> void:
 	# Player death: the night starts again, lamps included.
 	_city.break_lamp_near(lamp, 1.0)
 	_player.get_node("Vitals").call("apply_damage", 1000.0)
+	while bool(_player.get_node("Vitals").call("is_fallen")):
+		await _frames(1)
 	await _frames(4)
 	_check("player_death_restores_lamps", is_equal_approx(_city.get_lamp_scale(lamp), 1.0), _city.get_lamp_scale(lamp))
 	print("PASS21_CITY_RESULT passed=%d failed=%d" % [_passed, _failed])

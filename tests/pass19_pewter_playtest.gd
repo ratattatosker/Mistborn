@@ -198,7 +198,11 @@ func _test_lethal_fall_collapse() -> void:
 	var end_ms := Time.get_ticks_msec() + 5000
 	while Time.get_ticks_msec() < end_ms and not _vitals.is_collapsed():
 		await get_tree().physics_frame
-	_expect(_vitals.is_collapsed() and _player.global_position.distance_to(safe) < 1.0 and _vitals.health == _vitals.max_health, "lethal_fall_gets_up_at_safe_spot", {"pos": str(_player.global_position), "safe": str(safe)})
+	# You go down where you fell; FALL_SECONDS later you stand up again (director 2026-12-23).
+	var fell := _vitals.is_fallen() and _player.global_position.distance_to(safe) > 10.0
+	while _vitals.is_fallen():
+		await get_tree().physics_frame
+	_expect(fell and _vitals.is_collapsed() and _player.global_position.distance_to(safe) < 1.0 and _vitals.health == _vitals.max_health, "lethal_fall_gets_up_at_safe_spot", {"pos": str(_player.global_position), "safe": str(safe)})
 
 func _try_ledge(height: float, burn: bool) -> bool:
 	var wall_c := BASE + Vector3(25, 0, 0)

@@ -87,6 +87,9 @@ func _ready() -> void:
 	var metal_hud := MetalHUDScript.new()
 	metal_hud.name = "MetalHUD"
 	add_child(metal_hud)
+	var hurt_hud := MistbornHurtHUD.new()
+	hurt_hud.name = "HurtHUD"
+	add_child(hurt_hud)
 	var controls_panel := ControlsPanelScript.new()
 	controls_panel.name = "ControlsPanel"
 	add_child(controls_panel)

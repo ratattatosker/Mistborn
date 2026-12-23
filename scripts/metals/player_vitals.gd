@@ -21,6 +21,10 @@ class_name MistbornPlayerVitals
 signal damaged(amount: float, health: float)
 signal collapsed
 signal died
+## You stand again at the refuge after the fall.
+signal risen
+## An enemy's blow reached you: where it came from and how heavy it was (1 = a soldier's).
+signal struck(from: Vector3, weight: float)
 signal critical_changed(active: bool)
 ## Pass 22: the body flared pewter by reflex to absorb a landing.
 signal pewter_reflex(pewter_spent: float, speed_absorbed: float)
@@ -74,6 +78,12 @@ var _safe_point := Vector3.ZERO
 var _safe_timer := 0.0
 var _has_safe_point := false
 var _collapsed_left := 0.0
+var _fall_left := 0.0
+var _shove := Vector3.ZERO
+## What hurt you last, in words (the fall says it).
+var cause := ""
+## Times you stood up again at the refuge: the night starts over then, not when you fall.
+var respawns := 0
 var _last_position := Vector3.ZERO
 var _critical := false
 var _stumble_left := 0.0
@@ -112,6 +122,10 @@ func get_health_fraction() -> float:
 
 func is_collapsed() -> bool:
 	return _collapsed_left > 0.0
+
+## Down where you fell; nothing you press reaches the body until you rise.
+func is_fallen() -> bool:
+	return _fall_left > 0.0
 
 func is_critical() -> bool:
 	return _critical
@@ -178,6 +192,7 @@ func on_landed(impact_speed: float, timed: bool = false) -> void:
 	if impact_speed - safe < fall_uncapped_excess_speed and damage > fall_damage_cap:
 		damage = fall_damage_cap
 		last_impact_capped = true
+	cause = "La caída"
 	apply_damage(damage)
 
 func is_pewter_reflex_enabled() -> bool:
@@ -295,6 +310,31 @@ func _update_impact_warning(delta: float) -> void:
 		"reflex_cost": covered * reflex_pewter_per_speed,
 	}
 
+## An enemy's blow (director 2026-12-23: "debe existir retroceso o algo que me diga que me
+## golpearon"): it throws you back and staggers you. Pewter keeps you on your feet: you slide a
+## little and nothing stops you. `by` says who, for the fall.
+const SHOVE_SPEED := 6.2
+const SHOVE_DECAY := 21.0
+const BLOW_STAGGER := 0.34
+const PEWTER_SHOVE := 0.4
+
+func take_blow(amount: float, from: Vector3, weight: float, by: String) -> void:
+	if amount <= 0.0 or is_collapsed():
+		return
+	var away := _player.global_position - from
+	away.y = 0.0
+	var steady := _pewter != null and _pewter.is_burning()
+	_shove = away.normalized() * SHOVE_SPEED * weight * (PEWTER_SHOVE if steady else 1.0)
+	if not steady:
+		_stumble_left = maxf(_stumble_left, BLOW_STAGGER * weight)
+	var visual := _player.get_node_or_null("Visual") as Node3D
+	var behind := visual != null and away.dot(-visual.global_basis.z) > 0.0
+	cause = by + (", por la espalda" if behind else "")
+	struck.emit(from, weight)
+	apply_damage(amount)
+	if is_fallen() and visual != null and not behind and away.length() > 0.01:
+		visual.global_rotation.y = atan2(away.x, away.z)  # he goes down facing whoever did it
+
 func apply_damage(amount: float) -> void:
 	if amount <= 0.0 or is_collapsed():
 		return
@@ -328,12 +368,30 @@ func _set_critical(value: bool) -> void:
 func _on_body_crash(damage: float) -> void:
 	apply_damage(damage)
 
+## Director 2026-12-23 ("muero sin enterarme"): you used to stand at the refuge, whole again, in
+## the same instant. Now you go down where you are, and rise there FALL_SECONDS later.
+const FALL_SECONDS := 2.4
+
 func _die() -> void:
 	death_count += 1
 	_set_critical(false)
-	_collapsed_left = collapse_recover_seconds
+	health = 0.0
+	_fall_left = FALL_SECONDS
+	_collapsed_left = FALL_SECONDS + collapse_recover_seconds
 	_stumble_left = 0.0
+	var visual := _player.get_node_or_null("Visual") if _player != null else null
+	if visual != null and visual.has_method("fall"):
+		visual.call("fall", FALL_SECONDS)
+	var router := _player.get_node_or_null("Allomancy") if _player != null else null
+	if router != null and router.has_method("reset_interaction"):
+		router.call("reset_interaction")
+	collapsed.emit()
+	died.emit()
+
+func _rise() -> void:
+	respawns += 1
 	health = max_health
+	_shove = Vector3.ZERO
 	if _player != null:
 		_player.velocity = Vector3.ZERO
 	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
@@ -341,15 +399,13 @@ func _die() -> void:
 		service.call("respawn_player", _player)
 	elif _player != null and _has_safe_point:
 		_player.global_position = _safe_point
-	var router := _player.get_node_or_null("Allomancy") if _player != null else null
-	if router != null and router.has_method("reset_interaction"):
-		router.call("reset_interaction")
-	collapsed.emit()
-	died.emit()
+	risen.emit()
 
 ## Rest point: full health, no critical state.
 func rest() -> void:
 	health = max_health
+	_fall_left = 0.0
+	_shove = Vector3.ZERO
 	_set_critical(false)
 	_stumble_left = 0.0
 	_since_damage = 99.0
@@ -359,10 +415,18 @@ func physics_step(delta: float) -> void:
 	_update_impact_warning(delta)
 	if _collapsed_left > 0.0:
 		_collapsed_left = maxf(_collapsed_left - delta, 0.0)
+	if _shove != Vector3.ZERO:
+		_player.move_and_collide(_shove * delta)
+		_shove = _shove.move_toward(Vector3.ZERO, SHOVE_DECAY * delta)
+	if _fall_left > 0.0:
+		_fall_left = maxf(_fall_left - delta, 0.0)
+		if _fall_left <= 0.0:
+			_rise()
+		return
 	_stumble_left = maxf(_stumble_left - delta, 0.0)
 	if _critical:
 		if not _pewter_flowing():
-			health = 0.0
+			cause = "Se acabó el peltre: tus heridas te alcanzaron"
 			_die()
 			return
 		_metals.consume(&"pewter", critical_pewter_drain * delta)

@@ -15,7 +15,7 @@ class_name MistbornHumanoidRig
 var gait: StringName = &"idle"   # idle, walk, run, crouch, rummage, look, strike, stagger, alert
 ## Pass 21: 0..1 progress of a strike (0–0.7 wind-up, 0.7–1 swing).
 var strike_phase := 0.0
-## Club swing variant for the shared model (0-3, see external_character npc_strike_variant).
+## Club swing variant for the shared model (0-3 club, 4-6 fists; see external_character npc_strike_variant).
 var strike_variant := 0
 ## In combat he stands in guard; stepping back plays his walk reversed (shared model only).
 var fighting := false

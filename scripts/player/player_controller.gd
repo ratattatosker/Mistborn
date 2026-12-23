@@ -416,6 +416,9 @@ func get_wall_grab() -> MistbornWallGrab:
 	return _wall_grab
 
 func _physics_process(delta: float) -> void:
+	if _vitals != null and _vitals.is_fallen():
+		_lie(delta)
+		return
 	if _focus != null:
 		_focus.physics_step(delta)
 
@@ -1243,6 +1246,15 @@ func _set_crouching(value: bool, force: bool = false) -> void:
 	_visual.scale = Vector3.ONE
 	if _visual.has_method("set_crouched"):
 		_visual.call("set_crouched", value)
+
+## Fallen: the body comes to rest where it went down.
+func _lie(delta: float) -> void:
+	_update_player_time_scale(delta, false)
+	_vitals.physics_step(delta)
+	velocity = velocity.move_toward(Vector3(0.0, velocity.y, 0.0), 14.0 * delta)
+	velocity.y -= gravity * delta
+	move_and_slide()
+	_update_post_move_state()
 
 func _update_post_move_state() -> void:
 	_last_horizontal_speed = Vector3(velocity.x, 0.0, velocity.z).length()
