@@ -35,11 +35,7 @@ var _was_listening := false
 
 func _ready() -> void:
 	layer = 26
-	_draw = Control.new()
-	_draw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_draw.draw.connect(_on_draw)
-	add_child(_draw)
+	_draw = S.canvas(self, _on_draw)
 
 func _process(delta: float) -> void:
 	_t -= delta
@@ -192,21 +188,15 @@ func _on_draw() -> void:
 		var kw := S.text_width(key, 11) + 12.0
 		# Right-aligned: "action  [key]".
 		var key_rect := Rect2(right - kw, y - 13.0, kw, 18.0)
-		_draw.draw_rect(key_rect, Color(col, a * 0.6), false, 1.0)
-		S.text(_draw, Vector2(key_rect.position.x + 6.0, y), key, 11, col)
+		# The key is a dab of light paint with the letter in ink.
+		S.stroke(_draw, Vector2(key_rect.position.x - 3.0, y - 4.0), Vector2(key_rect.end.x + 3.0, y - 4.0), 25.0, Color(col, a * 0.9), 6, 1.0, 0.3)
+		_draw.draw_string(S.font(), Vector2(key_rect.position.x + 6.0, y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.05, 0.05, 0.07, a))
 		S.text(_draw, Vector2(key_rect.position.x - 10.0 - aw, y + 1.0), action, 14, col)
 		y += ROW_H
 
 ## Two footprints: dim when walking (low profile), gold with sound arcs when running.
 func _draw_profile_icon(c: Vector2) -> void:
-	var col := Color(GOLD) if _high else Color(INK, 0.45)
-	for k in range(2):
-		var o := c + Vector2(-6.0 + 8.0 * float(k), 3.0 - 7.0 * float(k))
-		var pts := PackedVector2Array()
-		for i in range(10):
-			var ang := TAU * float(i) / 10.0
-			pts.append(o + Vector2(cos(ang) * 2.4, sin(ang) * 4.2))
-		_draw.draw_colored_polygon(pts, col)
+	S.sign_at(_draw, S.Sign.STEPS, c, 26.0, Color(GOLD) if _high else Color(INK, 0.45))
 	if _high:
-		for r in [9.0, 13.0]:
-			_draw.draw_arc(c + Vector2(4.0, -2.0), r, -0.7, 0.7, 8, Color(GOLD, 0.7), 1.2, true)
+		for r: float in [11.0, 16.0]:
+			S.arc(_draw, c + Vector2(6.0, -2.0), r, -0.8, 0.8, 6.0, Color(GOLD, 0.7), 1)

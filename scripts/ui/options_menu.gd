@@ -96,19 +96,7 @@ func _build() -> void:
 
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(560, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.075, 0.060, 0.058, 0.94)
-	style.border_color = Color(BRASS, 0.75)
-	style.set_border_width_all(1)
-	style.border_width_top = 3
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 26
-	style.content_margin_right = 26
-	style.content_margin_top = 20
-	style.content_margin_bottom = 20
-	style.shadow_color = Color(0, 0, 0, 0.5)
-	style.shadow_size = 18
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.add_theme_stylebox_override("panel", MistbornHudStyle.panel(0.97))
 	center.add_child(_panel)
 
 	var scroll := ScrollContainer.new()
@@ -121,8 +109,9 @@ func _build() -> void:
 	scroll.add_child(box)
 
 	var title := Label.new()
-	title.text = "PAUSA · OPCIONES"
-	title.add_theme_font_size_override("font_size", 24)
+	title.text = "Pausa y opciones"
+	title.add_theme_font_override("font", MistbornHudStyle.TITLE_FONT)
+	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", INK)
 	box.add_child(title)
 	var subtitle := Label.new()
@@ -279,6 +268,14 @@ func _row(parent: Control, text: String) -> HBoxContainer:
 func _check_row(parent: Control, key: String, text: String) -> void:
 	var row := _row(parent, text)
 	var check := CheckBox.new()
+	# The bare box of the theme is lost on dark ink: a thin line around it.
+	var frame := StyleBoxFlat.new()
+	frame.draw_center = false
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(3)
+	frame.border_color = Color(INK, 0.5)
+	for look: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		check.add_theme_stylebox_override(look, frame)
 	check.toggled.connect(func(v: bool) -> void: _write_setting(key, v))
 	row.add_child(check)
 	_controls[key] = check

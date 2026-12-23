@@ -1,11 +1,13 @@
 extends CanvasLayer
 class_name MistbornMetalHUD
 
-## Metals, coins, health and messages (Pass 19-20; restyled 2026-12-10, "mínimo diegético").
-##  - Bottom right: a thin gauge with its glyph per finite metal that is burning; it fades
-##    out while the amount does not change. No text: flasks live in the wheel (Tab).
-##  - Coins: a number with a coin glyph above the gauges, only when it changes or you aim.
-##  - Health: no bar; red screen edges by damage, pulsing when "al límite".
+## Metals, coins, health, places, the objective and messages (Pass 19-20; "casi invisible, a
+## pincel", director 2026-12-22): each one is painted in when it changes and fades away.
+## With the wheel open (Tab) all of them are painted again.
+##  - Top left: health (in a fight, hurt or just hit) and the objective when it changes.
+##  - Top centre: the name of a place, the first time you walk into it.
+##  - Bottom right: a stroke with its sign per finite metal that is burning, and the coins.
+##  - Wounds: brush strokes around the edges of the screen, pulsing when "al límite".
 ##  - Falls: a ring around the reticle (amber hurts, red a lot, pulsing red can kill).
 ##  - Messages: one quiet line, bottom centre.
 
@@ -14,6 +16,8 @@ const S := preload("res://scripts/ui/hud_style.gd")
 const GAUGE_LINGER := 3.0
 const GAUGE_W := 150.0
 const COIN_LINGER := 2.5
+const PLACE_SECONDS := 3.4
+const OBJECTIVE_SECONDS := 9.0
 ## Audit 2026-12-08: the IMPACTO warning shows in the last seconds before the impact, and
 ## its long hint only the first few times.
 const IMPACT_WARNING_LEAD := 1.5
@@ -33,19 +37,39 @@ var _gauges: Dictionary = {}
 var _coins_last := -1
 var _coins_left := 0.0
 var _hurt := 0.0
+var _place := ""
+var _place_left := 0.0
+var _objective := ""
+var _objective_how := ""
+var _objective_left := 0.0
+var _health_paint := S.Paint.new()
+var _coins_paint := S.Paint.new()
+var _place_paint := S.Paint.new()
+var _objective_paint := S.Paint.new()
+var _message_paint := S.Paint.new()
+## Something was on the canvas last frame: one more redraw to wipe it.
+var _busy := true
 
 func _ready() -> void:
 	add_to_group("mistborn_metal_hud")
 	layer = 27
-	_draw = Control.new()
-	_draw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_draw.draw.connect(_on_draw)
-	add_child(_draw)
+	_draw = S.canvas(self, _on_draw)
 
 func show_message(text: String, seconds: float = 2.0) -> void:
 	_message = sentence_case(text)
 	_message_left = seconds
+
+## The name of a district, painted as a title.
+func show_place(place: String) -> void:
+	_place = place
+	_place_left = PLACE_SECONDS
+
+## What to do now (`title`) and how (`how`). It stays until told otherwise: painted when it
+## changes and whenever the wheel is open.
+func show_objective(title: String, how := "") -> void:
+	_objective = title
+	_objective_how = how
+	_objective_left = OBJECTIVE_SECONDS
 
 ## New HUD style: no shouting. "SIN ESTAÑO · algo" -> "Sin estaño · algo".
 static func sentence_case(text: String) -> String:
@@ -123,10 +147,16 @@ func _process(delta: float) -> void:
 	_flash = maxf(_flash - delta * 1.6, 0.0)
 	_message_left = maxf(_message_left - delta, 0.0)
 	_coins_left = maxf(_coins_left - delta, 0.0)
+	_place_left = maxf(_place_left - delta, 0.0)
+	_objective_left = maxf(_objective_left - delta, 0.0)
+	var asked := _player != null and _player.get_router() != null and _player.get_router().is_wheel_open()
+	var busy := _message_paint.step(_message_left > 0.0, delta)
+	busy = _place_paint.step(_place_left > 0.0, delta) or busy
+	busy = _objective_paint.step(_objective != "" and (_objective_left > 0.0 or asked), delta) or busy
 	if _player != null and _player.get_vitals() != null:
 		var vitals := _player.get_vitals()
 		_hurt = move_toward(_hurt, 1.0 - vitals.get_health_fraction(), delta * 1.5)
-		_update_health_bar(vitals, delta)
+		busy = _health_paint.step(_wants_health(vitals, delta) or asked, delta) or busy
 		if vitals.is_critical():
 			_heartbeat_left -= delta
 			if _heartbeat_left <= 0.0:
@@ -134,8 +164,12 @@ func _process(delta: float) -> void:
 				var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 				if sfx != null:
 					sfx.call("play", "heartbeat")
-		_update_gauges(delta)
-	_draw.queue_redraw()
+		busy = _update_gauges(delta, asked) or busy
+		busy = _coins_paint.step((_coins_left > 0.0 or asked) and _coins_last >= 0, delta) or busy
+		busy = busy or _hurt > 0.01 or _flash > 0.01 or not _player.is_on_floor() or _player.get_jump_charge() > 0.02
+	if busy or _busy:
+		_draw.queue_redraw()
+	_busy = busy
 
 ## Which gauges show (tests): metal -> alpha.
 func get_visible_gauges() -> Dictionary:
@@ -148,7 +182,8 @@ func get_visible_gauges() -> Dictionary:
 func get_message() -> String:
 	return _message if _message_left > 0.0 else ""
 
-func _update_gauges(delta: float) -> void:
+func _update_gauges(delta: float, asked: bool) -> bool:
+	var any := false
 	var metals := _player.get_metals()
 	for metal: StringName in [&"pewter", &"tin", &"steel", &"iron"]:
 		var cap := metals.get_capacity(metal)
@@ -162,10 +197,11 @@ func _update_gauges(delta: float) -> void:
 		# Shown while the amount changes (burning, using Steel/Iron, drinking), then fades.
 		var want := 1.0 if float(g[1]) < GAUGE_LINGER else 0.0
 		# Pewter also shows while healing would cost something (the dim tail).
-		if metal == &"pewter" and metals.is_burning(metal) and _player.get_vitals().get_pewter_heal_cost() > 0.01:
+		if asked or (metal == &"pewter" and metals.is_burning(metal) and _player.get_vitals().get_pewter_heal_cost() > 0.01):
 			want = 1.0
 		g[2] = move_toward(float(g[2]), want, delta / 0.4)
 		_gauges[metal] = g
+		any = any or float(g[2]) > 0.0
 	var traversal := _player.get_node_or_null("Traversal") as MistbornTraversalController
 	if traversal != null:
 		var count := traversal.get_coin_count()
@@ -175,17 +211,18 @@ func _update_gauges(delta: float) -> void:
 		var focus := _player.get_node_or_null("Focus")
 		if focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming")):
 			_coins_left = maxf(_coins_left, 0.5)
+	return any
 
 func _on_draw() -> void:
 	if _player == null or not _connected:
 		return
 	var size := _draw.size
 	var vitals := _player.get_vitals()
-	_draw_health_edges(size, vitals)
-	_draw_health_bar(vitals)
+	_draw_wounds(vitals)
+	_draw_health(vitals)
 	var metals := _player.get_metals()
 	var right := size.x - 32.0
-	var y := size.y - 36.0
+	var y := size.y - 34.0
 	for metal: StringName in [&"pewter", &"tin", &"steel", &"iron"]:
 		if not _gauges.has(metal):
 			continue
@@ -193,51 +230,86 @@ func _on_draw() -> void:
 		if a <= 0.02:
 			continue
 		var frac := metals.get_fraction(metal)
+		var from := Vector2(right, y)
+		var to := Vector2(right - GAUGE_W, y)
 		var col := S.METAL if metal == &"steel" or metal == &"iron" else S.INK
 		col.a *= a
-		var x0 := right - GAUGE_W
-		_draw.draw_rect(Rect2(x0, y - 1.5, GAUGE_W, 3.0), Color(0, 0, 0, 0.35 * a))
-		_draw.draw_rect(Rect2(x0 + GAUGE_W * (1.0 - frac), y - 1.5, GAUGE_W * frac, 3.0), col)
+		S.stroke(_draw, from + Vector2(5.0, 0.0), to - Vector2(5.0, 0.0), 13.0, Color(S.UNDER, S.UNDER.a * a), 6)
 		if metal == &"pewter":
-			# What healing back to full will cost, before it happens (red tail).
+			# What healing back to full will cost, before it happens (red end of the stroke).
 			var ghost := minf(vitals.get_pewter_heal_cost() / maxf(metals.get_capacity(&"pewter"), 0.001), frac)
 			if ghost > 0.0:
-				_draw.draw_rect(Rect2(x0 + GAUGE_W * (1.0 - frac), y - 1.5, GAUGE_W * ghost, 3.0), Color(S.COMBAT, 0.8 * a))
-		draw_metal_glyph(_draw, metal, Vector2(x0 - 14.0, y), 6.0, col)
-		y -= 20.0
-	if _coins_left > 0.0 and _coins_last >= 0:
-		var ca := clampf(_coins_left / 0.5, 0.0, 1.0)
+				S.stroke(_draw, from, to, 8.0, Color(S.COMBAT, 0.8 * a), 0, frac)
+				frac -= ghost
+		S.stroke(_draw, from, to, 8.0, col, 0, frac)
+		draw_metal_glyph(_draw, metal, to - Vector2(18.0, 0.0), 10.0, col)
+		y -= 24.0
+	if _coins_paint.alpha > 0.0:
 		var traversal := _player.get_node_or_null("Traversal")
 		var infinite := traversal != null and bool(traversal.get("infinite_test_coins"))
 		var t := "∞" if infinite else str(_coins_last)
 		var low := not infinite and _coins_last <= 3
-		var col := Color(S.DANGER if low else S.INK, ca)
-		var w := S.text_width(t, 15)
-		S.text(_draw, Vector2(right - w, y + 5.0), t, 15, col)
-		_draw.draw_arc(Vector2(right - w - 12.0, y), 5.0, 0.0, TAU, 16, col, 1.5, true)
-		_draw.draw_circle(Vector2(right - w - 12.0, y), 1.5, col)
+		var col := Color(S.DANGER if low else S.INK, _coins_paint.alpha)
+		var w := S.text_width(t, 16)
+		S.text(_draw, Vector2(right - w, y + 6.0), t, 16, col)
+		S.sign_at(_draw, S.Sign.COIN, Vector2(right - w - 16.0, y), 20.0, col)
+	_draw_place(size)
+	_draw_objective()
 	_draw_impact_warning(size, vitals)
 	_draw_jump_charge(size)
-	if _message_left > 0.0:
-		var a := clampf(_message_left / 0.6, 0.0, 1.0)
-		# Wrapped in the middle of the screen: one long line ran over the metal gauges.
-		var font := S.font()
-		var w := minf(size.x * 0.5, 620.0)
-		var h := font.get_multiline_string_size(_message, HORIZONTAL_ALIGNMENT_CENTER, w, 15).y
-		var at := Vector2((size.x - w) * 0.5, size.y - 26.0 - h + font.get_ascent(15))
-		_draw.draw_multiline_string(font, at + Vector2.ONE, _message, HORIZONTAL_ALIGNMENT_CENTER, w, 15, -1, Color(S.SHADOW, S.SHADOW.a * a))
-		_draw.draw_multiline_string(font, at, _message, HORIZONTAL_ALIGNMENT_CENTER, w, 15, -1, Color(S.INK, a))
+	_draw_message(size)
 
-## 2026-12-16 (director: "no veo la vida que me queda"): a thin bar top left (Dark Souls),
-## shown only in a fight, while hurt or just after a hit, and faded out otherwise
-## (Assassin's Creed). Its width follows max health; the part just lost drains late.
+## One line at the bottom, over a wash of ink; wrapped in the middle of the screen (one long
+## line ran over the metal gauges).
+func _draw_message(size: Vector2) -> void:
+	var a := _message_paint.alpha
+	if a <= 0.0:
+		return
+	var spoken := _message.begins_with("«")  # what somebody says is written by hand
+	var font: Font = S.VOICE_FONT if spoken else S.font()
+	var size_px := 21 if spoken else 15
+	var w := minf(size.x * 0.5, 620.0)
+	var box := font.get_multiline_string_size(_message, HORIZONTAL_ALIGNMENT_CENTER, w, size_px)
+	var middle := Vector2(size.x * 0.5, size.y - 30.0 - box.y * 0.5)
+	var reach := Vector2(box.x * 0.5 + 34.0, 0.0)
+	S.stroke(_draw, middle - reach, middle + reach, box.y * 1.35 + 18.0, Color(S.UNDER, S.UNDER.a * a), 7, _message_paint.painted)
+	var at := Vector2((size.x - w) * 0.5, middle.y - box.y * 0.5 + font.get_ascent(size_px))
+	_draw.draw_multiline_string(font, at, _message, HORIZONTAL_ALIGNMENT_CENTER, w, size_px, -1, Color(S.INK, S.INK.a * a * _message_paint.painted))
+
+## The name of the place as a printed title, underlined with one stroke.
+func _draw_place(size: Vector2) -> void:
+	var a := _place_paint.alpha
+	if a <= 0.0:
+		return
+	var w := S.text_width(_place, 36, S.TITLE_FONT)
+	var at := Vector2(size.x * 0.5 - w * 0.5, 92.0)
+	S.text(_draw, at, _place, 36, Color(S.INK, a * _place_paint.painted), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
+	S.stroke(_draw, at + Vector2(-26.0, 17.0), at + Vector2(w + 26.0, 15.0), 11.0, Color(S.INK, 0.75 * a), 3, _place_paint.painted)
+
+func _draw_objective() -> void:
+	var a := _objective_paint.alpha
+	if a <= 0.0 or _objective == "":
+		return
+	var at := Vector2(32.0, 84.0)
+	var w := S.text_width(_objective, 25, S.TITLE_FONT)
+	var ink := Color(S.INK, a * _objective_paint.painted)
+	S.stroke(_draw, at + Vector2(-14.0, -7.0), at + Vector2(w + 40.0, -7.0), 46.0, Color(S.UNDER, S.UNDER.a * a), 7, _objective_paint.painted)
+	S.sign_at(_draw, S.Sign.DIAMOND, at + Vector2(7.0, -7.0), 17.0, Color(S.GOLD, a))
+	S.text(_draw, at + Vector2(24.0, 0.0), _objective, 25, ink, HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
+	if _objective_how != "":
+		var from := at + Vector2(24.0, 27.0)
+		_draw.draw_multiline_string(S.font(), from + Vector2.ONE, _objective_how, HORIZONTAL_ALIGNMENT_LEFT, 380.0, 13, -1, Color(S.SHADOW, a))
+		_draw.draw_multiline_string(S.font(), from, _objective_how, HORIZONTAL_ALIGNMENT_LEFT, 380.0, 13, -1, Color(ink, ink.a * 0.85))
+
+## 2026-12-16 (director: "no veo la vida que me queda"): a stroke top left, painted only in
+## a fight, while hurt or just after a hit. Its width follows max health; the part just lost
+## stays pale for a beat and then drains (Dark Souls).
 const HP_BAR_W := 2.2  # px per point of max health
-var _hp_alpha := 0.0
 var _hp_chip := 1.0
 var _hp_last := 1.0
 var _hp_hit_ms := -100000
 
-func _update_health_bar(vitals: MistbornPlayerVitals, delta: float) -> void:
+func _wants_health(vitals: MistbornPlayerVitals, delta: float) -> bool:
 	var frac := vitals.get_health_fraction()
 	var now := Time.get_ticks_msec()
 	if frac < _hp_last - 0.001:
@@ -246,56 +318,34 @@ func _update_health_bar(vitals: MistbornPlayerVitals, delta: float) -> void:
 	if now - _hp_hit_ms > 700:
 		_hp_chip = move_toward(_hp_chip, frac, delta * 0.5)
 	_hp_chip = maxf(_hp_chip, frac)
-	var fight := false
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		if bool(g.call("is_in_combat")):
-			fight = true
-			break
-	var want := fight or frac < 0.999 or now - _hp_hit_ms < 4000
-	_hp_alpha = move_toward(_hp_alpha, 1.0 if want else 0.0, delta * (3.0 if want else 0.8))
+			return true
+	return frac < 0.999 or now - _hp_hit_ms < 4000
 
-func _draw_health_bar(vitals: MistbornPlayerVitals) -> void:
-	if _hp_alpha <= 0.01:
+func _draw_health(vitals: MistbornPlayerVitals) -> void:
+	var a := _health_paint.alpha
+	if a <= 0.0:
 		return
-	var w := vitals.max_health * HP_BAR_W
-	var r := Rect2(32.0, 30.0, w, 6.0)
-	_draw.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.5 * _hp_alpha))
-	_draw.draw_rect(Rect2(r.position, Vector2(w * _hp_chip, r.size.y)), Color(1.0, 0.86, 0.62, 0.7 * _hp_alpha))
-	_draw.draw_rect(Rect2(r.position, Vector2(w * vitals.get_health_fraction(), r.size.y)), Color(S.COMBAT, _hp_alpha))
+	var from := Vector2(32.0, 36.0)
+	var to := from + Vector2(vitals.max_health * HP_BAR_W, 0.0)
+	var k := _health_paint.painted
+	S.stroke(_draw, from - Vector2(8.0, 0.0), to + Vector2(8.0, 0.0), 24.0, Color(S.UNDER, 0.8 * a), 6, k)
+	S.stroke(_draw, from, to, 14.0, Color(1.0, 0.86, 0.62, 0.75 * a), 1, _hp_chip * k)
+	S.stroke(_draw, from, to, 14.0, Color(S.COMBAT, a), 1, vitals.get_health_fraction() * k)
 
-## Damage as red screen edges (no bar). Cheap: drawn arcs, no screen read.
-func _draw_health_edges(size: Vector2, vitals: MistbornPlayerVitals) -> void:
+## Wounds: red brush strokes around the edges of the screen (no number).
+func _draw_wounds(vitals: MistbornPlayerVitals) -> void:
 	var amount := clampf(_hurt, 0.0, 1.0)
 	if vitals.is_critical():
 		amount = maxf(amount, 0.75 + 0.25 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 140.0)))
 	amount = maxf(amount, _flash * 0.8)
-	if amount <= 0.01:
-		return
-	var c := size * 0.5
-	var outer := size.length() * 0.5
-	for k in range(6):
-		var t := float(k) / 5.0
-		var r := outer * (1.0 - 0.07 * float(k) * amount)
-		_draw.draw_arc(c, r, 0.0, TAU, 56, Color(0.45, 0.03, 0.02, 0.10 * amount * (1.0 - t * 0.6)), size.y * 0.06)
+	if amount > 0.01:
+		S.edges(_draw, Color(0.40, 0.03, 0.02, 0.5 * amount))
 
-## A small geometric mark per metal (no letters). shortcut: placeholder shapes, not the
-## canon allomantic symbols; swap for drawn icons when there is art.
+## The painted sign of a metal, `r` px from its centre to its edge.
 static func draw_metal_glyph(canvas: CanvasItem, metal: StringName, c: Vector2, r: float, col: Color) -> void:
-	match metal:
-		&"steel":
-			canvas.draw_arc(c, r, 0.0, TAU, 16, col, 1.3, true)
-			canvas.draw_line(c, c + Vector2(0, -r * 1.6), col, 1.3, true)
-		&"iron":
-			canvas.draw_arc(c, r, 0.0, TAU, 16, col, 1.3, true)
-			canvas.draw_line(c + Vector2(0, -r * 1.6), c + Vector2(0, -r * 0.3), col, 1.3, true)
-		&"tin":
-			canvas.draw_arc(c, r, PI * 0.15, PI * 0.85, 10, col, 1.3, true)
-			canvas.draw_arc(c, r * 0.5, PI * 0.15, PI * 0.85, 8, col, 1.3, true)
-			canvas.draw_circle(c, 1.4, col)
-		&"pewter":
-			canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, 0), c + Vector2(0, r), c + Vector2(-r * 0.8, 0)]), col)
-		_:
-			canvas.draw_circle(c, r * 0.6, col)
+	S.sign_at(canvas, S.METAL_SIGNS.get(metal, S.Sign.DAB), c, r * 2.0, col)
 
 ## Bible S-PE-01: the charged Pewter jump fills an arc under the reticle.
 func _draw_jump_charge(size: Vector2) -> void:
@@ -304,8 +354,7 @@ func _draw_jump_charge(size: Vector2) -> void:
 		return
 	var c := Vector2(size.x * 0.5, size.y * 0.5 + 40.0)
 	var col := S.GOLD if charge >= 0.999 else S.INK
-	_draw.draw_arc(c, 12.0, 0.0, TAU, 32, Color(0, 0, 0, 0.35), 2.0)
-	_draw.draw_arc(c, 12.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 32, col, 2.0, true)
+	S.arc(_draw, c, 13.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 7.0, col, 6)
 
 ## Pass 22: the landing you are heading for, while there is still time to act — a ring
 ## around the reticle that closes as the impact nears. Amber = it will hurt, red = a lot,
@@ -330,9 +379,7 @@ func _draw_impact_warning(size: Vector2, vitals: MistbornPlayerVitals) -> void:
 	col.a = 0.6 + 0.4 * pulse if level >= 3 else 0.85
 	var c := size * 0.5
 	var r := lerpf(16.0, 44.0, clampf(time_left / lead, 0.0, 1.0))
-	_draw.draw_arc(c, r, 0.0, TAU, 40, col, 2.0 if level == 1 else 3.0, true)
-	# A soft reflex hint: Pewter will absorb part of it (inner dotted ring).
+	S.arc(_draw, c, r, -1.9, 4.2, 7.0 if level == 1 else 10.0, col, 1)
+	# Pewter will absorb part of it: a dry inner ring.
 	if float(warning.get("reflex_cost", 0.0)) > 0.5:
-		for i in range(12):
-			var ang := TAU * float(i) / 12.0
-			_draw.draw_circle(c + Vector2.RIGHT.rotated(ang) * (r - 6.0), 1.2, Color(S.INK, 0.6))
+		S.sign_at(_draw, S.Sign.RING_DRY, c, (r - 6.0) * 2.6, Color(S.INK, 0.6))

@@ -6,7 +6,8 @@ extends Node
 ##  - Reticle that tells you, before you press anything, which metal Q/E will use.
 ##  - (2026-12-10, "mínimo diegético": the bottom-left status strip, the speed readout,
 ##    the FOCO banner and the F prompt are gone; markers are shape and colour only.)
-##  - F1 toggles the controls card. A one-line hint fades out after a few seconds.
+##  - (2026-12-22, "a pincel": one painted ring per metal; it also says who will move.)
+##  - F1 toggles the controls card.
 
 const SCREEN_FX: Shader = preload("res://scripts/allomancy/allomantic_screen_fx.gdshader")
 
@@ -29,7 +30,6 @@ var _fx_material: ShaderMaterial
 var _hud_layer: CanvasLayer
 var _overlay: Control
 var _help_panel: PanelContainer
-var _hint_label: Label
 var _font: Font
 
 var _sight_amount := 0.0
@@ -45,9 +45,6 @@ var _ring_t := 1.0
 var _aim_label_left := 0.0
 var _ripple_t := 1.0
 var _was_focus := false
-## Director 2026-12-11: the "F1 · controles" line sat on top of the mission text; the
-## controls panel (top right) already shows the keys, so it no longer appears.
-var _hint_left := 0.0
 var _marker_positions: Dictionary = {}
 var _marker_fade: Dictionary = {}
 var _who_moves_cache: Dictionary = {}
@@ -56,8 +53,6 @@ var _reticle_status_left := 0.0
 var _time := 0.0
 var _drag_amount := 0.0
 var _last_hover_level := -1
-var _toast_text := ""
-var _toast_left := 0.0
 
 class Overlay extends Control:
 	var hud: Node
@@ -109,23 +104,9 @@ func _build_hud() -> void:
 	overlay.name = "Overlay"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_hud_layer.add_child(overlay)
 	_overlay = overlay
-
-	_hint_label = Label.new()
-	_hint_label.name = "Hint"
-	_hint_label.text = "F1 · controles"
-	_hint_label.anchor_left = 0.5
-	_hint_label.anchor_right = 0.5
-	_hint_label.anchor_top = 1.0
-	_hint_label.anchor_bottom = 1.0
-	_hint_label.offset_left = -160.0
-	_hint_label.offset_right = 160.0
-	_hint_label.offset_top = -40.0
-	_hint_label.offset_bottom = -16.0
-	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style_label(_hint_label, 14, COL_DIM)
-	_hud_layer.add_child(_hint_label)
 
 func _build_help() -> void:
 	_help_panel = PanelContainer.new()
@@ -142,21 +123,9 @@ func _build_help() -> void:
 	# Grows from the centre: a longer card stays on screen instead of running off the bottom.
 	_help_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.045, 0.04, 0.90)
-	style.border_color = Color(0.62, 0.42, 0.26, 0.85)
-	style.set_border_width_all(1)
-	style.border_width_top = 3
-	style.set_corner_radius_all(2)
-	style.content_margin_left = 26.0
-	style.content_margin_right = 26.0
-	style.content_margin_top = 18.0
-	style.content_margin_bottom = 18.0
-	_help_panel.add_theme_stylebox_override("panel", style)
+	_help_panel.add_theme_stylebox_override("panel", S.panel())
 	var label := Label.new()
 	label.text = "\n".join([
-		"LUTHADEL · CONTROLES",
-		"",
 		"BÁSICO",
 		"WASD  mover · Shift  correr · Espacio  saltar · C  agacharse",
 		"Q  ACERO: empuja el metal que te lleva hacia donde vas",
@@ -171,18 +140,26 @@ func _build_help() -> void:
 		"",
 		"AVANZADO",
 		"Q mantenido sobre metal bajo tus pies  flotar · Espacio sube · C baja",
-		"Retícula quieta sobre un metal pesado  «Q · ESTE»: empujas ese (frenar, invertir)",
+		"Retícula quieta sobre un metal pesado y Q  empujas ese (frenar, invertir)",
 		"Q + E a la vez  empuja uno y tira de otro · rueda del ratón  cambia de metal · botón central  lo fija",
 		"Contra una pared en el aire  te agarras · Espacio salta · C te suelta",
 		"Peltre ardiendo: C mantenida y Espacio  salto cargado",
-		"TÚ te mueves tú · METAL se mueve él · LEJOS / TAPADO no se puede · círculo: dónde caes",
+		"Aro lleno  el metal aguanta y te mueves tú · Aro roto  vuela él · Aspa  no se puede · Círculo en el suelo  dónde caes",
 		"",
 		"SISTEMA",
 		"Esc  opciones y tutorial · F1  esta ficha · F10  atardecer / noche de bruma",
 		"Desarrollo: F3 rendimiento · F4 flotación · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
 	_style_label(label, 14, COL_INK)
-	_help_panel.add_child(label)
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", 10)
+	var title := Label.new()
+	title.text = "Controles"
+	_style_label(title, 30, COL_INK)
+	title.add_theme_font_override("font", S.TITLE_FONT)
+	card.add_child(title)
+	card.add_child(label)
+	_help_panel.add_child(card)
 	_help_panel.visible = false
 	_hud_layer.add_child(_help_panel)
 
@@ -197,7 +174,6 @@ func _style_label(label: Label, size: int, color: Color) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_help"):
 		_help_panel.visible = not _help_panel.visible
-		_hint_left = 0.0
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
@@ -242,11 +218,6 @@ func _process(delta: float) -> void:
 		_fx_rect.visible = _focus_amount > 0.001 or _drag_amount > 0.001 or white > 0.001 or double > 0.001
 
 	_poll_mode_changes()
-	_toast_left = maxf(_toast_left - delta, 0.0)
-	_hint_left = maxf(_hint_left - delta, 0.0)
-	if _hint_label != null:
-		_hint_label.modulate.a = clampf(_hint_left / 2.0, 0.0, 1.0)
-		_hint_label.visible = _hint_left > 0.0
 	if _overlay != null:
 		_overlay.queue_redraw()
 
@@ -254,12 +225,8 @@ func _poll_mode_changes() -> void:
 	if _steel != null:
 		var level := int(_steel.hover_level)
 		if _last_hover_level != -1 and level != _last_hover_level:
-			_show_toast("Flotación nivel 0: solo con trípode" if level == 0 else "Flotación nivel 1: una moneda o un metal bastan")
+			get_tree().call_group("mistborn_metal_hud", "show_message", "Flotación nivel 0: solo con trípode" if level == 0 else "Flotación nivel 1: una moneda o un metal bastan", 2.4)
 		_last_hover_level = level
-
-func _show_toast(text: String) -> void:
-	_toast_text = text
-	_toast_left = 2.4
 
 # ---------------------------------------------------------------------------------------
 # Drawing
@@ -291,8 +258,7 @@ func _draw_overlay(canvas: Control) -> void:
 			var pos: Vector2 = _marker_positions.get(key, screen)
 			pos = pos.lerp(screen, 1.0 - exp(-30.0 * dt))
 			_marker_positions[key] = pos
-			_draw_target_marker(canvas, pos, int(entry["mode"]), vis)
-			_draw_who_moves(canvas, pos, int(entry.get("moves", 0)), vis)
+			_draw_target_marker(canvas, pos, int(entry["mode"]), int(entry.get("moves", 0)), vis)
 			_draw_arrival_glyph(canvas, pos, int(entry.get("arrive", 0)), int(entry.get("moves", 0)), vis)
 		else:
 			_marker_positions.erase(key)
@@ -309,11 +275,6 @@ func _draw_overlay(canvas: Control) -> void:
 	_draw_hover_state(canvas, size)
 	_draw_throw_ring(canvas, dt)
 	_draw_tin_sound_rings(canvas)
-	if _toast_left > 0.0 and _toast_text != "":
-		# Same quiet line as the metal HUD messages, just above them.
-		var a := clampf(_toast_left / 0.5, 0.0, 1.0)
-		var w := S.text_width(_toast_text, 14)
-		S.text(canvas, Vector2(size.x * 0.5 - w * 0.5, size.y - 52.0), _toast_text, 14, Color(COL_INK, a))
 
 ## One entry per distinct metal: what Q pushes / will push, what E pulls / will pull.
 func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
@@ -405,36 +366,9 @@ func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array,
 	var pos := _camera.unproject_position(point)
 	if not Rect2(Vector2.ZERO, size).has_point(pos):
 		return
-	var col := Color(COL_DIM, 0.55)
-	var r := 10.0
-	var pts := PackedVector2Array([pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r), pos + Vector2(-r, 0), pos + Vector2(0, -r)])
-	canvas.draw_polyline(pts, col, 1.4, true)
-	var blocked := String(_reticle_status.get("state", "")) == "BLOQUEADO"
-	if blocked:
-		var x := Color(COL_EMBER, 0.75)
-		canvas.draw_line(pos + Vector2(-r, -r), pos + Vector2(r, r), x, 1.6, true)
-		canvas.draw_line(pos + Vector2(-r, r), pos + Vector2(r, -r), x, 1.6, true)
-
-## Small arrow under a marker: down toward you (blue, you fly) or up (amber, the metal flies).
-func _draw_who_moves(canvas: Control, pos: Vector2, moves: int, vis: float) -> void:
-	if moves == 0:
-		return
-	if moves == 3:
-		# PESADO: a dim cross under the marker; nothing will move.
-		var c := pos + Vector2(0.0, 22.0)
-		var dim := Color(COL_INK, 0.45 * vis)
-		canvas.draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), dim, 1.6, true)
-		canvas.draw_line(c + Vector2(-4, 4), c + Vector2(4, -4), dim, 1.6, true)
-		return
-	var you := moves == 1
-	var col := COL_BLUE if you else COL_EMBER
-	col.a *= vis
-	var base := pos + Vector2(0.0, 22.0)
-	# Arrow: points up toward the marker when the metal moves, down (toward you) when you do.
-	var dir := Vector2.DOWN if you else Vector2.UP
-	var tip := base + dir * 5.0
-	var side := Vector2(4.0, 0.0)
-	canvas.draw_colored_polygon(PackedVector2Array([tip, base - dir * 2.0 + side, base - dir * 2.0 - side]), col)
+	S.sign_at(canvas, S.Sign.RING_DRY, pos, 30.0, Color(COL_DIM, 0.55))
+	if String(_reticle_status.get("state", "")) == "BLOQUEADO":
+		S.sign_at(canvas, S.Sign.CROSS, pos, 22.0, Color(COL_EMBER, 0.75))
 
 ## Arrow on the screen edge pointing at a metal behind you or off-screen.
 func _draw_offscreen_arrow(canvas: Control, size: Vector2, point: Vector3, mode: int, vis: float) -> void:
@@ -450,11 +384,7 @@ func _draw_offscreen_arrow(canvas: Control, size: Vector2, point: Vector3, mode:
 	var pulse := 0.5 + 0.5 * sin(_time * 6.0)
 	var col := COL_BLUE
 	col.a *= vis * (0.7 + 0.3 * pulse if mode != 0 else 0.85)
-	var tip := pos + dir * 12.0
-	var side := dir.orthogonal() * 8.0
-	var back := pos - dir * 4.0
-	canvas.draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), Color(col, col.a * 0.35))
-	canvas.draw_polyline(PackedVector2Array([back + side, tip, back - side]), col, 1.8, true)
+	S.sign_at(canvas, S.Sign.POINT, pos, 28.0, col, dir.angle())
 
 func _draw_reticle(canvas: Control, center: Vector2, has_target: bool) -> void:
 	# Director 2026-12-10: a dot, always; blue when a metal is ready.
@@ -469,7 +399,7 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 		_aim_label_left = 0.1
 		var hit := _focus.get_aim_hit()
 		var zone := StringName(hit.get("zone", &""))
-		_aim_label = String(hit.get("label", AIM_ZONE_LABELS.get(zone, "MONEDA · RUIDO" if not hit.is_empty() else "")))
+		_aim_label = String(hit.get("label", AIM_ZONE_LABELS.get(zone, "")))
 		_aim_point = hit.get("position", Vector3.INF)
 		_aim_heard = _aim_point != Vector3.INF and _guard_within(_aim_point, MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED))
 	# Where the coin lands: a small ring on the exact point (the noise ring across the ground
@@ -477,8 +407,8 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 	if _aim_point != Vector3.INF and _camera != null and not _camera.is_position_behind(_aim_point):
 		var p := _camera.unproject_position(_aim_point)
 		var ring_col := Color(S.DANGER, 0.9) if _aim_heard else Color(COL_INK, 0.7)
-		canvas.draw_arc(p, 4.0, 0.0, TAU, 16, Color(0, 0, 0, 0.4), 2.5, true)
-		canvas.draw_arc(p, 4.0, 0.0, TAU, 16, ring_col, 1.2, true)
+		S.sign_at(canvas, S.Sign.RING, p, 17.0, Color(S.UNDER, 0.5))
+		S.sign_at(canvas, S.Sign.RING, p, 14.0, ring_col)
 	if _aim_label == "":
 		return
 	# Four readings (danio_referentes.md): lethal red, disarm/drop amber, bounce/miss dim, wound ink.
@@ -489,7 +419,7 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 		col = S.DANGER
 	elif _aim_label.contains("REBOTA") or _aim_label.contains("PARA") or _aim_label.contains("FALLO"):
 		col = Color(COL_INK, 0.5)
-	S.text(canvas, center + Vector2(14.0, 22.0), _aim_label, 12, col)
+	S.text(canvas, center + Vector2(16.0, 24.0), MistbornMetalHUD.sentence_case(_aim_label), 13, col)
 
 ## A circle on the ground around `at`, radius `r` metres, projected to the screen.
 func _draw_ground_ring(canvas: Control, at: Vector3, r: float, col: Color) -> void:
@@ -499,13 +429,11 @@ func _draw_ground_ring(canvas: Control, at: Vector3, r: float, col: Color) -> vo
 	for i in range(41):
 		var w := at + Vector3(cos(TAU * float(i) / 40.0) * r, 0.05, sin(TAU * float(i) / 40.0) * r)
 		if _camera.is_position_behind(w):
-			if pts.size() > 1:
-				canvas.draw_polyline(pts, col, 1.5, true)
+			S.trail(canvas, pts, 8.0, col, 2)
 			pts.clear()
 			continue
 		pts.append(_camera.unproject_position(w))
-	if pts.size() > 1:
-		canvas.draw_polyline(pts, col, 1.5, true)
+	S.trail(canvas, pts, 8.0, col, 2)
 
 ## Any guard able to hear (awake, not down) within `r` of `at`.
 func _guard_within(at: Vector3, r: float) -> bool:
@@ -550,40 +478,25 @@ func _draw_throw_ring(canvas: Control, dt: float) -> void:
 	var r := MistbornCoin.noise_radius(MistbornCoin.AIMED_SHOT_SPEED) * _ring_t
 	_draw_ground_ring(canvas, _ring_at, r, Color(COL_INK, 0.8 * (1.0 - _ring_t)))
 
-func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, vis: float) -> void:
-	var pulse := 0.5 + 0.5 * sin(_time * 6.0)
-	var base := COL_BLUE
-	base.a *= vis
-	var r := 11.0
-	# Diamond around the metal.
-	var pts := PackedVector2Array([pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r), pos + Vector2(-r, 0), pos + Vector2(0, -r)])
-	canvas.draw_polyline(pts, base, 1.6, true)
-	canvas.draw_circle(pos, 2.0, base)
-	if mode == 0:
-		return
-	# Active: chevrons out (Acero empuja) or in (Hierro tira).
-	var col := Color(base, base.a * (0.75 + 0.25 * pulse))
-	for i in range(4):
-		var dir := Vector2.RIGHT.rotated(TAU * float(i) / 4.0 + PI * 0.25)
-		var dist := r + 7.0 + (4.0 * pulse if mode == 1 else 4.0 * (1.0 - pulse))
-		var tip := pos + dir * (dist + (5.0 if mode == 1 else 0.0))
-		var back := pos + dir * (dist + (0.0 if mode == 1 else 5.0))
-		var side := dir.orthogonal() * 4.0
-		canvas.draw_line(back + side, tip, col, 1.6, true)
-		canvas.draw_line(back - side, tip, col, 1.6, true)
+## One painted ring says it all: whole = the metal holds and you move; broken = it is loose
+## and it flies; crossed = too heavy, nobody moves. While you push, rings leave the metal
+## (Acero); while you pull, they close on it (Hierro).
+func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, moves: int, vis: float) -> void:
+	var col := COL_BLUE
+	col.a *= vis
+	var ring := S.Sign.RING_DRY if moves == 2 else S.Sign.RING
+	S.sign_at(canvas, ring, pos, 32.0, Color(col, col.a * (0.55 if moves == 3 else 1.0)), _time * 0.4)
+	if moves == 3:
+		S.sign_at(canvas, S.Sign.CROSS, pos, 20.0, Color(COL_INK, 0.6 * vis))
+	if mode != 0:
+		var t := fposmod(_time * 1.7, 1.0)
+		S.sign_at(canvas, ring, pos, 32.0 + 34.0 * (t if mode == 1 else 1.0 - t), Color(col, col.a * (1.0 - t if mode == 1 else t)))
 
 ## S-HI-02: foot (a ledge to stand on) or hand (a hook to hang from), right of the marker.
 func _draw_arrival_glyph(canvas: Control, pos: Vector2, kind: int, moves: int, vis: float) -> void:
 	if kind == 0 or moves != 1:
 		return
-	var col := Color(COL_BLUE, COL_BLUE.a * vis * 0.9)
-	var o := pos + Vector2(20.0, 0.0)
-	if kind == 1:
-		canvas.draw_line(o + Vector2(-6, 3), o + Vector2(6, 3), col, 2.0, true)
-		canvas.draw_line(o + Vector2(-2, 3), o + Vector2(-2, -4), col, 1.6, true)
-	else:
-		canvas.draw_arc(o + Vector2(0, -1), 4.5, 0.0, PI, 10, col, 1.6, true)
-		canvas.draw_line(o + Vector2(4.5, -1), o + Vector2(4.5, -6), col, 1.6, true)
+	S.sign_at(canvas, S.Sign.LEDGE if kind == 1 else S.Sign.HOOK, pos + Vector2(28.0, 0.0), 20.0, Color(COL_BLUE, COL_BLUE.a * vis * 0.9))
 
 ## Steel hover (balance) is a state worth knowing: a thin line under the reticle, no words.
 func _draw_hover_state(canvas: Control, size: Vector2) -> void:
@@ -591,4 +504,4 @@ func _draw_hover_state(canvas: Control, size: Vector2) -> void:
 		return
 	var bob := 0.5 + 0.5 * sin(_time * 3.0)
 	var c := size * 0.5 + Vector2(0.0, 30.0)
-	canvas.draw_line(c - Vector2(14.0, 0.0), c + Vector2(14.0, 0.0), Color(COL_BLUE, 0.45 + 0.35 * bob), 1.5, true)
+	S.stroke(canvas, c - Vector2(18.0, 0.0), c + Vector2(18.0, 0.0), 8.0, Color(COL_BLUE, 0.45 + 0.35 * bob), 1)

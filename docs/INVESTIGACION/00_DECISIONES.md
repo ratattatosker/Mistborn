@@ -723,3 +723,23 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - Coste en render por software, a 1280×720 y con diez personas a la vista (solo comparativo): 34 ms ahora y 35 antes, con 28 llamadas de dibujo menos. En la HD 620 sigue sin medir.
 - Guardias y vecinos cuestan menos procesador: a más de 25 m se mueven en un fotograma sí y otro no, y los que están a más de 90 m se reparten los turnos en vez de pensar todos a la vez. Junto a una patrulla, la media baja un 15–20 % y el pico por fotograma se queda en la mitad.
 - **Sin hacer:** animaciones nuevas, silueta propia de cada alomántico (decidida para más adelante) y la figura de los obligadores.
+
+**Entrega 4, metal, combate e interfaz (hecha, 2026-12-23):**
+
+- **Hilos azules a pincel.** Salen del pecho, gruesos los metales grandes y finos los pequeños; el elegido brilla y por él corre la luz, hacia el metal al empujar y hacia ti al tirar. Todos se pintan en una sola llamada de dibujo.
+- **Efectos dibujados** (una sola hoja de dibujos, `fx/brush_fx.gd`): onda al empujar y tirar, estrella de golpe, chispas al bloquear y al dar una moneda en hierro, corte de daga, polvo y onda al aterrizar, trazo de la moneda y pinceladas de aire al volar.
+- **Combate.** El puño llega justo cuando sale la estrella. Quien recibe el golpe se sacude, y tú también encajas los suyos. Guardia alta con puños y con porra, y retroceso andando hacia atrás. La porra sube despacio, aguanta y baja de golpe. Los dedos ya no hacen pinza: sueltos al andar, cerrados al pegar. La cámara sube y se abre para que se vea al guardia por encima de tu hombro.
+- **Contraataque.** La tecla sale pintada sobre el guardia dentro de un aro que se cierra con el golpe; se vuelve dorada cuando hay que pulsar.
+- **Interfaz casi invisible** (S-UI-13): todo son trazos que se pintan cuando hacen falta y se borran. Vida, objetivo, nombre de la zona, metales, monedas, heridas, detección, rueda, teclas y menús. Con la rueda abierta se ve todo otra vez.
+- **Letra nueva** para títulos, zonas y voces: IM Fell English (OFL), copiada de tipos del siglo XVII. Los números y textos pequeños siguen en Inter.
+- **Signos de los metales** propios: dibujan lo que hace cada metal. No copian los símbolos impresos en los libros.
+- **Minimapa** de 180 px (antes 230): plano a tinta visto desde arriba, con más tinta cuanto más alto el edificio, las fortalezas dibujadas y la zona prohibida rayada en rojo. La ciudad se pinta una sola vez; antes se recortaba cada tejado diez veces por segundo.
+- Coste a 1280×720 (solo comparativo): el render por software queda igual que antes, dentro del ruido, en la calle y con Acero y Hierro ardiendo. El trabajo de procesador por fotograma baja de 1,7 a 1,5 ms, sobre todo por el plano. En la HD 620 sigue sin medir. Compatibility da la misma imagen.
+- **Sin hacer:** animaciones de combate nuevas (se han mezclado y sincronizado las que había) y mando.
+
+**Preguntas que el director dejó en manos del agente** (2026-12-23, «las preguntas abiertas decidelas tu»):
+
+- **Ritmo del anochecer:** se queda. Empieza a los 13 s y dura 16 s; pidió que fuera rápido y con buena transición.
+- **Los faroles como reloj de sigilo:** descartado por ahora. El anochecer dura 16 s, y un reloj del que fiarse necesitaría varios minutos. Se puede retomar si una misión dura una noche entera.
+- **Colores de la Casa Venture:** azul y hueso se quedan. Se leen de lejos, no chocan con el rojo de la Guarnición y el canon no dice otros.
+- **Ponerse el uniforme de un guardia inconsciente:** aceptado. Se programa junto con Latón y Cinc, porque ambos tratan de lo que los guardias creen de ti. Regla de partida: el uniforme sirve a distancia; te delatan acercarte demasiado, usar metales a la vista y hacer cosas que un guardia no haría.

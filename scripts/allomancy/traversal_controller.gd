@@ -184,7 +184,15 @@ func _throw_feedback(origin: Vector3, hit: Vector3) -> void:
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	if sfx != null:
 		sfx.call("play", "coin_clink", -8.0, 1.7)
-	MistbornCoinTracer.launch(_player.get_parent(), from, hit)
+	# What you see of the shot (director 2026-12-11: "nada me deja saber cuándo lancé"): a
+	# streak of electric blue from the hand to the hit, and sparks there.
+	var way := hit - from
+	var far := way.length()
+	if far < 0.3:
+		return
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.STREAK, (from + hit) * 0.5, far, Color(0.35, 0.78, 1.0, 1.0), 0.16 + far / 90.0,
+		MistbornBrushFx.Pose.ALONG, way, Vector3.ZERO, 0.0, false, 0.34 / far)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, hit, 0.5 + far * 0.03, Color(0.62, 0.86, 1.0, 1.0), 0.3)
 
 ## Where the last aimed coin was sent (HUD: the noise ring expands there).
 var last_aimed_point := Vector3.ZERO

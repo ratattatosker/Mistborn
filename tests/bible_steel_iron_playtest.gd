@@ -61,7 +61,7 @@ func _run() -> void:
 	_test_clang_pitch()
 	await _test_cloak_brake()
 	await _test_wheel_cycles_best_metals()
-	await _test_motes_lead_the_camera()
+	await _test_air_streams_at_speed()
 	await _test_destination_pick()
 	await _test_composite_push()
 	print("BIBLE_STEEL_IRON_RESULT | passed=%d | failed=%d" % [_passed, _failed])
@@ -227,23 +227,21 @@ func _test_cloak_brake() -> void:
 	_expect(crouch_on_c and not ("cloak_brake_active" in _player) and not ("cloak_terminal_fall_speed" in _player),
 		"B11_crouch_is_c_and_the_cloak_brake_is_gone", {"crouch_on_c": crouch_on_c})
 
-func _test_motes_lead_the_camera() -> void:
-	# B12: at speed the mist motes are born ahead of the camera along the velocity
-	# (Pass 23 screenshots: centred motes faded in behind you and never showed).
+func _test_air_streams_at_speed() -> void:
+	# B12: at speed the drawn air shows all around the camera (it wraps in its shader) and lies
+	# along the velocity; standing still it is gone.
 	_clear_anchors()
 	await _reset(BIBLE_BASE + Vector3(-40, 40.0, 40), 0.0, -5.0)
 	var rig := _player.get_node("CameraRig")
 	var feel := rig.find_child("SpeedFeel", true, false) as MistbornSpeedFeel
-	var motes := rig.find_child("MistMotes", true, false) as CPUParticles3D
-	var cam := rig.get_node("Camera3D") as Node3D
-	var ahead := 0.0
-	for i in range(6):
+	var strokes := rig.find_child("SpeedStrokes", true, false) as MultiMeshInstance3D
+	var still := strokes != null and not strokes.visible
+	for i in range(40):
 		_player.velocity = Vector3(0, 0, -26.0)
 		await get_tree().process_frame
-	if motes != null:
-		ahead = (motes.global_position - cam.global_position).dot(Vector3(0, 0, -1))
-	_expect(feel != null and motes != null and motes.emitting and ahead > 6.0 and feel.get_motes_level() > 0.5,
-		"B12_mist_motes_are_born_ahead_at_speed", {"ahead": ahead, "level": feel.get_motes_level() if feel != null else -1.0})
+	var along: Vector3 = strokes.material_override.get_shader_parameter("velocity") if strokes != null else Vector3.ZERO
+	_expect(feel != null and still and strokes.visible and along.z < -10.0 and feel.get_strokes_level() > 0.5,
+		"B12_drawn_air_streams_past_at_speed", {"still": still, "along": along, "level": feel.get_strokes_level() if feel != null else -1.0})
 	await _wait_landed(8.0)
 
 ## B13 (director 2026-12-16: "cuando quiero ir hacia un lugar pulsando Q, no se elige un

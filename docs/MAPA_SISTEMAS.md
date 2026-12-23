@@ -20,7 +20,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Dirección deseada (`build_bible_intent_direction`) y puntuación por intención: `allomancy/allomantic_aim_model.gd`.
 - **Predicción de trayectorias** (único simulador): `allomancy/trajectory_model.gd`. Arco punteado y anillo de aterrizaje en pantalla: `allomancy/traversal_preview.gd`.
 - Flotar sobre varios metales: `allomancy/allomantic_hover_model.gd`.
-- Monedas: lanzamiento apuntado y gasto (`throw_aimed_coin`), `allomancy/traversal_controller.gd`; la moneda, `allomancy/coin.gd`; su trazo, `allomancy/coin_tracer.gd`.
+- Monedas: lanzamiento apuntado y gasto (`throw_aimed_coin`), `allomancy/traversal_controller.gd`; la moneda, `allomancy/coin.gd`; su trazo es un dibujo de `fx/brush_fx.gd`.
 - Apuntado de combate (clic derecho), ayuda de apuntado (`_assist_dir`): `allomancy/allomantic_focus_controller.gd`.
 - Metal con el que se puede interactuar (masa, punto de acción): `allomancy/targetable.gd`.
 
@@ -30,12 +30,14 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Aspecto pintado de las personas (`wear`, `prop`): `characters/character_looks.gd` con `character_painted.gdshader`. Quién lleva qué: `_choose_clothes` en `ai/guard.gd` (uniforme según `house`, detalles `CARRIES`, `_refresh_uniform` al perder el casco) y en `perception/test_person.gd`. Sombra suave en el suelo: `characters/ground_shadows.gd`.
 - Ritmo de guardias y vecinos según la distancia (cada fotograma, uno de cada dos o cinco veces por segundo, con turnos): `_step_time` en `perception/test_person.gd`.
 - Ruido (`emit_sound`): `perception/sound_bus.gd`. Escuchar (quieto con Estaño) y su desaturación: `perception/listening_controller.gd`, `listen_focus.gdshader`. Ecos de lo oído tras las paredes (`_update_ears`): `metals/tin_controller.gd` + `perception/tin_silhouette.gdshader`. Luz sobre el jugador: `perception/light_exposure.gd`.
-- Barras de detección estilo Far Cry, pulso y tambores al ser descubierto (`_discovered`, `assets/audio/discovered.wav`, `combat_drums.wav`) y barras de vida de los guardias: `ai/detection_hud.gd`.
+- Arcos de detección estilo Far Cry, tecla del contraataque sobre el guardia (`_draw_counter`), pulso y tambores al ser descubierto (`_discovered`, `assets/audio/discovered.wav`, `combat_drums.wav`) y barras de vida de los guardias: `ai/detection_hud.gd`.
 - Zonas restringidas (`MistbornRestrictedZone`: `rects`, niveles tranquila/inquieta/en alerta, `report`, campana `_ring`): `ai/restricted_zone.gd`; muralla, poterna y zona de la Fortaleza Venture: `_build_venture_walls` en `city/luthadel_district.gd`. En el guardia: `_may_challenge`, `note_trouble`, `_looks_up`, frases `say`/`last_line`, interrogatorio en `wake_up`, despertar solo `_unconscious_left`, cono `get_view_cone`. Zona roja y conos en el minimapa: `_draw_zones`, `_cone` en `ui/minimap.gd`. Memoria de la noche (`seen_spots`, `remember_spot`, `altered`/`note_altered`, `forget_night`, `strip_metal`), búsqueda larga y repartida (`_begin_hunt`, `_spread_point`): `ai/guard.gd`; alomántico conocido y Matabrumas llamado (`learn_mancer`, `muster`, `_summon`, `forget`): `ai/restricted_zone.gd`. Moneda para distraer (T, `coin_toss`): `toss_coin` en `allomancy/allomantic_focus_controller.gd` y `allomancy/traversal_controller.gd`, vuelo `begin_toss` en `allomancy/coin.gd`. Tipos de enemigo (2026-12-18): metal limitado en combate (`has_power`, `_burn_metal`, `_spend_coin`, `_run_dry`), salto del Bruto y del Lanzamonedas (`_start_leap`), caja lanzada (`_bruto_throw_step`, `ai/thrown_crate.gd`), empujón del Lanzamonedas (`_push_player`), Matabrumas en grupo (`_hazekiller_alone`), Ojo de estaño aturdido y deslumbrado (`_tin_noise`, `flash_at`): `ai/guard.gd`; urgencia calmada por el aplacador: `is_soothed` en `ai/detection_hud.gd`.
 
 ## Interfaz
-- Marcadores de Acero/Hierro, retícula, anillos de ruido, etiqueta de apuntado: `ui/allomancy_hud.gd`.
-- Barras de metal, barra de vida del jugador, bordes rojos: `metals/metal_hud.gd`.
+- **Pincel de la interfaz** (colores, letras, `stroke`, `arc`, `sign_at`, `wash`, `edges`, `panel`, `Paint` para aparecer y borrarse): `ui/hud_style.gd`. Todo lo que se dibuje en pantalla usa esto.
+- Marcadores de Acero/Hierro, retícula, anillos de ruido, etiqueta de apuntado, ficha F1: `ui/allomancy_hud.gd`.
+- Vida del jugador, metales, monedas, heridas, mensajes, objetivo (`show_objective`) y nombre de zona (`show_place`): `metals/metal_hud.gd` (grupo `mistborn_metal_hud`). Rueda: `metals/metal_wheel_ui.gd`.
+- Minimapa, plano a tinta pintado una vez: `ui/minimap.gd` + `ui/minimap.gdshader`; los edificios vienen de `building_footprints` y `landmark_footprints` (`_landmark`) en `city/luthadel_district.gd`.
 - Panel de teclas: `ui/controls_panel.gd`. Opciones: `ui/options_menu.gd` (valores por defecto en `game_settings.gd`). Estilo y colores: `ui/hud_style.gd`.
 - Teclas: `input_setup.gd`.
 
@@ -50,7 +52,8 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Globales del anochecer: `paint_sunline` (altura desde la que llega el sol), `paint_wave` (faroles ya encendidos), `paint_room_from`/`paint_room_to` (recinto techado donde está la cámara: sin bruma, ceniza ni sol; lista `ROOMS` en `luthadel_district.gd`).
 - Copos de ceniza y volutas de bruma: `atmosphere/painted_air.gd` con `ash_fall.gdshader` y `mist_tongues.gdshader`. Una llamada de dibujo cada uno; se mueven enteros en el shader de vértices.
 - **Sombreador `unshaded` nuevo con luz propia:** incluye `atmosphere/paint_space.gdshaderinc` y pasa los `source_color` por `color_in()` y el `ALBEDO` por `color_out()`. Sin eso, en Compatibility sale casi negro.
-- Texturas de pincel, nubes, copos y volutas (`assets/paint/`): las pinta `tools/pintura/pintar.py`.
+- Texturas de pincel, nubes, copos, volutas, efectos, trazos, signos y aguadas (`assets/paint/`): las pinta `tools/pintura/pintar.py`.
+- **Efectos dibujados a mano** (`MistbornBrushFx.play`, `land`): `fx/brush_fx.gd` + `.gdshader`; un solo MultiMesh. **Hilos azules** de Acero y Hierro: `allomancy/metal_threads.gd` + `allomantic_sight_lines.gdshader`.
 - Personas (`assets/characters/personajes.glb` y `.png`): las esculpe y pinta `tools/personajes/` (`LEEME.md`). La luz de la ciudad sobre personas y capa es una sola función, `light_person` en `characters/people_light.gdshaderinc`.
 - Luz de los faroles: un mapa de 512² (`_bake_lamp_map` en `city/luthadel_district.gd`) que leen la ciudad y la bruma. Los `OmniLight3D` de `_light_pool` solo alumbran objetos sueltos (monedas, cajas).
 - Sol, ambiente, color de farol y humedad llegan a los shaders como **globales** (`[shader_globals]` de `project.godot`): las escribe `_push_paint()` de `atmosphere/luthadel_atmosphere.gd` a partir de `PALETTES` (0 tarde, 1 noche). Color final: tabla 3D de `_build_grade`.

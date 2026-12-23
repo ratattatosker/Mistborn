@@ -18,16 +18,7 @@ static func should_offer(settings: Node) -> bool:
 func _ready() -> void:
 	layer = 23
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.045, 0.05, 0.80)
-	sb.set_corner_radius_all(6)
-	sb.border_width_bottom = 2
-	sb.border_color = Color(0.95, 0.70, 0.38, 0.6)
-	sb.content_margin_left = 22
-	sb.content_margin_right = 22
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 14
-	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.add_theme_stylebox_override("panel", MistbornHudStyle.panel(0.85))
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_panel.offset_left = -330.0
 	_panel.offset_right = 330.0

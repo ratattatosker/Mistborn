@@ -4,7 +4,6 @@ extends Node
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 const TRAJECTORY = preload("res://scripts/allomancy/trajectory_model.gd")
 
-const SIGHT_LINES_SHADER: Shader = preload("res://scripts/allomancy/allomantic_sight_lines.gdshader")
 const AIM_MODEL = preload("res://scripts/allomancy/allomantic_aim_model.gd")
 
 signal target_lock_changed(locked: bool)
@@ -76,7 +75,6 @@ enum PowerAimPolicy {
 @export var focus_refresh_interval: float = 0.06
 @export var line_refresh_interval: float = 0.08
 @export_range(4.0, 40.0, 0.5) var line_origin_follow_sharpness: float = 24.0
-@export_range(4.0, 40.0, 0.5) var line_target_follow_sharpness: float = 18.0
 @export var lock_validation_interval: float = 0.08
 
 @export_category("Context")
@@ -94,11 +92,10 @@ enum PowerAimPolicy {
 @export_range(1, 16, 1) var sight_max_lines: int = 10
 ## Book-style threads: thin, translucent, from the chest. Width grows with camera distance so
 ## lines keep a roughly constant on-screen thickness.
-@export_range(0.005, 0.08, 0.001) var sight_line_base_width: float = 0.018
-@export_range(0.0, 0.01, 0.0001) var sight_line_width_per_meter: float = 0.0016
-@export_range(1.0, 4.0, 0.05) var selected_line_width_multiplier: float = 1.4
+## Width of a thread (m) at arm's reach for the lightest and the heaviest metal.
+@export_range(0.005, 0.2, 0.001) var thread_thin: float = 0.022
+@export_range(0.005, 0.2, 0.001) var thread_thick: float = 0.085
 @export_range(0.0, 1.0, 0.01) var sight_origin_chest_offset: float = 0.38
-@export_range(1.0, 12.0, 0.1) var selected_line_glow: float = 1.5
 @export_category("Allomantic Sight Through Walls (Pass 16)")
 ## Books: the lines pass through walls. To keep it readable only heavy, near metal shows
 ## behind walls, as a faint glint near the metal instead of a full thread.
@@ -107,8 +104,6 @@ enum PowerAimPolicy {
 @export_range(1.0, 2000.0, 1.0) var sight_through_walls_min_mass: float = 120.0
 @export_range(0, 8, 1) var sight_through_walls_max_lines: int = 3
 @export_range(0.02, 0.5, 0.01) var sight_through_walls_alpha: float = 0.16
-## Fraction of the thread drawn behind a wall, measured back from the metal.
-@export_range(0.1, 1.0, 0.05) var sight_through_walls_segment: float = 0.35
 
 var _player: CharacterBody3D
 var _camera: Camera3D
@@ -153,17 +148,16 @@ var _manual_choice_left: float = 0.0
 const MANUAL_CHOICE_IDLE_TIMEOUT: float = 3.0
 var _sight_occluded: Dictionary = {}
 
-var _sight_groups: Dictionary = {}
+var _threads: MistbornMetalThreads
 var _sight_line_targets_cache: Array[MistbornTargetable] = []
 var _smoothed_line_origin: Vector3 = Vector3.ZERO
 var _smoothed_line_origin_initialized: bool = false
-var _smoothed_line_targets: Dictionary = {}
-var _smoothed_line_sides: Dictionary = {}
 
 func _ready() -> void:
 	_player = get_parent() as CharacterBody3D
 	_camera = _player.get_node_or_null("CameraRig/Camera3D") as Camera3D if _player != null else null
-	_build_sight_line_groups()
+	_threads = MistbornMetalThreads.new()
+	add_child(_threads)
 	set_process(true)
 
 func _process(delta: float) -> void:
@@ -826,10 +820,6 @@ func _set_sight_active(value: bool) -> void:
 				continue
 			target.set_preview(false)
 			target.set_allomantic_sight_active(false)
-		# The active action line belongs to this same renderer and remains visible
-		# while Steel/Iron is held. Only the non-active Sight links clear.
-		if not _action_active:
-			_clear_sight_line_meshes()
 
 func _update_selected_distance_hint() -> void:
 	if _distance_hint_refresh_left > 0.0:
@@ -866,39 +856,6 @@ func _update_preview_state() -> void:
 		target.set_allomantic_sight_active(true)
 		target.set_preview(visible_ids.has(target.get_instance_id()) and target != _current_target)
 
-func _build_sight_line_groups() -> void:
-	# Pass 15: two renderers. "LINES" holds every ordinary Sight thread (per-line brightness
-	# lives in the vertex colour), "ACTIVE" holds the predicted / in-use thread so it can glow
-	# harder. Both are camera-facing ribbons from the chest, like the books describe.
-	var definitions := {
-		"LINES": {"color": Color(0.30, 0.62, 1.0, 1.0), "glow": 1.6},
-		# Bible S-AC-03 / V13: the in-use line is a thin, saturated blue thread, not a
-		# white beam (it used to read as a laser and hid the metal it pointed at).
-		"ACTIVE": {"color": Color(0.36, 0.70, 1.0, 1.0), "glow": selected_line_glow}
-	}
-	for profile in definitions.keys():
-		var mesh := ArrayMesh.new()
-		var instance := MeshInstance3D.new()
-		instance.name = "SightLines_" + profile
-		instance.mesh = mesh
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		instance.extra_cull_margin = 16384.0
-		var material := ShaderMaterial.new()
-		material.shader = SIGHT_LINES_SHADER
-		material.set_shader_parameter("sight_color", definitions[profile]["color"])
-		material.set_shader_parameter("glow_strength", definitions[profile]["glow"])
-		instance.material_override = material
-		instance.visible = false
-		instance.top_level = true
-		add_child(instance)
-		_sight_groups[profile] = {"mesh": mesh, "instance": instance, "material": material}
-
-func _clear_sight_line_meshes() -> void:
-	for key in _sight_groups.keys():
-		_sight_groups[key]["mesh"].clear_surfaces()
-		_sight_groups[key]["instance"].visible = false
-
 func _get_sight_profile_weight(target: MistbornTargetable) -> float:
 	# Books: the more metal, the thicker/brighter the line.
 	match target.get_allomantic_profile():
@@ -909,67 +866,6 @@ func _get_sight_profile_weight(target: MistbornTargetable) -> float:
 		"DECORATIVE": return 0.40
 	return 0.50
 
-func _sight_line_width_at(point: Vector3) -> float:
-	var cam_distance := 6.0
-	if _camera != null:
-		cam_distance = _camera.global_position.distance_to(point)
-	return sight_line_base_width + cam_distance * sight_line_width_per_meter
-
-func _append_sight_line(vertices: PackedVector3Array, uvs: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array, a: Vector3, b: Vector3, width: float, tint: Color, _line_key: int = -1) -> int:
-	# Camera-facing ribbon, split in segments so the width can follow camera distance
-	# (constant apparent thickness) and never twists or flickers.
-	var axis := b - a
-	var length := axis.length()
-	if length <= 0.05:
-		return 0
-	axis /= length
-	var cam_pos := _camera.global_position if _camera != null else a + Vector3.UP
-	# A metal behind the camera: the thread used to run to the screen edge and read as a
-	# stray stroke from the corner. Cut it halfway between the chest and the camera
-	# plane and fade it out there: a thread that goes behind you (director 2026-12-17).
-	var fade_end := false
-	if _camera != null:
-		var fwd := -_camera.global_transform.basis.z
-		var da := (a - cam_pos).dot(fwd)
-		var db := (b - cam_pos).dot(fwd)
-		var cut := da * 0.5
-		if da > 0.3 and db < cut:
-			b = a.lerp(b, (da - cut) / maxf(da - db, 0.0001))
-			fade_end = true
-			axis = b - a
-			length = axis.length()
-			if length <= 0.05:
-				return 0
-			axis /= length
-	var width_scale := width / maxf(sight_line_base_width, 0.0001)
-	const SEGMENTS := 6
-	var base := vertices.size()
-	for i in range(SEGMENTS + 1):
-		var t := float(i) / float(SEGMENTS)
-		var p := a.lerp(b, t)
-		var to_cam := cam_pos - p
-		var side := axis.cross(to_cam)
-		if side.length_squared() <= 0.000001:
-			side = axis.cross(Vector3.UP)
-			if side.length_squared() <= 0.000001:
-				side = axis.cross(Vector3.RIGHT)
-		side = side.normalized()
-		var half_width := _sight_line_width_at(p) * width_scale * 0.5
-		vertices.append(p - side * half_width)
-		vertices.append(p + side * half_width)
-		uvs.append(Vector2(t, 0.0))
-		uvs.append(Vector2(t, 1.0))
-		var c := tint
-		if fade_end:
-			c.a *= 1.0 - smoothstep(0.35, 1.0, t)
-		colors.append(c)
-		colors.append(c)
-	for i in range(SEGMENTS):
-		var v := base + i * 2
-		indices.append(v); indices.append(v + 1); indices.append(v + 3)
-		indices.append(v); indices.append(v + 3); indices.append(v + 2)
-	return (SEGMENTS + 1) * 2
-
 func _get_sight_origin() -> Vector3:
 	# Books: the threads come from the Allomancer's chest.
 	var origin := _player.global_position + Vector3.UP * 0.95
@@ -977,134 +873,80 @@ func _get_sight_origin() -> Vector3:
 		origin = _player.call("get_allomantic_origin") as Vector3
 	return origin + Vector3.UP * sight_origin_chest_offset
 
-func _smooth_line_target(target: MistbornTargetable) -> Vector3:
-	var raw_point: Vector3 = target.get_allomantic_visual_point()
-	var key: int = target.get_instance_id()
-	if not _smoothed_line_targets.has(key):
-		_smoothed_line_targets[key] = raw_point
-		return raw_point
-	var current: Vector3 = _smoothed_line_targets[key] as Vector3
-	var blend := 1.0 - exp(-line_target_follow_sharpness * maxf(get_process_delta_time(), 0.0))
-	current = current.lerp(raw_point, clampf(blend, 0.0, 1.0))
-	_smoothed_line_targets[key] = current
-	return current
-
-func _commit_line_mesh(group: Dictionary, vertices: PackedVector3Array, uvs: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array) -> void:
-	if vertices.size() < 4:
-		return
-	var arrays: Array = []; arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	group["mesh"].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	group["instance"].visible = true
-
-func _append_sight_target_line(group: Dictionary, target: MistbornTargetable, origin: Vector3, width: float, tint: Color) -> bool:
-	if target == null or not is_instance_valid(target):
-		return false
-	if _player.global_position.distance_to(target.get_allomantic_visual_point()) > FORCE_MODEL.SHARED_RANGE:
-		return false
-	var vertices := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-	_append_sight_line(vertices, uvs, colors, indices, origin, _smooth_line_target(target), width, tint, target.get_instance_id())
-	_commit_line_mesh(group, vertices, uvs, colors, indices)
-	return vertices.size() >= 4
-
+## Director 2026-12-22 ("hilos azules a pincel"): a thread to every metal around, thick for the
+## heavy and thin for the light, but only while Steel or Iron act or you aim; the one in use
+## (or the one Q/E would take) shines and its light runs the way the force goes.
 func _update_sight_lines() -> void:
+	var delta := get_process_delta_time()
 	var has_active_action := _action_active and _action_target != null and is_instance_valid(_action_target)
 	var power_lines := get_power_line_targets()
 	var preview_target := _get_offscreen_steel_preview(power_lines)
-	if not _sight_active and not has_active_action and power_lines.is_empty() and preview_target == null:
-		_clear_sight_line_meshes()
+	var show_all := _sight_active or has_active_action or not power_lines.is_empty() or _is_aiming_a_power()
+	if not show_all and preview_target == null:
 		_sight_line_targets_cache.clear()
-		_smoothed_line_targets.clear()
-		_smoothed_line_sides.clear()
 		_smoothed_line_origin_initialized = false
+		if _threads.visible:
+			_threads.draw(_get_sight_origin(), {}, _camera, delta)
 		return
 
 	if _line_refresh_left <= 0.0:
-		if _sight_active:
+		if show_all:
 			_sight_line_targets_cache = _collect_sight_line_targets()
 		else:
 			_sight_line_targets_cache.clear()
 		_last_sight_count = _sight_line_targets_cache.size()
-		_line_refresh_left = line_refresh_interval
+		_line_refresh_left = line_refresh_interval if _sight_active else line_refresh_interval * 1.5
 
 	var raw_origin := _get_sight_origin()
 	if not _smoothed_line_origin_initialized:
 		_smoothed_line_origin = raw_origin
 		_smoothed_line_origin_initialized = true
 	else:
-		var origin_blend := 1.0 - exp(-line_origin_follow_sharpness * maxf(get_process_delta_time(), 0.0))
-		_smoothed_line_origin = _smoothed_line_origin.lerp(raw_origin, clampf(origin_blend, 0.0, 1.0))
-	var origin := _smoothed_line_origin
+		_smoothed_line_origin = _smoothed_line_origin.lerp(raw_origin, 1.0 - exp(-line_origin_follow_sharpness * delta))
 
-	_clear_sight_line_meshes()
-	# The highlighted thread: the live Steel/Iron target, otherwise what Q/E would grab now.
+	var wanted := {}
+	for target: MistbornTargetable in _sight_line_targets_cache:
+		if target == null or not is_instance_valid(target):
+			continue
+		var point := target.get_allomantic_visual_point()
+		var distance := _player.global_position.distance_to(point)
+		var near := 1.0 - clampf(distance / maxf(sight_max_distance, 0.001), 0.0, 1.0) * 0.5
+		var weight := _get_sight_profile_weight(target)
+		var width := lerpf(thread_thin, thread_thick, weight * weight)
+		if _sight_occluded.has(target.get_instance_id()):
+			wanted[target] = [width * 0.7, sight_through_walls_alpha * 2.0 * near, 0.0, true]
+		else:
+			wanted[target] = [width, 0.42 * near, 0.0, false]
+
+	# The one in use, or what Q/E would take now.
 	var highlight: MistbornTargetable = _action_target if has_active_action else null
-	if highlight == null and _sight_active:
+	if highlight == null and show_all:
 		highlight = get_cached_prediction(&"steel")
 		if highlight == null:
 			highlight = get_cached_prediction(&"iron")
+	var chosen := {}
+	if highlight != null:
+		chosen[highlight] = (-1.0 if _allomantic_action_name == &"iron" else 1.0) if has_active_action else 0.0
+	for key: Variant in _power_lines:
+		for extra: Variant in _power_lines[key]:
+			if extra != null and is_instance_valid(extra) and not chosen.has(extra):
+				chosen[extra] = -1.0 if String(key).begins_with("iron") else 1.0
+	for target: MistbornTargetable in chosen:
+		if _player.global_position.distance_to(target.get_allomantic_visual_point()) <= FORCE_MODEL.SHARED_RANGE:
+			var weight := _get_sight_profile_weight(target)
+			wanted[target] = [lerpf(thread_thin, thread_thick, weight * weight) * 1.35, 1.0 if float(chosen[target]) != 0.0 else 0.9, chosen[target], false]
+	# Pass 17: the Steel pick may be behind you, where the HUD cannot mark it. While airborne
+	# or moving fast, a faint thread always tells what Q will push.
+	if preview_target != null and not wanted.has(preview_target):
+		wanted[preview_target] = [thread_thin * 1.6, 0.4, 0.0, false]
+	_threads.draw(_smoothed_line_origin, wanted, _camera, delta)
 
-	var vertices := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-	var live_keys: Dictionary = {}
-	for target: MistbornTargetable in _sight_line_targets_cache:
-		if target == null or not is_instance_valid(target) or target == highlight:
-			continue
-		var point := target.get_allomantic_visual_point()
-		var metrics := _screen_metrics(point)
-		if not metrics.get("valid", false):
-			continue
-		var normalized: float = metrics["normalized"]
-		var distance := _player.global_position.distance_to(point)
-		var distance_factor := 1.0 - clampf(distance / maxf(sight_max_distance, 0.001), 0.0, 1.0) * 0.65
-		var center_factor := 1.0 - clampf(normalized / maxf(sight_screen_soft_limit, 0.001), 0.0, 1.0) * 0.45
-		var mass_factor := _get_sight_profile_weight(target)
-		var width := sight_line_base_width * lerpf(0.75, 1.15, mass_factor)
-		var end_point := _smooth_line_target(target)
-		if _sight_occluded.has(target.get_instance_id()):
-			# Behind a wall: only the last stretch of the thread, faint, like a glint of metal.
-			var start_point := end_point.lerp(origin, clampf(sight_through_walls_segment, 0.05, 1.0))
-			var hidden_alpha := sight_through_walls_alpha * distance_factor
-			_append_sight_line(vertices, uvs, colors, indices, start_point, end_point, width * 0.8, Color(1.0, 1.0, 1.0, hidden_alpha), target.get_instance_id())
-		else:
-			var alpha := clampf(0.55 * mass_factor * distance_factor * center_factor, 0.06, 0.6)
-			_append_sight_line(vertices, uvs, colors, indices, origin, end_point, width, Color(1.0, 1.0, 1.0, alpha), target.get_instance_id())
-		live_keys[target.get_instance_id()] = true
-	if _sight_groups.has("LINES"):
-		_commit_line_mesh(_sight_groups["LINES"], vertices, uvs, colors, indices)
-
-	if highlight != null and _sight_groups.has("ACTIVE"):
-		var alpha_active := 1.0 if has_active_action else 0.85
-		if _append_sight_target_line(_sight_groups["ACTIVE"], highlight, origin, sight_line_base_width * selected_line_width_multiplier, Color(1.0, 1.0, 1.0, alpha_active)):
-			live_keys[highlight.get_instance_id()] = true
-
-	# Pass 17: the Steel intent pick may be behind you, where the HUD cannot mark it. While
-	# airborne or moving fast, draw a faint thread so you always know what Q will push.
-	if preview_target != null and _sight_groups.has("ACTIVE"):
-		if _append_sight_target_line(_sight_groups["ACTIVE"], preview_target, origin, sight_line_base_width * 1.2, Color(1.0, 1.0, 1.0, 0.35)):
-			live_keys[preview_target.get_instance_id()] = true
-
-	# Pass 16: every other live line (tripod, second key of Q+E). Slightly thinner than the
-	# primary one so the player can still tell which metal they aimed at.
-	if _sight_groups.has("ACTIVE"):
-		for extra: MistbornTargetable in power_lines:
-			if extra == highlight:
-				continue
-			if _append_sight_target_line(_sight_groups["ACTIVE"], extra, origin, sight_line_base_width * selected_line_width_multiplier * 0.75, Color(1.0, 1.0, 1.0, 0.8)):
-				live_keys[extra.get_instance_id()] = true
-
-	for key in _smoothed_line_targets.keys().duplicate():
-		if not live_keys.has(key):
-			_smoothed_line_targets.erase(key)
-			_smoothed_line_sides.erase(key)
+func _is_aiming_a_power() -> bool:
+	var focus := _player.get_node_or_null("Focus") if _player != null else null
+	if focus != null and bool(focus.call("is_combat_aiming")):
+		return true
+	var steel := _player.get_node_or_null("Steel") if _player != null else null
+	return steel != null and bool(steel.call("is_aiming_for_release"))
 
 ## One Q/E action = one acquisition: exactly the target the HUD marks for that power
 ## (get_predicted_action_target). Pass 22: a held key may call this again once its

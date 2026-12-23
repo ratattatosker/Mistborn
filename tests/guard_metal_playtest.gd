@@ -480,9 +480,8 @@ func _test_counter() -> void:
 		# Seconds left before his swing lands.
 		var left := 0.45 if case == "early" else 0.15
 		guard.set("_strike_t", 0.7 - left / guard.strike_windup * 0.7)
-		var icon := (guard.get_node("Awareness") as Label3D)
-		guard.call("_update_indicator")
-		var icon_on := icon.visible and icon.text == "R"
+		# The HUD paints the key of the counter while this says when the blow lands.
+		var icon_on := is_finite(guard.strike_time_to_hit())
 		Input.action_press("counter")
 		await _wait(0.05)
 		Input.action_release("counter")

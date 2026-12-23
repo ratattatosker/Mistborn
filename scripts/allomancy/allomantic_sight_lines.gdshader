@@ -1,25 +1,54 @@
 shader_type spatial;
+render_mode unshaded, blend_premul_alpha, skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://scripts/atmosphere/paint_space.gdshaderinc"
 
-// Pass 15 — Allomantic Sight threads, book style.
-// Thin, translucent, slightly luminous blue lines from the chest to each metal source.
-// Per-line brightness comes from the vertex colour alpha (mass, distance, occlusion).
-// Temporally stable: no noise, no flicker. A very slow, faint pulse travels toward the
-// metal so the eye reads the direction without visual noise.
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+// Blue threads from your chest to every metal, painted with a brush (director 2026-12-22,
+// "hilos azules a pincel"). Each ribbon is built here from two points: the script only says
+// where it starts, where it ends and how thick, bright and alive it is.
 
-uniform vec4 sight_color : source_color = vec4(0.30, 0.62, 1.0, 1.0);
-uniform float glow_strength = 1.6;
-uniform float pulse_amount = 0.12;
+uniform sampler2D strokes : filter_linear_mipmap, repeat_disable;  // one long brush stroke per row
+uniform float clock = 0.0;
+
+varying flat vec4 thread;  // opacity, row, way the light runs (+1 to the metal, -1 to you), length
+varying float across;
+
+void vertex() {
+	// As metal_threads.gd writes it: [0] the way to the metal, [1] width, opacity, flow,
+	// [2] seed, through walls, fades at the end, [3] the chest.
+	vec3 way = MODEL_MATRIX[0].xyz;
+	vec3 look = MODEL_MATRIX[1].xyz;
+	vec3 more = MODEL_MATRIX[2].xyz;
+	float far = max(length(way), 0.001);
+	float t = VERTEX.x + 0.5;
+	vec3 at = MODEL_MATRIX[3].xyz + way * t;
+	vec3 eye = INV_VIEW_MATRIX[3].xyz;
+	vec3 side = normalize(cross(way / far, eye - at) + vec3(0.0, 0.00001, 0.0));
+	// Never quite straight, as anything drawn by hand; it goes taut when the metal is in use.
+	float slack = sin(t * PI) * (sin(t * 5.0 + more.x + clock * 0.8) + 0.45 * sin(t * 12.0 + more.x * 3.0 - clock * 1.2));
+	at += side * slack * min(far * 0.007, 0.09) * (look.z == 0.0 ? 1.0 : 0.15);
+	float depth = distance(eye, at);
+	float pixel = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float body = max(look.x * (0.5 + 0.055 * depth), pixel * 2.2);
+	at += side * VERTEX.y * body * (0.35 + 0.65 * smoothstep(0.0, 0.18, t));
+	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+	// A metal behind a wall: the same line on screen, drawn in front of everything.
+	VERTEX *= more.y > 0.5 ? 0.12 : 1.0;
+	across = VERTEX.y;
+	UV.y = (clamp(UV.y, 0.03, 0.97) + floor(mod(more.x, 6.0))) / 8.0;
+	thread = vec4(look.y * (more.z > 0.5 ? 1.0 - smoothstep(0.3, 0.95, t) : 1.0), more.x, look.z, far);
+}
 
 void fragment() {
-	float across = abs(UV.y - 0.5) * 2.0;
-	float core = 1.0 - smoothstep(0.0, 0.45, across);
-	float halo = 1.0 - smoothstep(0.25, 1.0, across);
-	// Fade in from the chest so the thread never paints over the character.
-	float start_fade = smoothstep(0.0, 0.10, UV.x);
-	float pulse = 1.0 + pulse_amount * sin((UV.x * 6.0 - TIME * 1.4) * 3.14159);
-	float strength = (core * 0.85 + halo * 0.30) * start_fade * pulse;
-	vec3 rgb = mix(sight_color.rgb, vec3(0.86, 0.95, 1.0), core * 0.55) * COLOR.rgb;
-	ALBEDO = rgb * glow_strength;
-	ALPHA = clamp(strength * COLOR.a * sight_color.a, 0.0, 1.0);
+	vec4 paint = texture(strokes, vec2(UV.x * 0.97 + 0.015, UV.y));
+	float alive = abs(thread.z);
+	// Dabs of light run along the thread: out with Steel, in with Iron.
+	float run = fract(UV.x * max(thread.w * 0.22, 1.0) - clock * thread.z * 3.2);
+	run = thread.z < 0.0 ? 1.0 - run : run;
+	float dab = smoothstep(0.35, 0.94, run) * smoothstep(1.0, 0.95, run) * alive;
+	vec3 blue = mix(vec3(0.035, 0.17, 0.62), vec3(0.10, 0.36, 0.95), smoothstep(0.7, 1.0, paint.r));
+	blue = mix(blue, vec3(0.16, 0.50, 1.0), alive * 0.7) + vec3(0.42, 0.62, 0.80) * dab;
+	// It starts faint at your chest, or the lines pile up over the cloak.
+	float solid = paint.a * thread.x * smoothstep(0.0, 0.7, UV.x * thread.w);
+	ALBEDO = color_out(blue) * solid;
+	ALPHA = solid * mix(0.75, 0.55, alive);
 }

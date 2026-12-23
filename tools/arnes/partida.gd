@@ -49,7 +49,10 @@ func _run() -> void:
 				var cam: Camera3D = root.get_viewport().get_camera_3d()
 				var f: Vector3 = -cam.global_basis.z
 				var r: Vector3 = cam.global_basis.x
-				MistbornCoinTracer.launch(get_first_node_in_group("mistborn_player").get_parent(), cam.global_position + f * 2.0 + r * 0.6 - Vector3.UP * 0.4, cam.global_position + f * 30.0 - r * 3.0)
+				var from: Vector3 = cam.global_position + f * 2.0 + r * 0.6 - Vector3.UP * 0.4
+				var way: Vector3 = cam.global_position + f * 30.0 - r * 3.0 - from
+				MistbornBrushFx.play(get_first_node_in_group("mistborn_player"), MistbornBrushFx.Drawing.STREAK, from + way * 0.5, way.length(), Color(0.35, 0.78, 1.0, 1.0), 0.5,
+					MistbornBrushFx.Pose.ALONG, way, Vector3.ZERO, 0.0, false, 0.34 / way.length())
 			"burn":
 				# burn METAL: empieza a quemar ese metal (tin, steel, iron, pewter)
 				var plb: Node = get_first_node_in_group("mistborn_player")

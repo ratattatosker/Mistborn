@@ -256,6 +256,7 @@ func _ready() -> void:
 	_indicator.pixel_size = 0.0022
 	_indicator.font_size = 40
 	_indicator.outline_size = 10
+	_indicator.font = MistbornHudStyle.TITLE_FONT
 	_indicator.position = Vector3.UP * 2.25
 	_indicator.visible = false
 	add_child(_indicator)
@@ -1521,8 +1522,9 @@ func say(text: String) -> void:
 		_speech.no_depth_test = true
 		_speech.fixed_size = true
 		_speech.pixel_size = 0.0011
-		_speech.font_size = 26
-		_speech.outline_size = 8
+		_speech.font = MistbornHudStyle.VOICE_FONT
+		_speech.font_size = 34
+		_speech.outline_size = 9
 		_speech.modulate = Color(0.95, 0.92, 0.85)
 		_speech.position = Vector3.UP * 2.35
 		add_child(_speech)
@@ -1533,7 +1535,7 @@ func say(text: String) -> void:
 func _speech_step(delta: float) -> void:
 	if _speech != null and _speech.visible:
 		_speech_left -= delta
-		if _speech_left <= 0.0:
+		if _speech_left <= 0.0 or strike_time_to_hit() < INF:
 			_speech.visible = false
 
 ## Arkham rule (director 2026-12-18): one or two attack you at once; the rest circle.
@@ -1867,6 +1869,8 @@ func _physics_body(real_delta: float) -> void:
 			_face(global_position + move, delta, 6.0)
 		gait = &"run" if speed >= chase_speed else &"walk"
 	rig.gait = gait
+	rig.fighting = state == &"combat"
+	rig.backwards = rig.fighting and move.dot(-global_basis.z) < -0.2
 	rig.speed = speed if move.length() > 0.01 else 0.0
 	if _step_every == FAR_FRAMES:  # his body is not drawn that far away
 		_update_indicator()
@@ -2199,8 +2203,14 @@ func _try_hit(player: CharacterBody3D) -> void:
 		return
 	var dmg := strike_damage
 	var melee := player.get_node_or_null("Melee")
+	var visual := player.get_node_or_null("Visual") as MistbornExternalCharacter
 	if melee != null and melee.has_method("block_hit") and bool(melee.call("block_hit", global_position, _pewter())):
 		dmg *= 0.3  # held R: you take the blow on your arms (the Pewter thug smashes through)
+	elif visual != null:
+		visual.play_action("HIT_CHEST")
+		MistbornBrushFx.play(self, MistbornBrushFx.Drawing.HIT, player.global_position + Vector3.UP * 1.25 - to.normalized() * 0.25, 1.0, Color(0.95, 0.30, 0.20, 0.7), 0.3)
+	if visual != null:
+		visual.jolt(to.normalized() * 0.14)
 	strikes_landed += 1
 	vitals.call("apply_damage", dmg)
 	_emit(player.global_position + Vector3.UP * 1.0, 12.0, &"impact")
@@ -2311,7 +2321,8 @@ func _sense(dt: float) -> void:
 			focus_point = player.global_position
 		if before < 0.5 and awareness >= 0.5:
 			_report_zone(1)
-			say("¿Quién anda ahí?")
+			if state != &"combat":
+				say("¿Quién anda ahí?")
 		if awareness >= 1.0 and state != &"combat":
 			_enter_combat(player)
 	else:
@@ -2572,6 +2583,7 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	_unseen_for = 0.0
 	_hold_left = 0.0
 	alarms_raised += 1
+	_speech_left = 0.0  # what he was saying is over
 	_set_state(&"combat")
 	_combat_time = 0.0
 	_report_zone(1)
@@ -2618,15 +2630,7 @@ func _apply_enabled_setting() -> void:
 		_indicator.visible = false
 
 func _update_indicator() -> void:
-	if strike_time_to_hit() < INF:
-		# Counter icon (S-PE-04): R, brighter once the swing is about to land.
-		_indicator.text = "R"
-		# Hot = inside the counter window (0.35 s by default): press R now.
-		var hot := strike_time_to_hit() <= 0.35
-		_indicator.modulate = Color(1.0, 0.95, 0.4) if hot else Color(1.0, 0.6, 0.2)
-		_indicator.scale = Vector3.ONE * (1.5 if hot else 1.0)
-		_indicator.visible = true
-	elif (emotion != &"" or emotion_charge > 0.05) and _player_reads_moods(SIGHT_INTERVAL):
+	if (emotion != &"" or emotion_charge > 0.05) and _player_reads_moods(SIGHT_INTERVAL):
 		# Soothed / rioted: a word, not a symbol (calma, furia, miedo); while charging,
 		# the word fills in from faint to full.
 		var k := emotion if emotion != &"" else _emotion_kind
@@ -2638,41 +2642,13 @@ func _update_indicator() -> void:
 		_indicator.visible = true
 	else:
 		# Director 2026-12-18: no "?" / "!" over heads; the Far Cry bars by the crosshair
-		# (detection_hud.gd) say who is noticing you.
+		# (detection_hud.gd) say who is noticing you, and paint the key of the counter.
 		_indicator.visible = false
 
-## Demo: sparks when a coin rings off metal, a dark spray when it bites (one-shot, frees itself).
+## Sparks when a coin rings off metal; a dark spray when it bites.
 func _impact_burst(at: Vector3, back: Vector3, metal: bool) -> void:
-	if DisplayServer.get_name() == "headless" or get_parent() == null:
-		return
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.amount = 14 if metal else 10
-	p.lifetime = 0.35 if metal else 0.5
-	p.local_coords = false
-	p.direction = back
-	p.spread = 35.0 if metal else 25.0
-	p.initial_velocity_min = 4.0 if metal else 1.5
-	p.initial_velocity_max = 9.0 if metal else 3.5
-	p.gravity = Vector3(0, -9.8, 0)
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.0
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.05, 0.05) if metal else Vector2(0.08, 0.08)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	if metal:
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.albedo_color = Color(1.0, 0.8, 0.45)
+		MistbornBrushFx.play(self, MistbornBrushFx.Drawing.SPARKS, at, 1.2, Color(1.0, 0.72, 0.34, 1.0), 0.32, MistbornBrushFx.Pose.FACE, Vector3.UP, back * 1.5)
 	else:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.32, 0.02, 0.02, 0.85)
-	quad.material = mat
-	p.mesh = quad
-	get_parent().add_child(p)
-	p.global_position = at
-	p.emitting = true
-	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
+		MistbornBrushFx.play(self, MistbornBrushFx.Drawing.HIT, at, 0.8, Color(0.50, 0.04, 0.03, 0.15), 0.34, MistbornBrushFx.Pose.FACE, Vector3.UP, back * 1.2)
 

@@ -17,6 +17,9 @@ var gait: StringName = &"idle"   # idle, walk, run, crouch, rummage, look, strik
 var strike_phase := 0.0
 ## Club swing variant for the shared model (0-3, see external_character npc_strike_variant).
 var strike_variant := 0
+## In combat he stands in guard; stepping back plays his walk reversed (shared model only).
+var fighting := false
+var backwards := false
 ## Hit flinch (2026-12-16): 1 on a hit that does not stagger, decays to 0; leans him back.
 var flinch := 0.0
 var speed := 0.0
@@ -204,6 +207,11 @@ func set_draw_distance(value: float) -> void:
 	for p in _parts:
 		p.visibility_range_end = value
 
+## A blow shakes him against his pose (see external_character.gd).
+func jolt(push: Vector3) -> void:
+	if _model != null:
+		_model.jolt(push)
+
 func advance(delta: float) -> void:
 	if flinch > 0.0 or rotation.x != 0.0:
 		flinch = move_toward(flinch, 0.0, delta * 4.0)
@@ -214,6 +222,8 @@ func advance(delta: float) -> void:
 			_gust = move_toward(_gust, wind, delta * 2.5)
 			_parts[0].set_instance_shader_parameter(&"gust", _gust)
 		_model.npc_strike_variant = strike_variant
+		_model.npc_fighting = fighting
+		_model.npc_backwards = backwards
 		_model.drive_npc_gait(gait, speed, strike_phase, delta)
 		_model_phase = _model.get_npc_cycle_phase()
 		_phase = _model_phase

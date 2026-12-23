@@ -85,6 +85,9 @@ func _physics_process(delta: float) -> void:
 	if _fight_check <= 0.0:
 		_fight_check = 0.2
 		in_fight = nearest_hostile(FIGHT_RADIUS) != null
+		var body := _player.get_node_or_null("Visual") as MistbornExternalCharacter
+		if body != null:
+			body.fight_stance = "" if not in_fight else ("FIGHT_IDLE" if mode == &"daggers" else "FISTS_IDLE")
 	if _lunge_guard != null:
 		_step_lunge(delta)
 	var router := _player.get_node_or_null("Allomancy")
@@ -285,11 +288,11 @@ func try_punch() -> bool:
 	var now := Time.get_ticks_msec()
 	combo = combo + 1 if now - _last_blow_ms <= int(_combo_window() * 1000.0) else 1
 	_last_blow_ms = now
-	_face(guard)
+	var arrival := maxf(WINDUP, (_face(guard) - 1.1) / lunge_speed)
 	if mode == &"daggers":
-		_animate(["CLUB_A", "CLUB_B"][(combo - 1) % 2])
+		_animate(["CLUB_A", "CLUB_B"][(combo - 1) % 2], arrival)
 	else:
-		_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3])
+		_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3], arrival)
 	_lunge_guard = guard
 	_lunge_left = 0.45
 	_windup_left = WINDUP
@@ -305,6 +308,11 @@ func _strike(guard: Node3D) -> void:
 		punches += 1
 		last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))
 	_feel(last_result, guard.global_position + Vector3.UP * 1.3)
+	var rig := guard.get("rig") as MistbornHumanoidRig
+	if rig != null and last_result != &"dodged":
+		var push := guard.global_position - _player.global_position
+		push.y = 0.0
+		rig.jolt(push.normalized() * (0.07 if last_result == &"blocked" else 0.16))
 	if last_result in [&"blocked", &"dodged"]:
 		combo = 0  # he read you: the chain is broken
 
@@ -382,7 +390,7 @@ func _feel(result: StringName, at: Vector3) -> void:
 		rig.call("add_shake", {&"blocked": 0.12, &"hit": 0.22, &"staggered": 0.32, &"guard_broken": 0.32, &"ko": 0.45, &"kill": 0.3}.get(result, 0.2))
 	if DisplayServer.get_name() == "headless":
 		return
-	_burst(at, result == &"blocked")
+	_burst(at, result)
 	var wt := get_tree().get_first_node_in_group("mistborn_world_time_controller")
 	if wt == null:
 		return
@@ -391,33 +399,21 @@ func _feel(result: StringName, at: Vector3) -> void:
 	var hold := 0.09 if result == &"ko" else 0.06
 	get_tree().create_timer(hold, true, false, true).timeout.connect(func(): if is_instance_valid(wt): wt.call("release_lease", id))
 
-## Flecks thrown from the point of impact, away from you: sparks on a guard's block, dust else.
-func _burst(at: Vector3, sparks: bool) -> void:
-	var p := CPUParticles3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.035, 0.035)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_color = Color(1.0, 0.75, 0.4) if sparks else Color(0.75, 0.72, 0.68)
-	quad.material = mat
-	p.mesh = quad
-	p.one_shot = true
-	p.explosiveness = 1.0
-	p.amount = 16
-	p.lifetime = 0.35
-	p.spread = 50.0
-	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 5.5
-	p.gravity = Vector3.DOWN * 9.0
-	p.scale_amount_min = 0.4
-	var away := at - _player.global_position
-	away.y = 0.6
-	p.direction = away.normalized()
-	p.finished.connect(p.queue_free)
-	_player.get_parent().add_child(p)
-	p.global_position = at - away.normalized() * 0.25
-	p.emitting = true
+## A star of ink where it lands; sparks when a guard takes it on his stick.
+func _burst(at: Vector3, result: StringName) -> void:
+	var away := (at - _player.global_position)
+	away.y = 0.0
+	away = away.normalized()
+	var spot := at - away * 0.2
+	if result == &"blocked":
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, spot, 1.1, Color(1.0, 0.62, 0.24, 1.0), 0.32)
+		return
+	var strong := result in [&"ko", &"staggered", &"guard_broken", &"kill"]
+	if mode == &"daggers" or result == &"kill":
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SLASH, spot, 1.5, Color(0.92, 0.95, 1.0, 0.75), 0.26)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.HIT, spot, 1.35 if strong else 0.85, Color(1.0, 0.90, 0.78, 0.8), 0.36 if strong else 0.28)
+	if strong:
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.DUST, at, 0.9, Color(0.80, 0.77, 0.74, 0.0), 0.6, MistbornBrushFx.Pose.FACE, Vector3.UP, away * 2.5, 0.4)
 
 ## Called by a guard whose blow lands on you: true if your guard (R held) takes it.
 func block_hit(from: Vector3, heavy: bool) -> bool:
@@ -436,14 +432,18 @@ func block_hit(from: Vector3, heavy: bool) -> bool:
 	_feel(&"blocked", from + Vector3.UP * 1.3)
 	return true
 
-func _animate(key: String) -> void:
+func _animate(key: String, contact_in := -1.0) -> void:
 	var visual := _player.get_node_or_null("Visual")
 	if visual != null and visual.has_method("play_action"):
-		visual.call("play_action", key)
+		visual.call("play_action", key, contact_in)
+
+## Seconds before a hit in which R turns it back.
+func get_counter_window() -> float:
+	return counter_window_pewter if _pewter_on() else counter_window
 
 ## The guard whose swing you can counter right now (icon on), or null.
 func counterable_guard() -> Node3D:
-	var window := counter_window_pewter if _pewter_on() else counter_window
+	var window := get_counter_window()
 	var best: Node3D = null
 	var best_t := INF
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):

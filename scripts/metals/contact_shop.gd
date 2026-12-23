@@ -37,10 +37,7 @@ func _ready() -> void:
 	panel.offset_left = -230
 	panel.offset_right = 230
 	panel.offset_top = -150
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.04, 0.04, 0.86)
-	style.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", MistbornHudStyle.panel())
 	add_child(panel)
 	_label = Label.new()
 	_label.add_theme_font_size_override("font_size", 15)

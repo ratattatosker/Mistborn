@@ -55,29 +55,14 @@ func _run() -> void:
 	Input.action_release("jump")
 	await _settle(30)
 
-	# High speed: wind motes, pulled-back camera.
+	# High speed: drawn air, pulled-back camera.
 	_player.global_position = home + Vector3.UP * 18.0
 	for i in range(40):
-		# Keep the speed up while the motes spawn (no metal holds it here).
+		# Keep the speed up while the air fades in (no metal holds it here).
 		_player.global_position = home + Vector3.UP * 18.0 + _rig.global_basis * Vector3(0.0, 0.0, -0.7 * i)
 		_player.velocity = _rig.global_basis * Vector3(0.0, 2.0, -28.0)
 		await _settle(1)
-	var motes := _rig.find_child("MistMotes", true, false) as CPUParticles3D
-	if OS.get_environment("MOTES_DIAG") == "1" and motes != null:
-		(motes.mesh as QuadMesh).size = Vector2(0.5, 0.5)
-		var cam := _rig.get_node("Camera3D") as Camera3D
-		var probe_mesh := MeshInstance3D.new()
-		var pq := QuadMesh.new()
-		pq.size = Vector2(0.6, 0.6)
-		pq.material = (motes.mesh as QuadMesh).material
-		probe_mesh.mesh = pq
-		cam.add_child(probe_mesh)
-		probe_mesh.position = Vector3(-1.0, 0.0, -3.0)
-		if OS.get_environment("MOTES_LOCAL") == "1":
-			motes.local_coords = true
-		await _settle(10)
-		print("MOTES_DIAG ", {"pos": motes.global_position, "cam": cam.global_position, "player": _player.global_position, "visible": motes.is_visible_in_tree(), "amount": motes.amount, "speed_scale": motes.speed_scale, "time_scale": Engine.time_scale, "cull_mask": cam.cull_mask, "layers": motes.layers, "pm": motes.process_mode, "can_process": motes.can_process(), "far": cam.far, "near": cam.near})
-	await _shot("05_high_speed", {"speed": _player.velocity.length(), "motes": motes != null and motes.emitting, "motes_ratio": motes.color.a if motes != null else -1.0, "cam_dist": _rig.get_node("Camera3D").position.z})
+	await _shot("05_high_speed", {"speed": _player.velocity.length(), "air": _call(_rig.find_child("SpeedFeel", true, false), "get_strokes_level"), "cam_dist": _rig.get_node("Camera3D").position.z})
 
 	# Falling with no metal: the cloak is only visual (it streams up as you fall).
 	_player.global_position = home + Vector3.UP * 24.0

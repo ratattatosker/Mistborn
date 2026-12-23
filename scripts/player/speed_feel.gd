@@ -3,8 +3,8 @@ extends Node3D
 
 ## Bible S-CAM-04 / P05 / P07 — selling speed and force without touching the physics:
 ##  - wind: the existing mist_wind loop rises in volume and pitch with your speed;
-##  - mist motes: small wisps around the camera that stay still in the world, so they
-##    stream past (parallax) when you move fast; none at walking speed;
+##  - speed strokes (speed_strokes.gdshader): air drawn with the brush around the camera,
+##    still in the world, so it streams past when you move fast; none at walking speed;
 ##  - power hum: a loop while Steel or Iron act (Iron lower), louder with the push.
 ## Child of the CameraRig; bible mode only; silent in headless runs.
 
@@ -12,16 +12,17 @@ extends Node3D
 @export_range(10.0, 60.0, 1.0) var wind_full_speed: float = 32.0
 @export_range(-60.0, 0.0, 1.0) var wind_min_db: float = -38.0
 @export_range(-30.0, 6.0, 1.0) var wind_max_db: float = -6.0
-@export_range(4.0, 30.0, 0.5) var motes_start_speed: float = 9.0
-@export_range(16, 400, 4) var motes_amount: int = 120
-@export_range(0.0, 1.0, 0.05) var motes_lead_seconds: float = 0.45
+@export_range(4.0, 30.0, 0.5) var strokes_start_speed: float = 11.0
+@export_range(16, 400, 4) var strokes_amount: int = 90
 @export_range(-40.0, 0.0, 1.0) var hum_db: float = -14.0
 
 var _player: MistbornPlayerController
 var _rig: Node3D
 var _wind: AudioStreamPlayer
 var _hum: AudioStreamPlayer
-var _motes: CPUParticles3D
+var _strokes: MultiMeshInstance3D
+var _air := Vector3.ZERO
+var _strokes_level := 0.0
 ## 2026-12-16 (director: "no me ayuda a seguir la trayectoria"): a faint blue Trail3D behind
 ## you while you fly fast, so you can read the arc you just drew.
 var _trail: Node3D
@@ -38,7 +39,7 @@ func _ready() -> void:
 	_headless = DisplayServer.get_name() == "headless"
 	_wind = _make_loop("mist_wind")
 	_hum = _make_loop("power_hum")
-	_build_motes()
+	_build_strokes()
 	if GODOT48_TRAILS and not _headless and _player != null and ClassDB.class_exists("Trail3D"):
 		_trail = ClassDB.instantiate("Trail3D") as Node3D
 		_trail.set("lifetime", 0.7)
@@ -71,54 +72,30 @@ func _make_loop(id: String) -> AudioStreamPlayer:
 	add_child(player)
 	return player
 
-func _build_motes() -> void:
-	# Pass 23 screenshots showed no motes at speed: centred on the camera with a slow
-	# fade-in, each mote reached full alpha ~17 m behind you at 28 m/s. Now the emitter
-	# leads the camera along the velocity (see _process), the fade-in is short and the
-	# lifetime too, so the motes appear ahead and stream past. CPUParticles3D keeps the
-	# placement exact and costs nothing at this count.
-	_motes = CPUParticles3D.new()
-	_motes.name = "MistMotes"
-	_motes.amount = motes_amount
-	_motes.lifetime = 1.4
-	_motes.local_coords = false
-	_motes.emitting = false
-	_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_motes.emission_box_extents = Vector3(6.0, 3.5, 6.0)
-	_motes.direction = Vector3(0, 1, 0)
-	_motes.spread = 180.0
-	_motes.initial_velocity_min = 0.0
-	_motes.initial_velocity_max = 0.25
-	_motes.gravity = Vector3.ZERO
-	_motes.scale_amount_min = 0.6
-	_motes.scale_amount_max = 1.6
-	# Fade in and out so motes never pop.
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.1, 0.7, 1.0])
-	ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
-	_motes.color_ramp = ramp
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.18, 0.18)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(0.82, 0.86, 0.92, 0.4)
-	# Additive: a mote only ever adds light (alpha-blended motes drawn over the mist pass
-	# showed as a black disc ahead of the camera after a push; director 2026-12-17).
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_texture = soft_dot()
-	mat.disable_receive_shadows = true
-	mat.disable_fog = false
-	quad.material = mat
-	_motes.mesh = quad
-	add_child(_motes)
+func _build_strokes() -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = QuadMesh.new()
+	many.instance_count = strokes_amount
+	for i in range(strokes_amount):
+		many.set_instance_transform(i, Transform3D.IDENTITY)
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://scripts/player/speed_strokes.gdshader")
+	paint.set_shader_parameter("strokes", preload("res://assets/paint/strokes.png"))
+	paint.render_priority = 4
+	_strokes = MultiMeshInstance3D.new()
+	_strokes.name = "SpeedStrokes"
+	_strokes.multimesh = many
+	_strokes.material_override = paint
+	_strokes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_strokes.custom_aabb = AABB(Vector3.ONE * -100000.0, Vector3.ONE * 200000.0)
+	_strokes.top_level = true
+	_strokes.visible = false
+	add_child(_strokes)
 
-## 0..1: how strongly the motes show (their colour alpha; CPUParticles3D has no amount_ratio).
-func get_motes_level() -> float:
-	return _motes.color.a if _motes != null and _motes.emitting else 0.0
+## 0..1: how strongly the air shows.
+func get_strokes_level() -> float:
+	return _strokes_level
 
 func _process(delta: float) -> void:
 	var on := _player != null and is_instance_valid(_player) and _player.bible_controls
@@ -134,16 +111,14 @@ func _process(delta: float) -> void:
 			_wind.pitch_scale = lerpf(0.85, 1.35, _wind_level)
 		elif _wind.playing:
 			_wind.stop()
-	# Mist motes around the camera (the emitter follows; particles stay in the world).
-	if _motes != null:
-		var cam_pos := (_rig.get_node("Camera3D") as Node3D).global_position if _rig != null and _rig.has_node("Camera3D") else global_position
-		# Lead the camera by ~0.45 s of travel so motes are born ahead and fly past.
-		var lead := _player.velocity.normalized() * minf(speed * motes_lead_seconds, 14.0) if on and speed > 0.1 else Vector3.ZERO
-		_motes.global_position = cam_pos + lead
-		var mote_on := on and speed >= motes_start_speed
-		if _motes.emitting != mote_on:
-			_motes.emitting = mote_on
-		_motes.color = Color(1, 1, 1, clampf((speed - motes_start_speed) / 18.0, 0.15, 1.0) if mote_on else 0.0)
+	# Air drawn around the camera: the shader wraps it, here only speed and strength.
+	var want := clampf((speed - strokes_start_speed) / 14.0, 0.0, 1.0) if on else 0.0
+	_strokes_level = move_toward(_strokes_level, want, delta * 3.0)
+	_air = _air.lerp(_player.velocity, 1.0 - exp(-10.0 * delta)) if on else Vector3.ZERO
+	_strokes.visible = _strokes_level > 0.01
+	if _strokes.visible:
+		_strokes.material_override.set_shader_parameter("velocity", _air)
+		_strokes.material_override.set_shader_parameter("amount", _strokes_level)
 	if _trail != null:
 		var fly := on and speed >= TRAIL_SPEED and not _player.is_on_floor()
 		if bool(_trail.get("emitting")) != fly:
@@ -179,17 +154,3 @@ func get_wind_level() -> float:
 
 func get_hum_level() -> float:
 	return _hum_level
-
-## Soft round wisp, not a hard square.
-static func soft_dot() -> GradientTexture2D:
-	var soft := Gradient.new()
-	soft.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	soft.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)])
-	var dot := GradientTexture2D.new()
-	dot.gradient = soft
-	dot.fill = GradientTexture2D.FILL_RADIAL
-	dot.fill_from = Vector2(0.5, 0.5)
-	dot.fill_to = Vector2(1.0, 0.5)
-	dot.width = 32
-	dot.height = 32
-	return dot

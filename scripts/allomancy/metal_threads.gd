@@ -1,0 +1,87 @@
+class_name MistbornMetalThreads
+extends MultiMeshInstance3D
+
+## The blue threads (allomantic_sight_lines.gdshader): one ribbon per metal in one draw call.
+## targeting_controller.gd says every frame which metals have a thread; here each one
+## appears, follows its metal and fades by itself, so nothing pops.
+
+const MAX := 24
+const APPEAR := 0.10
+const FADE := 0.28
+const FOLLOW := 18.0
+const SHADER := preload("res://scripts/allomancy/allomantic_sight_lines.gdshader")
+const STROKES := preload("res://assets/paint/strokes.png")
+
+## metal -> [end point, opacity now, width, flow, through walls]
+var _threads := {}
+var _clock := 0.0
+
+func _ready() -> void:
+	name = "MetalThreads"
+	top_level = true
+	var ribbon := QuadMesh.new()
+	ribbon.subdivide_width = 15
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = ribbon
+	multimesh.instance_count = MAX
+	var paint := ShaderMaterial.new()
+	paint.shader = SHADER
+	paint.set_shader_parameter("strokes", STROKES)
+	paint.render_priority = 5
+	material_override = paint
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	custom_aabb = AABB(Vector3.ONE * -100000.0, Vector3.ONE * 200000.0)
+	visible = false
+
+func count() -> int:
+	return _threads.size()
+
+## `wanted`: metal -> [width in metres, opacity 0..1, flow (+1 pushing, -1 pulling, 0 idle),
+## seen through walls].
+func draw(origin: Vector3, wanted: Dictionary, camera: Camera3D, delta: float) -> void:
+	for metal: Variant in _threads.keys():
+		if not is_instance_valid(metal):
+			_threads.erase(metal)
+	for metal: MistbornTargetable in wanted:
+		var look: Array = wanted[metal]
+		var thread: Array = _threads.get(metal, [])
+		if thread.is_empty():
+			if _threads.size() >= MAX:
+				continue
+			thread = [metal.get_allomantic_visual_point(), 0.0, look[0], look[2], look[3]]
+			_threads[metal] = thread
+		thread[1] = move_toward(float(thread[1]), float(look[1]), delta / APPEAR)
+		thread[2] = lerpf(float(thread[2]), float(look[0]), 1.0 - exp(-14.0 * delta))
+		thread[3] = look[2]
+		thread[4] = look[3]
+	var follow := 1.0 - exp(-FOLLOW * delta)
+	var shown := 0
+	for metal: MistbornTargetable in _threads.keys():
+		var thread: Array = _threads[metal]
+		if not wanted.has(metal):
+			thread[1] = move_toward(float(thread[1]), 0.0, delta / FADE)
+			if float(thread[1]) <= 0.0:
+				_threads.erase(metal)
+				continue
+		var end: Vector3 = (thread[0] as Vector3).lerp(metal.get_allomantic_visual_point(), follow)
+		thread[0] = end
+		var from := origin
+		if bool(thread[4]):
+			from = end.lerp(origin, 0.35)  # behind a wall: only the last stretch, a glint of metal
+		# A metal behind the camera: cut the thread short of the lens and let it fade there.
+		var cut := false
+		if camera != null:
+			var fwd := -camera.global_transform.basis.z
+			var da := (from - camera.global_position).dot(fwd)
+			var db := (end - camera.global_position).dot(fwd)
+			if da > 0.3 and db < da * 0.5:
+				end = from.lerp(end, da * 0.5 / maxf(da - db, 0.0001))
+				cut = true
+		multimesh.set_instance_transform(shown, Transform3D(Basis(end - from, Vector3(float(thread[2]), float(thread[1]), float(thread[3])),
+			Vector3(float(metal.get_instance_id() % 97), 1.0 if bool(thread[4]) else 0.0, 1.0 if cut else 0.0)), from))
+		shown += 1
+	multimesh.visible_instance_count = shown
+	visible = shown > 0
+	_clock = _clock + delta if visible else 0.0
+	material_override.set_shader_parameter("clock", _clock)

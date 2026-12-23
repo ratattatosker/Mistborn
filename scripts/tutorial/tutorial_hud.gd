@@ -14,7 +14,6 @@ const INK := Color(0.93, 0.90, 0.84)
 const MUTED := Color(0.70, 0.66, 0.60)
 const BRASS := Color(0.95, 0.70, 0.38)
 const STEEL_BLUE := Color(0.55, 0.72, 0.98)
-const PANEL := Color(0.05, 0.045, 0.05, 0.62)
 const MENTOR_SECONDS := 6.0
 const DONE_SECONDS := 2.6
 
@@ -55,7 +54,7 @@ func _ready() -> void:
 	add_child(_root)
 
 	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", _panel_style(PANEL))
+	_card.add_theme_stylebox_override("panel", MistbornHudStyle.panel(0.8))
 	_card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_card.offset_left = -360.0
 	_card.offset_right = 360.0
@@ -67,7 +66,8 @@ func _ready() -> void:
 	_card.add_child(card_box)
 	_title = Label.new()
 	_title.add_theme_color_override("font_color", BRASS)
-	_title.add_theme_font_size_override("font_size", 14)
+	_title.add_theme_font_override("font", MistbornHudStyle.TITLE_FONT)
+	_title.add_theme_font_size_override("font_size", 20)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card_box.add_child(_title)
 	_prompt = _rich(18, INK)
@@ -95,7 +95,8 @@ func _ready() -> void:
 	_done_box.modulate.a = 0.0
 	_root.add_child(_done_box)
 	_done_title = Label.new()
-	_done_title.add_theme_font_size_override("font_size", 34)
+	_done_title.add_theme_font_override("font", MistbornHudStyle.TITLE_FONT)
+	_done_title.add_theme_font_size_override("font_size", 40)
 	_done_title.add_theme_color_override("font_color", BRASS)
 	_done_title.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.02, 0.9))
 	_done_title.add_theme_constant_override("outline_size", 8)
@@ -132,7 +133,7 @@ func _ready() -> void:
 	_root.add_child(_timer)
 
 	_results = PanelContainer.new()
-	_results.add_theme_stylebox_override("panel", _panel_style(Color(0.05, 0.045, 0.05, 0.82)))
+	_results.add_theme_stylebox_override("panel", MistbornHudStyle.panel(0.85))
 	_results.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_results.offset_left = -260.0
 	_results.offset_right = 260.0
@@ -282,21 +283,6 @@ func _rich(size: int, color: Color) -> RichTextLabel:
 	r.add_theme_font_size_override("italics_font_size", size)
 	r.add_theme_color_override("default_color", color)
 	return r
-
-func _panel_style(color: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.corner_radius_top_left = 6
-	sb.corner_radius_top_right = 6
-	sb.corner_radius_bottom_left = 6
-	sb.corner_radius_bottom_right = 6
-	sb.content_margin_left = 18
-	sb.content_margin_right = 18
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 12
-	sb.border_width_bottom = 2
-	sb.border_color = Color(BRASS, 0.55)
-	return sb
 
 func _tween_fade(alpha: float, seconds: float) -> void:
 	if _fade_tween != null and _fade_tween.is_valid():

@@ -99,9 +99,6 @@ var _building_count := 0
 var _main: Node3D
 var _player: CharacterBody3D
 var _regions: Array[Dictionary] = []
-var _toast_layer: CanvasLayer
-var _toast_label: Label
-var _toast_left := 0.0
 var _named_regions := {}
 var _current_region := ""
 var _region_timer := 0.0
@@ -132,10 +129,16 @@ var venture_zone: MistbornRestrictedZone
 const ROOF_STEP_CLIMB := 2.3
 var roof_links: Array[Dictionary] = []
 var _last_building := {}
-## Every building's footprint for the 3D minimap: {c, yaw, w, d, h} (h = eaves height).
 ## S-PE-05: where body bins stand (nodes made in _build_pass20_content).
 var _bin_spots: Array[Vector3] = []
+## Every building's footprint for the minimap: {c, yaw, w, d, h} (h = eaves height).
 var building_footprints: Array[Dictionary] = []
+## Keeps and halls: on the minimap too, but not street buildings (covers and guards go by
+## building_footprints).
+var landmark_footprints: Array[Dictionary] = []
+
+func _landmark(c: Vector3, yaw: float, w: float, d: float, h: float) -> void:
+	landmark_footprints.append({"c": c, "yaw": yaw, "w": w, "d": d, "h": h})
 
 const STYLES := {
 	"skaa": {
@@ -217,7 +220,6 @@ func _ready() -> void:
 		# The game opens at dusk (not the tutorial, nor headless runs).
 		if DisplayServer.get_name() != "headless" and bool(_main.get("play_intro")):
 			(_main.get_node("LuthadelAtmosphere") as LuthadelAtmosphere).start_nightfall()
-	_build_toast()
 	var settings := get_node_or_null("/root/GameSettings")
 	# First start: offer the tutorial once (never in headless test runs).
 	if DisplayServer.get_name() != "headless" and TUTORIAL_OFFER.should_offer(settings):
@@ -253,6 +255,7 @@ func build() -> void:
 	_rng.seed = seed_value
 	_deco.seed = seed_value + 7
 	building_footprints.clear()
+	landmark_footprints.clear()
 	_bin_spots.clear()
 	_make_materials()
 	_metal_root = Node3D.new()
@@ -1283,6 +1286,8 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 	# Main block.
 	mass.box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), stone, KIND_PAINT, yaw, 0.72)
 	_col_box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), b)
+	_landmark(c, yaw, bw, bw, bh)
+	_landmark(c, yaw, 22.0 * s, 22.0 * s, 74.0 * s)
 	mass.box(c + Vector3.UP * (bh + 0.6), Vector3(bw + 1.2, 1.2, bw + 1.2), stone_dark, KIND_PAINT, yaw)
 	# Battlements.
 	for side in range(4):
@@ -1338,6 +1343,7 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 		var ch := 46.0 * s
 		mass.cylinder(corner, cr, cr * 0.92, ch, 12, _vary(stone), KIND_PAINT, true, 0.75)
 		_col_cylinder(corner, cr, ch)
+		_landmark(corner, yaw, cr * 2.0, cr * 2.0, ch)
 		mass.cylinder(corner + Vector3.UP * ch, cr + 0.8, cr + 0.8, 1.2, 12, stone_dark, KIND_PAINT)
 		mass.cylinder(corner + Vector3.UP * (ch + 1.2), cr + 0.6, 0.15, 12.0 * s, 12, slate, KIND_PAINT, false)
 		_spire(corner + Vector3.UP * (ch + 1.2 + 12.0 * s), 6.0 * s, keep_name)
@@ -1353,9 +1359,11 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 		var seg_c := fc + b.x * (side * (wall_len * 0.25 + 4.0))
 		mass.box(seg_c + Vector3.UP * 3.5, Vector3(wall_len * 0.5 - 8.0, 7.0, 2.0), stone_dark, KIND_PAINT, yaw)
 		_col_box(seg_c + Vector3.UP * 3.5, Vector3(wall_len * 0.5 - 8.0, 7.0, 2.0), b)
+		_landmark(seg_c, yaw, wall_len * 0.5 - 8.0, 2.0, 7.0)
 		var side_c := c + b.x * (side * (wall_len * 0.5)) + front * (bw * 0.5 + 9.0 * s)
 		mass.box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), stone_dark, KIND_PAINT, yaw)
 		_col_box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), b)
+		_landmark(side_c, yaw, 2.0, 18.0 * s + 2.0, 7.0)
 	detail.box(fc + Vector3.UP * 4.0, Vector3(15.6, 8.0, 0.4), IRON, KIND_METAL, yaw)
 	for k in range(15):
 		detail.box(fc + b.x * (-7.0 + float(k)) + Vector3.UP * 8.4, Vector3(0.12, 0.9, 0.12), IRON, KIND_METAL, yaw)
@@ -1390,6 +1398,7 @@ func _build_counting_house() -> void:
 	var mass := _mass_at(c)
 	var detail := _detail_at(c)
 	var h := 6.5
+	_landmark(c, 0.0, 14.0, 12.0, h)
 	var solid := [
 		# West wall with the main door (z -371..-369, 2.6 m high).
 		[Vector3(-43.7, h * 0.5, -373.5), Vector3(0.6, h, 5.0), stone],
@@ -1518,6 +1527,7 @@ func _build_canton() -> void:
 	_building_count += 1
 	mass.box(c + Vector3.UP * 8.0, Vector3(46, 16, 28), stone, KIND_PAINT, 0.0, 0.75)
 	_col_box(c + Vector3.UP * 8.0, Vector3(46, 16, 28))
+	_landmark(c, 0.0, 46.0, 28.0, 16.0)
 	mass.gable(c + Vector3.UP * 16.0, 0.0, 47.0, 29.0, 7.0, Color(0.22, 0.22, 0.24), stone)
 	for side: float in [-1.0, 1.0]:
 		_col_box(c + Vector3(0, 16.0 + 3.5 - 0.12, side * 7.25), Vector3(47, 0.24, 16.2), Basis(Vector3.RIGHT, side * atan2(7.0, 14.5)))
@@ -1545,6 +1555,7 @@ func _build_clock_tower() -> void:
 	_building_count += 1
 	mass.box(t + Vector3.UP * 24.0, Vector3(12, 48, 12), stone, KIND_PAINT, 0.0, 0.72)
 	_col_box(t + Vector3.UP * 24.0, Vector3(12, 48, 12))
+	_landmark(t, 0.0, 12.0, 12.0, 48.0)
 	mass.box(t + Vector3.UP * 48.6, Vector3(13.4, 1.2, 13.4), Color(0.48, 0.42, 0.36))
 	mass.pyramid(t + Vector3.UP * 49.2, 0.0, 12.0, 12.0, 10.0, Color(0.36, 0.22, 0.18))
 	_col_pyramid(t + Vector3.UP * 49.2, 0.0, 12.0, 12.0, 10.0)
@@ -1786,9 +1797,6 @@ func _process(delta: float) -> void:
 	if _region_timer <= 0.0:
 		_region_timer = 0.5
 		_update_region_toast()
-	if _toast_left > 0.0 and _toast_label != null:
-		_toast_left -= delta
-		_toast_label.modulate.a = clampf(_toast_left / 0.8, 0.0, 1.0) * clampf((3.2 - _toast_left) / 0.4, 0.0, 1.0)
 
 func _camera_position() -> Vector3:
 	var cam := get_viewport().get_camera_3d()
@@ -1874,27 +1882,6 @@ func get_benchmark_path() -> Array[Vector3]:
 		Vector3(-80, 22, -40),
 	]
 
-func _build_toast() -> void:
-	_toast_layer = CanvasLayer.new()
-	_toast_layer.layer = 24
-	add_child(_toast_layer)
-	_toast_label = Label.new()
-	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_toast_label.offset_top = 70.0
-	_toast_label.offset_left = -300.0
-	_toast_label.offset_right = 300.0
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# HUD style (2026-12-10): same place and timing, thinner and in the HUD font.
-	_toast_label.add_theme_font_override("font", MistbornHudStyle.font())
-	_toast_label.add_theme_font_size_override("font_size", 17)
-	_toast_label.add_theme_color_override("font_color", MistbornHudStyle.INK)
-	_toast_label.add_theme_color_override("font_shadow_color", MistbornHudStyle.SHADOW)
-	_toast_label.add_theme_constant_override("shadow_offset_x", 1)
-	_toast_label.add_theme_constant_override("shadow_offset_y", 1)
-	_toast_label.modulate.a = 0.0
-	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_layer.add_child(_toast_label)
-
 func _update_region_toast() -> void:
 	if _player == null:
 		return
@@ -1906,8 +1893,7 @@ func _update_region_toast() -> void:
 	if _named_regions.has(region):
 		return
 	_named_regions[region] = true
-	_toast_label.text = region
-	_toast_left = 3.2
+	get_tree().call_group("mistborn_metal_hud", "show_place", region)
 
 
 # ============================================================ Pass 20 content

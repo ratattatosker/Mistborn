@@ -88,7 +88,7 @@ func _ready() -> void:
 	add_child(_hint)
 	_hint.global_position = GATE_POINT
 	_restart()
-	get_tree().create_timer(4.0).timeout.connect(func(): if state == &"steal": _say("Roba el libro de cuentas de la Casa Venture. Ya no está en el patio: escucha a los guardias de la Fortaleza (Estaño, quieto) para saber dónde lo guardan.", 7.0))
+	get_tree().create_timer(4.0).timeout.connect(_tell_objective)
 
 func _restart() -> void:
 	state = &"steal"
@@ -129,6 +129,7 @@ func _resume() -> void:
 			g.queue_free()
 	_reinforcements.clear()
 	_say("Vuelves al último punto de control.", 3.0)
+	_tell_objective()
 
 ## The gold mark: on the ledger once its place is known, else on the keep's gate.
 func _mark(on_ledger: bool) -> void:
@@ -199,6 +200,7 @@ func hear_next_rumor() -> void:
 	_rumor_wait = RUMOR_GAP
 	if rumors_heard == 1:
 		_mark(true)
+		_tell_objective()
 		if _player != null and checkpoint == Vector3.INF:
 			_set_checkpoint(_player.global_position)
 
@@ -229,7 +231,8 @@ func _steal() -> void:
 		entry = _last_zone
 	_set_checkpoint(_player.global_position)
 	_raise_alarm()
-	_say("¡La campana de la Fortaleza! Huye: aléjate %d m sin que nadie te persiga." % int(ESCAPE_DISTANCE), 5.0)
+	_say("¡La campana de la Fortaleza!", 3.0)
+	_tell_objective()
 
 func _raise_alarm() -> void:
 	alarm_raised = true
@@ -278,6 +281,7 @@ func _watch_death() -> void:
 
 func _finish() -> void:
 	state = &"done"
+	_tell_objective()
 	var now := _guard_totals()
 	var seconds := (Time.get_ticks_msec() - started_msec) / 1000.0
 	var kills := int(now["kills"]) - int(_base["kills"])
@@ -299,6 +303,19 @@ func _finish() -> void:
 	finished.emit(last_summary)
 	_show_summary(last_summary)
 
+## The objective of this stage, painted by the HUD now and whenever the wheel is open.
+func _tell_objective() -> void:
+	var title := ""
+	var how := ""
+	if state == &"steal":
+		title = "Roba el libro de la Casa Venture"
+		how = "Está en la contaduría, pegada al ala oeste de la Fortaleza." if rumors_heard > 0 \
+			else "Ya no está en el patio. Escucha a los guardias de la Fortaleza (quieto, con Estaño) para saber dónde lo guardan."
+	elif state == &"escape":
+		title = "Huye con el libro"
+		how = "Aléjate %d m de la contaduría sin que nadie te persiga." % int(ESCAPE_DISTANCE)
+	get_tree().call_group("mistborn_metal_hud", "show_objective", title, how)
+
 func _say(text: String, seconds: float) -> void:
 	var hud := get_tree().get_first_node_in_group("mistborn_metal_hud")
 	if hud != null and hud.has_method("show_message"):
@@ -309,20 +326,35 @@ func _show_summary(s: Dictionary) -> void:
 		return
 	_panel = CanvasLayer.new()
 	_panel.layer = 20
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", MistbornHudStyle.panel())
+	middle.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	card.add_child(box)
+	var title := Label.new()
+	title.text = "El libro de la Casa Venture es tuyo"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", MistbornHudStyle.TITLE_FONT)
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", MistbornHudStyle.INK)
+	box.add_child(title)
 	var label := Label.new()
 	var t := int(s["seconds"])
-	var lines := "Misión cumplida · El libro de la Casa Venture\n\nTiempo  %d:%02d\nEntraste  %s\nRumores oídos  %d de %d\nVeces detectado  %d\nDejados inconscientes  %d\nMuertos  %d\n" % [t / 60, t % 60, ENTRY_NAMES.get(StringName(s["entry"]), "—"), s["rumors"], RUMORS.size(), s["detections"], s["knockouts"], s["kills"]]
+	var lines := "Tiempo  %d:%02d\nEntraste  %s\nRumores oídos  %d de %d\nVeces detectado  %d\nDejados inconscientes  %d\nMuertos  %d\n" % [t / 60, t % 60, ENTRY_NAMES.get(StringName(s["entry"]), "—"), s["rumors"], RUMORS.size(), s["detections"], s["knockouts"], s["kills"]]
 	var ch: Dictionary = s["challenges"]
 	for k in ch:
 		lines += "\n%s  %s" % ["✔" if ch[k] else "✘", k]
 	label.text = lines
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.add_theme_font_size_override("font_size", 22)
-	label.add_theme_color_override("font_color", Color(0.95, 0.91, 0.82))
-	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
-	_panel.add_child(label)
+	label.add_theme_font_override("font", MistbornHudStyle.font())
+	label.add_theme_font_size_override("font_size", 17)
+	label.add_theme_constant_override("line_spacing", 6)
+	label.add_theme_color_override("font_color", MistbornHudStyle.INK)
+	box.add_child(label)
+	_panel.add_child(middle)
 	add_child(_panel)
 	get_tree().create_timer(12.0).timeout.connect(_panel.queue_free)
 

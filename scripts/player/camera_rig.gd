@@ -74,7 +74,9 @@ extends Node3D
 @export_range(1.0, 14.0, 0.5) var look_ahead_smoothing: float = 3.0
 
 @export_range(0.0, 3.0, 0.1) var fight_distance_bonus: float = 1.3
-@export_range(0.0, 1.5, 0.05) var fight_shoulder: float = 1.0
+@export_range(0.0, 1.5, 0.05) var fight_shoulder: float = 1.3
+## The camera also rises, so the guard in front of you shows above your hood.
+@export_range(0.0, 1.0, 0.05) var fight_height_bonus: float = 0.55
 var _fight_blend := 0.0
 
 @export_category("Biblia S-CAM")
@@ -332,7 +334,7 @@ func _process(delta: float) -> void:
 	if bible:
 		desired_follow_height += bible_focus_height_bonus * focus_ease
 	_follow_y = lerpf(_follow_y, desired_follow_height, 1.0 - exp(-2.5 * delta))
-	position.y = _follow_y
+	position.y = _follow_y + fight_height_bonus * smoothstep(0.0, 1.0, _fight_blend)
 
 	# ---- Look-ahead (tiny; large lateral pivot drift reads as the world sliding) -------
 	var desired_look_ahead := Vector3.ZERO

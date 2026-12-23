@@ -78,6 +78,7 @@ func _ready() -> void:
 	_apply_performance_defaults()
 	_build_environment()
 	_build_coin_pool()
+	add_child(MistbornBrushFx.new())
 	if enable_minimap:
 		_build_minimap()
 	_build_coordinate_readout()
@@ -245,8 +246,6 @@ func _prewarm_runtime_assets() -> void:
 	line_quad.position = Vector3(0.0, 0.0, -0.01)
 	var line_material := ShaderMaterial.new()
 	line_material.shader = SightLinesShader
-	line_material.set_shader_parameter("sight_color", Color(0.08, 0.58, 1.0, 0.78))
-	line_material.set_shader_parameter("glow_strength", 4.8)
 	line_quad.material_override = line_material
 	prewarm_viewport.add_child(line_quad)
 
@@ -348,11 +347,11 @@ func _build_minimap() -> void:
 	_minimap = Minimap.new()
 	_minimap.name = "Minimap"
 	_minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	# Watch-Dogs-style 3D map (director 2026-12-10): a wide rectangle, not a disc.
-	_minimap.offset_left = 20.0
-	_minimap.offset_top = -250.0
-	_minimap.offset_right = 250.0
-	_minimap.offset_bottom = -20.0
+	# Director 2026-12-22: smaller, a plan in ink (it was 230 px).
+	_minimap.offset_left = 14.0
+	_minimap.offset_top = -194.0
+	_minimap.offset_right = 194.0
+	_minimap.offset_bottom = -14.0
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_layer.add_child(_minimap)
 

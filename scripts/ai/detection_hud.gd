@@ -2,23 +2,25 @@ extends CanvasLayer
 class_name MistbornDetectionHUD
 
 ## Detection indicators (director 2026-12-18: "una barra llenándose, al estilo de Far Cry").
-## For every guard that is noticing the player, a short bar around the crosshair points
-## toward it (top = ahead, bottom = behind) and fills outward with its awareness: white
-## while it only suspects, amber as it gets sure, red once it fights you. On screen or
-## not, the bar is the only sign (the "?"/"!" over heads is gone). Nothing is drawn for
-## guards that have noticed nothing, so it never works as a radar.
+## For every guard that is noticing the player, a brushed arc around the crosshair faces it
+## (top = ahead, bottom = behind) and fills from its middle with its awareness: white while
+## it only suspects, amber as it gets sure, red once it fights you. A guard who fights
+## you in plain view has his own stroke of health over his head, so the red one is only for
+## those off screen. Nothing is drawn for guards that have noticed nothing: never a radar.
+## A blow you can counter shows its key over his head, inside a ring that closes with it.
 ## Being discovered (no guard fighting you -> one does): a red pulse at the screen edges,
 ## a camera jolt, a low hit and combat drums that fade out once nobody fights you.
 ## Toggle: Opciones → "Indicadores de detección".
 
-## 2026-12-10: HUD palette (white -> amber -> red), thinner arcs.
+const S := preload("res://scripts/ui/hud_style.gd")
 const SUSPECT := MistbornHudStyle.INK
 const SURE := MistbornHudStyle.DANGER
 const COMBAT := MistbornHudStyle.COMBAT
-const BAR_IN := 0.075   # inner end of a bar, fraction of screen height from the centre
-const BAR_LEN := 34.0
-const BAR_WIDTH := 5.0
+const ARC_RADIUS := 0.125  # from the centre, in screen heights
+const ARC_HALF := 0.36     # half its opening (radians)
+const ARC_WIDTH := 13.0
 const PULSE_SECONDS := 0.7
+const DANGER_RING := Color(1.0, 0.68, 0.28, 0.8)
 const DRUMS_DB := -9.0
 const DRUMS_CALM_SECONDS := 4.0
 
@@ -35,8 +37,8 @@ var shown := 0
 ## 2026-12-16 (director: "no veo la vida que me queda ... ni al guardia"; reference: Dark
 ## Souls enemy bars): a short bar over the head of a guard who is fighting you or was hit
 ## in the last 6 s. The part just lost stays pale for a beat, then drains (Souls chip).
-const BAR_W := 64.0
-const BAR_H := 4.0
+const BAR_W := 70.0
+const BAR_H := 9.0
 const BAR_SHOW_MS := 6000
 const BAR_RANGE := 30.0
 var _chip := {}
@@ -44,11 +46,7 @@ var bars := 0
 
 func _ready() -> void:
 	layer = 26
-	_draw = Control.new()
-	_draw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_draw.draw.connect(_on_draw)
-	add_child(_draw)
+	_draw = S.canvas(self, _on_draw)
 
 func _process(delta: float) -> void:
 	var any_bar := _update_bars(delta)
@@ -171,12 +169,26 @@ func _draw_bars() -> void:
 		var p := cam.unproject_position(head)
 		var frac := float(g.call("get_health_fraction"))
 		var chip := float(_chip[id])
-		var x0 := p.x - BAR_W * 0.5
-		var y0 := p.y - BAR_H * 0.5
-		_draw.draw_rect(Rect2(x0 - 1.0, y0 - 1.0, BAR_W + 2.0, BAR_H + 2.0), Color(0, 0, 0, 0.55))
-		_draw.draw_rect(Rect2(x0, y0, BAR_W * chip, BAR_H), Color(1.0, 0.86, 0.62, 0.75))
-		_draw.draw_rect(Rect2(x0, y0, BAR_W * frac, BAR_H), COMBAT)
+		var half := Vector2(BAR_W * 0.5, 0.0)
+		S.stroke(_draw, p - half - Vector2(5.0, 0.0), p + half + Vector2(5.0, 0.0), BAR_H * 1.8, S.UNDER, 6)
+		S.stroke(_draw, p - half, p + half, BAR_H, Color(1.0, 0.86, 0.62, 0.75), 0, chip)
+		S.stroke(_draw, p - half, p + half, BAR_H, COMBAT, 0, frac)
 		bars += 1
+		_draw_counter(g, p - Vector2(0.0, 27.0))
+
+## S-PE-04, the key of the counter: the ring closes on it as the blow comes, and the key
+## lights up gold when it is time to press it.
+func _draw_counter(guard: Node3D, at: Vector2) -> void:
+	var left := float(guard.call("strike_time_to_hit"))
+	if is_inf(left):
+		return
+	var player := get_tree().get_first_node_in_group("mistborn_player")
+	var melee := player.get_node_or_null("Melee") as MistbornMeleeController if player != null else null
+	var now := melee != null and left <= melee.get_counter_window()
+	var key := MistbornInputSetup.key_label(&"counter")
+	S.sign_at(_draw, S.Sign.DAB, at, 46.0, S.GOLD if now else S.UNDER)
+	S.text(_draw, at + Vector2(-S.text_width(key, 15) * 0.5, 5.5), key, 15, Color(0.06, 0.05, 0.04, 1.0) if now else S.INK)
+	S.sign_at(_draw, S.Sign.RING, at, 34.0 + 44.0 * clampf(left / 0.8, 0.0, 1.0), S.GOLD if now else DANGER_RING)
 
 func _on_draw() -> void:
 	shown = 0
@@ -185,37 +197,22 @@ func _on_draw() -> void:
 		return
 	var size := _draw.size
 	if _pulse > 0.0:
-		_draw_pulse(size)
+		# "They have seen you": red strokes around the screen that fade in PULSE_SECONDS.
+		S.edges(_draw, Color(COMBAT.r * 0.8, COMBAT.g * 0.4, COMBAT.b * 0.4, 0.55 * _pulse * _pulse * (SOOTHED_ALPHA if is_soothed() else 1.0)))
 	var center := size * 0.5
-	var r0 := size.y * BAR_IN
+	var r := size.y * ARC_RADIUS
 	var calm := SOOTHED_ALPHA if is_soothed() else 1.0
 	for item in collect():
 		shown += 1
+		if bool(item["combat"]) and bool(item["on_screen"]):
+			continue
 		var mid := float(item["angle"]) - PI * 0.5  # 0 rad = up on screen
 		var fill := clampf(float(item["fill"]), 0.0, 1.0)
 		var col: Color = COMBAT if bool(item["combat"]) else SUSPECT.lerp(SURE, fill)
 		col.a *= calm
 		var dir := Vector2(cos(mid), sin(mid))
-		var side := Vector2(-dir.y, dir.x) * BAR_WIDTH * 0.5
-		var a := center + dir * r0
-		var b := center + dir * (r0 + BAR_LEN)
-		var f := center + dir * (r0 + BAR_LEN * fill)
-		# Dark backing, a pale empty track, and the part filled so far, growing toward
-		# the guard; an arrowhead at the far end says where he is.
-		_draw.draw_colored_polygon(PackedVector2Array([a + side * 1.6, b + side * 1.6, b - side * 1.6, a - side * 1.6]), Color(0, 0, 0, 0.35 * calm))
-		_draw.draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), Color(1, 1, 1, 0.16 * calm))
-		if fill > 0.01:
-			_draw.draw_colored_polygon(PackedVector2Array([a + side, f + side, f - side, a - side]), col)
-		var tip := b + dir * 8.0
-		_draw.draw_colored_polygon(PackedVector2Array([tip, b + side * 1.8, b - side * 1.8]), col if fill >= 0.99 else Color(1, 1, 1, 0.35 * calm))
-
-## Red glow at the screen edges, fading in PULSE_SECONDS: "they have seen you".
-func _draw_pulse(size: Vector2) -> void:
-	var k := _pulse * _pulse * (SOOTHED_ALPHA if is_soothed() else 1.0)
-	for i in range(6):
-		var w := 6.0 + 9.0 * float(i)
-		var c := Color(COMBAT.r, COMBAT.g * 0.6, COMBAT.b * 0.6, 0.10 * k * (1.0 - float(i) / 6.0))
-		_draw.draw_rect(Rect2(0, 0, size.x, w), c)
-		_draw.draw_rect(Rect2(0, size.y - w, size.x, w), c)
-		_draw.draw_rect(Rect2(0, 0, w, size.y), c)
-		_draw.draw_rect(Rect2(size.x - w, 0, w, size.y), c)
+		# The dark bed of the whole arc, and the paint that spreads over it from the middle.
+		for side: float in [-ARC_HALF, ARC_HALF]:
+			S.arc(_draw, center, r, mid, mid + side, ARC_WIDTH * 1.6, Color(S.UNDER, S.UNDER.a * calm), 6, 0.8)
+			S.arc(_draw, center, r, mid, mid + side * fill, ARC_WIDTH, col, 1, minf(0.9, 1.0 - r * ARC_HALF * fill / ARC_WIDTH / 16.0))
+		S.sign_at(_draw, S.Sign.POINT, center + dir * (r + 13.0), 20.0, Color(col, col.a * lerpf(0.55, 1.0, fill)), mid)

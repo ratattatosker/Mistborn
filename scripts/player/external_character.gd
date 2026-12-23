@@ -48,9 +48,6 @@ extends Node3D
 ## cut it after land_min_lock seconds.
 @export var land_max_duration: float = 0.7
 @export var land_min_lock: float = 0.18
-## Used by NPCs (guards) to line up HEAVY_ATTACK with their strike timing:
-## strike_phase 0.7 (the hit) maps to this fraction of the clip.
-@export_range(0.1, 0.9, 0.01) var strike_impact_fraction: float = 0.45
 
 @export_category("NPC Mode")
 ## NPC bodies (guards, test people) share the player's GLB. In this mode the
@@ -87,6 +84,12 @@ var _ref_sprint_speed: float = 7.4
 var _npc_gait: StringName = &""
 ## Which club swing a guard uses (0 = Sword_Attack, 1-3 = UAL2 Sword_Regular_A/B/C).
 var npc_strike_variant := 0
+## A guard in combat stands in guard, and steps back with his walk reversed.
+var npc_fighting := false
+var npc_backwards := false
+## What the player stands in while a fight is on ("FISTS_IDLE", "FIGHT_IDLE" or "").
+var fight_stance := ""
+var _jolt: Tween
 var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
 var _clip_speed_base: float = 1.0
@@ -157,6 +160,20 @@ const ANIMATION_MAP := {
 	"CLUB_A": ["Sword_Regular_A"],
 	"CLUB_B": ["Sword_Regular_B"],
 	"CLUB_C": ["Sword_Regular_C"],
+	# Standing in a fight: guards with the club low and wide.
+	"FIGHT_IDLE": ["Sword_Idle"],
+}
+
+const FINGERS: Array[String] = ["thumb", "index", "middle", "ring", "pinky"]
+## Bend in degrees of the three joints of a finger. Guards carry a club in the right hand.
+const OPEN_HAND := Vector3(20.0, 30.0, 18.0)
+const LOOSE_GRIP := Vector3(42.0, 56.0, 34.0)
+const FIST := Vector3(88.0, 100.0, 68.0)
+## Second of each clip at which the fist or the club is on the enemy (measured from the hand
+## bones). Blows are played so that this moment falls on the frame the rules land them.
+const CONTACT := {
+	"LIGHT_ATTACK": 0.20, "HEAVY_ATTACK": 0.28, "HOOK": 0.26,
+	"SWORD_ATTACK": 0.40, "CLUB_A": 0.24, "CLUB_B": 0.26, "CLUB_C": 0.65,
 }
 
 ## Controlled fallbacks between gameplay keys when a clip is missing. IDLE never
@@ -175,7 +192,7 @@ const KEY_FALLBACKS := {
 
 ## Keys that represent continuous states and must loop. glTF has no loop flag, so
 ## Godot imports UAL1 clips (no "_Loop"/"-loop" suffix) as LOOP_NONE.
-const LOOPING_KEYS := ["IDLE", "WALK", "JOG", "SPRINT", "CROUCH_IDLE", "CROUCH_MOVING", "SWIM_IDLE", "SWIM_MOVING", "SPELL_IDLE"]
+const LOOPING_KEYS := ["IDLE", "WALK", "JOG", "SPRINT", "CROUCH_IDLE", "CROUCH_MOVING", "SWIM_IDLE", "SWIM_MOVING", "SPELL_IDLE", "FIGHT_IDLE"]
 ## One-shot keys: play once and hold/return. AIRBORNE is decided by inspection.
 const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "KNOCKBACK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C"]
 ## Procedural clips used only when the model has no authored clip for the key.
@@ -417,6 +434,43 @@ func _resolve_animation_map() -> void:
 			_resolved_clips[key] = clip
 	for key in _resolved_clips.keys():
 		_configure_clip_loop(String(key), _resolved_clips[key])
+	if not npc_mode:
+		_build_fists_idle()
+
+## Fists up and breathing: legs and chest of Sword_Idle, arms of the first frame of the jab.
+func _build_fists_idle() -> void:
+	if not _resolved_clips.has("FIGHT_IDLE") or not _resolved_clips.has("LIGHT_ATTACK"):
+		return
+	var stance := _animation_player.get_animation(_resolved_clips["FIGHT_IDLE"]).duplicate(true) as Animation
+	var jab := _animation_player.get_animation(_resolved_clips["LIGHT_ATTACK"])
+	for i in range(stance.get_track_count()):
+		var path := stance.track_get_path(i)
+		var bone := String(path).get_slice(":", 1).to_lower()
+		if not (FINGERS + ["clavicle", "upperarm", "lowerarm", "hand"]).any(func(part: String) -> bool: return bone.begins_with(part)):
+			continue
+		var j := jab.find_track(path, stance.track_get_type(i))
+		if j < 0 or jab.track_get_key_count(j) == 0 or stance.track_get_key_count(i) == 0:
+			continue
+		while stance.track_get_key_count(i) > 1:
+			stance.track_remove_key(i, stance.track_get_key_count(i) - 1)
+		stance.track_set_key_value(i, 0, jab.track_get_key_value(j, 0))
+	_animation_player.get_animation_library(FALLBACK_LIBRARY).add_animation(&"Fists_Idle", stance)
+	_resolved_clips["FISTS_IDLE"] = StringName("%s/Fists_Idle" % String(FALLBACK_LIBRARY))
+
+## Every clip holds the fingers in the same half shut claw: bend them anew. Done once on the
+## shared clip, so nobody pays for it while playing.
+func _pose_fingers(anim: Animation, left: Vector3, right: Vector3, thumb: Vector3) -> void:
+	for i in range(anim.get_track_count()):
+		var bone := String(anim.track_get_path(i)).get_slice(":", 1)
+		var finger := FINGERS.find(bone.get_slice("_", 0))
+		var joint := bone.get_slice("_", 1).to_int() - 1
+		if finger < 0 or joint < 0 or joint > 2 or anim.track_get_type(i) != Animation.TYPE_ROTATION_3D or _skeleton.find_bone(bone) < 0:
+			continue
+		# The little finger always closes a bit more than the index.
+		var bend := thumb if finger == 0 else (left if bone.ends_with("_l") else right) * (0.7 + 0.12 * finger)
+		var rest := _skeleton.get_bone_rest(_skeleton.find_bone(bone)).basis.get_rotation_quaternion()
+		for k in range(anim.track_get_key_count(i)):
+			anim.track_set_key_value(i, k, rest * Quaternion(Vector3.RIGHT, deg_to_rad(bend[joint])))
 
 ## Returns the clip to play for a key, applying controlled fallbacks, or "".
 func _clip_for_key(key: String) -> StringName:
@@ -462,6 +516,10 @@ func _configure_clip_loop(key: String, clip_name: StringName) -> void:
 		# play it once and hold its last frame until touchdown.
 		target = Animation.LOOP_LINEAR if cyclic else Animation.LOOP_NONE
 	anim.loop_mode = target
+	if key in ["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"]:
+		_pose_fingers(anim, FIST, FIST, Vector3(30.0, 45.0, 50.0))
+	elif key in LOOPING_KEYS and key != "FIGHT_IDLE":
+		_pose_fingers(anim, OPEN_HAND, LOOSE_GRIP, Vector3(10.0, 14.0, 16.0))
 	_inspected_clips[id] = {
 		"key": key, "clip": String(clip_name), "length": anim.length,
 		"loop_imported": original, "loop_used": target, "cyclic": cyclic,
@@ -643,7 +701,7 @@ func _select_locomotion_key(state: String, horizontal_speed: float) -> String:
 	if crouched:
 		return "CROUCH_MOVING" if moving else "CROUCH_IDLE"
 	if not moving:
-		return "IDLE"
+		return fight_stance if _resolved_clips.has(fight_stance) else "IDLE"
 	var jog_threshold := _ref_walk_speed * jog_speed_ratio
 	var walk_native: float = _clip_ground_speed.get(_clip_for_key("WALK"), 0.0)
 	var jog_native: float = _clip_ground_speed.get(_clip_for_key("JOG"), 0.0)
@@ -767,7 +825,7 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 	match gait:
 		&"walk":
 			_play_key("WALK", 0.2)
-			_set_clip_speed(_rate_for("WALK", speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0))
+			_set_clip_speed((-1.0 if npc_backwards else 1.0) * _rate_for("WALK", speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0))
 		&"run":
 			_play_key("JOG", 0.2)
 			_set_clip_speed(_rate_for("JOG", speed, clampf(speed / 4.6, 0.85, 1.15) if speed > 0.05 else 1.0))
@@ -788,10 +846,14 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			_play_key(key, 0.1)
 			var length := _clip_length(key)
 			if length > 0.0:
-				var p := clampf(strike_phase, 0.0, 1.0)
-				var t := (p / 0.7) * strike_impact_fraction if p < 0.7 else lerpf(strike_impact_fraction, 1.0, (p - 0.7) / 0.3)
+				var contact: float = CONTACT.get(key, length * 0.45)
+				var p := clampf(strike_phase, 0.0, 1.0) / 0.7
+				# He raises the club slowly, holds it there (your warning) and brings it down at once.
+				var t := contact * 0.45 * smoothstep(0.0, 0.7, p) if p < 0.8 else contact * lerpf(0.45, 1.0, (p - 0.8) / 0.2)
+				if p >= 1.0:
+					t = lerpf(contact, length, (p - 1.0) / 0.4286)
 				# One frame early at normal speed: at speed 0 the blend never ends and he hits from his idle pose.
-				_animation_player.seek(maxf(t * length - delta, 0.0), false)
+				_animation_player.seek(maxf(t - delta, 0.0), false)
 			_set_clip_speed(1.0)
 		&"down":
 			if entering:
@@ -816,7 +878,7 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			_set_clip_speed(1.0)
 		_:
 			# idle, look, alert.
-			_play_key("IDLE", 0.25)
+			_play_key("FIGHT_IDLE" if npc_fighting else "IDLE", 0.25)
 			_set_clip_speed(1.0)
 	_animation_player.advance(delta)
 
@@ -873,12 +935,31 @@ func play_heavy_landing(seconds: float) -> void:
 func get_power_pose_weight() -> float:
 	return _power_pose.get_weight() if _power_pose != null and is_instance_valid(_power_pose) else 0.0
 
-## Play a mapped one-shot (e.g. "HIT_HEAD") for future systems. Not bound to input.
-func play_action(key: String) -> bool:
-	if not ANIMATION_MAP.has(key) or not _play_key(key, 0.1, true):
+## Play a mapped one-shot (e.g. "HIT_HEAD"). With `contact_in`, a blow is timed so that the
+## fist arrives that many seconds from now, when the blow counts.
+func play_action(key: String, contact_in := -1.0) -> bool:
+	if not ANIMATION_MAP.has(key) or not _play_key(key, 0.1 if contact_in < 0.0 else 0.06, true):
 		return false
-	_action_left = _clip_length(key) * 0.85
+	_set_clip_speed(1.0)
+	var skipped := 0.0
+	if contact_in >= 0.0 and CONTACT.has(key):
+		var contact: float = CONTACT[key]
+		skipped = maxf(contact - contact_in, 0.0)
+		_animation_player.seek(skipped, true)
+		if contact_in > contact:
+			_set_clip_speed(contact / contact_in)
+	_action_left = _clip_length(key) * 0.85 - skipped
 	return true
+
+## A blow shakes the whole body against the pose, also while time stands still for the hit.
+func jolt(push: Vector3) -> void:
+	if _character_instance == null or not is_inside_tree():
+		return
+	if _jolt != null:
+		_jolt.kill()
+	_character_instance.position = (_character_instance.get_parent() as Node3D).global_basis.inverse() * push
+	_jolt = create_tween().set_ignore_time_scale().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_jolt.tween_property(_character_instance, "position", Vector3.ZERO, 0.32)
 
 ## Bone attachment for props (helmet, club, lantern) on the shared skinned model.
 ## World position of a bone's joint (animated pose), or Vector3.INF if missing.

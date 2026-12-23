@@ -27,8 +27,8 @@ const COL_HURT := Color(1.0, 0.62, 0.25, 0.9)
 const COL_EXTREME := Color(1.0, 0.28, 0.22, 0.95)
 
 var _player: MistbornPlayerController
-var _mesh_instance: MeshInstance3D
-var _mesh: ImmediateMesh
+var _mark: MeshInstance3D
+var _arc: MultiMeshInstance3D
 var _refresh_left := 0.0
 var _air_time := 0.0
 var _arc_points := PackedVector3Array()
@@ -44,20 +44,36 @@ func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	_player = _find_player()
-	_mesh = ImmediateMesh.new()
-	_mesh_instance = MeshInstance3D.new()
-	_mesh_instance.name = "TraversalPreviewMesh"
-	_mesh_instance.mesh = _mesh
-	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_mesh_instance.extra_cull_margin = 16384.0
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.vertex_color_use_as_albedo = true
-	material.no_depth_test = false
-	material.disable_fog = true
-	_mesh_instance.material_override = material
-	add_child(_mesh_instance)
+	var strokes := preload("res://assets/paint/strokes.png")
+	_mark = MeshInstance3D.new()
+	_mark.name = "LandingMark"
+	var card := PlaneMesh.new()
+	card.size = Vector2.ONE * 2.0 * 4.2 * ring_radius  # SPAN in landing_mark.gdshader
+	_mark.mesh = card
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://scripts/allomancy/landing_mark.gdshader")
+	ink.set_shader_parameter("strokes", strokes)
+	ink.render_priority = 3
+	_mark.material_override = ink
+	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mark.visible = false
+	add_child(_mark)
+	# The arc is dabs of the same blue brush as the metal threads.
+	_arc = MultiMeshInstance3D.new()
+	_arc.name = "TraversalArc"
+	_arc.multimesh = MultiMesh.new()
+	_arc.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_arc.multimesh.mesh = QuadMesh.new()
+	_arc.multimesh.instance_count = ceili(max_predict_seconds / step_seconds * 0.5) + 1
+	var blue := ShaderMaterial.new()
+	blue.shader = preload("res://scripts/allomancy/allomantic_sight_lines.gdshader")
+	blue.set_shader_parameter("strokes", strokes)
+	blue.render_priority = 4
+	_arc.material_override = blue
+	_arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_arc.custom_aabb = AABB(Vector3.ONE * -100000.0, Vector3.ONE * 200000.0)
+	_arc.visible = false
+	add_child(_arc)
 
 func _find_player() -> MistbornPlayerController:
 	var node := get_parent()
@@ -98,8 +114,8 @@ func _process(delta: float) -> void:
 	_redraw()
 
 func _clear() -> void:
-	if _mesh != null:
-		_mesh.clear_surfaces()
+	_mark.visible = false
+	_arc.visible = false
 	_arc_points = PackedVector3Array()
 	_landing_valid = false
 
@@ -214,48 +230,26 @@ func _impact_color(speed: float, step: Vector3) -> Color:
 	return COL_HURT
 
 func _redraw() -> void:
-	_mesh.clear_surfaces()
-	var has_arc := _arc_points.size() >= 2
-	if not has_arc and not _landing_valid:
-		return
-	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	if has_arc:
-		# Dotted: every other segment, fading out along the arc.
+	var dabs := 0
+	if _arc_points.size() >= 2:
+		# Every other stretch, fading out along the arc.
 		for i in range(1, _arc_points.size(), 2):
-			var a := COL_ARC
-			a.a *= lerpf(1.0, 0.35, float(i) / float(_arc_points.size()))
-			_mesh.surface_set_color(a)
-			_mesh.surface_add_vertex(_arc_points[i - 1])
-			_mesh.surface_set_color(a)
-			_mesh.surface_add_vertex(_arc_points[i])
-	if _landing_valid:
-		var n := _landing_normal.normalized()
-		var tangent := n.cross(Vector3.FORWARD)
-		if tangent.length_squared() < 0.01:
-			tangent = n.cross(Vector3.RIGHT)
-		tangent = tangent.normalized()
-		var bitangent := n.cross(tangent).normalized()
-		var center := _landing_point + n * 0.05
-		var segments := 28
-		for ring in [ring_radius, ring_radius * 0.45]:
-			for s in range(segments):
-				var a0 := TAU * float(s) / float(segments)
-				var a1 := TAU * float(s + 1) / float(segments)
-				_mesh.surface_set_color(_landing_color)
-				_mesh.surface_add_vertex(center + (tangent * cos(a0) + bitangent * sin(a0)) * float(ring))
-				_mesh.surface_set_color(_landing_color)
-				_mesh.surface_add_vertex(center + (tangent * cos(a1) + bitangent * sin(a1)) * float(ring))
-		# S-PE-03-B timing circle: only for a landing that would hurt. It closes onto the
-		# ring as the impact nears and turns white inside the Space×2 coin-landing window.
-		if is_timing_circle_visible():
-			var in_window := _landing_time <= _player.coin_landing_window
-			var r := ring_radius * (1.0 + 3.0 * clampf(_landing_time / 1.2, 0.0, 1.0))
-			var col := COL_TIMING if in_window else Color(_landing_color, 0.55)
-			for s in range(segments):
-				var a0 := TAU * float(s) / float(segments)
-				var a1 := TAU * float(s + 1) / float(segments)
-				_mesh.surface_set_color(col)
-				_mesh.surface_add_vertex(center + (tangent * cos(a0) + bitangent * sin(a0)) * r)
-				_mesh.surface_set_color(col)
-				_mesh.surface_add_vertex(center + (tangent * cos(a1) + bitangent * sin(a1)) * r)
-	_mesh.surface_end()
+			var fade := lerpf(0.9, 0.3, float(i) / float(_arc_points.size()))
+			_arc.multimesh.set_instance_transform(dabs, Transform3D(Basis(_arc_points[i] - _arc_points[i - 1], Vector3(0.05, fade, 0.0), Vector3(float(i), 0.0, 0.0)), _arc_points[i - 1]))
+			dabs += 1
+	_arc.multimesh.visible_instance_count = dabs
+	_arc.visible = dabs > 0
+	_mark.visible = _landing_valid
+	if not _landing_valid:
+		return
+	var up := _landing_normal.normalized()
+	var side := up.cross(Vector3.FORWARD)
+	side = (side if side.length_squared() >= 0.01 else up.cross(Vector3.RIGHT)).normalized()
+	_mark.global_transform = Transform3D(Basis(side, up, side.cross(up)), _landing_point + up * 0.05)
+	var ink := _mark.material_override as ShaderMaterial
+	ink.set_shader_parameter("color", _landing_color)
+	# S-PE-03-B timing circle: only for a landing that would hurt. It closes onto the ring as
+	# the impact nears and turns white inside the Space×2 coin-landing window.
+	var hurts := is_timing_circle_visible()
+	ink.set_shader_parameter("timing_radius", 1.0 + 3.0 * clampf(_landing_time / 1.2, 0.0, 1.0) if hurts else 0.0)
+	ink.set_shader_parameter("timing", COL_TIMING if _landing_time <= _player.coin_landing_window else Color(_landing_color, 0.55))

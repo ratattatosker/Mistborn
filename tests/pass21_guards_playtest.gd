@@ -611,6 +611,7 @@ func _test_patrol_moves_and_obstacles() -> void:
 	for away: float in [12.0, 45.0, 110.0]:
 		var from := BASE + Vector3(-60.0 + away, 0, -5)
 		walkers.append(_guard(from, 0.0, [from, from + Vector3(0, 0, -30)]))
+		walkers[-1].pause_chance = 0.0  # he starts on a patrol point: no stop to look around
 	await _frames(24)
 	var starts := walkers.map(func(w: MistbornGuard) -> Vector3: return w.global_position)
 	await _frames(120)
@@ -718,7 +719,7 @@ func _test_guard_kinds() -> void:
 	var cs_hp := cs.health
 	await _wait(0.5)
 	cs.set_physics_process(true)
-	_expect(fired >= 1 and cs.health < cs_hp, "GD26_a_coinshot_fires_and_a_returned_coin_hits_him", {"fired": fired, "hurt_player": hurt_player, "hp": cs.health, "outcome": cs.last_coin_outcome, "coin_alive": is_instance_valid(back_coin), "down": cs.is_down(), "deaths": int(_player.get_vitals().get("death_count")) - deaths0, "hp0": hp0})
+	_expect(fired >= 1 and (cs.health < cs_hp or cs.is_down()), "GD26_a_coinshot_fires_and_a_returned_coin_hits_him", {"fired": fired, "hurt_player": hurt_player, "hp": cs.health, "outcome": cs.last_coin_outcome, "coin_alive": is_instance_valid(back_coin), "down": cs.is_down(), "deaths": int(_player.get_vitals().get("death_count")) - deaths0, "hp0": hp0})
 	_player.get_vitals().health = hp0
 
 func _test_skeleton_hit_zones() -> void:

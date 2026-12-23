@@ -44,13 +44,28 @@ Pilares: P06, P10. Problemas: V11–V14.
   con Peltre), en el aire (Ctrl Foco, F derribo aéreo), combate (clic izq. golpe, R contraataque con el icono).
   Perfil bajo / alto: Shift mantenido moviéndote; lo que cambia sale en dorado (hoy solo el ruido de los pasos,
   18–24 m). Las teclas sin uso se atenúan, nunca se esconden. Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
-- **S-UI-11 — Minimapa 3D, estilo Watch Dogs (director 2026-12-10, hecho).** Abajo a la izquierda, 300 × 210 px.
-  La ciudad vista desde una cámara inclinada 58° detrás de ti, que gira con la cámara del juego; edificios extruidos
-  a su altura real (de `building_footprints` del distrito), canal en azul, flecha del jugador con línea al suelo
-  cuando estás alto. 70 m a cada lado, edificios hasta 130 m. Dibujado en 2D (polígonos), sin segundo render: barato
-  en la HD 620. Sin guardias ni objetivos (pendiente de decidir por legibilidad del sigilo). `scripts/ui/minimap.gd`.
-  **Actualizado por S-UI-12:** redondo y con guardias.
-- **S-UI-12 — HUD «mínimo diegético» (director 2026-12-10, hecho).** Manda sobre lo anterior de este capítulo.
+- **S-UI-11 — Minimapa 3D, estilo Watch Dogs (director 2026-12-10).** Sustituido por el plano a tinta de S-UI-13.
+- **S-UI-13 — Interfaz casi invisible, a pincel (director 2026-12-22, hecho).** Manda sobre todo este capítulo; lo que
+  no menciona sigue como en S-UI-12.
+  - **Regla:** nada fijo salvo el punto de mira y el plano. Cada cosa se pinta de un trazo cuando cambia o hace falta y
+    luego se borra. Con la rueda abierta (Tab) se pinta todo otra vez. Ayudantes y colores: `scripts/ui/hud_style.gd`;
+    texturas: `assets/paint/strokes`, `signs`, `washes` y `edges`, hechas con `tools/pintura/pintar.py`.
+  - **Letra:** IM Fell English para títulos, zonas, objetivo y voces; Inter para números y textos pequeños.
+  - **Arriba a la izquierda:** vida (en combate, herido o recién golpeado; el trozo perdido queda pálido un momento) y
+    objetivo con su pista (9 s al cambiar). **Arriba en el centro:** nombre de la zona, la primera vez que entras.
+  - **Abajo a la derecha:** un trazo con su signo por metal encendido; la cola roja del Peltre es lo que costará curarte.
+  - **Heridas:** brochazos rojos en los bordes de la pantalla; laten al límite. Los mismos, más vivos, al ser descubierto.
+  - **Metal apuntado:** un aro. Entero = el metal aguanta y te mueves tú; roto = está suelto y vuela él; con aspa = no se
+    puede. Al empujar salen aros del metal y al tirar se cierran sobre él. Punta en el borde = metal a tu espalda.
+  - **Detección:** un arco alrededor de la mira, de cara al guardia, que se llena desde el centro: blanco sospecha, ámbar
+    casi seguro, rojo te ataca desde fuera de la pantalla. Quien te ataca a la vista lleva solo su trazo de vida.
+  - **Contraataque:** la tecla sobre el guardia, en un aro que se cierra con el golpe; dorada = ahora.
+  - **Minimapa:** plano a tinta de 180 px y 160 m de lado, visto desde arriba, que gira con la cámara. Más tinta cuanto más
+    alto el edificio; el canal con olas, la muralla, las fortalezas y la zona prohibida rayada en rojo. Encima, guardias con
+    su cono, ruidos oídos con Estaño y objetivos en dorado, clavados al borde con su distancia. `scripts/ui/minimap.gd`
+    pinta la ciudad una sola vez.
+- **S-UI-12 — HUD «mínimo diegético» (director 2026-12-10, hecho).** Manda sobre lo anterior de este capítulo; donde
+  difiera, manda S-UI-13.
   - **Línea visual:** casi nada fijo; sin cajas; texto con sombra fina; una fuente (Inter Medium, OFL, también fuente
     por defecto del proyecto); mayúsculas solo al inicio. Paleta con significado: blanco cálido = interfaz, azul =
     solo metal, ámbar = solo peligro, rojo = solo combate y daño, dorado = lo que cambia con Shift.
@@ -75,7 +90,7 @@ Pilares: P06, P10. Problemas: V11–V14.
   - **Depuración:** coordenadas ocultas; el panel de rendimiento (F3) pasa arriba a la izquierda.
   - Desaturar con el daño: hecho (2026-12-11) sin leer la pantalla, con el ajuste de saturación del entorno, que va
     en el pase de tonemap que ya existe. Por debajo del 60 % de vida baja hasta el 35 % de saturación a 0 de vida.
-  - Pendiente: glifos definitivos de cada metal (hoy formas provisionales).
+  - Glifos definitivos de cada metal: hechos en S-UI-13.
 
 Estado (2026-12-09, regresión 19/19): **hecho** de S-UI-07 — Ctrl nunca aviva; Ctrl en el suelo con Estaño escucha,
 si no es el Foco (el modo se fija al pulsar); la rueda enciende y apaga el metal marcado y Acero/Hierro encendidos
