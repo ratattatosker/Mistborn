@@ -685,6 +685,7 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 			if _rng.randf() < 0.7:
 				var chimney := top + rb.x * (ww * _rng.randf_range(-0.3, 0.3)) + rb.z * (dd * 0.12)
 				detail.box(chimney + Vector3.UP * (rise * 0.6), Vector3(0.9, rise * 1.2 + 1.2, 0.9), _vary(style["base"]), KIND_PAINT, ry)
+				_col_box(chimney + Vector3.UP * (rise * 0.6), Vector3(0.9, rise * 1.2 + 1.2, 0.9), rb)
 			if _rng.randf() < float(style["roof_metal"]):
 				_roof_metal(top + Vector3.UP * rise, ry, String(style["metal_kind"]), detail)
 		"hip":
@@ -709,12 +710,15 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 			for side: float in [-1.0, 1.0]:
 				mass.box(top + b.z * (side * (d * 0.5 - 0.2)) + Vector3.UP * 0.45, Vector3(w, 0.9, 0.4), trim, KIND_PAINT, yaw)
 				mass.box(top + b.x * (side * (w * 0.5 - 0.2)) + Vector3.UP * 0.45, Vector3(0.4, 0.9, d), trim, KIND_PAINT, yaw)
+				_col_box(top + b.z * (side * (d * 0.5 - 0.2)) + Vector3.UP * 0.45, Vector3(w, 0.9, 0.4), b)
+				_col_box(top + b.x * (side * (w * 0.5 - 0.2)) + Vector3.UP * 0.45, Vector3(0.4, 0.9, d), b)
 			mass.box(top + Vector3.UP * 0.02, Vector3(w - 0.4, 0.04, d - 0.4), roof_col, KIND_PAINT, yaw)
 			roof_top = height + 0.9
 			if _rng.randf() < 0.10:
 				_vial(top + b.x * (w * 0.15) + b.z * (d * 0.15))
 			if _rng.randf() < 0.6:
 				detail.box(top + b.x * (w * 0.25) + Vector3.UP * 1.0, Vector3(1.0, 2.0, 1.0), _vary(style["base"]), KIND_PAINT, yaw)
+				_col_box(top + b.x * (w * 0.25) + Vector3.UP * 1.0, Vector3(1.0, 2.0, 1.0), b)
 			if _rng.randf() < float(style["roof_metal"]):
 				_roof_metal(top + b.x * (-w * 0.2), yaw, "vent" if style["metal_kind"] != "finial" else "finial", detail)
 

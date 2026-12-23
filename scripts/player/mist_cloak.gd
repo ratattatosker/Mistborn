@@ -132,6 +132,10 @@ func step(dt: float) -> void:
 	var right := (chest.basis.x * Vector3(1.0, 0.0, 1.0)).normalized()
 	var middle := chest * Vector3(0.0, 1.3, 0.0)  # the chest itself: the feet of the rest pose swing away when he bends
 	var up := chest.basis.y.normalized()
+	# Head down, the cloth trails towards the feet: "above" is then where the head points.
+	var trail := up.lerp(Vector3.UP, smoothstep(0.1, 0.7, up.y)).normalized()
+	# Falling fast, it streams up behind you instead of opening like an umbrella.
+	var stream := smoothstep(7.0, 18.0, -_player.velocity.y) if _player != null else 0.0
 	for g in GUIDES:
 		var side := signf(_rest[g * NODES + 1].x)
 		var out := chest.basis * (_rest[g * NODES + 1] * Vector3(1.0, 0.0, 1.0)).normalized()
@@ -191,10 +195,10 @@ func step(dt: float) -> void:
 			var fold := (0.0 if n == PINNED else 0.25) - dir.dot(before)
 			if fold > 0.0:
 				dir = (dir + before * fold).normalized()
-			var top := up if n == PINNED else Vector3.UP  # the first one lies on the shoulder
-			var rise := dir.dot(top) - float(RISE[n - PINNED])
+			var top := up if n == PINNED else trail  # the first one lies on the shoulder
+			var rise := dir.dot(top) - float(RISE[n - PINNED]) - 0.5 * stream
 			if rise > 0.0:
-				dir = (dir + (away - top) * rise).normalized()
+				dir = (dir + (away * (1.0 - 0.7 * stream) - top) * rise).normalized()
 			p = parent + dir * SEGMENT
 			p.y = maxf(p.y, floor_y)
 			_pos[i] = p

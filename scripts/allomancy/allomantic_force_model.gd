@@ -99,7 +99,7 @@ static func soft_cap_factor(speed: float, max_speed: float = MAX_TRAVERSAL_SPEED
 const BOUNCE_NEAR: float = 11.0
 const BOUNCE_FAR: float = 29.0
 ## What a push gives by itself, with no fall behind it (m/s).
-const BOUNCE_BASE: float = 18.0
+const BOUNCE_BASE: float = 21.0
 ## Share of the fall that comes back. Flight falls FLIGHT_ARC[3] times heavier than it rises, so
 ## 0.8 returns you to the height you fell from; only a push at the right moment gains.
 const BOUNCE_KEEP: float = 0.8
@@ -118,7 +118,7 @@ static func closeness(distance: float) -> float:
 
 ## How much a metal seen along `reaction` (from it to you) is under you: 0 beside, 1 below.
 static func underness(reaction: Vector3) -> float:
-	return smoothstep(-0.02, 0.22, reaction.y)
+	return smoothstep(-0.02, 0.14, reaction.y)
 
 ## Velocity after a bounce. `heading`: flat unit direction you ask for (ZERO = the way you go).
 ## `climb`: sine of the launch angle. `share` 0..1: closeness() × how rested the push is.

@@ -21,6 +21,9 @@ extends Node
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 const HIT_STOP_LEASE := &"hit_stop"
 const METAL_BLUE := Color(0.26, 0.60, 1.0, 0.85)
+const GOLD := Color(1.0, 0.74, 0.26, 0.95)
+## Notes of a streak of perfect pushes: a major chord climbing.
+const NOTES := [1.0, 1.26, 1.5, 2.0]
 
 var _player: MistbornPlayerController
 var _rig: MistbornCameraRig
@@ -35,6 +38,7 @@ var anchor_feedback_count := 0
 var dust_count := 0
 var hit_stop_count := 0
 var parry_feedback_count := 0
+var perfect_feedback_count := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -49,6 +53,7 @@ func _connect_powers() -> void:
 	var iron := _player.get_node_or_null("Iron") as MistbornIronController
 	if steel != null:
 		steel.steel_target_used.connect(_on_power_used.bind(&"steel"))
+		steel.bounced.connect(_on_bounced)
 	if iron != null:
 		iron.iron_target_used.connect(_on_power_used.bind(&"iron"))
 	if _player.has_signal("coin_landing_parry"):
@@ -68,6 +73,35 @@ func _on_coin_landing_parry(impact_speed: float) -> void:
 		if authority != null:
 			authority.request_lease(HIT_STOP_LEASE, hit_stop_scale, hit_stop_scale)
 			_hit_stop_left = hit_stop_seconds * 1.5
+			_cooldown_left = hit_stop_cooldown
+			hit_stop_count += 1
+
+## A push that turned the fall into a launch (director 2026-12-23). At the right moment (`streak`
+## over 0) it is gold, it rings a note higher each time and you somersault; early, it is only wind.
+func _on_bounced(at: Vector3, streak: int, share: float) -> void:
+	if _player == null or not _player.bible_controls or share < 0.15:
+		return
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "launch", lerpf(-16.0, -4.0, share), lerpf(0.85, 1.1, share))
+	if _rig != null:
+		_rig.add_launch(share * (1.0 if streak > 0 else 0.6))
+	var feet := _player.global_position
+	if feet.y - at.y < 3.0:
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.WAVE, at + Vector3.UP * 0.05, 2.4 * share, Color(0.80, 0.77, 0.74, 0.0), 0.4, MistbornBrushFx.Pose.FLAT)
+	if streak == 0:
+		return
+	perfect_feedback_count += 1
+	if sfx != null:
+		sfx.call("play", "bounce_note", -7.0, NOTES[mini(streak, NOTES.size()) - 1])
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.PUSH, feet + Vector3.UP * 0.4, 3.4, GOLD, 0.45, MistbornBrushFx.Pose.FLAT, _player.velocity.normalized(), Vector3.ZERO, 1.2)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, at, 1.6, GOLD, 0.4)
+	_player.somersault()
+	if hit_stop_enabled:
+		var authority := _world_time()
+		if authority != null:
+			authority.request_lease(HIT_STOP_LEASE, hit_stop_scale, hit_stop_scale)
+			_hit_stop_left = hit_stop_seconds
 			_cooldown_left = hit_stop_cooldown
 			hit_stop_count += 1
 

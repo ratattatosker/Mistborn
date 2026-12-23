@@ -22,9 +22,23 @@ class_name MistbornLedgeMantle
 @export var arrival_horizontal_reach: float = 1.6
 var arrival_count := 0
 
+@export_category("Fluido (2026-12-23)")
+## With Shift nothing up to this height stops you: over it when it is thin and there is room
+## behind, onto it when not (Pewter reaches higher, get_reach()).
+@export var run_climb_height: float = 2.2
+@export var over_thickness: float = 1.6
+## Speed upwards when what you went over has no floor behind (a roof parapet).
+@export var leap_speed: float = 3.2
+var over_count := 0
+
 var _player: CharacterBody3D
 var _pewter: MistbornPewterController
 var _active := false
+var _over := false
+var _seconds := 0.24
+var _peak := 0.0
+var _peak_at := 0.5
+var _exit := Vector3.ZERO
 var _t := 0.0
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
@@ -76,18 +90,96 @@ func try_start(move_dir: Vector3) -> bool:
 	var height := ledge.y - feet.y
 	if height < min_height or height > reach:
 		return false
+	var speed := Vector3(_player.velocity.x, 0.0, _player.velocity.z).length()
+	if Input.is_action_pressed("sprint"):
+		speed = clampf(speed, 4.6, 7.4)
+		if _start_over(space, fwd, wall_dist, ledge, speed):
+			return true
 	# 3. Room to stand up there.
-	var head := _ray(space, ledge + Vector3.UP * 0.05, ledge + Vector3.UP * standing_clearance, exclude)
-	if not head.is_empty():
+	return _start_onto(space, fwd, ledge, clampf(speed, 2.5, 7.4))
+
+## On the ground with Shift, running at `speed` towards `fwd`.
+func try_run_over(fwd: Vector3, speed: float) -> bool:
+	if not enabled or _active or _player == null:
 		return false
-	_active = true
-	_t = 0.0
-	_from = feet
-	_to = ledge + Vector3.UP * 0.03 + fwd * 0.25
-	_forward = fwd
-	_player.velocity = Vector3.ZERO
+	var space := _player.get_world_3d().direct_space_state
+	var feet := _player.global_position
+	var exclude: Array[RID] = [_player.get_rid()]
+	var wall := {}
+	var knee := Vector3.ZERO
+	for height: float in [0.55, 1.1]:
+		knee = feet + Vector3.UP * height
+		wall = _ray(space, knee, knee + fwd * (0.5 + speed * 0.1), exclude)
+		if not wall.is_empty():
+			break
+	if wall.is_empty() or absf((wall["normal"] as Vector3).y) > 0.35 or (wall["normal"] as Vector3).dot(fwd) > -0.6:
+		return false
+	# People are not furniture, and with Pewter you go through what breaks.
+	var thing: Object = wall["collider"]
+	if thing is CharacterBody3D or thing.has_method("on_player_impact") and _pewter != null and _pewter.is_burning():
+		return false
+	var face := knee.distance_to(wall["position"])
+	var reach := maxf(run_climb_height, get_reach())
+	var from := feet + Vector3.UP * (reach + 0.3) + fwd * (face + 0.06)
+	var top := _ray(space, from, Vector3(from.x, feet.y + 0.4, from.z), exclude)
+	if top.is_empty() or (top["normal"] as Vector3).y < 0.7 or not _ray(space, feet + Vector3.UP * 0.9, from, exclude).is_empty() and face > 0.6:
+		return false
+	return _start_over(space, fwd, face, top["position"], speed) or _start_onto(space, fwd, (top["position"] as Vector3) + fwd * 0.3, speed)
+
+## Over something thin: the path rises to its top and comes down behind it, or leaps into the
+## air when there is no floor there. The speed never drops.
+func _start_over(space: PhysicsDirectSpaceState3D, fwd: Vector3, face: float, top: Vector3, speed: float) -> bool:
+	var feet := _player.global_position
+	var exclude: Array[RID] = [_player.get_rid()]
+	var far := 0.0
+	for thick: float in [0.15, 0.3, 0.5, 0.8, 1.2, over_thickness]:
+		var p := Vector3(feet.x, top.y + 0.3, feet.z) + fwd * (face + thick)
+		if _ray(space, p, p + Vector3.DOWN * 0.7, exclude).is_empty():
+			far = face + thick
+			break
+	if far == 0.0:
+		return false
+	var end := far + 0.5
+	for clear: float in [0.35, 1.2]:
+		var p := Vector3(feet.x, top.y + clear, feet.z)
+		if not _ray(space, p, p + fwd * (end + 0.35), exclude).is_empty():
+			return false
+	var out := Vector3(feet.x, top.y + 0.3, feet.z) + fwd * end
+	var floor_there := _ray(space, out, out + Vector3.DOWN * (maxf(top.y - feet.y, 0.0) + 1.5), exclude)
+	var lands := not floor_there.is_empty() and (floor_there["normal"] as Vector3).y > 0.7
+	_begin(fwd, Vector3(out.x, (floor_there["position"] as Vector3).y + 0.02 if lands else top.y + 0.05, out.z))
+	_over = true
+	_peak = top.y + 0.05
+	_peak_at = clampf((face + far) * 0.5 / end, 0.2, 0.9)
+	_seconds = maxf(end / speed, 0.12 + 0.14 * maxf(top.y - feet.y, 0.0))
+	_exit = fwd * speed + Vector3.UP * (0.0 if lands else leap_speed)
+	over_count += 1
+	return true
+
+func _start_onto(space: PhysicsDirectSpaceState3D, fwd: Vector3, ledge: Vector3, speed: float) -> bool:
+	if not _ray(space, ledge + Vector3.UP * 0.05, ledge + Vector3.UP * standing_clearance, [_player.get_rid()]).is_empty():
+		return false
+	_begin(fwd, ledge + Vector3.UP * 0.03 + fwd * 0.25)
+	_exit = fwd * speed
 	mantle_count += 1
 	return true
+
+func _begin(fwd: Vector3, to: Vector3) -> void:
+	_active = true
+	_over = false
+	_t = 0.0
+	_seconds = duration
+	_from = _player.global_position
+	_to = to
+	_forward = fwd
+	_player.velocity = Vector3.ZERO
+
+func is_over() -> bool:
+	return _active and _over
+
+## Seconds the running climb takes.
+func get_seconds() -> float:
+	return _seconds
 
 ## Pass 22 — Iron arrival: you were pulled close to `anchor` (a lamp head, a roof
 ## edge…). If there is a walkable top at the anchor within reach above your feet,
@@ -127,12 +219,8 @@ func try_start_arrival(anchor: Vector3) -> bool:
 		var over := _ray(space, Vector3(feet.x, over_y, feet.z), Vector3(ledge.x, over_y, ledge.z), exclude)
 		if not over.is_empty():
 			continue
-		_active = true
-		_t = 0.0
-		_from = feet
-		_to = ledge + Vector3.UP * 0.03
-		_forward = fwd
-		_player.velocity = Vector3.ZERO
+		_begin(fwd, ledge + Vector3.UP * 0.03)
+		_exit = fwd * 2.5
 		mantle_count += 1
 		arrival_count += 1
 		return true
@@ -142,8 +230,17 @@ func try_start_arrival(anchor: Vector3) -> bool:
 func physics_step(delta: float) -> bool:
 	if not _active:
 		return false
-	_t += delta / maxf(duration, 0.01)
+	_t += delta / maxf(_seconds, 0.01)
 	var t := clampf(_t, 0.0, 1.0)
+	if _over:
+		var q := _from.lerp(_to, t)
+		q.y = lerpf(_from.y, _peak, sin(PI * 0.5 * t / _peak_at)) if t < _peak_at else lerpf(_to.y, _peak, cos(PI * 0.5 * (t - _peak_at) / (1.0 - _peak_at)))
+		_player.velocity = (q - _player.global_position) / maxf(delta, 0.001)
+		_player.global_position = q
+		if t >= 1.0:
+			_active = false
+			_player.velocity = _exit
+		return true
 	# Up first (first 60 %), then over the edge.
 	var up_t := smoothstep(0.0, 0.6, t)
 	var over_t := smoothstep(0.45, 1.0, t)
@@ -152,7 +249,7 @@ func physics_step(delta: float) -> bool:
 	_player.velocity = Vector3.ZERO
 	if t >= 1.0:
 		_active = false
-		_player.velocity = _forward * 2.5
+		_player.velocity = _exit
 	return true
 
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, exclude: Array[RID]) -> Dictionary:

@@ -160,7 +160,7 @@ func get_stumble_threshold() -> float:
 
 ## Called by the player on the first grounded frame, with the downward speed it
 ## had just before touching the ground.
-func on_landed(impact_speed: float, timed: bool = false) -> void:
+func on_landed(impact_speed: float, timed: bool = false, rolling: bool = false) -> void:
 	last_impact_speed = impact_speed
 	last_damage = 0.0
 	last_reflex_cost = 0.0
@@ -168,7 +168,7 @@ func on_landed(impact_speed: float, timed: bool = false) -> void:
 	last_timed_landing = timed
 	_warning = {"level": 0, "speed": 0.0, "time": 0.0, "damage": 0.0, "height": 0.0}
 	var safe := get_safe_impact_speed()
-	var balanced := _pewter != null and _pewter.prevents_stumble()
+	var balanced := rolling or _pewter != null and _pewter.prevents_stumble()
 	if timed:
 		timed_landing.emit(_pewter != null and _pewter.is_burning(), impact_speed)
 		return  # S-PE-03-B: coin landing — no damage, no Pewter spent, no stumble

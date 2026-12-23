@@ -252,7 +252,7 @@ func _zip_step(dir: Vector3, distance: float, delta: float) -> void:
 	var v := _player.velocity
 	var radial := v.dot(dir)
 	var lateral := v - dir * radial
-	if to_stop <= 0.1:
+	if to_stop <= (0.3 if _hanging else 0.1):
 		if not _hanging:
 			hangs += 1
 		_hanging = true
@@ -261,6 +261,7 @@ func _zip_step(dir: Vector3, distance: float, delta: float) -> void:
 		# S-HI-02: Space climbs onto a ledge by the anchor; with none, you swing up off it.
 		if Input.is_action_just_pressed("jump"):
 			_hanging = false
+			_rearm_suppressed = true  # E still held must not take back the anchor you just left
 			hang_exits += 1
 			if _player.has_method("try_arrival_mantle") and bool(_player.call("try_arrival_mantle", _locked_target_point)):
 				_player.call("set_perched")

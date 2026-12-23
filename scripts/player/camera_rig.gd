@@ -39,10 +39,10 @@ extends Node3D
 @export_range(40.0, 80.0, 0.5) var sprint_fov: float = 62.0
 @export_range(40.0, 80.0, 0.5) var traversal_fov: float = 60.0
 ## 67° vertical ≈ 99° horizontal at 16:9. The speed effect is +7° at most.
-@export_range(40.0, 85.0, 0.5) var high_speed_fov: float = 67.0
-@export_range(10.0, 50.0, 1.0) var full_speed_fov_threshold: float = 32.0
+@export_range(40.0, 85.0, 0.5) var high_speed_fov: float = 76.0
+@export_range(10.0, 50.0, 1.0) var full_speed_fov_threshold: float = 34.0
 @export_range(0.0, 20.0, 0.5) var speed_fov_start_threshold: float = 10.0
-@export_range(0.5, 2.5, 0.05) var speed_fov_curve_power: float = 1.6
+@export_range(0.5, 2.5, 0.05) var speed_fov_curve_power: float = 1.3
 ## Slow, eased lens changes. Fast FOV breathing is one of the strongest nausea triggers.
 @export_range(1.0, 12.0, 0.5) var fov_smoothing: float = 3.0
 ## Allomantic Focus zooms in slightly to help aiming.
@@ -89,13 +89,13 @@ var _fight_blend := 0.0
 @export_range(0.0, 3.0, 0.1) var bible_rise_distance_bonus: float = 1.2
 ## S-CAM-03: seconds without moving the mouse before the camera turns toward the
 ## direction of travel (in the air only). Any mouse move hands control back at once.
-@export_range(0.3, 5.0, 0.1) var bible_auto_orient_delay: float = 1.5
+@export_range(0.3, 5.0, 0.1) var bible_auto_orient_delay: float = 1.0
 ## How fast it turns (fraction of the remaining angle per second).
 @export_range(0.2, 4.0, 0.1) var bible_auto_orient_rate: float = 1.2
 @export_range(-50.0, 0.0, 1.0) var bible_rise_pitch_deg: float = -22.0
 ## S-CAM-07: a fall longer than this tilts the view 30–45° down toward the landing.
-@export_range(0.5, 5.0, 0.1) var bible_long_fall_seconds: float = 2.0
-@export_range(-60.0, -20.0, 1.0) var bible_long_fall_pitch_deg: float = -38.0
+@export_range(0.5, 5.0, 0.1) var bible_long_fall_seconds: float = 1.0
+@export_range(-60.0, -20.0, 1.0) var bible_long_fall_pitch_deg: float = -32.0
 ## S-CAM-05: the camera is a sphere, not a point: it cannot clip into a wall edge and
 ## show the inside of a building (black frames in the 2026-12-07 video).
 @export_range(0.05, 0.6, 0.01) var camera_sphere_radius: float = 0.28
@@ -192,6 +192,27 @@ func add_kick(from: Vector3, strength: float) -> void:
 	var side := to.dot(global_basis.x)
 	var ahead := -to.dot(global_basis.z)
 	_kick = Vector3(ahead * 0.075, side * 0.05, side * 0.10) * strength * speed_effects_scale
+
+## A push launched you (`strength` 0..1): the lens opens and the camera is left behind a moment.
+var _launch := 0.0
+func add_launch(strength: float) -> void:
+	if is_bible_camera():
+		_launch = maxf(_launch, strength)
+
+## The pivot follows your speed a little late, so a hard push moves you across the frame before
+## the camera catches up (director 2026-12-23: the camera must sell the force).
+@export_range(0.0, 1.5, 0.05) var lag_max: float = 0.9
+var _felt_velocity := Vector3.ZERO
+
+func _lag(velocity: Vector3, delta: float) -> Vector3:
+	_felt_velocity = _felt_velocity.lerp(velocity, 1.0 - exp(-6.0 * delta))
+	var lag := ((_felt_velocity - velocity) * 0.05 * speed_effects_scale).limit_length(lag_max)
+	if lag.length() < 0.1 or _player == null or not is_bible_camera():
+		return lag if is_bible_camera() else Vector3.ZERO
+	var heart := _player.global_position + Vector3.UP * follow_height
+	var q := PhysicsRayQueryParameters3D.create(heart, heart + lag * 1.4, 1, [_player.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return lag if hit.is_empty() else lag * maxf(heart.distance_to(hit["position"]) / (lag.length() * 1.4) - 0.3, 0.0)
 
 func get_shake_trauma() -> float:
 	return _shake_trauma
@@ -309,7 +330,7 @@ func _process(delta: float) -> void:
 			cam_dir.y = 0.0
 			if cam_dir.length_squared() > 0.001:
 				cam_dir = cam_dir.normalized()
-				_yaw += atan2(cam_dir.cross(velocity_dir).y, cam_dir.dot(velocity_dir)) * k
+				_yaw += clampf(atan2(cam_dir.cross(velocity_dir).y, cam_dir.dot(velocity_dir)) * k, -0.7 * delta, 0.7 * delta)
 		var wanted_pitch := _pitch
 		if _fall_time >= bible_long_fall_seconds:
 			wanted_pitch = deg_to_rad(bible_long_fall_pitch_deg)
@@ -325,6 +346,8 @@ func _process(delta: float) -> void:
 	elif _player != null and _player.is_on_floor() and horizontal_speed >= 5.6:
 		target_fov = lerpf(base_fov, sprint_fov, clampf((horizontal_speed - 5.6) / 1.8, 0.0, 1.0) * speed_effects_scale)
 	_power_kick = lerpf(_power_kick, _power_kick_target, 1.0 - exp(-power_kick_smoothing * delta))
+	_launch *= exp(-3.5 * delta)
+	target_fov += 8.0 * _launch * speed_effects_scale
 	target_fov += _power_kick * clampf(total_speed / maxf(speed_fov_start_threshold, 1.0), 0.0, 1.0) * speed_effects_scale
 
 	var focus_now := _is_focus_active()
@@ -334,7 +357,7 @@ func _process(delta: float) -> void:
 	_aim_blend = move_toward(_aim_blend, 1.0 if _is_combat_aiming() else 0.0, delta / 0.25)
 	var aim_ease := _aim_blend * _aim_blend * (3.0 - 2.0 * _aim_blend)
 	target_fov = lerpf(target_fov, aim_fov, aim_ease)
-	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-fov_smoothing * delta))
+	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-(fov_smoothing + 9.0 * _launch) * delta))
 
 	# ---- Vertical framing (small and slow) ------------------------------------------
 	var desired_follow_height := follow_height
@@ -346,7 +369,7 @@ func _process(delta: float) -> void:
 	if bible:
 		desired_follow_height += bible_focus_height_bonus * focus_ease
 	_follow_y = lerpf(_follow_y, desired_follow_height, 1.0 - exp(-2.5 * delta))
-	position.y = _follow_y + fight_height_bonus * smoothstep(0.0, 1.0, _fight_blend)
+	position.y = _follow_y + fight_height_bonus * smoothstep(0.0, 1.0, _fight_blend) + (float(_player.call("get_step_lag")) if _player != null and _player.has_method("get_step_lag") else 0.0)
 
 	# ---- Look-ahead (tiny; large lateral pivot drift reads as the world sliding) -------
 	var desired_look_ahead := Vector3.ZERO
@@ -357,8 +380,10 @@ func _process(delta: float) -> void:
 		if local_travel.length_squared() > 0.001:
 			desired_look_ahead = local_travel.normalized() * look_ahead_max_distance * travel_ratio * speed_effects_scale
 	_look_ahead_local = _look_ahead_local.lerp(desired_look_ahead, 1.0 - exp(-look_ahead_smoothing * delta))
-	position.x = _look_ahead_local.x
-	position.z = _look_ahead_local.z
+	var lag := _player.global_basis.inverse() * _lag(velocity, delta) if _player != null else Vector3.ZERO
+	position.x = _look_ahead_local.x + lag.x
+	position.y += lag.y
+	position.z = _look_ahead_local.z + lag.z
 
 	# ---- Roll (off by default) ---------------------------------------------------------
 	var desired_roll := 0.0

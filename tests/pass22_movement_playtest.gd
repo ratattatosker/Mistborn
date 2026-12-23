@@ -79,6 +79,7 @@ func _run() -> void:
 	await _test_mantle_while_power_held()
 	await _test_iron_arrival()
 	_test_flight_air_control()
+	await _test_fluid_ground()
 	_test_mouse_bindings()
 	await _test_click_that_grabs_mouse_does_not_push()
 	await _test_explicit_steel_pick()
@@ -407,6 +408,69 @@ func _test_flight_air_control() -> void:
 
 # ------------------------------------------------------------------ aim
 
+## Runs forward for `frames` from `from`; the slowest it goes after the first 30 frames.
+func _run_from(from: Vector3, frames: int, sprint := true) -> float:
+	await _reset(from, 0.0, -12.0)
+	if sprint:
+		Input.action_press("sprint")
+	Input.action_press("move_forward")
+	var slowest := INF
+	for i in frames:
+		await get_tree().physics_frame
+		if i > 30:
+			slowest = minf(slowest, Vector2(_player.velocity.x, _player.velocity.z).length())
+	return slowest
+
+## Director 2026-12-23, "Fluido": with Shift nothing low stops you, turning is quick, and you land
+## with the speed you bring if you keep a direction.
+func _test_fluid_ground() -> void:
+	_clear_anchors()
+	_player.bible_controls = true
+	var at := BASE + Vector3(-20, 0.1, 40)
+	await _run_from(at, 60)
+	Input.action_release("move_forward")
+	Input.action_press("move_backward")
+	var turn := 0
+	while _player.velocity.z < 6.0 and turn < 90:
+		await get_tree().physics_frame
+		turn += 1
+	_expect(turn <= 30, "F1_half_turn_at_a_run_under_half_a_second", {"frames": turn})
+	_box(at + Vector3(0, 0.05, -8), Vector3(6, 0.3, 4))
+	var kerb := await _run_from(at, 100)
+	_expect(kerb > 6.5 and _player.global_position.z < at.z - 9.0, "F2_a_kerb_does_not_slow_you", {"slowest": kerb})
+	at += Vector3(8, 0, 0)
+	_box(at + Vector3(0, 0.4, -6), Vector3(6, 1.0, 0.3))
+	await _run_from(at, 25)
+	Input.action_press("steel_push")
+	var over := _player.get("_mantle").get("over_count") as int
+	for i in 75:
+		await get_tree().physics_frame
+	var beyond := at.z - _player.global_position.z
+	_expect(beyond > 8.0 and int(_player.get("_mantle").get("over_count")) == over + 1, "F3_shift_vaults_a_parapet", {"beyond": beyond, "speed": _player.velocity.length()})
+	_expect(not bool(_steel.get("_rearm_suppressed")), "F4_a_held_Q_survives_the_vault", {})
+	await _run_from(at, 120, false)
+	_expect(at.z - _player.global_position.z < 6.0, "F3b_walking_the_parapet_stops_you", {"z": at.z - _player.global_position.z})
+	at += Vector3(8, 0, 0)
+	_box(at + Vector3(0, 2.4, -3), Vector3(6, 5.0, 10))
+	_box(at + Vector3(0, 2.4, -17), Vector3(6, 5.0, 10))
+	await _run_from(at + Vector3(0, 5, 0), 120)
+	_expect(_player.global_position.y > 4.5 and _player.global_position.z < at.z - 12.0, "F5_shift_leaps_a_four_metre_gap", {"y": _player.global_position.y, "z": at.z - _player.global_position.z})
+	var kept: Array[float] = []
+	for held in [true, false]:
+		await _reset(BASE + Vector3(20, 7.0, 40), 0.0, -12.0)
+		if held:
+			Input.action_press("move_forward")
+		_player.velocity = Vector3(0, -6, -16)
+		_player.apply_bounce(Vector3.FORWARD, 0.6, 0.0)  # in flight, with no push
+		while not _player.is_on_floor():
+			await get_tree().physics_frame
+		for i in 6:
+			await get_tree().physics_frame
+		kept.append(Vector2(_player.velocity.x, _player.velocity.z).length())
+	_expect(kept[0] > 11.0 and kept[1] < 5.6, "F6_landing_keeps_the_speed_you_steer", {"with_direction": kept[0], "without": kept[1]})
+	_release_all()
+	_player.bible_controls = false
+
 func _test_mouse_bindings() -> void:
 	# E-3 (director 2026-12-09): clicks are no longer Steel/Iron. Right = aim, left = coin.
 	var steel_lmb := not _has_mouse(&"steel_push", MOUSE_BUTTON_LEFT) and _has_mouse(&"coin_throw", MOUSE_BUTTON_LEFT)
@@ -616,7 +680,7 @@ func _test_iron_zip_and_hang() -> void:
 	var rose := _player.global_position.y - y0
 	Input.action_release("iron_pull")
 	_unlock()
-	_expect(heard and _iron.hangs == hangs + 1 and still and t < 1.8 and top <= 30.5 and gap < 1.8, "Z1_iron_zips_straight_and_hangs_under_a_bare_anchor", {"heard_reject": heard, "seconds": t, "top_speed": top, "still": still, "gap": gap})
+	_expect(heard and _iron.hangs == hangs + 1 and still and t < 1.8 and top <= 30.5 and gap < 1.8, "Z1_iron_zips_straight_and_hangs_under_a_bare_anchor", {"heard_reject": heard, "hangs": _iron.hangs - hangs, "seconds": t, "top_speed": top, "still": still, "gap": gap})
 	_expect(_iron.hang_exits == exits + 1 and not _iron.is_hanging() and rose > 0.8, "Z1b_space_from_a_hang_hops_up_and_off", {"hop_vy": hop_vy, "rose_m": rose})
 	await _wait_landed(4.0)
 

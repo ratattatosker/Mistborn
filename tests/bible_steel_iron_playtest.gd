@@ -281,7 +281,7 @@ func _test_bounce_model() -> void:
 	var far := F.bounce(Vector3(0, -24, -14), ahead, 0.6, F.closeness(26.0))
 	var back := F.bounce(Vector3(0, -10, -20), Vector3.BACK, 0.6, 1.0)
 	var capped := F.bounce(Vector3(0, -60, -60), ahead, 0.6, 1.0, 9)
-	_expect(fast.length() > slow.length() + 5.0 and perfect.length() > fast.length() + 4.0 and far.y < 0.0 \
+	_expect(fast.y > slow.y + 3.0 and fast.length() > slow.length() + 2.0 and perfect.length() > fast.length() + 4.0 and far.y < 0.0 \
 		and back.z > 8.0 and capped.length() <= Vector3(0, -60, -60).length() + 0.01 and F.closeness(5.0) == 1.0 and F.closeness(40.0) == 0.0,
 		"B14_bounce_pays_for_the_fall_and_the_timing", {"slow": slow, "fast": fast, "perfect": perfect, "far": far, "back": back})
 

@@ -95,7 +95,8 @@ var _bone_attachments: Dictionary = {}
 var _clip_speed_base: float = 1.0
 var _power_pose: MistbornPowerPoseModifier
 var _leg_pose: MistbornPowerPoseModifier
-var _body_lean := 0.0
+## Clip of the body in allomantic flight (MistbornFlightBody.POSES), "" when it is not flying.
+var flight_pose := ""
 var _heavy_landing_request := 0.0
 var _landing_hold := 0.0
 ## Bible P07: height (m) of the pivot the body leans around (about the hips).
@@ -162,6 +163,8 @@ const ANIMATION_MAP := {
 	"CLUB_C": ["Sword_Regular_C"],
 	# Standing in a fight: guards with the club low and wide.
 	"FIGHT_IDLE": ["Sword_Idle"],
+	"ROLL": ["Roll"],
+	"CLIMB": ["ClimbUp_1m"],
 }
 
 const FINGERS: Array[String] = ["thumb", "index", "middle", "ring", "pinky"]
@@ -194,7 +197,7 @@ const KEY_FALLBACKS := {
 ## Godot imports UAL1 clips (no "_Loop"/"-loop" suffix) as LOOP_NONE.
 const LOOPING_KEYS := ["IDLE", "WALK", "JOG", "SPRINT", "CROUCH_IDLE", "CROUCH_MOVING", "SWIM_IDLE", "SWIM_MOVING", "SPELL_IDLE", "FIGHT_IDLE"]
 ## One-shot keys: play once and hold/return. AIRBORNE is decided by inspection.
-const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "KNOCKBACK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C"]
+const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "ROLL", "CLIMB", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "KNOCKBACK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C"]
 ## Procedural clips used only when the model has no authored clip for the key.
 const PROCEDURAL_FALLBACKS := {
 	"IDLE": "Idle", "WALK": "Walk", "JOG": "Walk", "SPRINT": "Run",
@@ -436,6 +439,7 @@ func _resolve_animation_map() -> void:
 		_configure_clip_loop(String(key), _resolved_clips[key])
 	if not npc_mode:
 		_build_fists_idle()
+		_build_flight_poses()
 
 ## Fists up and breathing: legs and chest of Sword_Idle, arms of the first frame of the jab.
 func _build_fists_idle() -> void:
@@ -456,6 +460,15 @@ func _build_fists_idle() -> void:
 		stance.track_set_key_value(i, 0, jab.track_get_key_value(j, 0))
 	_animation_player.get_animation_library(FALLBACK_LIBRARY).add_animation(&"Fists_Idle", stance)
 	_resolved_clips["FISTS_IDLE"] = StringName("%s/Fists_Idle" % String(FALLBACK_LIBRARY))
+
+func _build_flight_poses() -> void:
+	if not _resolved_clips.has("AIRBORNE") or _skeleton.find_bone("spine_01") < 0:
+		return
+	var base := _animation_player.get_animation(_resolved_clips["AIRBORNE"])
+	for key: String in MistbornFlightBody.POSES:
+		for side in ["", "_B"]:
+			_animation_player.get_animation_library(FALLBACK_LIBRARY).add_animation(key + side, MistbornFlightBody.clip(MistbornFlightBody.POSES[key], _skeleton, base, side != ""))
+			_resolved_clips[key + side] = StringName("%s/%s" % [FALLBACK_LIBRARY, key + side])
 
 ## Every clip holds the fingers in the same half shut claw: bend them anew. Done once on the
 ## shared clip, so nobody pays for it while playing.
@@ -758,6 +771,12 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 		_action_left -= step  # a combat one-shot (play_action) plays out before locomotion resumes
 		return
 
+	if not grounded and flight_pose != "" and _resolved_clips.has(flight_pose):
+		if _phase != VisualPhase.AIRBORNE:
+			_enter_phase(VisualPhase.AIRBORNE)
+		_play_key(flight_pose, 0.14)
+		_set_clip_speed(1.0)
+		return
 	match _phase:
 		VisualPhase.GROUND, VisualPhase.LANDING:
 			if not grounded:
@@ -797,6 +816,8 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 		VisualPhase.AIRBORNE:
 			if grounded:
 				_on_touchdown(state, horizontal_speed, step)
+			else:
+				_play_key("AIRBORNE", 0.15)
 
 func _on_touchdown(state: String, horizontal_speed: float, step: float) -> void:
 	# Bible P07: a hard (Pewter) landing holds a crouch instead of the light Jump_Land.
@@ -915,18 +936,30 @@ func set_power_pose(kind: StringName, vertical: float) -> void:
 	if _leg_pose != null and is_instance_valid(_leg_pose):
 		_leg_pose.set_power(&"steel" if kind == &"steel" and vertical <= -0.5 and not _was_grounded else &"", vertical)
 
-## Bible P07: whole-body lean, radians. Positive = forward (diving), negative = back
-## (braking). Rotates the model around a pivot at the hips; smoothed here.
-func set_body_lean(angle: float, delta: float) -> void:
+## Whole-body attitude, radians, around the hips: forward (head first beyond a quarter turn), over
+## to the left, and turned to the left. MistbornFlightBody decides it.
+func set_body_lean(forward: float, left: float, turned: float) -> void:
 	if _model_facing_root == null or not is_instance_valid(_model_facing_root):
 		return
-	_body_lean = move_toward(_body_lean, clampf(angle, -0.6, 0.6), maxf(delta, 0.0) * 1.8)
-	var lean_basis := Basis(Vector3.RIGHT, -_body_lean)
+	var lean_basis := Basis(Vector3.BACK, left) * Basis(Vector3.RIGHT, -forward) * Basis(Vector3.UP, turned)
 	var pivot := Vector3(0.0, body_lean_pivot_height, 0.0)
 	_model_facing_root.transform = Transform3D(
 		lean_basis * Basis(Vector3.UP, deg_to_rad(model_forward_offset_degrees)),
 		pivot - lean_basis * pivot
 	)
+
+## Where the head points, in the world.
+func get_body_up() -> Vector3:
+	return _model_facing_root.global_basis.y.normalized() if _model_facing_root != null else Vector3.UP
+
+## Plays a clip, or the part of it between two moments, in exactly `seconds`.
+func play_timed(key: String, seconds: float, from := 0.0, to := -1.0) -> void:
+	if not _play_key(key, 0.08, true):
+		return
+	if from > 0.0:
+		_animation_player.seek(from, true)
+	_set_clip_speed(((to if to > 0.0 else _clip_length(key)) - from) / maxf(seconds, 0.05))
+	_action_left = seconds
 
 ## Bible P07: next touchdown uses a crouched landing held for `seconds` (Pewter landing).
 func play_heavy_landing(seconds: float) -> void:

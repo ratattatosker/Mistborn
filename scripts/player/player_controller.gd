@@ -22,9 +22,11 @@ signal movement_state_changed(state: String)
 @export var walk_speed: float = 4.6
 @export var sprint_speed: float = 7.4
 @export var crouch_speed: float = 2.5
-@export var ground_acceleration: float = 18.0
-@export var ground_deceleration: float = 23.0
-@export var sprint_acceleration: float = 15.0
+## Director 2026-12-23 ("fluido"): running answers at once. Turning round took a second.
+@export var ground_acceleration: float = 45.0
+@export var ground_deceleration: float = 40.0
+@export var sprint_acceleration: float = 28.0
+@export var ground_turn_acceleration: float = 70.0
 @export var air_acceleration: float = 8.0
 @export var air_coasting_deceleration: float = 0.75
 @export var turn_speed: float = 14.0
@@ -67,9 +69,6 @@ var push_below_count: int = 0
 ## P07: landing faster than this (m/s down) plays the crouched "Pewter" landing.
 @export_range(6.0, 30.0, 0.5) var heavy_landing_speed: float = 12.0
 @export_range(0.15, 1.2, 0.05) var heavy_landing_pose_seconds: float = 0.45
-## P07: free fall leans the body forward up to this angle; braking leans it back.
-@export_range(0.0, 40.0, 1.0) var free_fall_lean_degrees: float = 24.0
-@export_range(0.0, 30.0, 1.0) var brake_lean_degrees: float = 12.0
 var _push_below_armed: bool = false
 var _push_below_hold: float = 0.0
 ## Bible S-PE-03-B «aterrizaje con moneda» (director, 2026-12-08): the second tap of
@@ -254,7 +253,8 @@ func _ready() -> void:
 
 	up_direction = Vector3.UP
 	floor_max_angle = deg_to_rad(50.0)
-	floor_snap_length = 0.35
+	floor_snap_length = STEP_HEIGHT
+	floor_constant_speed = true
 	floor_stop_on_slope = true
 
 	_build_body_systems()
@@ -514,6 +514,8 @@ func _physics_process(delta: float) -> void:
 				_update_post_move_state()
 				return
 
+	if _run_over_obstacles(wish, sim_delta):
+		return
 	_update_jump()
 	_allomantic_action_active = false
 	_update_horizontal_movement(sim_delta)
@@ -546,10 +548,78 @@ func _physics_process(delta: float) -> void:
 		velocity /= time_scale
 	else:
 		move_and_slide()
+	_step_up()
 	_feed_camera_acceleration(sim_delta)
 	_handle_body_impacts(sim_delta)
 	_emit_footsteps(sim_delta)
 	_update_post_move_state()
+
+## Kerbs, steps and boxes this high are walked up; the body and the camera follow in a moment.
+const STEP_HEIGHT := 0.5
+var _step_lag := 0.0
+
+func _step_up() -> void:
+	var flat := Vector3(_pre_move_velocity.x, 0.0, _pre_move_velocity.z)
+	if not is_on_floor() or not is_on_wall() or flat.length() < 0.5 or get_wall_normal().dot(flat.normalized()) > -0.35:
+		return
+	var reach := flat.normalized() * 0.25
+	var raised := global_transform.translated(Vector3.UP * STEP_HEIGHT)
+	if test_move(global_transform, Vector3.UP * STEP_HEIGHT) or test_move(raised, reach):
+		return
+	raised = raised.translated(reach)
+	var top := KinematicCollision3D.new()
+	if not test_move(raised, Vector3.DOWN * STEP_HEIGHT, top) or top.get_normal().y < 0.7:
+		return
+	_step_lag -= STEP_HEIGHT + top.get_travel().y
+	global_position = raised.origin + top.get_travel()
+	velocity = flat
+
+## How far the body still is under where it stands (negative), for the camera.
+func get_step_lag() -> float:
+	return _step_lag
+
+## Director 2026-12-23 ("con Mayús pasas por encima de petos, cajas y huecos cortos sin frenar").
+## True while a climb owns the body.
+func _run_over_obstacles(wish: Vector3, delta: float) -> bool:
+	var speed := Vector3(velocity.x, 0.0, velocity.z).length()
+	if not is_on_floor() or _is_crouching or not Input.is_action_pressed("sprint") or wish.length_squared() < 0.04 \
+			or _body_blocks_sprint_and_jump():
+		return false
+	# What you ask for counts, not the speed left: a wall you slide along or stand against has eaten it.
+	var dir := wish.normalized()
+	if _mantle != null and _mantle.try_run_over(dir, maxf(speed, walk_speed)):
+		_on_mantle_started()
+		_mantle.physics_step(delta)
+		_update_post_move_state()
+		return true
+	if speed > walk_speed * 0.6 and velocity.dot(dir) > 0.6 * speed and not is_metal_force_active():
+		_leap_off_edge(dir, speed)
+	return false
+
+## Running off an edge is a leap: to the next roof when it is within reach, else out into the air.
+## Space in the same instant still makes the full jump.
+func _leap_off_edge(dir: Vector3, speed: float) -> void:
+	var q := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1, [get_rid()])
+	var floor_at := func(ahead: float, deep: float) -> Dictionary:
+		q.from = global_position + dir * ahead + Vector3.UP
+		q.to = q.from + Vector3.DOWN * (1.0 + deep)
+		return get_world_3d().direct_space_state.intersect_ray(q)
+	if not (floor_at.call(0.2 + speed * 0.05, 0.9) as Dictionary).is_empty():
+		return
+	var rise := 3.2
+	for i in 11:
+		var ahead := 1.5 + 0.5 * i
+		var there: Dictionary = floor_at.call(ahead, 3.0)
+		if not there.is_empty() and (there["normal"] as Vector3).y > 0.7:
+			var time := (ahead + 0.4) / speed
+			rise = clampf(((there["position"] as Vector3).y - global_position.y) / time + gravity * time * 0.6, rise, jump_velocity)
+			break
+	velocity.y = rise
+	_jump_arc_active = true
+	_jump_takeoff_y = global_position.y
+	leap_count += 1
+
+var leap_count := 0
 
 func _update_player_time_scale(real_delta: float, focus_requested: bool) -> void:
 	var target := 1.0
@@ -779,6 +849,13 @@ func apply_bounce(heading: Vector3, climb: float, share: float, streak: int = 0)
 func is_diving() -> bool:
 	return _flight_since_takeoff and not is_on_floor() and Input.is_action_pressed("crouch")
 
+## Landing with a direction held is a roll: you keep the speed you bring, and it takes part of
+## the blow (director 2026-12-23).
+@export_range(0.5, 1.0, 0.05) var roll_impact_share: float = 0.8
+func rolls_on_landing() -> bool:
+	return bible_controls and _last_move_input.length_squared() > 0.01 \
+		and velocity.dot(_get_world_move_direction(_last_move_input)) > walk_speed
+
 ## Metal has carried you since you last stood on something.
 func is_in_flight() -> bool:
 	return _flight_since_takeoff and not is_on_floor()
@@ -794,6 +871,8 @@ func get_move_heading() -> Vector3:
 ## The heavier fall of a flight arc is for the eye and the hands, not for the bones: a landing
 ## hurts by the height it came from.
 func felt_impact(speed: float) -> float:
+	if rolls_on_landing():
+		speed *= roll_impact_share
 	return speed / sqrt(FORCE_MODEL.FLIGHT_ARC[3]) if _flight_since_takeoff and _is_flight_fast_fall_enabled() else speed
 
 ## Steel calls this when you let go of a Space push (coin jump / bounce) while rising.
@@ -1000,8 +1079,10 @@ func _start_push_below() -> bool:
 ## the held keys do not re-acquire until released (so you are not launched off the
 ## roof you just climbed onto).
 func _on_mantle_started() -> void:
+	if _visual != null and _visual.has_method("play_timed"):
+		_visual.call("play_timed", "VAULT" if _mantle.is_over() else "CLIMB", _mantle.get_seconds())
 	if _steel != null:
-		_steel.interrupt_for_mantle()
+		_steel.interrupt_for_mantle(_mantle.is_over())
 	if _iron != null:
 		_iron.interrupt_for_mantle()
 
@@ -1123,8 +1204,10 @@ func _update_horizontal_movement(delta: float) -> void:
 		var powered := iron_propulsion_active or steel_q_active
 		if _landing_brake_pending:
 			_landing_brake_pending = false
-			if not powered:
-				horizontal = horizontal.limit_length(maxf(landing_carry_speed, target_speed if has_ground_intent else 0.0))
+			# 2026-12-23: with a direction held you roll and run on with the speed you brought;
+			# with none you stop where you land.
+			if not powered and not (has_ground_intent and horizontal.dot(world_dir) > 0.5 * horizontal.length()):
+				horizontal = horizontal.limit_length(landing_carry_speed)
 		if powered:
 			# Metal is moving you along the floor: low friction so the force reads as a
 			# slide instead of fighting the run controller.
@@ -1137,8 +1220,9 @@ func _update_horizontal_movement(delta: float) -> void:
 			var skid_goal := target if has_ground_intent else Vector3.ZERO
 			horizontal = horizontal.move_toward(skid_goal, momentum_ground_friction * delta)
 		elif has_ground_intent:
-			var accel := (sprint_acceleration if sprinting else ground_acceleration) * pewter_accel
-			horizontal = horizontal.move_toward(target, accel * delta)
+			var turning := horizontal.dot(world_dir) < 0.7 * horizontal.length()
+			var accel := ground_turn_acceleration if turning else (sprint_acceleration if sprinting else ground_acceleration)
+			horizontal = horizontal.move_toward(target, accel * pewter_accel * delta)
 		else:
 			horizontal = horizontal.move_toward(Vector3.ZERO, ground_deceleration * delta)
 	else:
@@ -1299,15 +1383,19 @@ func _update_post_move_state() -> void:
 		_landing_brake_pending = true
 	if just_landed and _vitals != null:
 		var timed := bible_controls and _coin_parry_left > 0.0
-		_vitals.on_landed(felt_impact(maxf(-_pre_move_velocity_y, 0.0)), timed)
+		_vitals.on_landed(felt_impact(maxf(-_pre_move_velocity_y, 0.0)), timed, rolls_on_landing())
 		if timed:
 			coin_landing_count += 1
 			_coin_parry_left = 0.0
 			if -_pre_move_velocity_y > 6.0 and _visual != null and _visual.has_method("play_heavy_landing"):
 				_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
 	# Bible P07: a hard landing is a crouched (Pewter) landing, sold by the body.
-	if bible_controls and just_landed and -_pre_move_velocity_y > heavy_landing_speed and _visual != null and _visual.has_method("play_heavy_landing"):
-		_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
+	# With a direction held it is a roll that keeps the speed (director 2026-12-23).
+	if bible_controls and just_landed and _visual != null and _visual.has_method("play_heavy_landing"):
+		if -_pre_move_velocity_y > 7.0 and rolls_on_landing():
+			_visual.call("play_timed", "ROLL", 0.5, 0.42, 1.12)
+		elif -_pre_move_velocity_y > heavy_landing_speed:
+			_visual.call("play_heavy_landing", heavy_landing_pose_seconds)
 	if just_landed and -_pre_move_velocity_y > 4.0:
 		var land_bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 		if land_bus != null:
@@ -1323,6 +1411,9 @@ func _update_post_move_state() -> void:
 		state = "SPRINT"
 	elif _last_horizontal_speed > 0.15:
 		state = "RUN"
+	_step_lag *= exp(-14.0 * get_physics_process_delta_time())
+	if _visual != null:
+		_visual.position.y = _step_lag
 	movement_state_changed.emit(state)
 	if _visual != null and _visual.has_method("set_movement_state"):
 		_visual.call("set_movement_state", state, _last_horizontal_speed, velocity.y, is_on_floor())
@@ -1331,6 +1422,11 @@ func _update_post_move_state() -> void:
 	_was_on_floor = is_on_floor()
 
 ## Bible P07: tell the body which power acts and where its metal is (arms layer).
+var _flight_body := MistbornFlightBody.new()
+
+func somersault() -> void:
+	_flight_body.flip()
+
 func _feed_power_pose() -> void:
 	var kind := StringName("")
 	var target: MistbornTargetable = null
@@ -1344,19 +1440,18 @@ func _feed_power_pose() -> void:
 		target = _iron.get_active_target()
 	var vertical := -1.0  # coin pushes (no target line) point straight down
 	if target != null and is_instance_valid(target):
-		var to_metal := target.get_allomantic_visual_point() - get_allomantic_origin()
+		var to_metal := target.get_allomantic_action_point(kind, global_position, is_on_floor()) - get_allomantic_origin()
 		if to_metal.length_squared() > 0.0001:
-			vertical = to_metal.normalized().y
+			vertical = to_metal.normalized().dot(_visual.call("get_body_up"))
 	_visual.call("set_power_pose", kind, vertical)
-	if _visual.has_method("set_body_lean"):
-		var lean := 0.0
-		if bible_controls and not is_on_floor():
-			var braking := _steel != null and _steel.is_pushing_below() and velocity.y < 0.0
-			if braking:
-				lean = -deg_to_rad(brake_lean_degrees)
-			elif kind == &"" and velocity.y < -8.0:
-				lean = deg_to_rad(free_fall_lean_degrees) * clampf((-velocity.y - 8.0) / 16.0, 0.0, 1.0)
-		_visual.call("set_body_lean", lean, get_physics_process_delta_time())
+	var climbing := _mantle != null and _mantle.is_active() or _wall_grab != null and _wall_grab.is_active()
+	var flying := _flight_since_takeoff and not is_on_floor() and not climbing
+	var soon := INF
+	if flying and _steel != null:
+		soon = _steel.moment_left(_targeting.get_predicted_action_target(&"steel") if _targeting != null else null)
+	_flight_body.step(Vector3.ZERO if climbing else velocity, flying, is_diving(), kind == &"iron", soon, get_physics_process_delta_time() * _player_time_scale)
+	_visual.set("flight_pose", _flight_body.pose)
+	_visual.call("set_body_lean", _flight_body.get_pitch(), _flight_body.bank, _flight_body.turn)
 
 func _connect_visual_animation() -> void:
 	return
@@ -1413,12 +1508,9 @@ func apply_hover_acceleration(acceleration: Vector3, delta: float) -> void:
 func has_move_input() -> bool:
 	return _last_move_input.length_squared() > 0.01
 
+## Fixed on the body, not on the animated hips: the same push must always give the same launch.
 func get_allomantic_origin() -> Vector3:
-	if _visual != null and _visual.has_method("get_target_socket"):
-		var socket: Node3D = _visual.call("get_target_socket") as Node3D
-		if socket != null and is_instance_valid(socket):
-			return socket.global_position
-	return global_position + Vector3.UP * 0.95
+	return global_position + Vector3.UP * (0.6 if _is_crouching and is_on_floor() else 0.95)
 
 func get_debug_state() -> Dictionary:
 	var targeting_state: Dictionary = _targeting.get_debug_state() if _targeting != null else {}

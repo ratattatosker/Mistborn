@@ -1578,8 +1578,7 @@ func _pick_bounce(exclude: Array, origin: Vector3) -> MistbornTargetable:
 ## one beside you (its push is sideways, so the travel intent chooses).
 static func _bounce_worth(rel: Vector3) -> float:
 	var d := maxf(rel.length(), 0.5)
-	var under := FORCE_MODEL.underness(-rel / d)
-	return FORCE_MODEL.closeness(d) * under * (1.0 - 0.02 * d) if under >= 0.5 else 0.0
+	return FORCE_MODEL.closeness(d) * FORCE_MODEL.underness(-rel / d) * (1.0 - 0.02 * d) if rel.y < -0.1 * d else 0.0
 
 ## Pass 17: up to max_count extra Steel metals that push you the same way as `reaction`
 ## (within max_angle_degrees). Used to bundle lines into one cleaner, straighter push.

@@ -3,7 +3,7 @@ extends Node
 
 signal steel_target_used(target: MistbornTargetable)
 ## A push off a metal under you (or a coin). `streak` 0: plain; 1..4: at the right moment.
-signal bounced(at: Vector3, streak: int)
+signal bounced(at: Vector3, streak: int, share: float)
 
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 const HOVER_MODEL = preload("res://scripts/allomancy/allomantic_hover_model.gd")
@@ -356,10 +356,10 @@ func physics_step(delta: float) -> void:
 		else:
 			initial_target = _get_secondary_target() if _secondary else _get_target()
 		# 2026-12-23: a coin is an anchor wherever you need one. Q as the ground comes up, with no
-		# metal under you worth pushing, spends one.
-		if not rearm and not _player.is_on_floor() and (not _is_valid_target(initial_target) or _worth(initial_target) < 0.25) \
-				and moment_left(null) <= perfect_window and begin_coin_push(false):
-			_rearm_suppressed = true
+		# metal under you worth pushing, spends one. Let go of Q to land.
+		if not _player.is_on_floor() and (not _is_valid_target(initial_target) or _worth(initial_target) < 0.5) \
+				and moment_left(null) <= (auto_bounce_window if rearm else perfect_window) \
+				and (not rearm or _player.velocity.y < -perfect_min_fall) and begin_coin_push(false, false, timed):
 			_last_step_reason = "COIN_BOUNCE"
 			return
 		if not _is_valid_target(initial_target):
@@ -367,7 +367,7 @@ func physics_step(delta: float) -> void:
 			_stop()
 			return
 		# A held Q falls with you and bounces when the metal or the ground is upon you.
-		if rearm and _receives(initial_target) and (_worth(initial_target) < 0.25 if _player.is_on_floor() else moment_left(initial_target) > auto_bounce_window):
+		if rearm and _receives(initial_target) and _held_waits(initial_target):
 			_last_step_reason = "REARM_UNTIL_THE_MOMENT"
 			return
 		if rearm:
@@ -634,6 +634,15 @@ func _worth(target: MistbornTargetable) -> float:
 	var point := _push_point(target)
 	return FORCE_MODEL.closeness(_player.get_allomantic_origin().distance_to(point)) * _under(point)
 
+## In the air a held Q waits for the moment; on foot, while the metal you run to is still coming closer.
+var _held_worth := 0.0
+func _held_waits(target: MistbornTargetable) -> bool:
+	if not _player.is_on_floor():
+		return moment_left(target) > auto_bounce_window
+	var closer := _worth(target) > _held_worth + 0.01
+	_held_worth = _worth(target)
+	return _held_worth < 0.25 or closer and _held_worth < 0.9
+
 ## How gathered the next push is, 0..1 (squared, so hammering the key is worth nothing).
 func rested() -> float:
 	var r := clampf(_rest / bounce_rest_seconds, 0.0, 1.0)
@@ -735,7 +744,7 @@ func _bounce(point: Vector3, share: float, perfect: bool) -> void:
 	bounce_count += 1
 	perfect_count += int(perfect)
 	_rest = 0.0
-	bounced.emit(point, streak)
+	bounced.emit(point, streak, share)
 
 func _kick_player(target: MistbornTargetable, speed: float, timed: bool = false) -> void:
 	_bounced = false
@@ -1038,7 +1047,7 @@ func begin_push_below() -> bool:
 ## vertical_only (a coin jump out of a ground jump): straight down, WASD does not lean it,
 ## and its kick is the coin jump's launch; later in the air the kick is the smaller bounce.
 ## A parry (just before a landing that would hurt) gets no kick: the player cuts the fall.
-func begin_coin_push(vertical_only: bool = false, parry: bool = false) -> bool:
+func begin_coin_push(vertical_only: bool = false, parry: bool = false, timed: bool = true) -> bool:
 	if _player == null or _targeting == null:
 		return false
 	_coin_push_vertical_only = vertical_only
@@ -1053,7 +1062,7 @@ func begin_coin_push(vertical_only: bool = false, parry: bool = false) -> bool:
 				_player.apply_allomantic_kick(Vector3.UP, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
 			else:
 				# A coin is an anchor wherever you need one: with WASD it bounces you like any metal.
-				_bounce(point, FORCE_MODEL.closeness(distance), is_the_moment(null))
+				_bounce(point, FORCE_MODEL.closeness(distance) * rested(), timed and is_the_moment(null))
 			var rig := get_viewport().get_camera_3d()
 			if vertical_only and rig != null and rig.get_parent() != null and rig.get_parent().has_method("add_shake"):
 				rig.get_parent().call("add_shake", 0.35)
@@ -1322,8 +1331,8 @@ func get_rearm_count() -> int:
 	return _rearm_count
 
 ## Pass 22: a ledge climb / Iron arrival ends the push; a still-held Q waits for
-## release instead of re-acquiring.
-func interrupt_for_mantle() -> void:
+## release instead of re-acquiring. Passing over a wall (`passing`) is not an arrival: Q goes on.
+func interrupt_for_mantle(passing: bool = false) -> void:
 	if _active:
 		_stop(false)
 	_finish_special_coin_interactions()
@@ -1331,7 +1340,7 @@ func interrupt_for_mantle() -> void:
 	_aim_burst_left = 0.0
 	if Input.is_action_pressed("steel_push"):
 		_button_was_down = true
-		_rearm_suppressed = true
+		_rearm_suppressed = not passing
 
 ## `holding`: the action is already running, so the Pass 22 hold range applies
 ## (force fades between SHARED_RANGE and HOLD_RANGE). Starting needs SHARED_RANGE.
