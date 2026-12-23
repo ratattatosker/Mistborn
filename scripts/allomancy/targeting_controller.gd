@@ -201,11 +201,6 @@ func _process(delta: float) -> void:
 	var focus_held := Input.is_action_pressed("allomantic_focus") and _ctrl_means_focus()
 	_set_sight_active(_sight_toggled or (sight_during_focus and focus_held))
 
-	if Input.is_action_just_pressed("target_cycle_next"):
-		_cycle_target(1)
-	if Input.is_action_just_pressed("target_cycle_previous"):
-		_cycle_target(-1)
-
 	if _focus_refresh_left <= 0.0:
 		# RETICLE aim: the highlighted metal is always the reticle pick, even with Sight on
 		# (Sight draws its own wider set of threads separately).
@@ -746,36 +741,6 @@ func _apply_target_hysteresis(best_target: MistbornTargetable, candidates: Array
 	var current_score := _score_target(_current_target)
 	return _current_target if best_score + target_change_hysteresis >= current_score else best_target
 
-## Mouse wheel: step through the metals on screen (or in Sight). A running Steel/Iron
-## action owns its target until release, so cycling is ignored while one runs.
-func _cycle_target(direction: int) -> void:
-	if _action_active:
-		return
-	# Bible S-AC-02: with intent Steel the wheel steps through the 2–3 BEST metals for
-	# where you are going (not every metal on screen). The pick becomes the manual choice.
-	if not _sight_active and _player != null and bool(_player.get("bible_controls")) and is_intent_policy(&"steel"):
-		var best := get_intent_ranking(&"steel", 3)
-		if not best.is_empty():
-			var current := get_manual_choice()
-			if current == null:
-				current = get_cached_prediction(&"steel")
-			var index := best.find(current)
-			var next: MistbornTargetable = best[0] if index < 0 else best[posmod(index + direction, best.size())]
-			if next == current and best.size() > 1:
-				next = best[posmod(index + direction * 2, best.size())]
-			_set_target(next)
-			_manual_cycle_suppression = 0.65
-			_intent_cycle_count += 1
-			return
-	var candidates: Array[MistbornTargetable] = _collect_sight_candidates() if _sight_active else _collect_candidates(false)
-	if candidates.is_empty():
-		_clear_target()
-		return
-	var current_index := candidates.find(_current_target)
-	var selected: MistbornTargetable = candidates[0] if current_index < 0 else candidates[posmod(current_index + direction, candidates.size())]
-	_set_target(selected)
-	_manual_cycle_suppression = 0.65
-
 func _set_target(target: MistbornTargetable) -> void:
 	if target != null and not is_instance_valid(target):
 		target = null
@@ -943,7 +908,7 @@ func _update_sight_lines() -> void:
 
 func _is_aiming_a_power() -> bool:
 	var focus := _player.get_node_or_null("Focus") if _player != null else null
-	if focus != null and bool(focus.call("is_combat_aiming")):
+	if focus != null and bool(focus.call("is_combat_aiming")) and not _player.get_router().mental:
 		return true
 	var steel := _player.get_node_or_null("Steel") if _player != null else null
 	return steel != null and bool(steel.call("is_aiming_for_release"))
@@ -1361,7 +1326,6 @@ func get_manual_choice() -> MistbornTargetable:
 ## Pass 22 optional "Acero al soltar": Steel aims with the reticle (what you look at is
 ## what you push), set by the Steel controller from the setting.
 var steel_reticle_override: bool = false
-var _intent_cycle_count := 0
 
 func _policy_for(action_name: StringName) -> PowerAimPolicy:
 	if action_name == &"steel":
@@ -1446,9 +1410,6 @@ func get_intent_ranking(action_name: StringName, count: int) -> Array[MistbornTa
 		if _is_intent_target_physically_usable(candidate, action_name, origin):
 			result.append(candidate)
 	return result
-
-func get_intent_cycle_count() -> int:
-	return _intent_cycle_count
 
 ## Bible S-AC-02 (R10 states): the metal under the reticle when it CANNOT be used, so the
 ## HUD can draw it grey (too far) or crossed out (something is in the way).

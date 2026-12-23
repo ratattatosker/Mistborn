@@ -141,7 +141,8 @@ func _build_help() -> void:
 		"AVANZADO",
 		"Q mantenido sobre metal bajo tus pies  flotar · Espacio sube · C baja",
 		"Retícula quieta sobre un metal pesado y Q  empujas ese (frenar, invertir)",
-		"Q + E a la vez  empuja uno y tira de otro · rueda del ratón  cambia de metal · botón central  lo fija",
+		"Q + E a la vez  empuja uno y tira de otro · botón central  fija el metal",
+		"Rueda del ratón  Acero y Hierro ↔ Latón y Cinc · con Latón y Cinc, apunta a un guardia y 1–4: calmar, intrigar, asustar, desanimar",
 		"Contra una pared en el aire  te agarras · Espacio salta · C te suelta",
 		"Peltre ardiendo: C mantenida y Espacio  salto cargado",
 		"Aro lleno  el metal aguanta y te mueves tú · Aro roto  vuela él · Aspa  no se puede · Círculo en el suelo  dónde caes",
@@ -270,11 +271,15 @@ func _draw_overlay(canvas: Control) -> void:
 
 	_draw_blocked_reticle_metal(canvas, size, entries, dt)
 	_draw_reticle(canvas, center, any_on_screen)
-	if _focus != null and _focus.is_combat_aiming():
+	if _aims_at_metal():
 		_draw_aim_label(canvas, center, dt)
 	_draw_hover_state(canvas, size)
 	_draw_throw_ring(canvas, dt)
 	_draw_tin_sound_rings(canvas)
+
+## Aiming with Steel and Iron in hand; with Brass and Zinc you aim at people (pair_hud.gd).
+func _aims_at_metal() -> bool:
+	return _focus != null and _focus.is_combat_aiming() and not _player.get_router().mental
 
 ## One entry per distinct metal: what Q pushes / will push, what E pulls / will pull.
 func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
@@ -285,7 +290,7 @@ func _collect_marker_entries(steel_on: bool, iron_on: bool) -> Array:
 	# Director 2026-12-11 (too many signs): on the ground, idle, no prediction markers.
 	# They show in the air, while aiming, with Sight on or while Q/E act.
 	var show_predictions := steel_on or iron_on or not _player.is_on_floor() \
-		or (_focus != null and _focus.is_combat_aiming()) or _targeting.is_sight_active()
+		or _aims_at_metal() or _targeting.is_sight_active()
 	# Bible S-AC-04: Empujar abajo (Space) shows its anchor like a live Steel push.
 	if _steel != null and _steel.has_method("is_pushing_below") and _steel.is_pushing_below():
 		var below := _steel.get_push_below_target()
@@ -346,7 +351,7 @@ func _draw_blocked_reticle_metal(canvas: Control, size: Vector2, entries: Array,
 	if _player == null or not _player.bible_controls or _targeting == null:
 		return
 	# The "blocked metal" hatch only while it can matter (aiming or Sight on).
-	if not (_targeting.is_sight_active() or (_focus != null and _focus.is_combat_aiming())):
+	if not (_targeting.is_sight_active() or _aims_at_metal()):
 		return
 	_reticle_status_left -= dt
 	if _reticle_status_left <= 0.0:

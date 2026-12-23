@@ -14,7 +14,10 @@ class_name MistbornAllomancyRouter
 ##   Ctrl (hold) on the ground with Tin burning → listen; otherwise → Allomantic
 ##               Focus. Decided on the press, kept while held. Never flares.
 ##   V           Sight toggle only if the player binds it (no default key).
-##   Q / E       Steel / Iron, always.
+##   Q / E       Steel / Iron, always (they also bring their pair back).
+##   Mouse wheel swaps the pair you hold ready: Steel/Iron or Brass/Zinc (director 2026-12-18).
+##               Choosing Brass or Zinc on Tab's wheel readies theirs: they are not left burning,
+##               each push is paid by itself (emotion_controller.gd).
 ##
 ## Lifecycle: every way out of the wheel (release, Esc, focus loss, death,
 ## reset, leaving the tree) goes through one idempotent `_close_wheel()`, which
@@ -24,11 +27,12 @@ signal selection_changed(metal: StringName)
 signal wheel_opened
 signal wheel_closed(committed: bool)
 signal notice(text: String)
+signal pair_changed(mental: bool)
 
 const WHEEL_LEASE := &"metal_wheel"
 const NAMES := {
 	&"steel": "Acero", &"iron": "Hierro", &"pewter": "Peltre", &"tin": "Estaño",
-	&"zinc": "Zinc", &"brass": "Latón", &"copper": "Cobre", &"bronze": "Bronce",
+	&"zinc": "Cinc", &"brass": "Latón", &"copper": "Cobre", &"bronze": "Bronce",
 }
 ## Clockwise from the top; each canonical pair shares a quadrant.
 const WHEEL_ORDER: Array[StringName] = [&"steel", &"iron", &"tin", &"pewter", &"zinc", &"brass", &"copper", &"bronze"]
@@ -45,6 +49,9 @@ const HELD_ACTIONS: Array[StringName] = [
 @export var power_keys_select_steel_iron: bool = true
 
 var selected_metal: StringName = &"steel"
+## Brass and Zinc are the pair in hand (1-4 while aiming), not Steel and Iron.
+var mental := false
+var _pair_cool := 0.0
 var _hover: StringName = &""
 var _wheel_open := false
 var _wheel_open_time := 0.0
@@ -70,6 +77,12 @@ func setup(metals: MistbornMetalReserves) -> void:
 
 func get_metal_name(metal: StringName) -> String:
 	return String(NAMES.get(metal, String(metal)))
+
+func set_mental(value: bool) -> void:
+	if value == mental:
+		return
+	mental = value
+	pair_changed.emit(mental)
 
 func is_steel_iron(metal: StringName) -> bool:
 	return metal == &"steel" or metal == &"iron"
@@ -281,11 +294,18 @@ func _process(delta: float) -> void:
 		_ctrl_latched = true
 	elif not Input.is_action_pressed("allomantic_focus"):
 		_ctrl_latched = false
+	# One flick of the wheel is several notches: one swap.
+	_pair_cool = maxf(_pair_cool - delta, 0.0)
+	if Input.is_action_just_pressed("pair_swap") and _pair_cool <= 0.0:
+		_pair_cool = 0.25
+		set_mental(not mental)
 	if power_keys_select_steel_iron:
 		if Input.is_action_just_pressed("steel_push"):
 			select_metal(&"steel")
+			set_mental(false)
 		elif Input.is_action_just_pressed("iron_pull"):
 			select_metal(&"iron")
+			set_mental(false)
 
 ## Burns or stops burning the selected metal (the wheel's verb). For Steel and
 ## Iron, burning is what shows the Sight: it follows the burn of either one.
@@ -297,6 +317,10 @@ func _toggle_selected() -> void:
 		return
 	if not _metals.is_implemented(selected_metal):
 		notice.emit("%s: todavía no está implementado" % get_metal_name(selected_metal))
+		return
+	if selected_metal == &"brass" or selected_metal == &"zinc":
+		set_mental(true)
+		notice.emit("Latón y Cinc: apunta a un guardia y pulsa 1, 2, 3 o 4")
 		return
 	var was := _metals.is_burning(selected_metal)
 	var now := _metals.toggle_burning(selected_metal)

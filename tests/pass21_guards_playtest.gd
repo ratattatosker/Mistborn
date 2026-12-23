@@ -71,6 +71,7 @@ func _run() -> void:
 	await _test_disable_setting()
 	await _test_patrol_moves_and_obstacles()
 	await _test_emotions()
+	await _test_dread()
 	await _test_coin_fan()
 	await _test_bronze_copper()
 	print("PASS21_GUARDS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
@@ -207,71 +208,182 @@ func _test_night_mist_limits_sight() -> void:
 
 # ---------------------------------------------------------------- hearing
 
-## Brass and Zinc (director 2026-12-17, canon): the push builds pressure, then the
-## guard takes the emotion his mood allows; it lasts while you push.
-func _push_until(g: MistbornGuard, metal: StringName, strong: bool, seconds: float) -> void:
-	var t := 0.0
-	while t < seconds and g.emotion == &"":
-		g.apply_emotion_pulse(metal, 1.0 / 60.0 / 1.75, strong, BASE + Vector3(0, 0.1, -10))
-		await _frames(1)
-		t += 1.0 / 60.0
+## Brass and Zinc (director 2026-12-18 and 2026-12-23): you aim at a guard with the pair in hand
+## and press 1-4; the push fills in a few seconds while you see him; its effect hangs on his nerve.
+func _aim_at(g: MistbornGuard) -> void:
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	for i in range(3):
+		var cam := rig.get_node("Camera3D") as Camera3D
+		var to := g.global_position + Vector3.UP * 1.3 - cam.global_position
+		rig.set_playtest_look(rad_to_deg(atan2(-to.x, -to.z)), rad_to_deg(asin(to.normalized().y)))
+		await _frames(2)
+
+func _press_mind(n: int) -> void:
+	Input.action_press("mind_%d" % n)
+	await _frames(2)
+	Input.action_release("mind_%d" % n)
 
 func _test_emotions() -> void:
-	# Brass on a suspicious guard: calm, back to his round, doubts gone.
+	var em := _player.get_node("Emotions") as MistbornEmotionController
+	var router := _player.get_router()
+	_metals.refill_all()
+	# The mouse wheel swaps the pair (several notches in one flick are one swap); Q brings Steel back.
+	await _reset(BASE + Vector3(0, 0.1, 10))
+	router.set_mental(false)
+	for i in range(3):
+		Input.action_press("pair_swap")
+		await _frames(1)
+		Input.action_release("pair_swap")
+		await _frames(1)
+	var swapped := router.mental
+	Input.action_press("steel_push")
+	await _frames(2)
+	Input.action_release("steel_push")
+	_expect(swapped and not router.mental, "EM01_mouse_wheel_swaps_the_pair_and_Q_brings_steel_back", {"swapped": swapped})
+	# 1, calm: aimed at, seen, paid; a suspicious guard goes back to his round in 1-4 s.
+	router.set_mental(true)
+	var g := _guard(BASE)
+	g.rotation.y = 0.0  # his back to you
+	_bus.emit_sound(BASE + Vector3(0, 0.1, -5), 8.0, &"footstep", _player)
+	await _wait(0.3)
+	var was := String(g.get_state())
+	Input.action_press("combat_aim")
+	await _aim_at(g)
+	var before := _metals.get_amount(&"brass")
+	var seen := em.get_target() == g
+	await _press_mind(1)
+	var t := 0.0
+	while em.get_pushed() != null and t < 6.0:
+		await _frames(1)
+		t += 1.0 / 60.0
+	_expect(seen and was != "patrol" and g.emotion == &"calm" and g.get_state() == &"patrol" and is_equal_approx(before - _metals.get_amount(&"brass"), 8.0) and t > 1.0 and t < 4.0, "EM02_calm_sends_a_suspicious_guard_back_to_his_round", {"seen": seen, "before": was, "state": String(g.get_state()), "seconds": t, "paid": before - _metals.get_amount(&"brass")})
+	# Lost from sight the push is lost, and the metal with it.
+	await _press_mind(3)
+	var pushing := em.get_pushed() == g
+	(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(180.0, 0.0)
+	await _wait(1.2)
+	_expect(pushing and em.get_pushed() == null and g.emotion == &"calm", "EM03_looking_away_loses_the_push", {"pushing": pushing})
+	Input.action_release("combat_aim")
+	router.set_mental(false)
+	# 2, curiosity: he runs to a coin he heard; with nothing heard he walks on to look ahead.
 	await _reset(BASE + Vector3(45, 0.1, 45))
 	_box(BASE + Vector3(40, 2, 40), Vector3(0.5, 4, 30))
-	var g := _guard(BASE)
-	for i in range(3):
-		_bus.emit_sound(BASE + Vector3(0, 0.1, 5), 8.0, &"footstep", _player)
-		await _wait(0.3)
-	var was := String(g.get_state())
-	await _push_until(g, &"brass", false, 5.0)
-	await _frames(20)
-	_expect(g.emotion == &"calm" and g.get_awareness() < 0.2 and g.get_state() == &"patrol" and g.pushes_felt == 0, "EM01_brass_soothes_a_suspicious_guard_unnoticed", {"before": was, "state": String(g.get_state()), "emotion": String(g.emotion), "aw": g.get_awareness()})
-	# The push stops: the calm fades in a few seconds; his return to the round stays.
-	await _wait(3.5)
-	_expect(g.emotion == &"" and g.get_state() == &"patrol", "EM05_calm_fades_when_the_push_stops", {"emotion": String(g.emotion), "charge": g.emotion_charge})
-	# Zinc on a bored guard: rage, he storms (runs) to the last thing he heard.
-	await _reset(BASE + Vector3(45, 0.1, 45))
 	g = _guard(BASE)
-	await _push_until(g, &"zinc", false, 5.0)
-	var p0 := g.global_position
-	await _wait(1.0)
-	_expect(g.emotion == &"rage" and g.get_state() == &"investigate" and g.global_position.distance_to(p0) > 2.5, "EM02_zinc_enrages_a_bored_guard_who_storms_off", {"emotion": String(g.emotion), "state": String(g.get_state()), "moved": g.global_position.distance_to(p0)})
-	# Zinc on an uneasy guard: panic, he runs away from what troubled him.
-	await _reset(BASE + Vector3(45, 0.1, 45))
-	g = _guard(BASE)
-	var noise := BASE + Vector3(0, 0.1, 6)
-	for i in range(3):
-		_bus.emit_sound(noise, 8.0, &"footstep", _player)
-		await _wait(0.3)
-	await _push_until(g, &"zinc", false, 5.0)
-	var n0 := g.global_position.distance_to(noise)
+	var none := g.outlook(&"curiosity")
+	g.on_sound_perceived({"source_id": -1, "kind": &"coin", "estimated_position": BASE + Vector3(0, 0.1, 30), "strength": 0.05, "loudness": 6.0, "distance": 30.0})
+	g.awareness = 0.0
+	g.call("_set_state", &"patrol")
+	var coin := g.outlook(&"curiosity")
+	g.take_emotion(&"curiosity")
 	await _wait(1.5)
-	_expect(g.emotion == &"fear" and g.get_state() == &"flee" and g.global_position.distance_to(noise) > n0 + 2.0, "EM03_zinc_panics_an_uneasy_guard", {"emotion": String(g.emotion), "state": String(g.get_state()), "away_m": g.global_position.distance_to(noise) - n0})
-	# A forced push: three times faster, but he feels it and turns to where it came from.
+	_expect(none == &"ahead" and coin == &"coin" and g.get_state() == &"investigate" and g.global_position.distance_to(BASE) > 5.0, "EM04_curiosity_runs_to_a_coin", {"none": String(none), "coin": String(coin), "moved": g.global_position.distance_to(BASE)})
+	# 3, fear: steady men shout, shaken ones run, broken ones hide.
+	var said := {}
+	for nerve_lost in [0.0, 0.25, 0.6]:
+		await _reset(BASE + Vector3(45, 0.1, 45))
+		var brave := _guard(BASE)
+		brave.kind = &"matabrumas"
+		brave.set("_shock", nerve_lost)
+		said[nerve_lost] = String(brave.outlook(&"fear"))
+		if nerve_lost == 0.25:
+			brave.focus_point = BASE + Vector3(0, 0, -4)
+			brave.take_emotion(&"fear")
+			await _wait(1.5)
+			said["ran"] = brave.global_position.distance_to(BASE) > 4.0 and brave.get_state() == &"flee"
+	_expect(said[0.0] == "shout" and said[0.25] == "run" and said[0.6] == "hide" and bool(said["ran"]), "EM05_fear_makes_him_shout_run_or_hide_by_his_nerve", said)
+	# 4, listless: in a fight he keeps his distance and does not strike; a broken man yields.
+	await _reset(BASE + Vector3(0, 0.1, 6))
+	g = _guard(BASE, PI)
+	g.call("_enter_combat", _player)
+	await _wait(0.2)
+	var steady := g.outlook(&"listless")
+	g.take_emotion(&"listless")
+	var hp: float = _player.get_vitals().health
+	await _wait(5.0)
+	var held := is_equal_approx(hp, _player.get_vitals().health) and g.get_state() == &"combat"
+	g.emotion = &""
+	g.set("_shock", 0.5)
+	var broken := g.outlook(&"listless")
+	g.take_emotion(&"listless")
+	await _wait(0.2)
+	_expect(steady == &"waver" and held and broken == &"yield" and g.get_state() == &"surrender", "EM06_listless_he_does_not_strike_and_a_broken_man_yields", {"steady": String(steady), "held": held, "broken": String(broken)})
+	# Fear is felt once it lets go: he stays wary.
 	await _reset(BASE + Vector3(45, 0.1, 45))
 	g = _guard(BASE)
-	var t0 := Time.get_ticks_msec()
-	await _push_until(g, &"brass", true, 5.0)
-	var took := (Time.get_ticks_msec() - t0) / 1000.0
-	_expect(g.emotion == &"calm" and g.pushes_felt == 1 and g.focus_point.distance_to(BASE + Vector3(0, 0.1, -10)) < 0.5 and took < 1.2, "EM06_forced_push_is_fast_but_felt", {"took_s": took, "felt": g.pushes_felt, "aw": g.get_awareness()})
-	# Composure: a Bruto takes longer to calm than a soldier.
-	await _reset(BASE + Vector3(45, 0.1, 45))
+	g.take_emotion(&"fear")
+	g.set("_emotion_left", 0.05)
+	await _wait(0.3)
 	var s := _guard(BASE)
 	var b := _guard(BASE + Vector3(4, 0, 0))
 	b.kind = &"bruto"
-	var cs := s.apply_emotion_pulse(&"brass", 0.2, false, Vector3.ZERO)
-	var cb := b.apply_emotion_pulse(&"brass", 0.2, false, Vector3.ZERO)
-	_expect(cb < cs * 0.7, "EM04_composure_bruto_resists_soothing", {"soldier": cs, "bruto": cb})
-	# Area: burning Brass touches every guard near you, softly, with nobody aimed at.
-	await _reset(BASE + Vector3(0, 0.1, 8))
-	var g1 := _guard(BASE)
-	var g2 := _guard(BASE + Vector3(-6, 0, 4))
-	_metals.set_burning(&"brass", true)
+	_expect(g.pushes_felt == 1 and float(g.get("_watchful_left")) > 20.0 and b.feel_rate(&"calm") < s.feel_rate(&"calm") * 0.7 and b.feel_rate(&"fear") > s.feel_rate(&"fear"), "EM07_a_strong_push_is_felt_and_a_thug_is_hard_to_calm", {"felt": g.pushes_felt})
+	# A Seeker hears the push, unless you burn Copper.
+	var heard := {}
+	for copper in [true, false]:
+		await _reset(BASE + Vector3(0, 0.1, 12))
+		var seeker := _guard(BASE + Vector3(20, 0, 12))
+		seeker.kind = &"buscador"
+		var other := _guard(BASE)
+		_metals.set_burning(&"copper", copper)
+		em.push(0, other)
+		heard[copper] = seeker.bronze_alerts
+		await _wait(0.1)
+		_metals.set_burning(&"copper", false)
+	_expect(heard[true] == 0 and heard[false] == 1, "EM08_a_seeker_hears_a_push_but_not_under_copper", heard)
+	_metals.refill_all()
+
+## The fear you leave behind (director 2026-12-23, dread.gd).
+func _test_dread() -> void:
+	(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, -10.0)
+	# His comrade drops in front of him and there is nobody there: dread, and it spreads.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	_box(BASE + Vector3(40, 2, 40), Vector3(0.5, 4, 30))
+	var a := _guard(BASE)
+	var b := _guard(BASE + Vector3(0, 0, -7))
+	var c := _guard(BASE + Vector3(7, 0, 0))
+	c.rotation.y = -PI * 0.5  # looking away
+	await _frames(3)
+	b.call("_knock_out")
+	b.set_meta("found", true)  # nobody goes to wake him here
+	var first := a.dread.value
+	var c0 := c.dread.value
+	a.dread.scare(0.3)
+	await _wait(4.0)
+	_expect(first > 0.3 and c0 == 0.0 and c.dread.value > 0.08 and a.dread.step == MistbornDread.Step.HUDDLED, "DR01_a_man_taken_by_nobody_frightens_who_saw_it_and_it_spreads", {"saw": first, "looking_away": c0, "after": c.dread.value, "step": a.dread.step})
+	# Huddled, he leaves his post for the nearest comrade; a noise makes him strike the air.
+	var gap := a.global_position.distance_to(c.global_position)
+	_expect(gap < 5.0 and a.global_position.distance_to(BASE) > 1.0, "DR02_huddled_he_leaves_his_post_for_a_comrade", {"gap": gap, "left_post_m": a.global_position.distance_to(BASE)})
+	_bus.emit_sound(a.global_position + Vector3(-3, 0.1, 0), 8.0, &"footstep", _player)
+	await _wait(0.3)
+	var swung := a.air_swings
+	await _wait(1.2)
+	_expect(swung == 1 and a.get_state() != &"investigate" and a.get_state() != &"combat", "DR03_a_noise_makes_him_strike_the_air_not_go_and_look", {"swings": swung, "state": String(a.get_state())})
+	# Broken, he runs and does not come back.
+	a.dread.scare(1.0)
 	await _wait(1.0)
-	_metals.set_burning(&"brass", false)
-	_expect(g1.emotion_charge > 0.05 and g2.emotion_charge > 0.05, "EM07_brass_touches_the_whole_group", {"g1": g1.emotion_charge, "g2": g2.emotion_charge})
+	var ran := a.get_state() == &"flee" and a.deserted
+	a.set("_flee_run", 0.0)
+	a.set("_state_left", 0.1)
+	await _wait(0.4)
+	_expect(ran and a.get_state() == &"surrender", "DR04_broken_he_runs_and_is_gone_for_the_night", {"ran": ran, "state": String(a.get_state())})
+	# A Soother calms them; a brute takes little of it; facing you wears it off.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	var s1 := _guard(BASE)
+	var noble := _guard(BASE + Vector3(6, 0, 0))
+	noble.kind = &"aplacador"
+	var thug := _guard(BASE + Vector3(-40, 0, 0))
+	thug.kind = &"bruto"
+	s1.dread.scare(0.4)
+	thug.dread.scare(0.4)
+	var d0 := s1.dread.value
+	await _wait(3.2)
+	_expect(s1.dread.value < d0 - 0.1 and thug.dread.value < 0.2, "DR05_a_soother_eats_their_fear_and_a_thug_hardly_feels_it", {"from": d0, "to": s1.dread.value, "thug": thug.dread.value})
+	# With that fear on him he breaks sooner in a fight.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	var f := _guard(BASE)
+	var steady := f.nerve()
+	f.dread.scare(0.6)
+	_expect(f.nerve() < steady - 0.2, "DR06_dread_eats_his_nerve", {"before": steady, "after": f.nerve()})
 
 func _test_noise_investigation() -> void:
 	# The player is far away and hidden; only its noise reaches the guard (the
@@ -561,6 +673,7 @@ func _test_indicator_hud() -> void:
 	var hud := _main.get_node_or_null("DetectionHUD") as MistbornDetectionHUD
 	var cam := get_viewport().get_camera_3d()
 	var g := _guard(cam.global_position + cam.global_transform.basis.x * 12.0 - cam.global_transform.basis.z * 2.0 - Vector3.UP * cam.global_position.y + Vector3.UP * BASE.y, 0.0)
+	g.rotation.y = atan2(-cam.global_transform.basis.x.x, -cam.global_transform.basis.x.z)  # his back to you
 	await _frames(4)
 	var calm := hud.collect().size()
 	g.awareness = 0.5
@@ -572,10 +685,9 @@ func _test_indicator_hud() -> void:
 	var hidden := hud.shown == 0
 	_settings.set_value("detection_indicators", true, false)
 	_expect(hud != null and calm == 0 and right and hidden, "GD18_indicator_only_when_noticing_points_to_guard", {"calm": calm, "items": items})
-	var lbl := g.get_node("Awareness") as Label3D
 	await _frames(2)
-	# Director 2026-12-18: no "?" over heads; the Far Cry bar is the sign, on screen too.
-	_expect(not (lbl.visible and (lbl.text == "?" or lbl.text == "!")) and hud.collect().size() == 1, "GD19_bar_not_question_mark_for_a_suspicious_guard", {"text": lbl.text})
+	# Director 2026-12-18: no "?" and no mood word over heads; the Far Cry bar is the sign.
+	_expect(g.get_node_or_null("Awareness") == null and hud.collect().size() == 1, "GD19_bar_not_question_mark_for_a_suspicious_guard", {})
 
 func _test_listening_and_tin() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 6))

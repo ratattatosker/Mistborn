@@ -39,8 +39,9 @@ static func ensure_defaults() -> void:
 	# Director 2026-12-09 (S-UI-07): Sight follows burning Steel/Iron in the wheel;
 	# V is free. The action stays, unbound, for players who want a key for it.
 	_clear_action("target_sight")
-	_add_key_action("target_cycle_next", KEY_NONE, MOUSE_BUTTON_WHEEL_UP)
-	_add_key_action("target_cycle_previous", KEY_NONE, MOUSE_BUTTON_WHEEL_DOWN)
+	# Director 2026-12-18: the wheel swaps the pair in hand, Steel/Iron or Brass/Zinc.
+	_add_key_action("pair_swap", KEY_NONE, MOUSE_BUTTON_WHEEL_UP)
+	_add_key_action("pair_swap", KEY_NONE, MOUSE_BUTTON_WHEEL_DOWN)
 	_add_key_action("target_clear", KEY_X)
 	# R no longer burns Pewter (the wheel does); it is the counter key (S-UI-07).
 	if InputMap.has_action("burn_pewter"):
@@ -66,6 +67,9 @@ static func ensure_defaults() -> void:
 	# performance panel uses 1-4 instead.
 	_replace_key_action("combat_mode_fists", KEY_1)
 	_replace_key_action("combat_mode_daggers", KEY_2)
+	# Aiming with Brass and Zinc in hand, 1-4 push a feeling into the guard (emotion_controller.gd).
+	for i: int in 4:
+		_replace_key_action("mind_%d" % (i + 1), KEY_1 + i as Key)
 
 # ===================================================================== S-UI-08
 

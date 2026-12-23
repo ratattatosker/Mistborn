@@ -122,11 +122,9 @@ func _physics_process(delta: float) -> void:
 			set_mode(&"fists")
 		elif Input.is_action_just_pressed(&"combat_mode_daggers"):
 			set_mode(&"daggers")
-	if _combo_live():
-		if Input.is_action_just_pressed(&"steel_push"):
-			try_allomantic_blow(&"steel")
-		elif Input.is_action_just_pressed(&"iron_pull"):
-			try_allomantic_blow(&"iron")
+	for metal: StringName in [&"steel", &"iron"]:
+		if Input.is_action_just_pressed(&"steel_push" if metal == &"steel" else &"iron_pull") and (_combo_live() or _face_to_face()):
+			try_allomantic_blow(metal)
 	if Input.is_action_just_pressed(&"combat_aim"):
 		_aim_press_ms = Time.get_ticks_msec()
 	elif Input.is_action_just_released(&"combat_aim") and Time.get_ticks_msec() - _aim_press_ms <= QUICK_COIN_TAP_MS and _combo_live():
@@ -139,6 +137,14 @@ func _physics_process(delta: float) -> void:
 func _perf_panel_open() -> bool:
 	var panel := get_tree().get_first_node_in_group("mistborn_perf_panel")
 	return panel != null and bool(panel.call("is_panel_visible"))
+
+## A hostile guard within reach and under your eyes: Q or E may open the fight (director
+## 2026-12-23: against two or more you need metal). Looking elsewhere, they Push and Pull as ever.
+func _face_to_face() -> bool:
+	var guard := nearest_hostile(punch_range + 0.5)
+	var cam := _camera()
+	return guard != null and cam != null and _player.is_on_floor() \
+		and (-cam.global_basis.z).angle_to(guard.global_position + Vector3.UP * 1.3 - cam.global_position) < deg_to_rad(25.0)
 
 ## A combo is running: a blow landed within the combo window.
 func _combo_live() -> bool:
@@ -177,7 +183,7 @@ func _show_dagger(on: bool) -> void:
 	if _dagger != null:
 		_dagger.visible = on
 
-## Mid-combo Allomancy on the guard you are hitting (Q: helmet, E: cudgel).
+## Allomancy on the guard you are fighting (Q: helmet, E: cudgel).
 func try_allomantic_blow(metal: StringName) -> bool:
 	var guard := pick_target()
 	if guard == null or guard.global_position.distance_to(_player.global_position) > punch_range + 0.5:

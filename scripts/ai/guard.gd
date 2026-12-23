@@ -191,32 +191,40 @@ var _strike_t := -1.0
 var _strike_cool := 0.0
 var _stun_left := 0.0
 var _watchful_left := 0.0
-## Emotional Allomancy (Brass soothes, Zinc riots; director 2026-12-17, made canon the
-## same day). Canon: a Soother or Rioter only dampens or inflames what a man already
-## feels, and only while pushing; what lasts is what he decided while he felt it.
-## `emotion_charge` is the pressure on him now (it fades once the push stops); at 1
-## he takes the emotion, and loses it again when the pressure falls under 0.4.
+## Brass and Zinc (director 2026-12-18 and 2026-12-23): you push one feeling into one guard you
+## can see (emotion_controller.gd): &"calm" and &"listless" with Brass, &"curiosity" and
+## &"fear" with Zinc. It always does something to him, in a fight too; what, hangs on his
+## nerve (`outlook`). Canon: it dampens or inflames what a man already feels.
 var emotion: StringName = &""
-var emotion_charge := 0.0
-var _emotion_kind: StringName = &""
-var _pushed := false
-var _flee_from := Vector3.ZERO
+var _emotion_left := 0.0
 var emotions_taken := 0
-## Times a forced (strong) push was felt by him: he knows something touched his mood.
+## Strong feelings (fear, listless) that let go of him: he knows they were not his own.
 var pushes_felt := 0
-## Composure: how hard each kind is to sway (0 easy .. 1 immune). Bruto: hot-headed,
-## easy to enrage, hard to calm. Seeker and Mistkiller: trained against Allomancers.
+## Composure: how hard each kind is to sway (0 easy .. 1 immune). Seeker and Mistkiller are
+## trained against Allomancers; a Bruto is hot-headed: easy to stir, hard to calm.
 const COMPOSURE := {&"soldado": 0.3, &"matabrumas": 0.5, &"ojo_estano": 0.35, &"buscador": 0.6, &"lanzamonedas": 0.5, &"bruto": 0.25, &"aplacador": 0.7}
-## A rage sends him to the last thing he heard if it is this recent (ms) and this near.
-const RAGE_MEMORY_MS := 60000
-const RAGE_MEMORY_RANGE := 50.0
+## Curiosity takes him to the last thing he heard, if it is this recent (ms) and this near; he
+## runs to the clink of a coin, and from farther away.
+const CURIOUS_MEMORY_MS := 60000
+const CURIOUS_RANGE := 25.0
+const CURIOUS_COIN_RANGE := 50.0
+const NERVE_SHOUTS := 0.75
+const NERVE_RUNS := 0.4
+const NERVE_YIELDS := 0.45
+var _lure := Vector3.ZERO
+var _lure_runs := false
+var _flee_from := Vector3.ZERO
+## Seconds he still runs; after that he cowers until `_state_left` ends.
+var _flee_run := 0.0
+## What he feels about you when you are not there (dread.gd).
+var dread := MistbornDread.new(self)
+var deserted := false
 var _hold_left := 0.0
 var _stuck_check := Vector3.ZERO
 var _stuck_timer := 0.0
 var _detour_left := 0.0
 var _detour := Vector3.ZERO
 var _deaths_seen := -1
-var _indicator: Label3D
 var _enabled := true
 var _settings_left := 0.0
 
@@ -250,18 +258,6 @@ func _ready() -> void:
 	_home_rotation = rotation.y
 	_sense_left = randf() * SIGHT_INTERVAL
 	_dress()
-	_indicator = Label3D.new()
-	_indicator.name = "Awareness"
-	_indicator.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_indicator.no_depth_test = true
-	_indicator.fixed_size = true
-	_indicator.pixel_size = 0.0022
-	_indicator.font_size = 40
-	_indicator.outline_size = 10
-	_indicator.font = MistbornHudStyle.TITLE_FONT
-	_indicator.position = Vector3.UP * 2.25
-	_indicator.visible = false
-	add_child(_indicator)
 
 ## Who he serves (director 2026-12-22): the Garrison in the streets, a House inside its keep.
 var house: StringName = &"guarnicion"
@@ -336,94 +332,172 @@ func is_in_combat() -> bool:
 func get_state() -> StringName:
 	return state
 
-## Puts the guard back at its post, calm (used on player death and by tests).
-var _resetting := false
-## One frame of Brass (soothe) or Zinc (riot); `amount` is the pressure this frame.
-## Zinc reads his mood (canon: it inflames what is there): a bored guard flares into
-## rage, an uneasy or fighting one into panic. `strong` is a forced push (the player
-## concentrates on him): three times faster, but he feels it, as in the books, and
-## turns towards where it came from. A Seeker hears every pulse, soft or strong.
-## Returns the pressure (0..1), or -1 if he cannot be swayed now.
-func apply_emotion_pulse(metal: StringName, amount: float, strong: bool, from: Vector3) -> float:
-	if is_down() or state == &"surrender" or state == &"stunned" or state == &"held":
-		return -1.0
-	var uneasy := state in [&"suspicious", &"investigate", &"search", &"combat"]
-	var e: StringName = &"calm" if metal == &"brass" else (&"fear" if uneasy else &"rage")
-	if emotion != &"" and emotion != e:
-		e = emotion  # already gripped: the push feeds what he feels now
-	if _emotion_kind != e:
-		_emotion_kind = e
-		emotion_charge = 0.0
-	_pushed = true
+## A push of Brass or Zinc can take hold of him.
+func can_feel() -> bool:
+	return _enabled and not is_down() and state != &"held" and state != &"surrender" and state != &"stunned"
+
+## How fast he gives in to feeling `e`, 0..1 (emotion_controller.gd fills the push with it).
+func feel_rate(e: StringName) -> float:
 	var comp := float(COMPOSURE.get(kind, 0.3))
 	if kind == &"bruto":
-		comp = 0.6 if e == &"calm" else 0.1
-	var mult := 0.35 if state == &"combat" else (0.7 if uneasy else 1.0)
-	emotion_charge = minf(emotion_charge + amount * (1.0 - comp) * mult * (3.0 if strong else 1.0), 1.0)
-	if (strong or kind == &"buscador") and state != &"combat":
-		if strong and emotion_charge >= 1.0 and emotion == &"":
-			pushes_felt += 1
-		awareness = maxf(awareness, minf(awareness + amount * 0.6, 0.4))
-		focus_point = from
-	if emotion_charge >= 1.0 and emotion == &"":
-		_take_emotion(e)
-	return emotion_charge
+		comp = 0.6 if e == &"calm" or e == &"listless" else 0.1
+	return (1.0 - comp) * (0.6 if state == &"combat" else (0.8 if state in [&"suspicious", &"investigate", &"search"] else 1.0))
 
-func _take_emotion(e: StringName) -> void:
-	emotion = e
-	emotions_taken += 1
+## What each push would do to him, as the tab on screen says it.
+const OUTLOOKS := {
+	&"slack": "bajará la guardia", &"forget": "olvidará lo que vio", &"lose_you": "dejará de verte un momento",
+	&"coin": "correrá a la moneda", &"noise": "irá al último ruido", &"ahead": "irá a mirar más allá", &"glance": "mirará a otro lado",
+	&"shout": "gritará", &"run": "huirá", &"hide": "se esconderá",
+	&"waver": "dudará en atacarte", &"yield": "se rendirá",
+}
+
+func outlook(e: StringName) -> StringName:
+	var fighting := state == &"combat"
 	match e:
 		&"calm":
-			# He talks himself out of it: whatever he was doing about his doubts, he drops.
+			return &"lose_you" if fighting else (&"slack" if awareness < 0.1 and (state == &"patrol" or state == &"pause") else &"forget")
+		&"curiosity":
+			if fighting:
+				return &"glance"
+			var heard := _curious_noise()
+			return &"ahead" if heard.is_empty() else (&"coin" if heard["kind"] == &"coin" else &"noise")
+		&"fear":
+			var n := nerve()
+			return &"shout" if n >= NERVE_SHOUTS else (&"run" if n >= NERVE_RUNS else &"hide")
+	return &"yield" if fighting and nerve() < NERVE_YIELDS else &"waver"
+
+## The last thing he heard, if it still tugs at him; {} if nothing does.
+func _curious_noise() -> Dictionary:
+	if _last_heard.is_empty() or Time.get_ticks_msec() - int(_last_heard["time"]) > CURIOUS_MEMORY_MS:
+		return {}
+	var at: Vector3 = _last_heard["estimated_position"]
+	return _last_heard if at.distance_to(global_position) <= (CURIOUS_COIN_RANGE if _last_heard["kind"] == &"coin" else CURIOUS_RANGE) else {}
+
+func take_emotion(e: StringName) -> void:
+	var what := outlook(e)
+	emotions_taken += 1
+	emotion = e
+	_emotion_left = 10.0
+	match what:
+		&"slack", &"forget":
+			_emotion_left = 20.0
 			_watchful_left = 0.0
 			awareness = minf(awareness, 0.2)
-			if state == &"combat":
-				_begin_search(last_known)
-			elif state in [&"suspicious", &"investigate", &"search"]:
-				_set_state(&"patrol")
-		&"rage":
-			# Hot-headed now: he storms off to the last thing he heard, or out of his round.
-			var to := global_position - global_basis.z * 10.0
-			if not _last_heard.is_empty() and Time.get_ticks_msec() - int(_last_heard.get("time", 0)) < RAGE_MEMORY_MS:
-				var heard: Vector3 = _last_heard["estimated_position"]
-				if heard.distance_to(global_position) < RAGE_MEMORY_RANGE:
-					to = heard
-			_begin_investigate(to, true)
-		&"fear":
-			# He runs from what troubled him (the point he was looking at), not from you.
-			_flee_from = focus_point if state != &"combat" else last_known
-			_state_left = 10.0
+			dread.soothe(0.4)
+			_set_state(&"patrol")
+		&"lose_you":
+			_emotion_left = 6.0
+			_drop_attack_token()
+			_begin_search(last_known)
+		&"coin", &"noise", &"ahead", &"glance":
+			var heard := _curious_noise()
+			_lure = heard["estimated_position"] if not heard.is_empty() else global_position - global_basis.z * (10.0 if what == &"ahead" else -10.0)
+			_lure_runs = what == &"coin"
+			if what == &"glance":
+				_emotion_left = 2.5
+				_cancel_swing()
+				_drop_attack_token()
+			else:
+				_emotion_left = 30.0
+				awareness = maxf(awareness, 0.4)
+				say("¿Qué ha sido eso?")
+				_begin_investigate(_lure, false)
+		&"shout":
+			dread.scare(0.2)
+			_emit(global_position + Vector3.UP * 1.6, 20.0, &"alarm")
+			say("¡¿Quién anda ahí?! ¡Da la cara!")
+			_drop_attack_token()
+			_begin_search(last_known if sees_player or awareness >= 0.5 else focus_point)
+		&"run", &"hide":
+			_drop_attack_token()
+			_flee_from = last_known if awareness >= 0.5 else focus_point
+			_flee_run = 6.0 if what == &"run" else 0.0
+			_state_left = 12.0
 			_set_state(&"flee")
+			dread.scare(0.35)
+			say("¡No! ¡Aléjate!" if what == &"run" else "Por favor... por favor...")
+		&"yield":
+			_yield()
+		&"waver":
+			_emotion_left = 8.0 if state == &"combat" else 20.0
+			_cancel_swing()
+			_drop_attack_token()
 
-## Pressure fades once the push stops; the emotion goes with it. Decisions stay.
 func _step_emotion(delta: float) -> void:
-	if not _pushed:
-		emotion_charge = maxf(emotion_charge - delta * 0.3, 0.0)
-	_pushed = false
+	if emotion == &"":
+		return
+	_emotion_left -= delta
 	if emotion == &"calm":
 		awareness = minf(maxf(awareness - delta * 0.3, 0.0), 0.45)  # soothed: doubts stay small
-	if emotion != &"" and emotion_charge < 0.4:
-		emotion = &""
-	elif emotion == &"rage" and state != &"investigate" and state != &"search":
-		emotion = &""
+	if _emotion_left > 0.0 and not (emotion == &"curiosity" and state != &"investigate" and state != &"combat"):
+		return
+	if emotion == &"fear" or emotion == &"listless":
+		pushes_felt += 1
+		_watchful_left = 30.0
+		say("Ese miedo... no era mío." if emotion == &"fear" else "¿Por qué he bajado la porra?")
+	emotion = &""
 
-## Tin burning: the player reads his mood as a word over his head (sharpened senses);
-## without it, only his gait shows it. Cached: one lookup every half second.
-var _tin_seen := false
-var _tin_check_left := 0.0
-func _player_reads_moods(delta: float) -> bool:
-	_tin_check_left -= delta
-	if _tin_check_left <= 0.0:
-		_tin_check_left = 0.5
-		var p := get_tree().get_first_node_in_group("mistborn_player")
-		var m: Object = p.call("get_metals") if p != null and p.has_method("get_metals") else null
-		_tin_seen = m != null and bool(m.call("is_burning", &"tin"))
-	return _tin_seen
+## He runs for good: nobody pays him enough for this (dread.gd).
+func desert() -> void:
+	if state == &"combat" or state == &"stunned" or not can_feel():
+		return
+	deserted = true
+	_flee_from = focus_point
+	_flee_run = 12.0
+	_state_left = 14.0
+	_set_state(&"flee")
+	_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
+	say("¡Yo me largo de aquí!")
 
+func whisper(text: String) -> void:
+	if not _mate_talks():
+		say(text)
+	_emit(global_position + Vector3.UP * 1.5, 8.0, &"murmur")
+
+## Huddled, he leaves his round for the nearest comrade and turns his back to him.
+func _huddle_step(delta: float) -> Vector3:
+	var mate := dread.mate
+	if mate == null or not is_instance_valid(mate):
+		return Vector3.ZERO
+	if _flat_distance(mate.global_position) > 1.6:
+		return _steer(mate.global_position, delta)
+	_face(global_position * 2.0 - mate.global_position, delta, 3.0)
+	return Vector3.ZERO
+
+## A noise in the state he is in: he strikes at it, whoever it is.
+func _strike_the_air(at: Vector3) -> void:
+	air_swings += 1
+	focus_point = at
+	_state_left = 1.0
+	rig.strike_variant = _swing_variant()
+	_set_state(&"panic")
+	if not _mate_talks():
+		say(["¡Atrás!", "¡Ahí está! ¡Ahí!", "¡Fuera! ¡Fuera!"].pick_random())
+	_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
+var air_swings := 0
+
+## His panicked blow lands on whatever is in front of him: you, or the man beside him.
+func _panic_blow() -> void:
+	_emit(global_position + Vector3.UP * 1.4, 9.0, &"swing")
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		var to := g.global_position - global_position
+		if g != self and not g.is_down() and to.length() < 1.7 and (-global_basis.z).dot(to.normalized()) > 0.5:
+			g.daze += 45.0
+			g.rig.flinch = 1.0
+			g.say("¡Que soy yo, idiota!")
+			g.dread.scare(0.1)
+			if g.daze >= KO_DAZE:
+				g._knock_out()
+	var player := _get_player()
+	if player != null and _flat_distance(player.global_position) < strike_range:
+		_try_hit(player)
+
+## Puts the guard back at its post, calm (used on player death and by tests).
+var _resetting := false
 func reset_to_post() -> void:
 	emotion = &""
-	emotion_charge = 0.0
-	_emotion_kind = &""
+	dread.reset()
+	deserted = false
 	_bleeding = false
 	_followed_blood.clear()
 	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
@@ -530,9 +604,13 @@ func _bronze_sense(player: Node3D, dt: float) -> void:
 				reach = SEEKER_RANGE
 	if reach == 0.0 or global_position.distance_to(player.global_position) > reach:
 		return
+	hear_pulse(player.global_position)
+
+## A Seeker feels Allomancy: he knows roughly where (±4 m) and goes to look.
+func hear_pulse(at: Vector3) -> void:
 	bronze_alerts += 1
 	awareness = maxf(awareness, 0.45)
-	var guess := player.global_position + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-4.0, 4.0))
+	var guess := at + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-4.0, 4.0))
 	focus_point = guess
 	if state == &"patrol" or state == &"pause" or state == &"search":
 		_begin_investigate(guess, false)
@@ -564,6 +642,10 @@ func on_sound_perceived(perception: Dictionary) -> void:
 		return  # Civilians' other noises are part of the night.
 	var from_player := src != null and src == _get_player()
 	if not from_player and kind != &"impact" and kind != &"object" and kind != &"coin":
+		return
+	if dread.step >= MistbornDread.Step.HUDDLED and state in [&"patrol", &"pause", &"suspicious", &"panic"]:
+		if state != &"panic":
+			_strike_the_air(estimate)
 		return
 	if state == &"combat":
 		if from_player:
@@ -657,6 +739,8 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	_strike_t = -1.0
 	var shove: float = OUTCOMES[outcome]["shove"]
 	velocity = Vector3(dir.x, 0.0, dir.z).normalized() * minf(speed * 0.12, 4.0) * shove
+	if not sees_player:
+		dread.scare(0.25)
 	awareness = maxf(awareness, 0.85)
 	focus_point = global_position - Vector3(dir.x, 0.0, dir.z).normalized() * 8.0
 	_set_state(&"stunned")
@@ -890,7 +974,7 @@ func _fall(down_state: StringName) -> void:
 	_unconscious_left = SELF_WAKE_SECONDS
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		if g != self and (g as Node3D).global_position.distance_squared_to(global_position) <= 400.0:
-			g.call("witness_fall")
+			g.call("witness_fall", global_position)
 	_stun_left = 0.0
 	_stagger_left = 0.0
 	_strike_t = -1.0
@@ -905,7 +989,6 @@ func _fall(down_state: StringName) -> void:
 	else:
 		rig.rotation.x = -PI * 0.5
 	collision_layer = 0
-	_indicator.visible = false
 
 func is_dead() -> bool:
 	return state == &"dead"
@@ -1128,7 +1211,7 @@ func receive_punch(from: Vector3, zone: StringName, power: float) -> StringName:
 func _sees_blow(from: Vector3) -> bool:
 	var to_you := from - global_position
 	to_you.y = 0.0
-	return state == &"combat" and sees_player and to_you.length() > 0.01 and (-global_basis.z).dot(to_you.normalized()) > 0.3
+	return state == &"combat" and sees_player and emotion != &"curiosity" and to_you.length() > 0.01 and (-global_basis.z).dot(to_you.normalized()) > 0.3
 
 ## Block or sidestep a blow he sees (fists or dagger). &"" when it gets through.
 func _defend(sees: bool, zone: StringName, power: float) -> StringName:
@@ -1297,16 +1380,9 @@ var _fetching := false
 var _help_wait := 0.0
 var _call_left := 0.0
 
-func _morale_step(player: Node3D, delta: float) -> void:
-	_shock = maxf(_shock - 0.02 * delta, 0.0)
-	_morale_left -= delta
-	if _morale_left > 0.0:
-		return
-	_morale_left = 0.4
-	var visual := player.get_node_or_null("Visual")
-	if sees_player and not knows_allomancer and visual != null and visual.has_method("get_power_pose_weight") and float(visual.call("get_power_pose_weight")) > 0.3:
-		knows_allomancer = true  # he saw you Push or Pull
-		_shock += 0.15
+## His nerve right now, 0..1.
+func nerve() -> float:
+	var fighting := state == &"combat"
 	var allies := 0
 	var mancer := false
 	var soothed := false
@@ -1314,7 +1390,7 @@ func _morale_step(player: Node3D, delta: float) -> void:
 		var other := g as Node3D
 		if other == self or other == null or bool(other.call("is_down")) or other.global_position.distance_squared_to(global_position) > 225.0:
 			continue
-		if other.get("state") == &"combat":
+		if other.get("state") == &"combat" or not fighting:
 			allies += 1
 		var k: StringName = other.get("kind")
 		mancer = mancer or k in ALLY_ALLOMANCERS
@@ -1329,35 +1405,59 @@ func _morale_step(player: Node3D, delta: float) -> void:
 		m -= 0.1
 	if emotion == &"fear":
 		m -= 0.3  # your Zinc
-	m -= daze / KO_DAZE * 0.15 + (1.0 - get_health_fraction()) * 0.4 + (0.2 if disarmed else 0.0) + _shock
-	morale = clampf(m, 0.0, 1.0)
+	m -= daze / KO_DAZE * 0.15 + (1.0 - get_health_fraction()) * 0.4 + (0.2 if disarmed else 0.0) + _shock + dread.value * 0.35
+	return clampf(m, 0.0, 1.0)
+
+func _morale_step(player: Node3D, delta: float) -> void:
+	_shock = maxf(_shock - 0.02 * delta, 0.0)
+	_morale_left -= delta
+	if _morale_left > 0.0:
+		return
+	_morale_left = 0.4
+	var visual := player.get_node_or_null("Visual")
+	if sees_player and not knows_allomancer and visual != null and visual.has_method("get_power_pose_weight") and float(visual.call("get_power_pose_weight")) > 0.3:
+		knows_allomancer = true  # he saw you Push or Pull
+		_shock += 0.15
+	morale = nerve()
 
 ## A comrade fell near him (he saw it or heard it): his nerve takes the blow.
-func witness_fall() -> void:
-	if not is_down():
-		_shock += 0.2 if knows_allomancer else 0.05
+func witness_fall(at: Vector3) -> void:
+	if is_down():
+		return
+	_shock += 0.2 if knows_allomancer else 0.05
+	if state == &"combat" and sees_player:
+		return
+	# Taken by nobody he can see: that is what they tell stories about.
+	var to := at - global_position
+	var facing := (-global_basis.z).dot(to.normalized()) > cos(deg_to_rad(cone_peripheral_deg))
+	if to.length() <= 5.0 or (facing and _line_of_sight(global_position + Vector3.UP * 1.65, at + Vector3.UP, self)):
+		dread.scare(0.35)
 
 ## Low morale in a fight: yield or run for help. True if he broke.
 func _morale_break(player: Node3D) -> bool:
 	if morale < 0.15 and (disarmed or daze >= 50.0 or get_health_fraction() <= 0.5):
 		morale_breaks += 1
-		_drop_attack_token()
-		surrendered = true
-		_set_state(&"surrender")
-		_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
-		say("¡Me rindo! ¡Me rindo!")
+		_yield()
 		return true
 	if morale < 0.3 and not _fetching:
 		morale_breaks += 1
 		_drop_attack_token()
 		_fetching = true
 		_flee_from = player.global_position
+		_flee_run = 4.0
 		_state_left = 8.0
 		_set_state(&"flee")
 		_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
 		say("¡Voy por ayuda!")
 		return true
 	return false
+
+func _yield() -> void:
+	_drop_attack_token()
+	surrendered = true
+	_set_state(&"surrender")
+	_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
+	say("¡Me rindo! ¡Me rindo!")
 
 ## He reached help: every guard within FETCH_RADIUS comes looking where he last saw you.
 func _bring_help() -> void:
@@ -1372,7 +1472,7 @@ func _waiting_for_help() -> bool:
 	return knows_allomancer and _allies_near == 0 and morale < 0.6 and _help_wait < HELP_WAIT_SECONDS
 
 func _circle_radius() -> float:
-	return 6.0 if _waiting_for_help() else CIRCLE_RADIUS
+	return 6.0 if _waiting_for_help() or emotion == &"listless" else CIRCLE_RADIUS
 
 ## Takes `amount` off his poise. True when it breaks (and refills for the next round);
 ## false is a flinch: a short lean back, no stagger.
@@ -1409,7 +1509,7 @@ func receive_counter(with_pewter: bool) -> void:
 	if _club != null:
 		_club.visible = false
 	# Arkham: a clean counter leaves him open; with a mate beside him, not for long.
-	_stagger_left = 1.6 if _allies_near == 0 else 0.9
+	_stagger_left = 1.6 if _allies_near == 0 else 0.55
 	_stagger_gait = &"knockback"
 
 # ------------------------------------------------------------------ zone (2026-12-18)
@@ -1557,6 +1657,13 @@ func say(text: String) -> void:
 	_speech.visible = true
 	_speech_left = SPEECH_SECONDS
 
+## One voice at a time in a group: their words would lie on top of each other.
+func _mate_talks() -> bool:
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g != self and g._speech_left > SPEECH_SECONDS - 2.0 and g.global_position.distance_to(global_position) < 9.0:
+			return true
+	return false
+
 func _speech_step(delta: float) -> void:
 	if _speech != null and _speech.visible:
 		_speech_left -= delta
@@ -1693,6 +1800,9 @@ func _iron_pulled() -> void:
 		focus_point = player.global_position
 	awareness = maxf(awareness, 0.5)
 	if state != &"combat":
+		if not sees_player:
+			dread.scare(0.3)  # the mist took it out of his hand
+			say("¡Mi porra!")
 		_set_state(&"suspicious")
 		_hold_left = 2.5
 	_emit(global_position + Vector3.UP * 1.0, 7.0, &"object")
@@ -1737,6 +1847,7 @@ func _physics_body(real_delta: float) -> void:
 		_sense_left += SIGHT_INTERVAL
 	_watchful_left = maxf(_watchful_left - delta, 0.0)
 	_step_emotion(delta)
+	dread.advance(delta)
 	_strike_cool = maxf(_strike_cool - delta, 0.0)
 	_bruto_head_left = maxf(_bruto_head_left - delta, 0.0)
 	var prev_phase := rig.get_phase()
@@ -1751,6 +1862,12 @@ func _physics_body(real_delta: float) -> void:
 				_spot_look -= delta
 				gait = &"look"
 				_face(_spot_point, delta, 3.0)
+			elif dread.step >= MistbornDread.Step.HUDDLED:
+				move = _huddle_step(delta)
+				gait = &"alert"
+				speed = walk_speed * 1.4
+			elif dread.step == MistbornDread.Step.UNEASY and _look_behind(delta):
+				gait = &"look"
 			else:
 				move = _guard_patrol_step(delta)
 				gait = &"walk"
@@ -1783,8 +1900,9 @@ func _physics_body(real_delta: float) -> void:
 			elif _hold_left <= 0.0 and awareness < 0.2:
 				_set_state(&"patrol")
 		&"investigate":
-			speed = chase_speed * 0.8 if emotion == &"rage" else investigate_speed
-			gait = &"run" if emotion == &"rage" else &"walk"
+			var eager := emotion == &"curiosity"
+			speed = chase_speed * 0.8 if eager and _lure_runs else investigate_speed * (1.4 if eager else 1.0)
+			gait = &"run" if eager and _lure_runs else &"walk"
 			if _wake_target != null and is_instance_valid(_wake_target) and _flat_distance(_wake_target.global_position) < 1.5:
 				gait = &"look"
 				_wake_left -= delta
@@ -1882,9 +2000,10 @@ func _physics_body(real_delta: float) -> void:
 				move = _leap_dir
 				speed = _leap_speed
 		&"flee":
-			# Zinc on an uneasy guard: panic. He runs from what troubled him, then cowers.
+			# He runs from what troubled him, then cowers (your Zinc, his nerve or his dread).
 			_state_left -= delta
-			if _state_left > 4.0:
+			_flee_run -= delta
+			if _flee_run > 0.0:
 				var away := global_position + (global_position - _flee_from).normalized() * 12.0
 				away.y = global_position.y
 				move = _steer(away, delta)
@@ -1897,6 +2016,17 @@ func _physics_body(real_delta: float) -> void:
 				gait = &"crouch"
 			if _state_left <= 0.0 and state == &"flee":
 				_watchful_left = 30.0
+				surrendered = surrendered or deserted  # he stays hidden where he is, for the night
+				_set_state(&"surrender" if deserted else &"patrol")
+		&"panic":
+			gait = &"strike"
+			var before := _state_left
+			_state_left -= delta
+			_face(focus_point, delta, 9.0)
+			rig.strike_phase = 1.0 - _state_left
+			if before > 0.3 and _state_left <= 0.3:
+				_panic_blow()
+			if _state_left <= 0.0:
 				_set_state(&"patrol")
 		&"surrender":
 			gait = &"crouch"  # kneels, hands down: he will not fight again tonight
@@ -1926,11 +2056,10 @@ func _physics_body(real_delta: float) -> void:
 			_face(global_position + move, delta, 6.0)
 		gait = &"run" if speed >= chase_speed else &"walk"
 	rig.gait = gait
-	rig.fighting = state == &"combat"
+	rig.fighting = state == &"combat" or (state == &"patrol" and dread.step >= MistbornDread.Step.HUDDLED)
 	rig.backwards = rig.fighting and move.dot(-global_basis.z) < -0.2
 	rig.speed = speed if move.length() > 0.01 else 0.0
 	if _step_every == FAR_FRAMES:  # his body is not drawn that far away
-		_update_indicator()
 		return
 	rig.advance(delta)
 	if move.length() > 0.01 and rig.foot_down(prev_phase):
@@ -1939,7 +2068,6 @@ func _physics_body(real_delta: float) -> void:
 	if _breath_left <= 0.0:
 		_breath_left = 1.4 if state == &"combat" else 3.4
 		_emit(global_position + Vector3.UP * 1.5, 5.0 if state == &"combat" else 3.0, &"breath")
-	_update_indicator()
 
 func _combat_step(delta: float) -> StringName:
 	var player := _get_player()
@@ -1981,6 +2109,9 @@ func _combat_step(delta: float) -> StringName:
 			say("¡Un nacido de la bruma! ¡A mí!")
 	if _stagger_left <= 0.0 and _strike_t < 0.0 and _morale_break(player):
 		return &"alert"
+	if emotion == &"curiosity":
+		_face(_lure, delta, 6.0)
+		return &"look"
 	if _stagger_left > 0.0:
 		_stagger_left -= delta
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
@@ -2011,6 +2142,9 @@ func _combat_step(delta: float) -> StringName:
 	var to := player.global_position - global_position
 	var flat := Vector2(to.x, to.z).length()
 	var above := to.y
+	if emotion == &"listless":
+		_face(player.global_position, delta, 4.0)
+		return &"circle" if flat < _circle_radius() + 1.0 else &"alert"
 	if _profile().get("soother", false) and has_power() and to.length() <= SOOTHE_RANGE:
 		# A noble does not brawl: he stands back and soothes you while others fight.
 		_face(player.global_position, delta, 5.0)
@@ -2385,7 +2519,11 @@ func _sense(dt: float) -> void:
 			_report_zone(1)
 			if state != &"combat":
 				say("¿Quién anda ahí?")
-		if awareness >= 1.0 and state != &"combat":
+		if awareness >= 1.0 and state == &"flee":
+			_flee_from = player.global_position  # not you, not now
+			_flee_run = maxf(_flee_run, 3.0)
+			_state_left = maxf(_state_left, 6.0)
+		elif awareness >= 1.0 and state != &"combat":
 			_enter_combat(player)
 	else:
 		var floor_level := 0.35 if (state == &"investigate" or state == &"search") else 0.0
@@ -2421,9 +2559,15 @@ func _look_for_bodies(night: bool) -> void:
 func _on_body_found(body: Node3D) -> void:
 	bodies_found += 1
 	body.set_meta("found", true)
+	if dread.step >= MistbornDread.Step.HUDDLED:
+		# He does not dare go near: one more, and he does not leave his comrade.
+		dread.scare(0.15)
+		say("Otro. ¡Otro más!")
+		return
 	if bool(body.call("is_dead")):
 		# Director 2026-12-18: a dead man tells nothing; only the one who found him searches.
 		say("Está muerto...")
+		dread.scare(0.35)
 		_begin_body_search(body.global_position)
 	else:
 		_wake_target = body
@@ -2432,6 +2576,7 @@ func _on_body_found(body: Node3D) -> void:
 		_begin_investigate(body.global_position, true)
 		_emit(global_position + Vector3.UP * 1.5, 10.0, &"murmur")
 		say("¡Eh! ¡Despierta!")
+		dread.scare(0.2)
 
 func _begin_body_search(center: Vector3) -> void:
 	_begin_search(center)
@@ -2483,6 +2628,21 @@ func _line_of_sight(from: Vector3, to: Vector3, player: Node) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 # ---------------------------------------------------------------- movement
+
+## Uneasy: every few seconds he stops and turns to look behind him. True while he does.
+var _behind_left := 0.0
+var _behind_cool := 3.0
+var _behind_at := Vector3.ZERO
+func _look_behind(delta: float) -> bool:
+	_behind_cool -= delta
+	if _behind_cool <= 0.0:
+		_behind_cool = randf_range(6.0, 10.0)
+		_behind_left = 1.6
+		_behind_at = global_position + (global_basis.z * 5.0).rotated(Vector3.UP, randf_range(-0.6, 0.6))
+	_behind_left -= delta
+	if _behind_left > 0.0:
+		_face(_behind_at, delta, 4.0)
+	return _behind_left > 0.0
 
 func _guard_patrol_step(delta: float) -> Vector3:
 	if patrol.size() < 2:
@@ -2609,6 +2769,9 @@ func _begin_investigate(point: Vector3, hurried: bool) -> void:
 const HUNT_FACTOR := 40.0 / 12.0  # of search_seconds: 12 s -> 40 s
 const HUNT_RADIUS := 14.0
 func _begin_hunt(center: Vector3) -> void:
+	if knows_allomancer or daze > 0.0 or health < _max_health:
+		dread.scare(0.2)  # he was fighting a man, and there is no man
+		say("¿Dónde...? Se lo ha tragado la bruma.")
 	_begin_search(center)
 	_search_left = search_seconds * HUNT_FACTOR * (1.5 if knows_allomancer else 1.0)
 	_search_radius = HUNT_RADIUS
@@ -2649,8 +2812,10 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	_set_state(&"combat")
 	_combat_time = 0.0
 	_report_zone(1)
-	say("¡Ahí está! ¡A mí!" if knows_allomancer else "¡Alto ahí!")
 	_circle_side = 1.0 if randf() < 0.5 else -1.0
+	if emotion == &"listless":
+		return  # he sees you, and cannot bring himself to shout
+	say("¡Ahí está! ¡A mí!" if knows_allomancer else "¡Alto ahí!")
 	# The shout is a real sound event: other guards hear it through the bus.
 	_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
 
@@ -2689,23 +2854,6 @@ func _apply_enabled_setting() -> void:
 	collision_layer = 8 if want else 0
 	if not want:
 		reset_to_post()
-		_indicator.visible = false
-
-func _update_indicator() -> void:
-	if (emotion != &"" or emotion_charge > 0.05) and _player_reads_moods(SIGHT_INTERVAL):
-		# Soothed / rioted: a word, not a symbol (calma, furia, miedo); while charging,
-		# the word fills in from faint to full.
-		var k := emotion if emotion != &"" else _emotion_kind
-		_indicator.scale = Vector3.ONE * 0.8
-		_indicator.text = {&"calm": "calma", &"rage": "furia", &"fear": "miedo"}.get(k, "")
-		var ec: Color = {&"calm": Color(0.55, 0.8, 1.0), &"rage": Color(1.0, 0.35, 0.2), &"fear": Color(0.8, 0.6, 1.0)}.get(k, Color.WHITE)
-		ec.a = 1.0 if emotion != &"" else 0.25 + 0.6 * emotion_charge
-		_indicator.modulate = ec
-		_indicator.visible = true
-	else:
-		# Director 2026-12-18: no "?" / "!" over heads; the Far Cry bars by the crosshair
-		# (detection_hud.gd) say who is noticing you, and paint the key of the counter.
-		_indicator.visible = false
 
 ## Sparks when a coin rings off metal; a dark spray when it bites.
 func _impact_burst(at: Vector3, back: Vector3, metal: bool) -> void:

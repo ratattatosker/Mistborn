@@ -87,6 +87,9 @@ func _ready() -> void:
 	var metal_hud := MetalHUDScript.new()
 	metal_hud.name = "MetalHUD"
 	add_child(metal_hud)
+	var pair_hud := MistbornPairHUD.new()
+	pair_hud.name = "PairHUD"
+	add_child(pair_hud)
 	var hurt_hud := MistbornHurtHUD.new()
 	hurt_hud.name = "HurtHUD"
 	add_child(hurt_hud)

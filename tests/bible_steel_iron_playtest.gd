@@ -60,7 +60,6 @@ func _run() -> void:
 	_test_trajectory_free_fall()
 	_test_clang_pitch()
 	await _test_cloak_brake()
-	await _test_wheel_cycles_best_metals()
 	await _test_air_streams_at_speed()
 	await _test_destination_pick()
 	await _test_composite_push()
@@ -235,6 +234,8 @@ func _test_air_streams_at_speed() -> void:
 	var rig := _player.get_node("CameraRig")
 	var feel := rig.find_child("SpeedFeel", true, false) as MistbornSpeedFeel
 	var strokes := rig.find_child("SpeedStrokes", true, false) as MultiMeshInstance3D
+	_player.velocity = Vector3.ZERO
+	await _wait(0.5)
 	var still := strokes != null and not strokes.visible
 	for i in range(40):
 		_player.velocity = Vector3(0, 0, -26.0)
@@ -300,22 +301,4 @@ func _test_composite_push() -> void:
 	var off: Dictionary = out["false"]
 	var on: Dictionary = out["true"]
 	_expect(int(off["composite"]) == 0 and int(on["composite"]) == 1 and int(on["lines"]) >= 2 and float(on["elev_deg"]) > float(off["elev_deg"]) + 8.0 and float(on["speed"]) > 6.0, "B14_composite_push_splits_force_and_the_metal_below_lifts_you", out)
-	_clear_anchors()
-
-func _test_wheel_cycles_best_metals() -> void:
-	_clear_anchors()
-	var a := _anchor("BibleWheelA", BIBLE_BASE + Vector3(-3, 0.3, -12))
-	var b := _anchor("BibleWheelB", BIBLE_BASE + Vector3(3, 0.3, -12))
-	await _reset(BIBLE_BASE + Vector3(0, 0.2, 0), 180.0, -5.0)
-	await _wait(0.3)
-	var before: int = _targeting.get_intent_cycle_count()
-	_targeting.call("_cycle_target", 1)
-	await _wait(0.1)
-	var first := _targeting.get_manual_choice()
-	_targeting.call("_cycle_target", 1)
-	await _wait(0.1)
-	var second := _targeting.get_manual_choice()
-	var ranking := _targeting.get_intent_ranking(&"steel", 3)
-	_expect(_targeting.get_intent_cycle_count() == before + 2 and ranking.size() >= 2 and first != second and ranking.has(first) and ranking.has(second),
-		"B10_wheel_steps_through_the_best_intent_metals", {"ranking": ranking.size(), "first": str(first), "second": str(second), "a": str(a), "b": str(b)})
 	_clear_anchors()

@@ -116,7 +116,7 @@ func _update_text() -> void:
 		+ "Candidatos retícula: %d   Visión: %d\n" % [int(target_state.get("candidate_count", 0)), int(target_state.get("sight_count", 0))]
 		+ "Contexto target: %s   Radio Allomántico: %.1f m   FPS: %d\n\n" % [target_state.get("mode", "EXPLORATION"), FORCE_MODEL.SHARED_RANGE, fps]
 		+ "WASD mover · Shift sprint · Space salto · Space mantenido en el aire = Empujar abajo · Q Steel · E Iron\n"
-		+ "MMB fijar · Tab rueda (Acero/Hierro = visión) · Rueda del ratón objetivo · X limpiar\n"
+		+ "MMB fijar · Tab rueda (Acero/Hierro = visión) · Rueda del ratón: pareja de metales · X limpiar\n"
 		+ "Ctrl (mantener) Focus · con Estaño en el suelo: escuchar · F7 escala 3D · F8 cambiar renderer (reinicia)\n"
 		+ "F3 debug · F5 reinicio · F6 ensayo · Esc libera mouse"
 	)

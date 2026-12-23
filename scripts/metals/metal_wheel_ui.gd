@@ -23,7 +23,7 @@ const PAIR_TINT := {
 const DESCRIPTION := {
 	&"steel": "Empujar metal · Q", &"iron": "Tirar del metal · E",
 	&"pewter": "Cuerpo: fuerza, aguante, curación", &"tin": "Sentidos: ver en la bruma, oír",
-	&"zinc": "Encender emociones", &"brass": "Aplacar emociones",
+	&"zinc": "Intrigar o asustar a un guardia", &"brass": "Calmar o desanimar a un guardia",
 	&"copper": "Nube: ocultar alomancia, inmune a emociones", &"bronze": "Oír los pulsos alománticos",
 }
 
@@ -107,7 +107,7 @@ func _on_draw() -> void:
 	var tw := S.text_width(title, 28, S.TITLE_FONT)
 	S.text(_draw, center + Vector2(-tw * 0.5, -10.0), title, 28, Color(S.INK, k), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
 	var desc: String = DESCRIPTION.get(focus, "")
-	var keys := "Tab: quemar o apagar" + (" · Ctrl Foco" if _router.is_steel_iron(focus) else (" · Ctrl en el suelo: escuchar" if focus == &"tin" else ""))
+	var keys := "Tab: tenerlos a mano (o rueda del ratón)" if focus == &"brass" or focus == &"zinc" else "Tab: quemar o apagar" + (" · Ctrl Foco" if _router.is_steel_iron(focus) else (" · Ctrl en el suelo: escuchar" if focus == &"tin" else ""))
 	for line_i in range(2):
 		var text := desc if line_i == 0 else keys
 		var lw := S.text_width(text, 11)

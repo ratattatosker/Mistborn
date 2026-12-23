@@ -25,14 +25,12 @@ func _run() -> void:
 	_player.global_position = g.global_position + Vector3(2.5, 0.2, 9.0)
 	rig.set_playtest_look(rad_to_deg(atan2(-(g.global_position.x - _player.global_position.x), -(g.global_position.z - _player.global_position.z))) + 25.0, -6.0)
 	g.awareness = 0.45
-	g.call("_update_indicator")
 	await _settle(40)
 	await _shot(dir, "01_guard_suspicious")
 	g.state = &"combat"
 	g.rotation.y = PI
 	g.rig.gait = &"alert"
 	g.rig.advance(0.5)
-	g.call("_update_indicator")
 	await _settle(30)
 	await _shot(dir, "02_guard_combat")
 	_player.get_metals().set_burning(&"tin", true)

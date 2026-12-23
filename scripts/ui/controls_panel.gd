@@ -93,6 +93,8 @@ func refresh() -> void:
 	_was_listening = listening
 	var on_floor := p.is_on_floor()
 	var aiming := focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming"))
+	# With Brass and Zinc in hand the keys are 1-4, on their own tab (pair_hud.gd).
+	var mind := aiming and bool(p.get_node("Allomancy").get("mental"))
 	var carrying := body != null and bool(body.call("is_carrying"))
 	var f_prompt: String = String(body.call("get_prompt")) if body != null else ""
 	var hostile := melee != null and melee.call("nearest_hostile", 8.0) != null
@@ -119,14 +121,16 @@ func refresh() -> void:
 	if carrying:
 		_add("Q · E", "Empujar · tirar del metal", false)
 	else:
-		_add("Q · E", "Empujar · tirar de la pieza" if aiming else "Empujar · tirar del metal", true)
+		_add("Q · E", "Empujar · tirar de la pieza" if aiming and not mind else "Empujar · tirar del metal", true)
 	# Right click.
 	if aiming:
 		_add("Clic der.", "Soltar: dejar de apuntar", true)
 	else:
 		_add("Clic der.", "Apuntar (tiempo lento)" if not on_floor else ("Apuntar para lanzar" if carrying else "Apuntar"), true)
 	# Left click.
-	if aiming and not carrying:
+	if mind:
+		_add("T", "Lanzar moneda para distraer", true)
+	elif aiming and not carrying:
 		_add("Clic izq.", "Lanzar moneda", true)
 		_add("V", "Puñado de monedas (5)", true)
 		_add("T", "Lanzar moneda para distraer", true)
