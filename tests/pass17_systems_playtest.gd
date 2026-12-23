@@ -253,8 +253,8 @@ func _anchor(target_name: String, position: Vector3) -> MistbornTargetable:
 	target.iron_pullable = true
 	target.allomantic_profile = "ANCHOR"
 	target.allomantic_visual_mass = 1000000.0
+	target.position = position  # before it enters: the grid of metals files it where it enters
 	_main.add_child(target)
-	target.global_position = position
 	_fixtures.append(target)
 	_targeting.call("_refresh_nearby_cache")
 	return target

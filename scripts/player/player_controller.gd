@@ -1066,8 +1066,8 @@ func try_arrival_mantle(anchor: Vector3) -> bool:
 func _can_air_coin_brake() -> bool:
 	if not air_coin_brake_enabled or _steel == null or is_on_floor() or _coyote_left > 0.0:
 		return false
-	if _steel.is_hovering():
-		return false  # Space raises the hover height there
+	if _steel.is_hovering() or (_iron != null and _iron.is_hanging()):
+		return false  # Space raises the hover height there; off a metal you hang from, it hops you up
 	if _mantle != null and _mantle.is_active():
 		return false
 	var space := get_world_3d().direct_space_state
