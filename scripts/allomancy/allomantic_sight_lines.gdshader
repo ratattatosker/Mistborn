@@ -14,7 +14,7 @@ varying float across;
 
 void vertex() {
 	// As metal_threads.gd writes it: [0] the way to the metal, [1] width, opacity, flow,
-	// [2] seed, through walls, fades at the end, [3] the chest.
+	// [2] seed, through walls, fades at the end (below 0: how loose your hold is), [3] the chest.
 	vec3 way = MODEL_MATRIX[0].xyz;
 	vec3 look = MODEL_MATRIX[1].xyz;
 	vec3 more = MODEL_MATRIX[2].xyz;
@@ -26,6 +26,9 @@ void vertex() {
 	// Never quite straight, as anything drawn by hand; it goes taut when the metal is in use.
 	float slack = sin(t * PI) * (sin(t * 5.0 + more.x + clock * 0.8) + 0.45 * sin(t * 12.0 + more.x * 3.0 - clock * 1.2));
 	at += side * slack * min(far * 0.007, 0.09) * (look.z == 0.0 ? 1.0 : 0.15);
+	// Barely within reach: it trembles, and calms down as you come closer.
+	float loose = max(-more.z, 0.0);
+	at += side * sin(t * PI) * sin(t * 21.0 + clock * 46.0) * sin(clock * 17.0 + more.x) * loose * 0.3;
 	float depth = distance(eye, at);
 	float pixel = depth * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	float body = max(look.x * (0.5 + 0.055 * depth), pixel * 2.2);
@@ -35,7 +38,7 @@ void vertex() {
 	VERTEX *= more.y > 0.5 ? 0.12 : 1.0;
 	across = VERTEX.y;
 	UV.y = (clamp(UV.y, 0.03, 0.97) + floor(mod(more.x, 6.0))) / 8.0;
-	thread = vec4(look.y * (more.z > 0.5 ? 1.0 - smoothstep(0.3, 0.95, t) : 1.0), more.x, look.z, far);
+	thread = vec4(look.y * (1.0 - 0.35 * loose) * (more.z > 0.5 ? 1.0 - smoothstep(0.3, 0.95, t) : 1.0), more.x, look.z, far);
 }
 
 void fragment() {

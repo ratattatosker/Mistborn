@@ -14,7 +14,8 @@ const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 @export_range(0.0, 1.0, 0.01) var target_size_priority: float = 0.5
 @export_range(0.0, 1.0, 0.01) var target_height_priority: float = 0.5
 @export_range(0.0, 1.0, 0.01) var target_accessibility: float = 0.5
-@export_range(0.0, 200.0, 0.1) var max_range_override: float = 0.0
+## How much further than ordinary metal Steel and Iron feel it (a spire: 1.5, whole strength at 75 m).
+@export_range(0.2, 3.0, 0.05) var carries: float = 1.0
 @export var selectable: bool = true
 @export var requires_line_of_sight: bool = true
 @export var show_in_allomantic_sight: bool = true
@@ -49,6 +50,11 @@ func _ready() -> void:
 	# Markers and duplicated highlight meshes are expensive when hundreds of
 	# anchors exist. Build them only for the small set currently previewed/selected.
 	_set_visual_state()
+
+## The distance at which ordinary metal would feel like this one does from `distance`. Every
+## range of the force model is compared with this.
+func felt_distance(distance: float) -> float:
+	return distance / carries
 
 func _build_marker() -> void:
 	_marker = Label3D.new()
@@ -294,8 +300,14 @@ func _set_visual_state() -> void:
 func get_allomantic_profile() -> String:
 	return allomantic_profile
 
+## Half the height of a metal so tall that you may see one end of it and not the middle (a spire
+## over the eaves); 0 for the rest. targeting_controller puts `hold_height` at the part of it you
+## see and look at, and there Steel and Iron take hold of it.
+var tall := 0.0
+var hold_height := 0.0
+
 func get_allomantic_visual_point() -> Vector3:
-	return global_position
+	return global_position + Vector3.UP * hold_height if tall > 0.0 else global_position
 
 ## A standing iron post (street lamps): where the bar meets the ground, under the anchor point.
 ## Steel pushes off the stretch of it that is POST_BELOW under your feet, so a lamp serves you all
@@ -378,9 +390,9 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 	var target_point: Vector3 = get_allomantic_action_point(action_name, actor_position, actor.is_on_floor())
 	var toward: Vector3 = target_point - actor_origin
 	var distance: float = toward.length()
-	# Pass 22: a running action is kept up to HOLD_RANGE (force fades past 35 m);
-	# starting one is limited to SHARED_RANGE by the controllers and targeting.
-	if distance <= 0.0001 or distance >= FORCE_MODEL.HOLD_RANGE:
+	# A running action is kept up to HOLD_RANGE (the force fades past SHARED_RANGE);
+	# starting one is limited to START_RANGE by the controllers and targeting.
+	if distance <= 0.0001 or felt_distance(distance) >= FORCE_MODEL.HOLD_RANGE:
 		return false
 
 	var player_reaction_direction := reaction_direction_override if reaction_direction_override.length_squared() > 0.0001 else get_allomantic_player_reaction_direction(action_name, actor)
@@ -388,7 +400,7 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 		return false
 	player_reaction_direction = player_reaction_direction.normalized()
 	var target_force_direction: Vector3 = -player_reaction_direction
-	var force: float = FORCE_MODEL.force_magnitude(distance, strength)
+	var force: float = FORCE_MODEL.force_magnitude(felt_distance(distance), strength)
 	if force <= 0.0:
 		return false
 
@@ -595,7 +607,7 @@ func get_physical_body() -> PhysicsBody3D:
 	return _physical_body if _physical_body != null and is_instance_valid(_physical_body) else null
 
 func get_target_point() -> Vector3:
-	return global_position
+	return get_allomantic_visual_point()
 
 func get_debug_state() -> Dictionary:
 	return {

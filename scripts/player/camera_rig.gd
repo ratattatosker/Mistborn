@@ -13,7 +13,7 @@ extends Node3D
 @export var mouse_sensitivity: float = 0.08
 @export var invert_y: bool = false
 @export var min_pitch_deg: float = -72.0
-@export var max_pitch_deg: float = 62.0
+@export var max_pitch_deg: float = 74.0
 ## Higher = snappier. Very low values add perceived input lag (a nausea source too).
 @export var look_smoothing: float = 28.0
 @export var camera_follow_speed: float = 2.6

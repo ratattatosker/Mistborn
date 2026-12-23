@@ -154,7 +154,7 @@ func _run() -> void:
 		if String(mission.get("state")) == "done":
 			break
 	var summary: Dictionary = mission.get("last_summary")
-	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections") and summary.has("challenges"),
+	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and not String(mission.call("told", summary)).is_empty(),
 		[summary, mission.get("state"), hunter.get_state(), hunter.sees_player, hunter.global_position.distance_to(_player.global_position), guards.filter(func(g: MistbornGuard) -> bool: return g.is_in_combat()).size()])
 	_player.global_position = back
 	# The chase stirred the whole keep: a new night for what comes next.

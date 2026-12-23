@@ -3,7 +3,7 @@ class_name MistbornTutorialCourse
 
 ## Tutorial — «Los tejados de Kelsier».
 ##
-## A short course of rooftops over the mist, one lesson per rooftop, then a timed
+## A short course of rooftops over the mist, one lesson per rooftop, then a
 ## run that combines them (the idea of Titanfall 2's Gauntlet). The level itself is
 ## the gate, as in Super Mario Bros. 1-1 or Portal: the next roof can only be
 ## reached with the power just taught, and falling into the mist puts you back at
@@ -127,7 +127,7 @@ func build() -> void:
 	_roof_block(Vector3(0, 18.0, -229.0), Vector3(40, 0, 8))
 	_edge_post(Vector3(RUN_X, 18.0, -225.0), Vector3(0, 0, 1))
 	# 8 · The run: lamps over the mist, a roof, a high roof, a tower and the finish.
-	# Same spacing and drops as lessons 3–6, so nothing in it is new: only the clock is.
+	# Same spacing and drops as lessons 3–6, so nothing in it is new.
 	# The landing roof is deeper than lesson 4's: the run arrives faster.
 	# The line runs straight out from the sight post, so a push off it sends you
 	# along the course instead of sideways.
@@ -142,7 +142,7 @@ func build() -> void:
 	_courtyard(Vector3(rx, 0.0, -371.0), Vector3(36, 0, 30))
 	repeat_pad = Vector3(rx - 6.0, 0.0, -376.0)
 	city_pad = Vector3(rx + 6.0, 0.0, -376.0)
-	_pad(repeat_pad, Color(0.95, 0.66, 0.30), "REPETIR")
+	_pad(repeat_pad, Color(0.95, 0.66, 0.30), "OTRA VEZ")
 	_pad(city_pad, Color(0.48, 0.66, 0.92), "A LUTHADEL")
 
 	var mesh := MeshInstance3D.new()
@@ -402,7 +402,7 @@ func _define_stations() -> void:
 			"checkpoint": Vector3(0, 10.25, -155.0), "yaw": 0.0,
 			"goal": AABB(Vector3(-8, 23.5, -187), Vector3(16, 6, 12)),
 			"prompt": "Aquí no hay metal. {ESPACIO}×2: saltas y, al volver a pulsar, disparas una moneda al suelo bajo tus pies que te lanza hacia arriba. Mantén la segunda pulsación para subir más.",
-			"hint": "Junto a la torre: {ESPACIO}, otra vez {ESPACIO} enseguida y no lo sueltes. Una moneda por cada doble pulsación. Soltar pronto te deja más bajo; al caer, guíate con {W} hasta la torre.",
+			"hint": "Junto a la torre: {ESPACIO}, otra vez {ESPACIO} enseguida y no lo sueltes, con {W} pulsada. El salto conserva la carrera que traes: parado subes recto, corriendo llegas lejos.",
 			"hint_delay": 14.0,
 			"mentor": "¿No hay metal cerca? Lleva el tuyo. Por eso siempre llevamos monedas.",
 			"done": "Una moneda bajo los pies es un escalón que llevas en el bolsillo.",

@@ -3,13 +3,15 @@ extends MultiMeshInstance3D
 
 ## The blue threads (allomantic_sight_lines.gdshader): one ribbon per metal in one draw call.
 ## targeting_controller.gd says every frame which metals have a thread; here each one
-## appears, follows its metal and fades by itself, so nothing pops.
+## appears, follows its metal and fades by itself, so nothing pops. One held past its whole
+## strength trembles (director 2026-12-23).
 
 const MAX := 24
 const APPEAR := 0.10
 const FADE := 0.28
 const FOLLOW := 18.0
 const SHADER := preload("res://scripts/allomancy/allomantic_sight_lines.gdshader")
+const FORCE_MODEL := preload("res://scripts/allomancy/allomantic_force_model.gd")
 const STROKES := preload("res://assets/paint/strokes.png")
 
 ## metal -> [end point, opacity now, width, flow, through walls]
@@ -75,6 +77,7 @@ func draw(origin: Vector3, wanted: Dictionary, camera: Camera3D, delta: float) -
 		var from := origin
 		if bool(thread[4]):
 			from = end.lerp(origin, 0.35)  # behind a wall: only the last stretch, a glint of metal
+		var loose := 1.0 - FORCE_MODEL.grip(metal.felt_distance(origin.distance_to(end)))
 		# A metal behind the camera: cut the thread short of the lens and let it fade there.
 		var cut := false
 		if camera != null:
@@ -85,7 +88,7 @@ func draw(origin: Vector3, wanted: Dictionary, camera: Camera3D, delta: float) -
 				end = from.lerp(end, da * 0.5 / maxf(da - db, 0.0001))
 				cut = true
 		multimesh.set_instance_transform(shown, Transform3D(Basis(end - from, Vector3(float(thread[2]), float(thread[1]), float(thread[3])),
-			Vector3(float(metal.get_instance_id() % 97), 1.0 if bool(thread[4]) else 0.0, 1.0 if cut else 0.0)), from))
+			Vector3(float(metal.get_instance_id() % 97), 1.0 if bool(thread[4]) else 0.0, 1.0 if cut else -loose)), from))
 		shown += 1
 	multimesh.visible_instance_count = shown
 	visible = shown > 0

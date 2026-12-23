@@ -49,8 +49,7 @@ func _run() -> void:
 	await _wait(0.3)
 
 	await _test_tripod_hover()
-	await _test_coin_hover_level1()
-	await _test_coin_jump_level0_unchanged()
+	await _test_coin_jump_never_hovers()
 	await _test_intent_picks_behind()
 	await _test_intent_wasd_tilt()
 	await _test_precise_light_object_wins()
@@ -86,33 +85,11 @@ func _test_tripod_hover() -> void:
 	_expect(not _steel.is_hovering() and _player.velocity.y < 0.0, "releasing Q ends the hover and you fall", {"vy": _player.velocity.y})
 	_clear_fixtures()
 
-func _test_coin_hover_level1() -> void:
-	var base := Vector3(-400.0, 0.0, 400.0)
-	_ground(base)
-	await _reset(base + Vector3(0.0, 0.1, 0.0))
-	_steel.hover_level = 1
-	await _double_tap_hold_jump()
-	var saw_hover := false
-	var max_h := 0.0
-	for i in range(40):
-		await _wait(0.1)
-		saw_hover = saw_hover or String(_steel.get_hover_kind()) == "MONEDA"
-		max_h = maxf(max_h, _player.global_position.y - base.y)
-	var h := _player.global_position.y - base.y
-	var zenith := _steel.coin_hover_zenith
-	var ok := saw_hover and absf(h - zenith) < 3.5 and absf(_player.velocity.y) < 1.5
-	_expect(ok, "hover level 1: Coin Jump held rises and balances near the coin zenith", {"saw_hover": saw_hover, "height": h, "max_height": max_h, "zenith": zenith, "vy": _player.velocity.y})
-	Input.action_release("jump")
-	await _wait(0.5)
-	_expect(_player.velocity.y < -0.5 and not _steel.is_hovering(), "releasing Space drops you off the coin", {"vy": _player.velocity.y})
-	_steel.hover_level = 0
-	_clear_fixtures()
-
-func _test_coin_jump_level0_unchanged() -> void:
+func _test_coin_jump_never_hovers() -> void:
 	var base := Vector3(-400.0, 0.0, -400.0)
 	_ground(base)
 	await _reset(base + Vector3(0.0, 0.1, 0.0))
-	_steel.hover_level = 0
+	_steel.hover_level = 1
 	await _double_tap_hold_jump()
 	var saw_hover := false
 	var max_h := 0.0
@@ -120,8 +97,9 @@ func _test_coin_jump_level0_unchanged() -> void:
 		await _wait(0.1)
 		saw_hover = saw_hover or _steel.is_hovering()
 		max_h = maxf(max_h, _player.global_position.y - base.y)
+	_steel.hover_level = 0
 	Input.action_release("jump")
-	_expect(not saw_hover and max_h > 6.0, "hover level 0: Coin Jump launches as before, never hovers", {"saw_hover": saw_hover, "max_height_1_5s": max_h})
+	_expect(not saw_hover and max_h > 6.0, "the coin jump launches and never hovers, whatever the hover level", {"saw_hover": saw_hover, "max_height_1_5s": max_h})
 	await _wait(0.3)
 	_clear_fixtures()
 

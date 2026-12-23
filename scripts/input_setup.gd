@@ -57,8 +57,6 @@ static func ensure_defaults() -> void:
 		InputMap.erase_action(&"drink_flask")
 	_replace_key_action("rest", KEY_G)
 	_add_key_action("toggle_ambience", KEY_F10)
-	# S-UI-08: Z = coin jump in one press (for players who cannot double-tap Space).
-	_replace_key_action("coin_jump", KEY_Z)
 	# 2026-12-17: V while aiming = a handful of coins (fan of five, Vin and Kelsier).
 	_replace_key_action("coin_fan", KEY_V)
 	# Director 2026-12-18: T = toss a coin by hand to lure a guard (distraction).
@@ -80,7 +78,7 @@ const REMAPPABLE := [
 	["move_right", "Derecha"], ["jump", "Saltar"], ["sprint", "Correr"], ["crouch", "Agacharse"],
 	["steel_push", "Acero · empujar"], ["iron_pull", "Hierro · tirar"], ["combat_aim", "Apuntar"],
 	["coin_throw", "Moneda / golpe"], ["counter", "Contraataque"], ["body", "Cuerpo"],
-	["allomantic_focus", "Foco / escuchar"], ["metal_wheel", "Rueda"], ["coin_jump", "Moneda abajo (una pulsación)"],
+	["allomantic_focus", "Foco / escuchar"], ["metal_wheel", "Rueda"],
 	["rest", "Descansar"], ["target_clear", "Soltar objetivo"],
 ]
 ## Verbs with «mantener o alternar»: [action, setting key].

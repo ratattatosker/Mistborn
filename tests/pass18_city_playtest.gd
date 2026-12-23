@@ -72,12 +72,11 @@ func _run() -> void:
 	var targeting := _player.get_node("Targeting")
 	var local: Array = targeting.call("_get_targetables")
 	_check("targeting_spatial_bubble", local.size() > 0 and local.size() < anchors.size() / 4, "%d local of %d" % [local.size(), anchors.size()])
-	var radius: float = targeting.call("get_nearby_radius")
 	var all_in := true
-	for t in local:
-		if (t as Node3D).global_position.distance_to(_player.global_position) > radius + 12.0:
+	for t: MistbornTargetable in local:
+		if t.felt_distance(t.global_position.distance_to(_player.global_position)) > MistbornAllomanticForceModel.HOLD_RANGE + 24.0:
 			all_in = false
-	_check("bubble_radius_respected", all_in, "radius %.0f m" % radius)
+	_check("bubble_radius_respected", all_in, "%d metals" % local.size())
 
 	# Collision on rooftops: rays from above land on buildings.
 	var space := _player.get_world_3d().direct_space_state

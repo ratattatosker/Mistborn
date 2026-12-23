@@ -12,12 +12,14 @@ extends RefCounted
 ## Director 2026-12-10: 35 -> 50 m (never across the city). The force curve keeps its 35 m shape.
 const ALLOMANTIC_RADIUS: float = 50.0
 const FORCE_CURVE_RANGE: float = 35.0
-## Range to START a Steel/Iron action (target acquisition, Sight, previews).
+## Whole strength up to here (Sight, previews, hover).
 const SHARED_RANGE: float = ALLOMANTIC_RADIUS
-## Pass 22: range to KEEP an action already running. Between SHARED_RANGE and
-## HOLD_RANGE the force fades smoothly to zero instead of dropping from ~11 m/s² to
-## nothing in one tick at 35 m (the "the power ends before the movement" feeling).
-const HOLD_RANGE: float = 57.0
+## Director 2026-12-23 ("demasiado rígidos… falta muy poco para poder jalar y llegar"): past
+## SHARED_RANGE the power fades instead of ending. You can still take hold up to START_RANGE,
+## where the thread trembles and pulls weakly; a running action lasts to HOLD_RANGE.
+## All three are distances for ordinary metal: see MistbornTargetable.carries.
+const START_RANGE: float = 62.0
+const HOLD_RANGE: float = 66.0
 const COMFORT_PUSH_DISTANCE: float = 16.0
 const STRONG_PUSH_DISTANCE: float = 24.0
 const EXCEPTIONAL_PUSH_DISTANCE: float = 30.0
@@ -71,13 +73,16 @@ static func effective_mass_from_profile(profile: StringName, declared_mass: floa
 
 static func range_factor(distance: float) -> float:
 	if distance > SHARED_RANGE:
-		# Hysteresis band of a running action: fade from the 35 m value to zero.
-		return 0.42 * (1.0 - smoothstep(SHARED_RANGE, HOLD_RANGE, distance))
+		return 0.42 * grip(distance)
 	var t := clampf(distance / FORCE_CURVE_RANGE, 0.0, 1.0)
 	# Traversal calibration: keep a strong, readable response in the comfortable
 	# single-push envelope (~12–18 m), while making the 35 m target envelope a
 	# visibility/selection range rather than a promise of one-push travel.
 	return clampf(1.0 - 0.58 * pow(t, 0.85), 0.42, 1.0)
+
+## How firm your hold on a metal is: 1 up to SHARED_RANGE, 0 at HOLD_RANGE.
+static func grip(distance: float) -> float:
+	return 1.0 - smoothstep(SHARED_RANGE, HOLD_RANGE, distance)
 
 static func force_magnitude(distance: float, strength: float = 1.0) -> float:
 	return BASE_FORCE_NEWTONS * range_factor(distance) * maxf(strength, 0.0)
@@ -140,6 +145,27 @@ static func bounce(v: Vector3, heading: Vector3, climb: float, share: float, str
 		flat += PERFECT_RUN if dir.length_squared() > 0.0001 else 0.0
 	var top := BOUNCE_TOP + STREAK_TOP * mini(streak, STREAK_MAX)
 	return v.lerp((dir * flat + Vector3.UP * up).limit_length(maxf(top, v.length())), share)
+
+## Velocity after Space×2, the coin jump: one dry shot up that keeps the run you bring and adds to
+## it where you ask, and gives a fall back as climb. No two jumps are alike (director 2026-12-23:
+## "un jetpack que siempre te deja en el mismo lugar").
+const COIN_UP: float = 30.0
+const COIN_RUN: float = 6.0
+## Coins alone never run you faster than this.
+const COIN_RUN_TOP: float = 24.0
+## Share of it a coin gives from as far down as it reaches: enough to stop a fall, no climb.
+const COIN_FAR: float = 0.35
+
+static func coin_jump(v: Vector3, heading: Vector3, share: float, streak: int = 0) -> Vector3:
+	var run := Vector3(v.x, 0.0, v.z)
+	var up := Vector2(COIN_UP, minf(v.y, 0.0) * BOUNCE_KEEP).length() + (PERFECT_CLIMB if streak > 0 else 0.0)
+	if heading.length_squared() > 0.0001:
+		var flat := run.length()
+		if flat > 1.0:
+			flat *= lerpf(1.0, 0.5, run.angle_to(heading) / PI)
+		run = heading * maxf(flat, minf(flat + COIN_RUN, COIN_RUN_TOP))
+	var launch := (run + Vector3.UP * maxf(up, v.y)).limit_length(maxf(MAX_TRAVERSAL_SPEED, v.length()))
+	return v.lerp(launch, share)
 
 static func arc_scale(vy: float, diving: bool = false) -> float:
 	if diving:

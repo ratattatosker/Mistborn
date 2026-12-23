@@ -264,18 +264,14 @@ func _finish() -> void:
 	_next = (_next + 1) % JOBS.size()
 	_player.get_metals().refill_all()
 	_player.get_vitals().heal_fraction(0.25)
-	var settings := get_node_or_null("/root/GameSettings")
-	var best := int(settings.call("get_value", "jobs_best_run")) if settings != null else 0
-	if run > best and settings != null:
-		settings.call("set_value", "jobs_best_run", run)
 	_sfx("discovered")
-	_say("Hecho en %d s · %s · metales repuestos" % [ceili(_seconds), "un encargo" if run == 1 else "%d encargos seguidos%s" % [run, ", tu mejor racha" if run > best else ""]], NEXT_WAIT)
+	_say("Hecho. Metales repuestos", NEXT_WAIT)
 	job_done.emit(job["id"], _seconds)
 	_then(NEXT_WAIT)
 
 ## The run ends; the same job comes again, somewhere else.
 func _fail(why: String) -> void:
-	_say(why + (" Se acaba la racha: %d." % run if run > 1 else ""), 3.5)
+	_say(why, 3.5)
 	run = 0
 	_then(NEXT_WAIT)
 

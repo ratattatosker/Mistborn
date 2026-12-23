@@ -94,7 +94,7 @@ static func intent_utility(
 ) -> float:
 	if reaction.length_squared() <= 0.0001 or desired.length_squared() <= 0.0001:
 		return 0.0
-	if distance <= 0.0 or distance > FORCE_MODEL.SHARED_RANGE:
+	if distance <= 0.0 or distance > FORCE_MODEL.START_RANGE:
 		return 0.0
 	var alignment := reaction.normalized().dot(desired.normalized())
 	if alignment < min_alignment:

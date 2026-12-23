@@ -134,10 +134,6 @@ var _jump_charge: float = 0.0
 ## (or your run speed while you hold a direction), so you stop within a step or two
 ## instead of skidding on your flight momentum.
 @export_range(0.0, 20.0, 0.5) var landing_carry_speed: float = 5.5
-## Director 2026-12-08: a coin jump started from a ground jump carries this fixed horizontal
-## speed in the WASD direction (none without WASD), the same walking or running, instead of
-## your real momentum. Its rise is the coin's kick (steel_controller.coin_kick_speed).
-@export_range(0.0, 20.0, 0.5) var coin_jump_horizontal_speed: float = 9.0
 @export_category("Dynamic Allomancy (director 2026-12-08)")
 ## Every Steel/Iron action that moves you starts with a KICK: the part of your velocity
 ## toward the metal (Steel) or away from it (Iron) is cancelled and you leave along the line
@@ -147,12 +143,11 @@ var _jump_charge: float = 0.0
 ## Space pushes (coin jump, coin bounce): letting go while still rising multiplies gravity
 ## until the apex. A tap is a short hop; holding goes higher (a variable-height jump).
 @export_range(1.0, 3.0, 0.05) var space_release_rise_gravity_scale: float = 2.0
-## 2026-12-16 (director: the coin jump must feel "poderoso, instantáneo, no con velocidad
-## constante"): the kick does all the work, then the rise brakes hard (this gravity scale,
-## doubled once Space/Z is let go), floats a moment at the apex and falls.
-@export_range(1.0, 3.0, 0.05) var coin_jump_rise_gravity_scale: float = 1.6
-@export_range(0.0, 8.0, 0.5) var coin_jump_apex_hang_speed: float = 3.0
-@export_range(0.1, 1.0, 0.05) var coin_jump_apex_gravity_scale: float = 0.5
+## The coin jump is all kick (FORCE_MODEL.coin_jump) and then one weight, up and over the top:
+## a thrown stone, no float (director 2026-12-23: "te deja flotando cuando llega a su límite").
+## Letting Space go on the way up weighs this much more: a lower jump.
+@export_range(1.0, 3.0, 0.05) var coin_jump_gravity_scale: float = 1.85
+@export_range(1.0, 3.0, 0.05) var coin_jump_release_scale: float = 1.4
 var _coin_jump_arc := false
 ## Iron pulls you like a zip line, not like a spring: your speed along the line goes to
 ## iron_zip_speed at iron_zip_acceleration, sideways drift (and gravity's sag) is damped at
@@ -720,15 +715,13 @@ func _apply_flight_gravity(delta: float) -> void:
 		if not steel_active and not iron_active and (not grace or velocity.y < 0.0) and _is_flight_fast_fall_enabled():
 			target_scale = FORCE_MODEL.arc_scale(velocity.y, is_diving())
 		_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
+	_coin_jump_arc = _coin_jump_arc and velocity.y > -3.0 and not iron_active
+	if _coin_jump_arc:
+		_air_gravity_scale = coin_jump_gravity_scale
 	var scale := _air_gravity_scale
 	if _coin_jump_arc:
-		if velocity.y > coin_jump_apex_hang_speed:
-			var held := Input.is_action_pressed("jump") or Input.is_action_pressed("coin_jump")
-			scale = coin_jump_rise_gravity_scale * (1.0 if held else space_release_rise_gravity_scale)
-		elif velocity.y > -coin_jump_apex_hang_speed:
-			scale = coin_jump_apex_gravity_scale
-		else:
-			_coin_jump_arc = false
+		if velocity.y > 0.0 and not Input.is_action_pressed("jump"):
+			scale *= coin_jump_release_scale
 	elif _space_rise_cut:
 		# A Space push let go while rising: heavier until the apex (variable jump height).
 		if velocity.y <= 0.0 or steel_active or iron_active:
@@ -838,13 +831,21 @@ func apply_allomantic_kick(direction: Vector3, speed: float) -> float:
 	_flight_since_takeoff = true
 	_jump_arc_active = false
 	_space_rise_cut = false
+	_coin_jump_arc = false
 	kick_count += 1
 	last_kick_speed = speed
 	return added
 
 ## Director 2026-12-23: a push off a metal under you turns the fall into climb and run.
 func apply_bounce(heading: Vector3, climb: float, share: float, streak: int = 0) -> void:
-	velocity = FORCE_MODEL.bounce(velocity, heading, climb, share, streak)
+	_launch(FORCE_MODEL.bounce(velocity, heading, climb, share, streak))
+
+func apply_coin_jump(share: float, streak: int = 0) -> void:
+	_launch(FORCE_MODEL.coin_jump(velocity, get_move_heading(), share, streak))
+	_coin_jump_arc = true
+
+func _launch(v: Vector3) -> void:
+	velocity = v
 	_allomantic_action_active = true
 	_flight_since_takeoff = true
 	_jump_arc_active = false
@@ -948,16 +949,13 @@ func _update_jump() -> void:
 		# support that fades), not a sustained jetpack.
 		if _steel_coin_followup_window_left > 0.0:
 			_steel_coin_followup_window_left = 0.0
-			var from_ground_jump := not _flight_since_takeoff and velocity.y > -2.0
-			if _steel != null and _steel.begin_coin_push(from_ground_jump):
+			if _steel != null and _steel.begin_coin_push(true):
 				_jump_buffer_left = 0.0
-				if from_ground_jump and _steel.is_coin_push_anchored():
-					_launch_from_space_push(false)
 			return
 		# Pass 22: brake coin with a single press while falling/flying, high enough
 		# that the press cannot be meant as a jump on landing.
 		if _can_air_coin_brake():
-			if _steel.begin_coin_push():
+			if _steel.begin_coin_push(true):
 				_jump_buffer_left = 0.0
 				coin_brake_count += 1
 				return
@@ -976,20 +974,7 @@ func _update_jump() -> void:
 ## (S-PE-03-B) just before a landing that would hurt. Releasing Space ends the push.
 ## With implicit_push_below (off since 2026-12-08) Space held in the air is also the bible's
 ## "Empujar abajo" on an anchored metal below (S-AC-04).
-var _coin_jump_pending := false
-
 func _update_jump_bible() -> void:
-	# S-UI-08: Z = coin jump in one press. On the ground it jumps and shoots the coin as
-	# soon as you leave the floor; in the air it shoots it at once.
-	if InputMap.has_action("coin_jump") and Input.is_action_just_pressed("coin_jump"):
-		if is_on_floor():
-			_perform_normal_jump()
-			_coin_jump_pending = true
-		else:
-			_start_coin_push()
-	if _coin_jump_pending and not is_on_floor():
-		_coin_jump_pending = false
-		_start_coin_push()
 	if Input.is_action_just_pressed("jump"):
 		if _vitals != null and _vitals.is_stumbling() and is_on_floor():
 			_vitals.cancel_stumble()
@@ -1031,36 +1016,15 @@ func _start_coin_push() -> bool:
 		and float(landing["speed"]) > float(landing["safe"])
 		and float(landing["time"]) <= coin_landing_window
 	)
-	# A coin jump straight out of a ground jump (no metal since takeoff, still rising or at
-	# the apex) is "pre-programmed": vertical push, big launch kick, fixed horizontal speed.
-	# Later in the air it is a bounce (smaller kick, momentum kept); a parry has no kick.
-	var from_ground_jump := bible_controls and not _flight_since_takeoff and velocity.y > -2.0 and not parry
-	if not _steel.begin_coin_push(from_ground_jump, parry):
+	if not _steel.begin_coin_push(true, parry):
 		return false
 	coin_brake_count += 1
-	if from_ground_jump and _steel.is_coin_push_anchored():
-		_launch_from_space_push(true)
-		_coin_jump_arc = true
 	if parry:
 		coin_parry_count += 1
 		_coin_parry_left = coin_parry_hold_seconds
 		velocity.y = maxf(velocity.y, -coin_parry_fall_speed)
 		coin_landing_parry.emit(float(landing["speed"]))
 	return true
-
-## Director 2026-12-08 (feel over realism): for a coin jump a fixed horizontal speed along
-## WASD (zero without WASD), whatever the real momentum was. The rise is Steel's kick.
-func _launch_from_space_push(set_horizontal: bool) -> void:
-	_flight_since_takeoff = true
-	_jump_arc_active = false
-	if not set_horizontal:
-		return
-	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-	var dir := _get_world_move_direction(input_vec)
-	dir.y = 0.0
-	var h := dir.normalized() * coin_jump_horizontal_speed if input_vec.length_squared() > 0.01 and dir.length_squared() > 0.0001 else Vector3.ZERO
-	velocity.x = h.x
-	velocity.z = h.z
 
 func _push_below_allowed() -> bool:
 	if _steel == null or is_on_floor():
@@ -1072,11 +1036,10 @@ func _push_below_allowed() -> bool:
 func _start_push_below() -> bool:
 	if not _push_below_allowed() or not _steel.has_method("begin_push_below"):
 		return false
-	var from_ground_jump := bible_controls and not _flight_since_takeoff and velocity.y > -2.0
 	if not _steel.begin_push_below():
 		return false
-	if from_ground_jump:
-		_launch_from_space_push(false)
+	_flight_since_takeoff = true
+	_jump_arc_active = false
 	_jump_buffer_left = 0.0
 	_push_below_armed = false
 	push_below_count += 1

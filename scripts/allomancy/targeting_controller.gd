@@ -59,8 +59,10 @@ enum PowerAimPolicy {
 @export_range(4.0, 50.0, 0.5) var magnet_underfoot_max_distance: float = 50.0
 
 @export_category("Acquisition")
-@export var max_target_distance: float = FORCE_MODEL.SHARED_RANGE
 @export_range(0.10, 0.80, 0.01) var auto_screen_radius: float = 0.42
+## Nothing that near the crosshair: the nearest metal to it out to here, instead of a dead key
+## (director 2026-12-23).
+@export_range(0.10, 1.20, 0.01) var wide_screen_radius: float = 0.8
 @export_range(10.0, 80.0, 1.0) var allomantic_use_cone_half_angle_degrees: float = 45.0
 @export_range(0.30, 1.30, 0.01) var sight_screen_soft_limit: float = 1.25
 @export var screen_weight: float = 10.0
@@ -87,7 +89,6 @@ enum PowerAimPolicy {
 @export_category("Allomantic Sight")
 @export var sight_uses_hold: bool = false
 @export var sight_during_focus: bool = true
-@export var sight_max_distance: float = FORCE_MODEL.SHARED_RANGE
 @export_range(1, 16, 1) var sight_max_lines: int = 10
 ## Book-style threads: thin, translucent, from the chest. Width grows with camera distance so
 ## lines keep a roughly constant on-screen thickness.
@@ -165,6 +166,7 @@ func _process(delta: float) -> void:
 	_sanitize_target_references()
 	_focus_refresh_left = maxf(_focus_refresh_left - delta, 0.0)
 	_line_refresh_left = maxf(_line_refresh_left - delta, 0.0)
+	_passed_left = maxf(_passed_left - delta, 0.0)
 	_distance_hint_refresh_left = maxf(_distance_hint_refresh_left - delta, 0.0)
 	_lock_validation_left = maxf(_lock_validation_left - delta, 0.0)
 	_manual_cycle_suppression = maxf(_manual_cycle_suppression - delta, 0.0)
@@ -172,6 +174,7 @@ func _process(delta: float) -> void:
 	if _target_cache_refresh_left <= 0.0:
 		_refresh_targetables_cache()
 		_target_cache_refresh_left = TARGET_CACHE_REFRESH_INTERVAL
+		_hold_tall_metals()
 
 	# Pass 20: V is contextual (router): it means Sight only with Steel/Iron selected.
 	var v_is_sight := _v_means_sight()
@@ -298,10 +301,7 @@ func _is_prepared_focus_target_valid(target: MistbornTargetable, action_name: St
 	var action_point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
 	var origin: Vector3 = _player.get_allomantic_origin() if _player.has_method("get_allomantic_origin") else _player.global_position
 	var distance: float = origin.distance_to(action_point)
-	var allowed_range := max_target_distance
-	if target.max_range_override > 0.0:
-		allowed_range = target.max_range_override if allowed_range <= 0.0 else minf(allowed_range, target.max_range_override)
-	if allowed_range > 0.0 and distance > allowed_range:
+	if target.felt_distance(distance) > FORCE_MODEL.START_RANGE:
 		return false
 	if target.requires_line_of_sight:
 		var clear_line := has_line_of_sight_from(origin, target, action_point) if is_intent_policy(action_name) else _has_line_of_sight(target, action_point)
@@ -383,31 +383,44 @@ func _refresh_targetables_cache() -> void:
 	_refresh_nearby_cache()
 
 ## Pass 18 — spatial pre-filter. A real city has thousands of metal anchors, but
-## every power and Sight only ever reach SHARED_RANGE (35 m). All per-frame
+## every power and Sight only ever reach START_RANGE. All per-frame
 ## selection work runs on the targets inside a bubble around the player; the
 ## bubble is rebuilt with the group refresh (0.2 s) or as soon as the player
 ## leaves its centre, and its margin covers the fastest flight between rebuilds.
-const NEARBY_MARGIN := 25.0
+const NEARBY_MARGIN := 12.0
 const NEARBY_RECENTER_DISTANCE := 10.0
 var _nearby_cache: Array[MistbornTargetable] = []
 var _nearby_center := Vector3(INF, INF, INF)
-
-func get_nearby_radius() -> float:
-	return maxf(max_target_distance, sight_max_distance) + NEARBY_MARGIN
 
 func _refresh_nearby_cache() -> void:
 	_nearby_cache.clear()
 	var center := _player.global_position if _player != null and is_instance_valid(_player) else Vector3.ZERO
 	_nearby_center = center
-	var radius_sq := get_nearby_radius() * get_nearby_radius()
 	for candidate in _targetables_cache:
 		if not is_instance_valid(candidate):
 			continue
 		var target := candidate as MistbornTargetable
 		if target == null or not target.is_inside_tree():
 			continue
-		if target.global_position.distance_squared_to(center) <= radius_sq:
+		var near := FORCE_MODEL.START_RANGE * target.carries + NEARBY_MARGIN
+		if target.global_position.distance_squared_to(center) <= near * near:
 			_nearby_cache.append(target)
+
+## Tall metal (director 2026-12-23: the top of Venture "se siente que falta muy poco"): of the
+## parts of it the camera sees, take the one nearest the crosshair. The one in use stays put.
+func _hold_tall_metals() -> void:
+	if _camera == null:
+		return
+	for target: MistbornTargetable in _nearby_cache:
+		if not is_instance_valid(target) or target.tall <= 0.0 or target == _action_target and _action_active:
+			continue
+		var best := INF
+		for share: float in [0.0, 0.5, -0.5, 0.97, -0.9]:
+			var point := target.global_position + Vector3.UP * target.tall * share
+			var off_centre := _screen_normalized(point)
+			if off_centre < best and _has_line_of_sight(target, point):
+				best = off_centre
+				target.hold_height = target.tall * share
 
 func _get_targetables() -> Array[MistbornTargetable]:
 	if _targetables_cache.is_empty():
@@ -547,10 +560,7 @@ func _is_target_valid(target: MistbornTargetable, allow_sight_range: bool, check
 		return false
 	var point := target.get_target_point()
 	var distance := _player.global_position.distance_to(point)
-	var allowed_range := max_target_distance
-	if target.max_range_override > 0.0:
-		allowed_range = target.max_range_override if allowed_range <= 0.0 else minf(allowed_range, target.max_range_override)
-	if allowed_range > 0.0 and distance > allowed_range:
+	if target.felt_distance(distance) > FORCE_MODEL.START_RANGE:
 		return false
 	if _camera.is_position_behind(point):
 		return false
@@ -608,10 +618,7 @@ func _is_action_target_valid(target: MistbornTargetable, requested_action_name: 
 	var owns_active_action := _action_active and target == _action_target
 	var point := target.get_target_point()
 	var distance := _camera.global_position.distance_to(point)
-	var allowed_range := max_target_distance
-	if target.max_range_override > 0.0:
-		allowed_range = target.max_range_override if allowed_range <= 0.0 else minf(allowed_range, target.max_range_override)
-	if allowed_range > 0.0 and distance > allowed_range:
+	if target.felt_distance(distance) > FORCE_MODEL.START_RANGE:
 		return false
 	# Once acquired, the action target remains valid if the player changes input or
 	# camera direction. Intent is used only at acquisition, never as auto-retargeting.
@@ -673,7 +680,7 @@ func _score_target(target: MistbornTargetable) -> float:
 		return INF
 	var context := _get_effective_targeting_mode()
 	var distance := _camera.global_position.distance_to(target.get_target_point())
-	var distance_ratio := distance / maxf(max_target_distance, 0.001)
+	var distance_ratio := target.felt_distance(distance) / FORCE_MODEL.SHARED_RANGE
 	var score := normalized * screen_weight + distance_ratio * distance_weight
 	score -= target.selection_priority * priority_weight
 	score -= target.target_accessibility * (traversal_accessibility_weight if context == TargetingMode.TRAVERSAL else 0.16)
@@ -875,7 +882,7 @@ func _update_sight_lines() -> void:
 			continue
 		var point := target.get_allomantic_visual_point()
 		var distance := _player.global_position.distance_to(point)
-		var near := 1.0 - clampf(distance / maxf(sight_max_distance, 0.001), 0.0, 1.0) * 0.5
+		var near := 1.0 - clampf(target.felt_distance(distance) / FORCE_MODEL.SHARED_RANGE, 0.0, 1.0) * 0.5
 		var weight := _get_sight_profile_weight(target)
 		var width := lerpf(thread_thin, thread_thick, weight * weight)
 		if _sight_occluded.has(target.get_instance_id()):
@@ -897,7 +904,7 @@ func _update_sight_lines() -> void:
 			if extra != null and is_instance_valid(extra) and not chosen.has(extra):
 				chosen[extra] = -1.0 if String(key).begins_with("iron") else 1.0
 	for target: MistbornTargetable in chosen:
-		if _player.global_position.distance_to(target.get_allomantic_visual_point()) <= FORCE_MODEL.SHARED_RANGE:
+		if target.felt_distance(_player.global_position.distance_to(target.get_allomantic_visual_point())) <= FORCE_MODEL.HOLD_RANGE:
 			var weight := _get_sight_profile_weight(target)
 			wanted[target] = [lerpf(thread_thin, thread_thick, weight * weight) * 1.35, 1.0 if float(chosen[target]) != 0.0 else 0.9, chosen[target], false]
 	# Pass 17: the Steel pick may be behind you, where the HUD cannot mark it. While airborne
@@ -934,10 +941,7 @@ func _action_screen_distance(target: MistbornTargetable, action_name: StringName
 		return INF
 	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
 	var distance := _player.global_position.distance_to(point)
-	var allowed_range := max_target_distance
-	if target.max_range_override > 0.0:
-		allowed_range = target.max_range_override if allowed_range <= 0.0 else minf(allowed_range, target.max_range_override)
-	if allowed_range > 0.0 and distance > allowed_range:
+	if target.felt_distance(distance) > FORCE_MODEL.START_RANGE:
 		return INF
 	if _camera.is_position_behind(point):
 		return INF
@@ -951,15 +955,17 @@ func _action_screen_distance(target: MistbornTargetable, action_name: StringName
 ## Order: precise aim, then (with `sticky`) the highlighted metal, then best magnet score.
 func _pick_by_reticle(action_name: StringName, exclude: Array, sticky: bool) -> MistbornTargetable:
 	var cheap: Array[MistbornTargetable] = []
+	var wide: Array = []
 	for target: MistbornTargetable in _get_targetables():
 		if exclude.has(target):
 			continue
-		if _action_screen_distance(target, action_name) <= auto_screen_radius:
+		var off_centre := _action_screen_distance(target, action_name)
+		if off_centre <= auto_screen_radius:
 			cheap.append(target)
+		elif off_centre <= wide_screen_radius:
+			wide.append([off_centre, target])
 	if exclude.is_empty():
 		_last_candidate_count = cheap.size()
-	if cheap.is_empty():
-		return null
 	var los_cache: Dictionary = {}
 	# 1. Precise aim always wins: a metal right under the reticle.
 	var precise: Array = []
@@ -987,6 +993,11 @@ func _pick_by_reticle(action_name: StringName, exclude: Array, sticky: bool) -> 
 			break
 		if _reticle_los(entry[1], action_name, los_cache):
 			return entry[1]
+	# 4. Only metal out to the sides: the one nearest the crosshair.
+	wide.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	for i in mini(wide.size(), intent_max_physical_checks):
+		if _reticle_los(wide[i][1], action_name, los_cache):
+			return wide[i][1]
 	return null
 
 func _reticle_los(target: MistbornTargetable, action_name: StringName, cache: Dictionary) -> bool:
@@ -1010,10 +1021,7 @@ func _is_fixed_action_target_valid(target: MistbornTargetable) -> bool:
 		return false
 	var point: Vector3 = target.get_allomantic_action_point(_allomantic_action_name, _player.global_position, _player.is_on_floor())
 	var distance := _player.global_position.distance_to(point)
-	var allowed_range := max_target_distance
-	if target.max_range_override > 0.0:
-		allowed_range = target.max_range_override if allowed_range <= 0.0 else minf(allowed_range, target.max_range_override)
-	return allowed_range <= 0.0 or distance <= allowed_range
+	return target.felt_distance(distance) <= FORCE_MODEL.START_RANGE
 
 func begin_action_target(target: MistbornTargetable, action_name: StringName = StringName("")) -> bool:
 	if target == null or not is_instance_valid(target):
@@ -1099,7 +1107,7 @@ func _magnet_score(target: MistbornTargetable) -> float:
 	if normalized == INF:
 		return INF
 	var distance := _player.global_position.distance_to(target.get_allomantic_visual_point())
-	var distance_ratio := distance / maxf(max_target_distance, 0.001)
+	var distance_ratio := target.felt_distance(distance) / FORCE_MODEL.SHARED_RANGE
 	return normalized + distance_ratio * magnet_distance_weight - _get_sight_profile_weight(target) * magnet_mass_weight
 
 ## Heavy-enough Steel metal below the player within a downward cone, with clear line from the
@@ -1290,10 +1298,7 @@ func _find_steel_reticle_metal(radius: float, only: MistbornTargetable = null) -
 		if normalized > radius:
 			continue
 		var distance := origin.distance_to(point)
-		var allowed_range := FORCE_MODEL.SHARED_RANGE
-		if target.max_range_override > 0.0:
-			allowed_range = minf(allowed_range, target.max_range_override)
-		if distance > allowed_range:
+		if target.felt_distance(distance) > FORCE_MODEL.START_RANGE:
 			continue
 		found.append([normalized, target.get_allomantic_mass(), distance, target])
 	if found.size() > 1:
@@ -1382,13 +1387,8 @@ func _intent_utility_for(target: MistbornTargetable, action_name: StringName, or
 		return 0.0
 	var point: Vector3 = target.get_allomantic_action_point(action_name, _player.global_position, _player.is_on_floor())
 	var distance := origin.distance_to(point)
-	var allowed_range := max_target_distance
-	if target.max_range_override > 0.0:
-		allowed_range = minf(allowed_range, target.max_range_override) if allowed_range > 0.0 else target.max_range_override
-	if allowed_range > 0.0 and distance > allowed_range:
-		return 0.0
 	var reaction := AIM_MODEL.reaction_direction(action_name, origin, point)
-	return AIM_MODEL.intent_utility(reaction, desired, distance, intent_min_alignment, _get_sight_profile_weight(target))
+	return AIM_MODEL.intent_utility(reaction, desired, target.felt_distance(distance), intent_min_alignment, _get_sight_profile_weight(target))
 
 ## Bible S-AC-02: the best `count` metals for the current travel intent, best first.
 ## Same utility and physical checks as the intent pick.
@@ -1437,10 +1437,7 @@ func get_reticle_metal_status() -> Dictionary:
 	if best == null:
 		return {}
 	var point := best.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
-	var allowed := FORCE_MODEL.SHARED_RANGE
-	if best.max_range_override > 0.0:
-		allowed = minf(allowed, best.max_range_override)
-	if origin.distance_to(point) > allowed:
+	if best.felt_distance(origin.distance_to(point)) > FORCE_MODEL.START_RANGE:
 		return {"target": best, "state": "FUERA"}
 	if best.requires_line_of_sight and not has_line_of_sight_from(origin, best, point):
 		return {"target": best, "state": "BLOQUEADO"}
@@ -1479,7 +1476,7 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 	var explicit := _current_target if _locked else _manual_choice
 	if explicit != null and is_instance_valid(explicit) and not exclude.has(explicit) and explicit.selectable and explicit.is_metallic:
 		var usable := explicit.steel_pushable if action_name == &"steel" else explicit.iron_pullable
-		if usable and _allomantic_origin().distance_to(explicit.get_allomantic_visual_point()) <= FORCE_MODEL.SHARED_RANGE:
+		if usable and explicit.felt_distance(_allomantic_origin().distance_to(explicit.get_allomantic_visual_point())) <= FORCE_MODEL.START_RANGE:
 			return explicit
 	var origin := _allomantic_origin()
 	# Precise aim at a metal that would fly away (lighter than you, unsupported) means
@@ -1487,6 +1484,10 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 	var precise := _find_precise_action_target(action_name)
 	if precise != null and not exclude.has(precise) and not precise.would_player_receive_response(action_name, _player):
 		return precise
+	if action_name == &"steel":
+		var passed := get_passed()
+		if passed != null and not exclude.has(passed):
+			return passed
 	# Pass 22: a heavy metal you rested the reticle on is a deliberate choice. Only fresh
 	# presses honour it; the held-key rearm (non-empty exclude) keeps travelling by intent.
 	if action_name == &"steel" and exclude.is_empty():
@@ -1536,6 +1537,24 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 	else:
 		_intent_pick.erase(key)
 	return best
+
+## Director 2026-12-23 ("soltar E es pasar"): the metal your pull just carried you to. While you
+## go by it, Q takes that one: it throws you on.
+const PASS_SECONDS := 0.9
+var _passed: MistbornTargetable
+var _passed_left := 0.0
+
+func remember_pass(metal: MistbornTargetable) -> void:
+	_passed = metal
+	_passed_left = PASS_SECONDS
+
+func get_passed() -> MistbornTargetable:
+	if _passed_left <= 0.0 or not is_instance_valid(_passed) or _player.is_on_floor():
+		return null
+	var v := (_player as CharacterBody3D).velocity
+	var rel := _passed.get_allomantic_visual_point() - _allomantic_origin()
+	var time := rel.dot(v) / maxf(v.length_squared(), 1.0)
+	return _passed if time > -0.5 and time < 0.35 and (rel - v * time).length() < 8.0 else null
 
 ## 2026-12-23 ("caer y rebotar"): falling, Steel takes the metal you are about to pass, the one
 ## you can see coming and time: close beneath you now, or close beneath your path within a second.

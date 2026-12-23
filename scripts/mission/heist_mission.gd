@@ -20,7 +20,6 @@ const GATE_POINT := Vector3(0.0, 1.0, -322.0)
 const RUMOR_RANGE := 30.0
 const RUMOR_GAP := 4.5
 const ALARM_RANGE := 150.0
-const FAST_SECONDS := 240.0
 const CARD_SECONDS := 9.0
 const GUARD := preload("res://scripts/ai/guard.gd")
 const HUNTER_POST := Vector3(-28.2, 29.3, -370.0)  # the keep's parapet, right above the skylight
@@ -34,12 +33,10 @@ const RUMORS := [
 	"«La puerta de servicio, la del norte, está podrida, pero la atrancamos por dentro con una viga. Para echarla abajo haría falta un bruto.»",
 	"«Por el postigo del portón pasa cualquiera que lleve el uniforme: ni lo miramos. Eso sí, si suena la campana caen los rastrillos y de aquí no sale nadie.»",
 ]
-const ENTRY_NAMES := {&"puerta": "por la puerta", &"arriba": "por la claraboya", &"abajo": "por el desagüe", &"fuerza": "por la puerta de servicio", &"": "—"}
 
 signal finished(summary: Dictionary)
 
 var state := &"steal"
-var started_msec := 0
 var detections := 0
 var rumors_heard := 0
 var alarm_raised := false
@@ -106,7 +103,6 @@ func _restart() -> void:
 	state = &"steal"
 	_ledger.visible = true
 	_mark(rumors_heard > 0)
-	started_msec = Time.get_ticks_msec()
 	detections = 0
 	alarm_raised = false
 	entry = &""
@@ -324,26 +320,16 @@ func _finish() -> void:
 	state = &"done"
 	_tell_objective()
 	var now := _guard_totals()
-	var seconds := (Time.get_ticks_msec() - started_msec) / 1000.0
-	var kills := int(now["kills"]) - int(_base["kills"])
-	var kos := int(now["knockouts"]) - int(_base["knockouts"])
 	last_summary = {
-		"seconds": seconds,
 		"detections": detections,
-		"knockouts": kos,
-		"kills": kills,
+		"knockouts": int(now["knockouts"]) - int(_base["knockouts"]),
+		"kills": int(now["kills"]) - int(_base["kills"]),
 		"deserters": int(now["deserters"]) - int(_base["deserters"]),
 		"entry": String(entry),
 		"rumors": rumors_heard,
-		"challenges": {
-			"Fantasma (nadie te vio hasta la campana)": detections == 0,
-			"Sin sangre (ningún muerto)": kills == 0,
-			"Sombra (nadie derribado)": kos == 0,
-			"Rápido (menos de 4:00)": seconds < FAST_SECONDS,
-		},
 	}
 	finished.emit(last_summary)
-	_show_summary(last_summary)
+	_show_ending(told(last_summary))
 
 ## The objective of this stage, painted by the HUD now and whenever the wheel is open.
 func _tell_objective() -> void:
@@ -366,8 +352,21 @@ func _say(text: String, seconds: float) -> void:
 	if hud != null and hud.has_method("show_message"):
 		hud.call("show_message", text, seconds)
 
-## Your results, once you stand on something; they leave when you do.
-func _show_summary(s: Dictionary) -> void:
+## What the city says of you afterwards. No times, counts or marks (director 2026-12-23: "odio las
+## notas y puntuaciones").
+static func told(s: Dictionary) -> String:
+	if s["kills"] == 0 and s["detections"] == 0:
+		return "«Dicen que el libro salió solo de la caja fuerte. Nadie vio nada.»"
+	if s["deserters"] > 1:
+		return "«Los guardias de Venture juran que la bruma los perseguía. Algunos no han vuelto.»"
+	if s["kills"] > 0:
+		return "«Guardias muertos y una claraboya abierta. Las Casas ya miran al cielo con miedo.»"
+	if s["knockouts"] > 0:
+		return "«Despertaron con dolor de cabeza y la contaduría vacía.»"
+	return "«Toda la Fortaleza vio la sombra salir volando. Nadie pudo alcanzarla.»"
+
+## The ending, once you stand on something; it leaves when you do.
+func _show_ending(line: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	showing = true
@@ -394,12 +393,7 @@ func _show_summary(s: Dictionary) -> void:
 	title.add_theme_color_override("font_color", MistbornHudStyle.INK)
 	box.add_child(title)
 	var label := Label.new()
-	var t := int(s["seconds"])
-	var lines := "Tiempo  %d:%02d\nEntraste  %s\nRumores oídos  %d de %d\nVeces detectado  %d\nDejados inconscientes  %d\nMuertos  %d\nHuyeron de miedo  %d\n" % [t / 60, t % 60, ENTRY_NAMES.get(StringName(s["entry"]), "—"), s["rumors"], RUMORS.size(), s["detections"], s["knockouts"], s["kills"], s["deserters"]]
-	var ch: Dictionary = s["challenges"]
-	for k in ch:
-		lines += "\n%s  %s" % ["✔" if ch[k] else "✘", k]
-	label.text = lines
+	label.text = line
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_override("font", MistbornHudStyle.font())
 	label.add_theme_font_size_override("font_size", 17)

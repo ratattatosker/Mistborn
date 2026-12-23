@@ -26,10 +26,7 @@ func _ready() -> void:
 func _run() -> void:
 	INPUT_ACTIONS.ensure_defaults()
 	var settings := get_node_or_null("/root/GameSettings")
-	var best_before := 0.0
 	if settings != null:
-		best_before = float(settings.get_value("tutorial_best_time"))
-		settings.set_value("tutorial_best_time", 0.0, false)
 		settings.set_value("steel_aim_on_release", false, false)
 	_course = TUTORIAL.instantiate() as MistbornTutorialCourse
 	add_child(_course)
@@ -57,8 +54,6 @@ func _run() -> void:
 	await _test_mist_respawn()
 	await _test_hint_after_waiting()
 	await _test_pads()
-	if settings != null:
-		settings.set_value("tutorial_best_time", best_before, false)
 	print("TUTORIAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -139,10 +134,9 @@ func _play_coin_jump() -> void:
 	await _wait(0.2)
 	# Director 2026-12-08: a coin only comes from Space×2. Jump, tap again in the air and
 	# keep the second press held: one coin under you, pushed while held.
-	await _coin_jump(0.8)
-	# Rise, then steer the fall onto the tower.
-	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
+	# W on the way up: you scrape the wall and tip over its edge onto the tower.
 	Input.action_press("move_forward")
+	await _coin_jump(0.8)
 	await _until(func() -> bool: return _player.global_position.z < -179.0, 4.0)
 	Input.action_release("move_forward")
 	await _until(func() -> bool: return _player.is_on_floor(), 8.0)
@@ -200,7 +194,7 @@ func _play_sight() -> void:
 
 func _play_run() -> void:
 	await _until(func() -> bool: return _director.phase == MistbornTutorialDirector.Phase.RUN_READY, 4.0)
-	_expect(_director.phase == MistbornTutorialDirector.Phase.RUN_READY, "R0_after_the_lessons_comes_the_timed_run", {"phase": _director.phase})
+	_expect(_director.phase == MistbornTutorialDirector.Phase.RUN_READY, "R0_after_the_lessons_comes_the_final_run", {"phase": _director.phase})
 	await _walk_to(Vector3(15.5, 0, -228.0), 6.0)
 	# Chain across the lamps.
 	_look(0.0, 8.0)
@@ -226,9 +220,8 @@ func _play_run() -> void:
 	_look(0.0, 10.0)
 	await _wait(0.2)
 	# Space×2: jump, then the held second press is the coin jump.
-	await _coin_jump(0.8)
-	await _until(func() -> bool: return _player.velocity.y < 0.0, 6.0)
 	Input.action_press("move_forward")
+	await _coin_jump(0.8)
 	await _until(func() -> bool: return _player.global_position.z < -350.0, 4.0)
 	Input.action_release("move_forward")
 	await _until(func() -> bool: return _player.is_on_floor(), 8.0)
@@ -243,8 +236,8 @@ func _play_run() -> void:
 	await _wait(0.3)
 	var finished := _director.phase == MistbornTutorialDirector.Phase.RESULTS
 	var settings := get_node_or_null("/root/GameSettings")
-	var saved := settings == null or (absf(float(settings.get_value("tutorial_best_time")) - _director.best_time) < 0.01 and bool(settings.get_value("tutorial_done")))
-	_expect(finished and saved and _director.get_hud().results_text.contains(MistbornTutorialHUD.format_time(_director.run_time)), "R1_the_run_can_be_finished_and_the_time_is_saved", {"time": snappedf(_director.run_time, 0.1), "medal": _director.last_medal, "after_chain": after_chain.snappedf(0.1), "after_iron": after_iron.snappedf(0.1), "after_coin": after_coin.snappedf(0.1), "end": _player.global_position.snappedf(0.1), "falls": _director.falls_total, "lessons": _lesson_times})
+	var saved := settings == null or bool(settings.get_value("tutorial_done"))
+	_expect(finished and saved and not _director.get_hud().results_text.is_empty(), "R1_the_run_can_be_finished", {"after_chain": after_chain.snappedf(0.1), "after_iron": after_iron.snappedf(0.1), "after_coin": after_coin.snappedf(0.1), "end": _player.global_position.snappedf(0.1), "falls": _director.falls_total, "lessons": _lesson_times})
 
 func _test_mist_respawn() -> void:
 	# Walk off the finish yard into the mist: back to the run's start at once, whole.

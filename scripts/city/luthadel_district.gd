@@ -150,7 +150,7 @@ const STYLES := {
 		"roofs": [Color(0.24, 0.20, 0.19), Color(0.30, 0.24, 0.20), Color(0.22, 0.22, 0.23)],
 		"trim": Color(0.30, 0.22, 0.16), "floor_h": 3.0, "floors": Vector2i(2, 4), "tall_chance": 0.08,
 		"bay": 3.0, "win": Vector2(0.85, 1.25), "lit": 0.12, "shutters": true, "belts": false,
-		"roof_types": ["gable", "gable", "gable", "gable_side"], "roof_metal": 0.22, "metal_kind": "chimney",
+		"roof_types": ["gable", "gable", "gable", "gable_side"], "roof_metal": 0.9, "metal_kind": "chimney",
 		"depth": Vector2(9.0, 12.0), "width": Vector2(6.0, 11.0), "street": 7.0, "step": Vector2(42.0, 58.0),
 		"lamps": false, "lamp_spacing": 0.0, "lamp_chance": 0.0, "wall_lanterns": 0.10,
 	},
@@ -160,7 +160,7 @@ const STYLES := {
 		"roofs": [Color(0.27, 0.28, 0.30), Color(0.30, 0.30, 0.31), Color(0.24, 0.25, 0.27)],
 		"trim": Color(0.86, 0.82, 0.72), "floor_h": 4.2, "floors": Vector2i(3, 5), "tall_chance": 0.15,
 		"bay": 3.6, "win": Vector2(1.15, 2.2), "lit": 0.32, "shutters": false, "belts": true,
-		"roof_types": ["hip", "hip", "flat", "gable"], "roof_metal": 0.6, "metal_kind": "finial",
+		"roof_types": ["hip", "hip", "flat", "gable"], "roof_metal": 0.9, "metal_kind": "finial",
 		"depth": Vector2(14.0, 18.0), "width": Vector2(14.0, 24.0), "street": 14.0, "step": Vector2(78.0, 105.0),
 		"lamps": true, "lamp_spacing": 26.0, "lamp_chance": 1.0, "wall_lanterns": 0.0,
 	},
@@ -170,7 +170,7 @@ const STYLES := {
 		"roofs": [Color(0.20, 0.19, 0.19), Color(0.26, 0.23, 0.21)],
 		"trim": Color(0.30, 0.27, 0.25), "floor_h": 4.8, "floors": Vector2i(2, 4), "tall_chance": 0.1,
 		"bay": 4.0, "win": Vector2(1.6, 2.0), "lit": 0.25, "shutters": false, "belts": false,
-		"roof_types": ["gable", "flat"], "roof_metal": 0.35, "metal_kind": "vent",
+		"roof_types": ["gable", "flat"], "roof_metal": 0.9, "metal_kind": "vent",
 		"depth": Vector2(14.0, 20.0), "width": Vector2(14.0, 24.0), "street": 14.0, "step": Vector2(85.0, 120.0),
 		"lamps": true, "lamp_spacing": 32.0, "lamp_chance": 1.0, "wall_lanterns": 0.0,
 	},
@@ -180,7 +180,7 @@ const STYLES := {
 		"roofs": [Color(0.26, 0.22, 0.20), Color(0.22, 0.20, 0.20)],
 		"trim": Color(0.33, 0.25, 0.18), "floor_h": 3.8, "floors": Vector2i(3, 5), "tall_chance": 0.1,
 		"bay": 3.4, "win": Vector2(1.0, 1.6), "lit": 0.18, "shutters": true, "belts": false,
-		"roof_types": ["gable", "gable_side"], "roof_metal": 0.45, "metal_kind": "hoist",
+		"roof_types": ["gable", "gable_side"], "roof_metal": 0.9, "metal_kind": "hoist",
 		"depth": Vector2(15.0, 20.0), "width": Vector2(14.0, 24.0), "street": 12.0, "step": Vector2(60.0, 85.0),
 		"lamps": true, "lamp_spacing": 34.0, "lamp_chance": 0.8, "wall_lanterns": 0.0,
 	},
@@ -190,7 +190,7 @@ const STYLES := {
 		"roofs": [Color(0.42, 0.24, 0.19), Color(0.36, 0.22, 0.19), Color(0.30, 0.26, 0.25)],
 		"trim": Color(0.72, 0.66, 0.56), "floor_h": 3.4, "floors": Vector2i(3, 5), "tall_chance": 0.12,
 		"bay": 3.2, "win": Vector2(1.0, 1.6), "lit": 0.22, "shutters": true, "belts": true,
-		"roof_types": ["gable", "gable", "hip", "gable_side"], "roof_metal": 0.35, "metal_kind": "finial",
+		"roof_types": ["gable", "gable", "hip", "gable_side"], "roof_metal": 0.9, "metal_kind": "finial",
 		"depth": Vector2(10.0, 14.0), "width": Vector2(8.0, 14.0), "street": 9.0, "step": Vector2(52.0, 72.0),
 		"lamps": true, "lamp_spacing": 34.0, "lamp_chance": 0.8, "wall_lanterns": 0.06,
 	},
@@ -442,6 +442,9 @@ func _vary(c: Color, amount: float = 0.06) -> Color:
 func _pick(arr: Array) -> Variant:
 	return arr[_rng.randi_range(0, arr.size() - 1)]
 
+## From here (m³) a metal is felt half as far again: spires, gates, bells, cranes, bridges.
+const BIG_METAL := 20.0
+
 func _new_anchor(name_prefix: String, display: String, center: Vector3, size: Vector3, body_size: Vector3 = Vector3.ZERO, cylinder: bool = false) -> MistbornTargetable:
 	_anchor_count += 1
 	var body := StaticBody3D.new()
@@ -474,6 +477,12 @@ func _new_anchor(name_prefix: String, display: String, center: Vector3, size: Ve
 	else:
 		target = ARCH.add_target(body, body.name, Vector3.ZERO, size)
 	target.display_name = display
+	# Director 2026-12-23: the more metal, the further away you can take hold of it.
+	var bulk := size.x * size.x * size.y * PI if cylinder else size.x * size.y * size.z
+	if bulk >= BIG_METAL:
+		target.carries = 1.5
+	if size.y >= 6.0:
+		target.tall = size.y * 0.5
 	return target
 
 # ===================================================================== layout
@@ -1327,6 +1336,7 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 	mass.box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), _vary(stone), KIND_PAINT, yaw, 0.8)
 	_col_box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), b)
 	mass.box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), stone_dark, KIND_PAINT, yaw)
+	_col_box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), b)
 	mass.pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s, slate)
 	_col_pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s)
 	_spire(c + Vector3.UP * (th + 1.0 + 16.0 * s), 9.0 * s, keep_name)
@@ -1348,6 +1358,10 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 			detail.box(balcony + n * 0.95 + right * (-3.0 + float(k)) + Vector3.UP * 0.3, Vector3(0.06, 0.6, 0.06), IRON, KIND_METAL)
 		if side == 0:
 			_vial(balcony + Vector3.UP * 0.15)
+		# Iron gargoyles under the roof: the step between the balconies and the spire
+		# (director 2026-12-23: the top "se siente que falta muy poco").
+		_gargoyle(c + n * (tw * 0.5 + 0.8) + Vector3.UP * (th + 0.7), n, keep_name)
+		_gargoyle(c + (n + right) * (tw * 0.5 + 0.5) + Vector3.UP * (th + 0.7), (n + right).normalized(), keep_name)
 		_new_anchor("Balcon", "Balcón de hierro (%s)" % keep_name, balcony + n * 0.9 + Vector3.UP * 0.45, Vector3(6.2, 1.0, 0.6), Vector3(6.0, 0.25, 2.0))
 	# Corner towers.
 	for i in range(4):
@@ -1359,6 +1373,11 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 		_landmark(corner, yaw, cr * 2.0, cr * 2.0, ch)
 		mass.cylinder(corner + Vector3.UP * ch, cr + 0.8, cr + 0.8, 1.2, 12, stone_dark, KIND_PAINT)
 		mass.cylinder(corner + Vector3.UP * (ch + 1.2), cr + 0.6, 0.15, 12.0 * s, 12, slate, KIND_PAINT, false)
+		_col_cylinder(corner + Vector3.UP * ch, cr + 0.8, 1.2)
+		var cone := PackedVector3Array([corner + Vector3.UP * (ch + 1.2 + 12.0 * s)])
+		for k in 12:
+			cone.append(corner + Vector3(cr + 0.6, ch + 1.2, 0.0).rotated(Vector3.UP, TAU * k / 12.0))
+		_col_convex(cone)
 		_spire(corner + Vector3.UP * (ch + 1.2 + 12.0 * s), 6.0 * s, keep_name)
 		for level in range(3):
 			var dir := (corner - c).normalized()
@@ -1582,11 +1601,20 @@ func _build_venture_walls() -> void:
 	venture_zone.muster = [Vector3(-8.0, 0.0, -334.0), Vector3(8.0, 0.0, -334.0), Vector3(24.0, 0.0, -342.0), Vector3(-24.0, 0.0, -342.0)]
 	add_child(venture_zone)
 
+func _gargoyle(p: Vector3, out: Vector3, keep_name: String) -> void:
+	var detail := _detail_at(p)
+	var yaw := atan2(-out.x, -out.z)
+	detail.box(p + out * 0.7, Vector3(0.55, 0.5, 1.7), IRON, KIND_METAL, yaw)
+	detail.box(p + out * 1.6 + Vector3.UP * 0.28, Vector3(0.45, 0.5, 0.6), IRON, KIND_METAL, yaw)
+	for side: float in [-1.0, 1.0]:
+		detail.pyramid(p + out * 0.75 + out.cross(Vector3.UP) * side * 0.35 + Vector3.UP * 0.2, yaw, 0.12, 0.9, 1.0, IRON, KIND_METAL)
+	_new_anchor("Gargola", "Gárgola de hierro (%s)" % keep_name, p + out * 0.9, Vector3(1.5, 1.2, 1.5), Vector3(1.1, 0.5, 1.1))
+
 func _spire(base: Vector3, height: float, keep_name: String) -> void:
 	var detail := _detail_at(base)
 	detail.cylinder(base, 0.32, 0.06, height, 8, IRON, KIND_METAL)
 	detail.cylinder(base + Vector3.UP * (height * 0.35), 0.7, 0.7, 0.25, 8, IRON, KIND_METAL)
-	_new_anchor("Aguja", "Aguja de hierro (%s)" % keep_name, base + Vector3.UP * (height * 0.4), Vector3(1.0, height * 0.8, 1.0), Vector3(0.5, height, 0.5))
+	_new_anchor("Aguja", "Aguja de hierro (%s)" % keep_name, base + Vector3.UP * (height * 0.45), Vector3(1.0, height * 0.9, 1.0), Vector3(0.5, height * 0.9, 0.5)).carries = 1.5
 
 func _build_canton() -> void:
 	# Cantón de la Ortodoxia: an obligator hall in the skaa quarter with a tall

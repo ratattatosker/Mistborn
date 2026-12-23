@@ -7,7 +7,7 @@ extends Node
 ## Add "-- --legacy" to measure roughly the numbers before the 2026-12-08 changes (2 m symmetric
 ## jump, floating flight ×0.60, no kicks, Steel that never runs out, Iron as a plain force, skid
 ## on landing). The coin is a shot either way; the Space push keeps the new support (the old
-## 15 m/s rise cap is gone), and the coin jump's preset horizontal speed stays.
+## 15 m/s rise cap is gone).
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
@@ -54,8 +54,6 @@ func _run() -> void:
 		_player.flight_gravity_scale = 0.60
 		_player.iron_zip_speed = 0.0
 		_steel.steel_kick_speed = 0.0
-		_steel.coin_kick_speed = 0.0
-		_steel.coin_bounce_kick_speed = 0.0
 		_steel.steel_player_sustain = 1.0
 		_steel.steel_sustain_end_seconds = 99.0
 		_iron.iron_kick_speed = 0.0

@@ -127,8 +127,8 @@ func _process(delta: float) -> void:
 		var steel := _player.get_node_or_null("Steel") as MistbornSteelController
 		var iron := _player.get_node_or_null("Iron") as MistbornIronController
 		# 2026-12-16 (director: "suena como un motor"): no hum during a coin jump or bounce
-		# (Space/Z held); its own sound comes later.
-		var space_push := Input.is_action_pressed("jump") or Input.is_action_pressed("coin_jump")
+		# (Space held); its own sound comes later.
+		var space_push := Input.is_action_pressed("jump")
 		if steel != null and steel.is_active() and not space_push:
 			kind = &"steel"
 		elif iron != null and iron.is_active():

@@ -146,7 +146,7 @@ func _on_power_used(target: MistbornTargetable, power: StringName) -> void:
 	if not moves_you:
 		return
 	var distance := origin.distance_to(metal)
-	var strength := clampf(FORCE_MODEL.range_factor(distance), 0.0, 1.0)
+	var strength := clampf(FORCE_MODEL.range_factor(target.felt_distance(distance)), 0.0, 1.0)
 	if _rig != null:
 		_rig.add_shake(shake_on_anchor * (0.4 + 0.6 * strength))
 	if hit_stop_enabled and _cooldown_left <= 0.0:

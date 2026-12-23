@@ -52,7 +52,7 @@ func _run() -> void:
 	await _test_flight_fall_uses_full_gravity(settings)
 	await _test_tin_burning_clears_mist_and_ctrl_adds_nothing()
 	await _test_coin_is_a_shot_with_instant_launch()
-	await _test_coin_jump_horizontal_speed_is_preset()
+	await _test_coin_jump_keeps_your_run()
 	await _test_landing_does_not_skid()
 	await _test_coin_brake_bounces_at_once()
 	await _test_shot_coins_vanish_and_need_ground_in_range()
@@ -138,20 +138,24 @@ func _test_coin_jump_is_a_kick_not_a_jetpack() -> void:
 	var heights: Array[float] = []
 	var peak := 0.0
 	var speedup := 0.0
+	var float_s := 0.0
 	for hold in [0.02, 0.5, 1.0, 2.0, 3.0]:
 		var result := await _coin_jump(hold)
 		heights.append(result[0])
 		peak = maxf(peak, result[1])
 		speedup = maxf(speedup, result[2])
+		float_s = maxf(float_s, result[3])
 	var d1 := heights[1] - heights[0]
 	var d2 := heights[2] - heights[1]
 	var d3 := heights[3] - heights[2]
 	# Director 2026-12-16 ("poderoso, instantáneo, no con velocidad constante"): all kick, a
-	# hard-braking rise; a tap ~9 m, holding Z until the apex ~17 m (it no longer adds lift).
+	# hard-braking rise; a tap ~12 m, holding Space until the apex ~16 m (it adds no lift).
+	# 2026-12-23 ("te deja flotando cuando llega a su límite"): it no longer hangs at the top
+	# (0.80 s slower than 3 m/s before, 0.23 s now).
 	# Holds of 2 s and 3 s both last past the apex, so they should match; the real-time
 	# _wait(0.1) between the taps shifts the kick by a frame under load (seen: 0.11 m apart).
-	var rising := d1 > 0.0 and d2 > 0.0 and d3 >= 0.0 and heights[4] >= heights[3] - 0.2
-	_expect(heights[0] > 8.0 and rising and heights[4] > 14.0 and heights[4] < 24.0 and peak >= 0.85 * _steel.coin_kick_speed and speedup < 0.1, "GN4_coin_jump_is_an_instant_kick_that_brakes", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup})
+	var rising := d1 > 0.0 and d2 > 0.0 and d3 >= -0.2 and heights[4] >= heights[3] - 0.2
+	_expect(heights[0] > 8.0 and rising and heights[4] > 14.0 and heights[4] < 24.0 and peak >= 0.85 * MistbornAllomanticForceModel.COIN_UP and speedup < 0.1 and float_s < 0.35, "GN4_coin_jump_is_an_instant_kick_that_brakes_and_never_floats", {"h": heights, "gains": [d1, d2, d3], "peak_vy": peak, "max_speedup_after_kick": speedup, "seconds_slower_than_3": float_s})
 
 func _test_flight_fall_uses_full_gravity(settings: Node) -> void:
 	var fast := await _flight_fall_scale()
@@ -198,13 +202,14 @@ func _test_coin_is_a_shot_with_instant_launch() -> void:
 	var vy := _player.velocity.y
 	Input.action_release("jump")
 	await _wait_landed(6.0)
-	_expect(grounded and vy >= 0.85 * _steel.coin_kick_speed, "GN7_coin_is_a_shot_and_the_coin_jump_launches_at_once", {"coin_grounded": grounded, "vy_after_2_frames": vy})
+	_expect(grounded and vy >= 0.85 * MistbornAllomanticForceModel.COIN_UP, "GN7_coin_is_a_shot_and_the_coin_jump_launches_at_once", {"coin_grounded": grounded, "vy_after_2_frames": vy})
 
-func _test_coin_jump_horizontal_speed_is_preset() -> void:
+## Director 2026-12-23: the coin jump keeps the run you bring ("la velocidad que traes").
+func _test_coin_jump_keeps_your_run() -> void:
 	var walk := await _moving_coin_jump(false)
 	var run := await _moving_coin_jump(true)
-	var preset := _player.coin_jump_horizontal_speed
-	_expect(absf(walk - preset) < 0.6 and absf(run - preset) < 0.6, "GN8_coin_jump_horizontal_speed_is_preset_walking_or_running", {"walking": walk, "running": run, "preset": preset})
+	var falling := MistbornAllomanticForceModel.coin_jump(Vector3(0, -20, 0), Vector3.ZERO, 1.0).y
+	_expect(walk > 8.0 and run > walk + 1.5 and falling > MistbornAllomanticForceModel.COIN_UP + 2.0, "GN8_the_coin_jump_keeps_the_run_and_the_fall_you_bring", {"walking": walk, "running": run, "up_after_a_fall": falling})
 
 func _test_landing_does_not_skid() -> void:
 	await _reset(BASE + Vector3(-100, 6.0, -100))
@@ -287,19 +292,10 @@ func _test_loose_coin_cap() -> void:
 # ------------------------------------------------------------------ helpers
 
 ## Coins out in the world (not parked in the pool).
-## S-UI-08: Z = coin jump in one press; saved keys; «alternar».
+## S-UI-08: saved keys; «alternar». Z does nothing (director 2026-12-23: "quítalo").
 func _test_s_ui_08(settings: Node) -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0))
-	var y0 := _player.global_position.y
-	var top := y0
-	Input.action_press("coin_jump")
-	var end_ms := Time.get_ticks_msec() + 1500
-	while Time.get_ticks_msec() < end_ms:
-		await get_tree().physics_frame
-		top = maxf(top, _player.global_position.y)
-	Input.action_release("coin_jump")
-	_expect(top - y0 > 8.0, "GN13_Z_is_a_coin_jump_in_one_press", {"rose_m": top - y0})
-	await _wait_landed(8.0)
+	_expect(not InputMap.has_action("coin_jump"), "GN13_there_is_no_Z_coin_jump", {})
 	var k := InputEventKey.new()
 	k.physical_keycode = KEY_K
 	INPUT_ACTIONS.save_binding("jump", k)
@@ -360,7 +356,7 @@ func _moving_coin_jump(sprint: bool) -> float:
 # ------------------------------------------------------------------ old helpers
 
 ## Jump, Space×2 with Space held for `hold` seconds. Returns [height above start, peak rise
-## speed, biggest one-frame gain in rise speed after the peak frame].
+## speed, biggest one-frame gain in rise speed after the peak frame, seconds slower than 3 m/s].
 func _coin_jump(hold: float) -> Array[float]:
 	await _reset(BASE + Vector3(-80, 0.1, -60))
 	var y0 := _player.global_position.y
@@ -388,7 +384,8 @@ func _coin_jump(hold: float) -> Array[float]:
 	for i in range(series.find(vmax) + 1, series.size()):
 		if series[i] > 0.0:
 			speedup = maxf(speedup, series[i] - series[i - 1])
-	var out: Array[float] = [apex - y0, vmax, speedup]
+	var slow := series.slice(series.find(vmax)).filter(func(v: float) -> bool: return absf(v) < 3.0).size()
+	var out: Array[float] = [apex - y0, vmax, speedup, slow * get_physics_process_delta_time()]
 	return out
 
 ## Gravity scale while falling after a coin jump with Space released (no metal acting).

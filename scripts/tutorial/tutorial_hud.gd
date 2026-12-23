@@ -7,7 +7,7 @@ class_name MistbornTutorialHUD
 ##  * Under it, only if you are stuck: a plainer hint.
 ##  * Bottom: Kelsier's line, a few seconds, then gone.
 ##  * Centre, briefly: what you just learned.
-##  * Top left: where you are (8 lessons + the run). Top right: the clock in the run.
+##  * Top left: where you are (8 lessons + the run).
 ## Keys are written {Q}, {ESPACIO}... and drawn as key caps.
 
 const INK := Color(0.93, 0.90, 0.84)
@@ -37,7 +37,6 @@ var _done_title: Label
 var _done_body: RichTextLabel
 var _progress: Label
 var _pips: HBoxContainer
-var _timer: Label
 var _results: PanelContainer
 var _results_body: RichTextLabel
 var _fade: ColorRect
@@ -118,19 +117,6 @@ func _ready() -> void:
 	_pips = HBoxContainer.new()
 	_pips.add_theme_constant_override("separation", 5)
 	progress_box.add_child(_pips)
-
-	_timer = Label.new()
-	_timer.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_timer.offset_left = -260.0
-	_timer.offset_right = -22.0
-	_timer.offset_top = 16.0
-	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_timer.add_theme_font_size_override("font_size", 24)
-	_timer.add_theme_color_override("font_color", INK)
-	_timer.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.02, 0.9))
-	_timer.add_theme_constant_override("outline_size", 6)
-	_timer.visible = false
-	_root.add_child(_timer)
 
 	_results = PanelContainer.new()
 	_results.add_theme_stylebox_override("panel", MistbornHudStyle.panel(0.85))
@@ -220,21 +206,12 @@ func show_done(title: String, text: String) -> void:
 	_done_left = DONE_SECONDS
 	_card.modulate.a = 0.0
 
-func set_timer(visible_now: bool, time: float, best: float) -> void:
-	_timer.visible = visible_now
-	_timer.text = format_time(time) + ("   mejor %s" % format_time(best) if best > 0.0 else "")
-
-func show_results(time: float, best: float, medal: String, new_best: bool, gold: float, silver: float) -> void:
-	var medal_color := String({"ORO": "#f2c35a", "PLATA": "#d6dbe3", "BRONCE": "#c98a55"}.get(medal, "#ffffff"))
-	var lines := [
-		"[font_size=15][color=#c9a26a]PRUEBA FINAL[/color][/font_size]",
-		"[font_size=34]%s[/font_size]   [color=%s]%s[/color]" % [format_time(time), medal_color, medal],
-		"[color=#f2c35a]¡Nuevo récord![/color]" if new_best else "Mejor: %s" % format_time(best),
-		"[font_size=14][color=#a8a197]Oro ≤ %s · Plata ≤ %s[/color][/font_size]" % [format_time(gold), format_time(silver)],
+func show_results() -> void:
+	results_text = "\n".join([
+		"[font_size=30]Ya vuelas como un nacido de la bruma[/font_size]",
 		"",
-		"Pisa [color=#f2b45f]REPETIR[/color] para otra vuelta o [color=#8cb6f5]A LUTHADEL[/color] para empezar.",
-	]
-	results_text = "\n".join(lines)
+		"Pisa [color=#f2b45f]OTRA VEZ[/color] para repetir o [color=#8cb6f5]A LUTHADEL[/color] para empezar.",
+	])
 	_results_body.text = _center(results_text)
 	_results.visible = true
 	_card.visible = false
@@ -246,11 +223,6 @@ func fade_in(seconds: float) -> void:
 	_tween_fade(0.0, seconds)
 
 # -------------------------------------------------------------- helpers
-
-static func format_time(t: float) -> String:
-	var minutes := int(t) / 60
-	var seconds := t - float(minutes * 60)
-	return "%d:%04.1f" % [minutes, seconds]
 
 ## {Q} → a key cap. Anything in braces is a key or a mouse button.
 static func format_keys(text: String) -> String:

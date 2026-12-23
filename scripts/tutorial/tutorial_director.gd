@@ -1,7 +1,8 @@
 extends Node
 class_name MistbornTutorialDirector
 
-## Runs the tutorial: one lesson at a time, then a timed run.
+## Runs the tutorial: one lesson at a time, then a run that joins them (no clock and no marks:
+## director 2026-12-23, "odio las notas y puntuaciones").
 ##
 ## Principles (docs/TUTORIAL.md has the references):
 ##  * Learn by doing. Each lesson is one verb; the roof is the test, nothing else.
@@ -16,7 +17,7 @@ class_name MistbornTutorialDirector
 signal station_started(index: int)
 signal station_completed(index: int)
 signal run_started
-signal run_finished(time: float, best: float, medal: String)
+signal run_finished
 
 const HUD := preload("res://scripts/tutorial/tutorial_hud.gd")
 const CITY_SCENE := "res://scenes/luthadel.tscn"
@@ -25,8 +26,6 @@ const CITY_SCENE := "res://scenes/luthadel.tscn"
 ## tests/tutorial_playtest.gd, clean but with no shortcuts and a stop before each
 ## power, takes ~21 s: gold asks for that, silver for a clean run with one doubt,
 ## anything slower is bronze (Titanfall 2's Gauntlet: the top time is a dev time).
-const GOLD_TIME := 22.0
-const SILVER_TIME := 32.0
 const ADVANCE_DELAY := 1.4
 const RESPAWN_FADE := 0.18
 const PAD_RADIUS := 1.6
@@ -37,9 +36,6 @@ var phase: Phase = Phase.LESSON
 var index := 0
 var falls_total := 0
 var falls_in_station := 0
-var run_time := 0.0
-var best_time := 0.0
-var last_medal := ""
 var core_done := false
 var hint_visible := false
 var sight_used := false
@@ -69,7 +65,6 @@ func setup(course: MistbornTutorialCourse, player: CharacterBody3D) -> void:
 	_player = player as MistbornPlayerController
 	_settings = get_node_or_null("/root/GameSettings")
 	if _settings != null:
-		best_time = float(_settings.call("get_value", "tutorial_best_time"))
 		if not bool(_settings.call("get_value", "tutorial_offered")):
 			_settings.call("set_value", "tutorial_offered", true)
 	add_to_group("mistborn_tutorial")
@@ -176,43 +171,27 @@ func go_to_city() -> void:
 
 func _enter_run() -> void:
 	phase = Phase.RUN_READY
-	run_time = 0.0
 	_checkpoint = _course.gauntlet_start
 	_checkpoint_yaw = _course.gauntlet_start_yaw
 	if _vitals != null:
 		_vitals.fall_damage_override = -1
 	_show_beacon(_course.stations.size())
 	_hud.set_progress(_course.stations.size(), _course.stations.size(), "PRUEBA FINAL")
-	_hud.show_prompt("PRUEBA FINAL", "Todo junto y contra el reloj: farolas, Hierro, salto con moneda y caída al patio. El tiempo empieza al saltar de la muralla.", "Ahora, sin mí. Te espero abajo.")
-	_hud.set_timer(true, 0.0, best_time)
+	_hud.show_prompt("PRUEBA FINAL", "Todo junto y sin parar: farolas, Hierro, salto con moneda y caída al patio.", "Ahora, sin mí. Te espero abajo.")
 
 func _start_run() -> void:
 	phase = Phase.RUN
-	run_time = 0.0
 	_hud.dim_prompt()
 	run_started.emit()
 
 func _finish_run() -> void:
 	phase = Phase.RESULTS
-	var new_best := best_time <= 0.0 or run_time < best_time
-	if new_best:
-		best_time = run_time
-	last_medal = medal_for(run_time)
 	if _settings != null:
-		_settings.call("set_value", "tutorial_best_time", best_time)
 		_settings.call("set_value", "tutorial_done", true)
 	_play("rest")
 	_show_beacon(-1)
-	_hud.set_timer(true, run_time, best_time)
-	_hud.show_results(run_time, best_time, last_medal, new_best, GOLD_TIME, SILVER_TIME)
-	run_finished.emit(run_time, best_time, last_medal)
-
-static func medal_for(time: float) -> String:
-	if time <= GOLD_TIME:
-		return "ORO"
-	if time <= SILVER_TIME:
-		return "PLATA"
-	return "BRONCE"
+	_hud.show_results()
+	run_finished.emit()
 
 func restart_run() -> void:
 	_enter_run()
@@ -256,8 +235,6 @@ func _physics_process(delta: float) -> void:
 			if not _course.gauntlet_zone.has_point(pos):
 				_start_run()
 		Phase.RUN:
-			run_time += delta
-			_hud.set_timer(true, run_time, best_time)
 			if _player.is_on_floor() and _course.finish_zone.has_point(pos):
 				_finish_run()
 		Phase.RESULTS:

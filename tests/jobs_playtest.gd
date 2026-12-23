@@ -47,7 +47,6 @@ func _run() -> void:
 	settings.set_value("ambience", 1, false)
 	settings.set_value("guards_enabled", true, false)
 	settings.set_value("tutorial_offered", true, false)
-	settings.values["jobs_best_run"] = 99  # a test must not write a record
 	_city = CITY.instantiate() as LuthadelDistrict
 	add_child(_city)
 	await _frames(90)
