@@ -392,7 +392,7 @@ func _define_stations() -> void:
 			"hint": "Coge carrerilla hacia el borde y mantén {Q} con {W}. Subes, caes, la siguiente farola te vuelve a lanzar. Mira al tejado para guiarte y suelta {Q} sobre él para bajar. {E} tira de la farola de delante si te quedas corto.",
 			"hint_delay": 16.0,
 			"mentor": "No te pares a pensar en el aire. Elige adónde vas y empuja.",
-			"done": "Mantener {Q} encadena metales: empujón, subida, caída y el siguiente.",
+			"done": "Mantener {Q} encadena metales. Soltarla y pulsarla justo cuando se cierra el aro te lanza mucho más fuerte.",
 			# A long throw past the roof lands in the yard behind the tower: say why and retry.
 			"out_zone": AABB(Vector3(-20, -0.5, -225), Vector3(40, 6, 38)),
 			"out_message": "Te has pasado del tejado. Suelta {Q} antes: sin empujones, bajas.",

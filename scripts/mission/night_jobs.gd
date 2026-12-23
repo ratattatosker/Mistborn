@@ -159,12 +159,10 @@ func _set_up() -> bool:
 			_clock = PACE_BREATH + _at.distance_to(_player.global_position) / (PACE * (1.0 + 0.15 * _round()))
 			_marks[0].set_meta(&"clock", _clock)
 		&"faroles":
-			var spot := _street(10.0)
+			var spot := _street(10.0, 4)
 			if spot.is_empty():
 				return false
 			_lamps = _lamps_near(_at, 4, 60.0)
-			if _lamps.size() < 4:
-				return false
 			for lamp in _lamps:
 				_mark(self, lamp)
 			_post(&"soldado", [spot[0], spot[1]])
@@ -308,8 +306,8 @@ func _is_keep(p: Vector3) -> bool:
 	return Vector2(p.x, p.z).distance_to(Vector2(0.0, -370.0)) < 95.0
 
 ## Two points of open street under a lamp, `long` metres apart, with a clear walk between
-## them; `_at` is the lamp's own spot. Empty = nowhere around here.
-func _street(long: float) -> Array[Vector3]:
+## them, with `lamps` more within 60 m; `_at` is the lamp's own spot. Empty = nowhere around here.
+func _street(long: float, lamps := 0) -> Array[Vector3]:
 	var busy := get_tree().get_nodes_in_group("mistborn_guard") + get_tree().get_nodes_in_group("mistborn_refuge")
 	for reach: Vector2 in [Vector2(70.0, 150.0), Vector2(45.0, 260.0)]:
 		for lamp in _spots(reach.x, reach.y).slice(0, 24):
@@ -319,6 +317,8 @@ func _street(long: float) -> Array[Vector3]:
 			for k in 8:
 				var end := _floor(foot + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0) * long + Vector3.UP * 3.0)
 				if end.is_finite() and _walkable(foot, end):
+					if lamps > 0 and _lamps_near(foot, lamps, 60.0).size() < lamps:
+						break
 					_at = foot
 					return [foot, end]
 	return []

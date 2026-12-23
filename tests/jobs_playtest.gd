@@ -139,11 +139,11 @@ func _run() -> void:
 
 	await _give(&"duelo")
 	var hunter: MistbornGuard = _jobs._people[0]
-	var hunting := hunter.hunter and hunter.is_in_combat() and _marks().size() == 1
+	var hunting := [hunter.hunter, String(hunter.get_state()), _marks().size()]
 	var fell := hunter.global_position
 	hunter._knock_out()
 	await _frames(3)
-	_check("coinshot_down_ends_the_duel", hunting and _jobs.run == 1 and JOB(_jobs._next) == &"correo")
+	_check("coinshot_down_ends_the_duel", hunting == [true, "combat", 1] and _jobs.run == 1 and JOB(_jobs._next) == &"correo", [hunting, fell, _jobs.run, JOB(_jobs._next)])
 	_put(fell + Vector3(0.0, 0.0, 80.0))
 	await _frames(12)
 	_check("those_who_are_over_leave_once_you_are_far", not is_instance_valid(hunter))

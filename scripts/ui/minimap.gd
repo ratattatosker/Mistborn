@@ -274,10 +274,11 @@ func _draw_objectives(north: Vector2) -> bool:
 	var taken := false  # one of them stands where the N goes
 	var c := size * 0.5
 	var r := _radius() * 0.86
-	for o in get_tree().get_nodes_in_group("mistborn_objective"):
-		var n := o as Node3D
-		if n == null:
-			continue
+	var marks := get_tree().get_nodes_in_group("mistborn_objective")
+	var far_to := func(n: Node3D) -> float: return Vector2(n.global_position.x - _player.global_position.x, n.global_position.z - _player.global_position.z).length()
+	# Only the nearest carries its distance: several would be written over each other.
+	var nearest: float = INF if marks.is_empty() else marks.map(far_to).min()
+	for n: Node3D in marks:
 		var at := _on_map(n.global_position)
 		var way := (at - c).normalized()
 		if at.distance_to(c) > r:
@@ -288,8 +289,9 @@ func _draw_objectives(north: Vector2) -> bool:
 		else:
 			S.sign_at(self, S.Sign.DIAMOND, at, 22.0, Color(0.0, 0.0, 0.0, 0.6))
 			S.sign_at(self, S.Sign.DIAMOND, at, 16.0, S.GOLD)
-		var far := Vector2(n.global_position.x - _player.global_position.x, n.global_position.z - _player.global_position.z).length()
-		var words := "%d m" % int(far)
+		if far_to.call(n) > nearest:
+			continue
+		var words := "%d m" % int(nearest)
 		S.text(self, at - way * 19.0 + Vector2(-S.text_width(words, 11) * 0.5, 4.0), words, 11, S.GOLD)
 	return taken
 

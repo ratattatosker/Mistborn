@@ -158,6 +158,7 @@ func gable(base: Vector3, yaw: float, w: float, d: float, rise: float, roof_colo
 	var g_uv := _triangle_uv(d * 0.5, rise * 0.5)
 	_poly([base - x - z, base - x + z, ridge_a], -b.x, [g, g, g_top], g_uv)
 	_poly([base + x + z, base + x - z, ridge_b], b.x, [g, g, g_top], g_uv)
+	_underside(base, x, z, _col(roof_color, KIND_PAINT, 0.6))
 
 ## Interpolated |UV.x| - |UV.x interpolated| is the distance to the sloped sides.
 static func _triangle_uv(half_w: float, half_h: float) -> Array[Vector2]:
@@ -179,6 +180,11 @@ func pyramid(base: Vector3, yaw: float, w: float, d: float, height: float, color
 		if n.dot(mid - base) < 0.0:
 			n = -n
 		_poly([a, c, apex], n, [low, low, high], _triangle_uv(a.distance_to(c) * 0.5, mid.distance_to(apex) * 0.5))
+	_underside(base, x, z, _col(color, kind, 0.6))
+
+## Eaves, awnings and lantern caps are looked at from the street.
+func _underside(base: Vector3, x: Vector3, z: Vector3, shade: Color) -> void:
+	_rect(base - x + z, base + x + z, base + x - z, base - x - z, Vector3.DOWN, shade, shade, x.length(), z.length())
 
 func cylinder(base: Vector3, r_bottom: float, r_top: float, height: float, segments: int, color: Color, kind: float = KIND_PAINT, cap_top: bool = true, ao: float = 0.85) -> void:
 	var top_center := base + Vector3.UP * height

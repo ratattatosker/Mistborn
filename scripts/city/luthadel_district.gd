@@ -841,8 +841,8 @@ func _vial(p: Vector3, metal: StringName = &"pewter") -> void:
 func _wall_lantern(p: Vector3, n: Vector3) -> void:
 	var detail := _detail_at(p)
 	var yaw := atan2(-n.x, -n.z)
-	detail.box(p + n * 0.35, Vector3(0.12, 0.12, 0.7), IRON, KIND_METAL, yaw)
-	detail.box(p + n * 0.7 + Vector3.DOWN * 0.3, Vector3(0.42, 0.55, 0.42), LANTERN, KIND_GLOW, yaw)
+	detail.box(p + n * 0.35, Vector3(0.12, 0.12, 0.7), IRON, KIND_METAL, yaw, 0.82, false)
+	detail.box(p + n * 0.7 + Vector3.DOWN * 0.3, Vector3(0.42, 0.55, 0.42), LANTERN, KIND_GLOW, yaw, 0.82, false)
 	detail.pyramid(p + n * 0.7, yaw, 0.55, 0.55, 0.3, IRON, KIND_METAL)
 	_new_anchor("Farol", "Farol de pared", p + n * 0.6, Vector3(0.7, 0.9, 1.0), Vector3(0.45, 0.6, 0.8))
 	_lamp_positions.append(p + n * 0.7 + Vector3.DOWN * 0.4)
@@ -1133,8 +1133,8 @@ func _lamp(p: Vector3, arm_dir: Vector3) -> void:
 	detail.box(p + Vector3.UP * 0.35, Vector3(0.5, 0.7, 0.5), IRON, KIND_METAL, yaw)
 	detail.cylinder(p + Vector3.UP * 0.7, 0.13, 0.08, 5.6, 6, IRON, KIND_METAL, false)
 	var head := p + Vector3.UP * 6.3 + arm_dir * 0.9
-	detail.box(p + Vector3.UP * 6.25 + arm_dir * 0.45, Vector3(0.1, 0.1, 0.95), IRON, KIND_METAL, yaw)
-	detail.box(head + Vector3.DOWN * 0.3, Vector3(0.55, 0.62, 0.55), LANTERN, KIND_GLOW, yaw)
+	detail.box(p + Vector3.UP * 6.25 + arm_dir * 0.45, Vector3(0.14, 0.14, 0.95), IRON, KIND_METAL, yaw, 0.82, false)
+	detail.box(head + Vector3.DOWN * 0.3, Vector3(0.55, 0.62, 0.55), LANTERN, KIND_GLOW, yaw, 0.82, false)
 	detail.pyramid(head + Vector3.UP * 0.02, yaw, 0.75, 0.75, 0.38, IRON, KIND_METAL)
 	_new_anchor("Farola", "Farola", head + Vector3.DOWN * 0.15, Vector3(0.9, 1.0, 0.9), Vector3(0.6, 0.7, 0.6)).post_foot = p + Vector3.UP * 0.3
 	_col_box(p + Vector3.UP * 3.2, Vector3(0.28, 6.4, 0.28))

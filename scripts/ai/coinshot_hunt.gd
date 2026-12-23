@@ -24,6 +24,8 @@ const COINS := 30
 const PERCHES: Array[Vector3] = [Vector3.ZERO, Vector3(5, 0, 0), Vector3(-5, 0, 0), Vector3(0, 0, 5), Vector3(0, 0, -5),
 	Vector3(8, 0, 8), Vector3(-8, 0, 8), Vector3(8, 0, -8), Vector3(-8, 0, -8)]
 
+## Beyond this he lets you go (further when that is where he starts from).
+var far := GIVES_UP
 var _me: MistbornGuard
 var _wait := 0.3
 var _unseen := 0.0
@@ -61,7 +63,7 @@ func step(player: CharacterBody3D, delta: float) -> StringName:
 	if not _me.has_power():
 		_me._begin_search(_me.last_known)
 		return &"look"
-	if _unseen > LOSES_YOU or to.length() > GIVES_UP or _stuck > 3:
+	if _unseen > LOSES_YOU or to.length() > far or _stuck > 3:
 		_give_up()
 		return &"look"
 	_me._push_cool -= delta

@@ -2391,6 +2391,7 @@ func hunt_down(player: CharacterBody3D) -> void:
 	metal_left = 600.0
 	knows_allomancer = true
 	_enter_combat(player)
+	hunt.far = maxf(hunt.far, global_position.distance_to(player.global_position) + 15.0)
 	say("¡A los tejados! ¡Ya es mío!")
 
 func _start_leap(target: Vector3) -> bool:

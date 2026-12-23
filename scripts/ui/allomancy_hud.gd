@@ -516,7 +516,8 @@ func _draw_prey(canvas: Control) -> void:
 	if not _camera.is_position_behind(at):
 		# Gold: he will not get up. Pale: he sees you, it only flattens him. Crossed: he has an answer.
 		var outcome := prey.sky_outcome()
-		S.sign_at(canvas, S.Sign.CROSS if outcome == 0 else S.Sign.DIAMOND, _camera.unproject_position(at),
+		# (Above his shout and his health bar.)
+		S.sign_at(canvas, S.Sign.CROSS if outcome == 0 else S.Sign.DIAMOND, _camera.unproject_position(at) + Vector2.UP * 40.0,
 			(30.0 if outcome == 2 else 22.0) + 4.0 * sin(_time * 9.0), S.GOLD if outcome == 2 else S.INK)
 
 func _draw_bounce_cue(canvas: Control, pos: Vector2, target: MistbornTargetable) -> void:
