@@ -18,8 +18,10 @@ Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están 
 - **Arco de vuelo:** gravedad × 1,0 al subir, × 0,8 arriba, × 1,6 al caer y × 2,4 en picado (C). Aterrizar duele por
   la altura de la que vienes, no por esa caída más pesada.
 - Un metal a tu lado sigue dando un golpe en su línea: 15 m/s × alcance, 70 % hasta 0,25 s, agotado a 0,8 s.
-- Alcance: 35 m para empezar, 42 m para mantener; `range_factor` = 1,0 a 0 m, 0,80 a 10 m, 0,42 a 35 m y
-  cae suave a 0 a 42 m (decisión de diseño: un corte seco se siente a tirones, R13).
+- **Alcance blando (director 2026-12-23).** Toda la fuerza hasta 50 m. De 50 a 62 m el metal aún se coge, pero el hilo
+  tiembla y tira flojo; lo ya cogido se suelta a 66 m. `range_factor` = 1,0 a 0 m y 0,42 a 50 m, y de ahí cae a 0.
+- **El metal grande llega más lejos.** Agujas y piezas de mucho hierro se sienten a × 1,5 (hasta 93 m). De lo alto y
+  estrecho se coge la parte a la vista más cercana a la mira.
 - Quién se mueve: si la masa del metal (más lo que lo bloquea a ≤ 2 m) ≥ la tuya, te mueves tú; si no, el
   metal. **La protagonista pesa 60 kg** (`HERO_STRENGTH` 2,08 para conservar la aceleración).
 - **Guardias:** un empujón a un guardia no te mueve, salvo en dos casos (director 2026-12-23): si caes sobre él rebotas
@@ -57,12 +59,12 @@ trayectoria completo (supone 0,6 s de empuje). En la acción: etiqueta de result
 
 ## S-AC-04 — Moneda bajo los pies (Espacio×2)
 - Segunda pulsación de Espacio en ≤ 0,42 s, solo en el aire. Una sola pulsación nunca suelta moneda.
-- Desde un salto: golpe de 24 m/s × alcance hacia arriba (+9 m/s horizontales con WASD; director 2026-12-10:
-  «parecía un jetpack», el impulso va en el golpe y no en el apoyo). Más tarde en el
-  aire: rebote de 15 m/s conservando lo horizontal. En los 0,35 s antes de un aterrizaje que dolería:
-  aterrizaje con moneda (caída a 5 m/s, sin daño 1,5 s).
-- Mantener Espacio da un apoyo del 35 % del peso que se apaga en 0,4 s (antes 70 % durante 1 s); soltar mientras
-  subes duplica la gravedad. Altura según tiempo pulsado: 0,02 s → 9,5 m; 0,5 s → 14,6 m; 1 s → 17,5 m; 2 s → 18,6 m.
+- **Un golpe seco (director 2026-12-23: «un jetpack que siempre te deja en el mismo lugar»).** Subida de 30 m/s, más lo
+  que caías: venir de más alto rebota más. La carrera que traías se conserva entera y gana hasta 6 m/s (tope 24) hacia
+  donde pides; dar media vuelta cuesta la mitad. Parado subes recto; corriendo sales largo.
+- El arco entero pesa × 1,85, sin quedarse colgado arriba. Mantener Espacio alarga la subida: 12 m con un toque, 16 m
+  manteniendo. Corriendo avanzas de 23 a 31 m. No hay apoyo ni equilibrio sobre la moneda.
+- En los 0,35 s antes de un aterrizaje que dolería: aterrizaje con moneda (caída a 5 m/s, sin daño 1,5 s).
 - La moneda sale del pecho hacia abajo (≤ 25° con WASD) hasta 35 m; si no toca nada, no se gasta.
   **Cuesta 1 moneda, se queda en el mundo y suena a 10 m.**
 - Una tapa o placa debajo (cono de 35°, ≤ 22 m) la elige Q por intención: subida silenciosa y gratis.
@@ -82,7 +84,8 @@ trayectoria completo (supone 0,6 s de empuje). En la acción: etiqueta de result
 | Caer con Hierro | E sobre un metal de abajo, y Q al llegar | Más caída, más rebote: E y Q alternadas son la forma experta |
 | Picado | C en el aire | Cae × 2,4 |
 | Rebote sin metal | Q con el suelo encima y nada que empujar | Gasta una moneda y rebota igual |
-| Rebote con moneda | Espacio×2 en el aire | +15 m/s × alcance hacia arriba; 1 moneda; ruido 10 m |
+| Salto con moneda | Espacio×2 en el aire | Un golpe hacia arriba que conserva tu carrera (S-AC-04); 1 moneda; ruido 10 m |
+| Pasar un metal | Soltar E antes de llegar, y Q al dejarlo atrás | Sales lanzado desde él (S-HI-01) |
 | Aterrizaje con moneda | Espacio×2 ≤ 0,35 s antes de un golpe que duele | Caída a 5 m/s, sin daño |
 | Tapa o placa debajo | Q por intención | Subida silenciosa, sin gastar moneda |
 | Trípode | Q mantenida ≥ 0,25 s con metal debajo y 2 alrededor | Subida recta |
@@ -97,7 +100,10 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
   como el tope de un golpe de Acero.
 - Perfil: arranque en 0,1 s; crucero; frenada en los últimos 2 m hasta ≤ 4 m/s, con el ruido de un
   aterrizaje suave (nunca un golpe contra la cornisa).
-- Soltar antes de llegar corta la fuerza y conserva la velocidad.
+- **Mantener E te posa; soltarla es pasar (director 2026-12-23).** El tirón a un anclaje te lleva por encima de él, no
+  contra él. Si sigues con E, en los últimos 8 m baja al metal y frena. Si la sueltas, pasas sin frenar, y durante
+  0,9 s Q empuja ese mismo metal: en el momento justo da el golpe dorado de S-AC-01.
+- Bajo un alero, el tirón te desliza hacia fuera hasta librar el borde.
 - **Sin péndulo** (retirado el 2026-12-09: el canon tira recto y ningún referente de sigilo usa columpio).
   La fuerza solo actúa a lo largo de la línea: la velocidad lateral que traes no se frena, salvo un 50 %
   en los últimos 3 m para acertar el ancla.
@@ -113,7 +119,9 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
 - El marcador lleva el icono de la llegada (pie o mano) antes de pulsar.
 
 ## S-HI-03 — Elegir el ancla: solo lo que se ve (P04, R36, R38)
-- Solo se fija un ancla dentro de la pantalla (margen del 5 % hacia dentro).
+- Solo se fija un ancla dentro de la pantalla (margen del 5 % hacia dentro). Si no hay ninguna junto a la mira, la más
+  cercana a ella (director 2026-12-23).
+- **Nueve de cada diez tejados tienen metal** (chimeneas con sombrerete, remates, polipastos; director 2026-12-23).
 - Tres estados del marcador: gris (fuera de alcance o sin visión), color del metal (usable), tachado
   (bloqueado o pesado).
 - Si el ancla sale de la pantalla durante el tirón, el tirón sigue y aparece una flecha en el borde.

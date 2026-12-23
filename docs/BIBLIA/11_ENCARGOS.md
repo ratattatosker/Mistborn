@@ -17,8 +17,8 @@ Pilares: P06, P10. Director 2026-12-23: «falta un porqué».
 
 - **Nada está puesto a mano.** Cada encargo se coloca en los tejados y faroles de la ciudad, a unos segundos de donde
   estás, lejos de la Fortaleza, de los refugios y de otras patrullas. Dos partidas no se repiten.
-- **Racha.** Cada encargo cumplido repone los metales, cura el 25 % de la vida y alarga la racha. Morir, llegar tarde o
-  estropearlo la acaba, pero nunca los encargos: vuelve el mismo en otro sitio. Se guarda la mejor racha.
+- Cada encargo cumplido repone los metales y cura el 25 % de la vida. Morir, llegar tarde o estropearlo no los acaba:
+  vuelve el mismo en otro sitio. Sin rachas, récords ni notas (director 2026-12-23).
 - **Reloj del mensaje:** 5 s más la distancia a 10 m/s; empieza al moverte. Corriendo no se llega: hay que rebotar.
 - **Más difícil cada vuelta.** Tras los seis vuelven a empezar con un guardia más (hasta dos) y un reloj un 15 % más corto.
 - La nómina y la ronda son zona prohibida (rayada en el plano): dentro, los guardias te dan el alto.

@@ -14,7 +14,8 @@ Pilares: P06, P10. Problemas: V11–V14.
 - **S-UI-05 — Altura legible:** bruma en capas, tejados con colores/materiales
   distintos por altura, hitos (Kredik Shaw) siempre visibles como orientación.
 - **S-UI-06 — Tutorial:** cada lección se aprende en un espacio que obliga a usar el
-  verbo, sin texto si es posible; la prueba cronometrada final se conserva.
+  verbo, sin texto si es posible; la prueba final junta todos los verbos, sin reloj ni medallas
+  (director 2026-12-23: nada de notas ni puntuaciones).
 
 ## Controles (informe: `docs/INVESTIGACION/05_CONTROLES.md`, manda sobre este bloque)
 
@@ -32,8 +33,7 @@ Pilares: P06, P10. Problemas: V11–V14.
 - **S-UI-08 — Reasignar y accesibilidad (R42, R43).** Todas las acciones del jugador se reasignan, en teclado y en
   mando, con tecla principal y alternativa; se guarda en `user://controles.cfg` con tipos simples (nunca
   `get_var(true)`). Los avisos leen el `InputMap` en vivo y muestran el icono del último dispositivo. «Mantener o
-  alternar» por verbo: correr, agacharse (alternar por defecto), apuntar, Foco, escuchar, rueda. Z = moneda en una
-  pulsación; ventana de doble pulsación 0,3–0,8 s; ventana de contraataque ×1,0–×2,0; sensibilidad ×0,25–×4 por
+  alternar» por verbo: correr, agacharse (alternar por defecto), apuntar, Foco, escuchar, rueda. Ventana de doble pulsación 0,3–0,8 s; ventana de contraataque ×1,0–×2,0; sensibilidad ×0,25–×4 por
   separado normal y apuntando; invertir Y por dispositivo.
 - **S-UI-09 — Mando (propuesta; el director lo decide al probarlo con un mando).** RT/LT empujar/atraer (analógicos; se mantienen a la vez). LB mantener = apuntar. RB: en el aire Foco de travesía, en el suelo con Estaño escuchar; apuntando = moneda.
   A saltar; B agacharse (apuntando: cancelar); X cuerpo; Y golpe y, con icono, contraataque; L3 correr; R3 fijar. Cruceta arriba mantener =
@@ -111,6 +111,6 @@ S-UI-09 (mando).
 Estado (2026-12-10): E-3, contraataque, golpe, cuerpo y frascos hechos. **S-UI-08 hecho en teclado y ratón:** Opciones →
 TECLAS reasigna 18 acciones (clic y pulsa; Esc cancela; «Teclas por defecto»), guardado en `user://controles.cfg`
 como `k:<código>` / `m:<botón>`; alternar para correr, agacharse (activo por defecto), apuntar, Foco/escuchar y
-rueda; Z = moneda abajo en una pulsación; ventana del doble Espacio 0,3–0,8 s; contraataque ×1–×2; sensibilidad al
+rueda; ventana del doble Espacio 0,3–0,8 s; contraataque ×1–×2; sensibilidad al
 apuntar ×0,25–×4; el panel de controles lee la tecla asignada. Pendiente: tecla alternativa (hoy una tecla guardada
 sustituye a todas las de la acción), mando (S-UI-09) e invertir Y por dispositivo.

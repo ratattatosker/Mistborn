@@ -835,3 +835,46 @@ Cuatro robots durante 40 s, velocidad media sobre el suelo: machacar Q, 11 m/s; 
 - El objetivo de los encargos se ve en pantalla, no solo en el plano: a 20 m/s no hay tiempo de mirar una esquina.
 - Las filas del panel de teclas que ya has visto 12 segundos dejan de dibujarse.
 - El resumen del robo dura 9 segundos en vez de 12 y da paso al primer encargo.
+
+## 2026-12-23 (noche) — Análisis con metales: vuelo, misiones, combate, mapa y Godot 4.8
+
+El director pidió jugar como una persona, con Acero y Hierro siempre a mano. Medidas y comparación con otros juegos:
+`06_ANALISIS_COMBATE_Y_VUELO.md`. Seis rondas de preguntas:
+
+| Pregunta | Decisión |
+|---|---|
+| Alcance | **Blando, y más con lo grande.** De 50 a 62 m el hilo tiembla y tira flojo. El metal grande llega más lejos. |
+| Tirar, pasar y empujar | **Soltar E es pasar.** Mantener E te posa; soltar antes te lleva por encima sin frenar y Q te lanza desde ese mismo metal. |
+| Anclajes | **Metal en casi todos los tejados** (nueve de cada diez). |
+| Salto con moneda | Alto, pero sin flotar arriba: «se siente como un jetpack que siempre te deja en el mismo lugar». Lo decide **la velocidad que traes**. |
+| Tecla Z | Fuera: «es contra intuitivo». |
+| Volar en las misiones | **Tiene un precio.** Nadie te impide entrar volando, pero se entera toda la Fortaleza. Ir a pie es lento y silencioso. Los dos llegan al final. |
+| Defensas contra quien vuela | Vigías en las torres, Lanzamonedas que te derriban (y a los que se puede repeler) y salas sin metal. |
+| Entradas del robo | Acero y Hierro no son obligatorios, pero serán lo más usado aunque se pulan los demás. Libertad creativa. |
+| **Notas y puntuaciones** | **«QUIERO QUE TENGAS CLARO QUE ODIO LAS NOTAS Y PUNTUACIONES Y CUALQUIER TIPO DE COSA DE EL ESTILO».** Ni tiempos, ni medallas, ni récords, ni rachas. |
+| Coleccionables y porcentajes | Sí le gustan («soy mucho de platinar juegos»): cimas, secretos de las Casas, reliquias de metal y logros. **Para después:** «primero un buen juego». |
+| Identidad del combate | **God of War Ragnarök**: el peso de los golpes, y parar y leer los avisos. |
+| Caer del cielo | **Golpe de entrada.** Tumba al que no te ve venir; si ya te vieron, se apartan o levantan el escudo. |
+| Monedas | **«Una moneda a la cabeza mata, fin de la historia».** |
+| Apuntar y lanzar | **Como Kratos:** clic derecho apunta, clic izquierdo lanza y E la trae de vuelta, hiriendo a quien esté en medio. Fallan la cámara, la mira y que no se nota el disparo. El toque del clic derecho se quita. |
+| Arma que va y vuelve | Las monedas y lo que haya en la calle. |
+| Por qué deja frío pelear | No pesa, no se entiende qué pasa y siempre se hace lo mismo. |
+| Mapa grande | Plano a tinta en 2D que con Q se vuelve la vista de Acero en 3D. Las láminas enviadas: «horribles y cuadradas, feas». Primero, láminas nuevas. |
+| Minimapa | Con relieve, fingido con pintura. |
+| Funciones del mapa | Marcar un punto y ver la ruta, y ver los encargos. |
+| Godot 4.8 | Sí, ahora. |
+| Tecla «esto no me gusta» | Sí, y con foto: tecla 5. |
+| Orden | Movimiento, combate, misiones y mapa. |
+
+**Movimiento (hecho).** Reglas en la biblia: S-AC-01, S-AC-04, S-HI-01 y S-HI-03. Cambian tres decisiones anteriores:
+
+- El alcance de 35 a 42 m (y luego 50) con corte seco desaparece.
+- El salto con moneda ya no fija la carrera, ni tiene apoyo, ni se queda equilibrado sobre la moneda.
+- El tutorial y el robo ya no miden el tiempo ni dan medallas. Al acabar el robo se lee qué cuenta la ciudad de ti.
+
+**Decidido por el agente al probar:**
+
+- El metal alto (agujas, postes) se coge por la parte que se ve más cerca de la mira, no por su centro.
+- Bajo cada Fortaleza hay gárgolas de hierro: sin ellas la cornisa tapaba la aguja al subir a la cima.
+- Q sin metal debajo gasta una moneda que te **lleva**; Espacio dos veces gasta una que te **sube**.
+- La racha de los encargos queda solo por dentro, para subir la dificultad; no se enseña.
