@@ -186,9 +186,10 @@ func _draw_counter(guard: Node3D, at: Vector2) -> void:
 	var melee := player.get_node_or_null("Melee") as MistbornMeleeController if player != null else null
 	var now := melee != null and left <= melee.get_counter_window()
 	var key := MistbornInputSetup.key_label(&"counter")
-	S.sign_at(_draw, S.Sign.DAB, at, 46.0, S.GOLD if now else S.UNDER)
+	S.sign_at(_draw, S.Sign.DAB, at, 58.0 if now else 46.0, S.GOLD if now else S.UNDER)
 	S.text(_draw, at + Vector2(-S.text_width(key, 15) * 0.5, 5.5), key, 15, Color(0.06, 0.05, 0.04, 1.0) if now else S.INK)
-	S.sign_at(_draw, S.Sign.RING, at, 34.0 + 44.0 * clampf(left / 0.8, 0.0, 1.0), S.GOLD if now else DANGER_RING)
+	if not now:
+		S.sign_at(_draw, S.Sign.RING, at, 38.0 + 40.0 * clampf(left / 0.8, 0.0, 1.0), DANGER_RING)
 
 func _on_draw() -> void:
 	shown = 0
