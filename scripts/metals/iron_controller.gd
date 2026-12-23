@@ -243,6 +243,7 @@ func physics_step(delta: float) -> void:
 		_impulse_count += 1
 	_button_was_down = true
 
+const ZIP_TOP := 36.0
 func _zip_step(dir: Vector3, distance: float, delta: float) -> void:
 	var d0 := maxf(_locked_initial_distance, 0.1)
 	var cruise := minf(d0 / clampf(0.35 + d0 / 45.0, 0.45, 1.05), zip_max_speed)
@@ -273,7 +274,9 @@ func _zip_step(dir: Vector3, distance: float, delta: float) -> void:
 	radial = move_toward(radial, want, 300.0 * delta)
 	if distance < 3.0:
 		lateral *= 1.0 - 0.5 * clampf(absf(radial) * delta / 3.0, 0.0, 1.0)
-	_player.velocity = dir * radial + lateral + Vector3.UP * _player.get_effective_gravity_acceleration() * delta
+	# 2026-12-23: swinging past one metal after another used to pile up speed without end.
+	var top := maxf(ZIP_TOP, v.length())
+	_player.velocity = (dir * radial + lateral).limit_length(top) + Vector3.UP * _player.get_effective_gravity_acceleration() * delta
 	_last_radial_speed_mps = radial
 	_last_block_reason = "RADIAL_PULL"
 	_impulse_count += 1

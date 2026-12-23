@@ -37,6 +37,12 @@ func _ready() -> void:
 func count() -> int:
 	return _threads.size()
 
+## The metal Steel pushes or would push: its thread ends where the push does (along a post).
+var steel_metal: MistbornTargetable
+
+func _end_of(metal: MistbornTargetable, origin: Vector3) -> Vector3:
+	return metal.get_allomantic_action_point(&"steel" if metal == steel_metal else &"", origin + Vector3.DOWN * 0.95, false)
+
 ## `wanted`: metal -> [width in metres, opacity 0..1, flow (+1 pushing, -1 pulling, 0 idle),
 ## seen through walls].
 func draw(origin: Vector3, wanted: Dictionary, camera: Camera3D, delta: float) -> void:
@@ -49,7 +55,7 @@ func draw(origin: Vector3, wanted: Dictionary, camera: Camera3D, delta: float) -
 		if thread.is_empty():
 			if _threads.size() >= MAX:
 				continue
-			thread = [metal.get_allomantic_visual_point(), 0.0, look[0], look[2], look[3]]
+			thread = [_end_of(metal, origin), 0.0, look[0], look[2], look[3]]
 			_threads[metal] = thread
 		thread[1] = move_toward(float(thread[1]), float(look[1]), delta / APPEAR)
 		thread[2] = lerpf(float(thread[2]), float(look[0]), 1.0 - exp(-14.0 * delta))
@@ -64,7 +70,7 @@ func draw(origin: Vector3, wanted: Dictionary, camera: Camera3D, delta: float) -
 			if float(thread[1]) <= 0.0:
 				_threads.erase(metal)
 				continue
-		var end: Vector3 = (thread[0] as Vector3).lerp(metal.get_allomantic_visual_point(), follow)
+		var end: Vector3 = (thread[0] as Vector3).lerp(_end_of(metal, origin), follow)
 		thread[0] = end
 		var from := origin
 		if bool(thread[4]):

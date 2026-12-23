@@ -2,7 +2,6 @@ class_name MistbornTargetingController
 extends Node
 
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
-const TRAJECTORY = preload("res://scripts/allomancy/trajectory_model.gd")
 
 const AIM_MODEL = preload("res://scripts/allomancy/allomantic_aim_model.gd")
 
@@ -869,6 +868,7 @@ func _update_sight_lines() -> void:
 	else:
 		_smoothed_line_origin = _smoothed_line_origin.lerp(raw_origin, 1.0 - exp(-line_origin_follow_sharpness * delta))
 
+	_threads.steel_metal = _action_target if is_steel_action_active() else get_cached_prediction(&"steel")
 	var wanted := {}
 	for target: MistbornTargetable in _sight_line_targets_cache:
 		if target == null or not is_instance_valid(target):
@@ -1450,19 +1450,13 @@ func _is_intent_target_physically_usable(target: MistbornTargetable, action_name
 	# Only metal that can actually move YOU is useful for travel (anchors, coins on the ground).
 	return target.would_player_receive_response(action_name, _player)
 
-## 2026-12-16 (director: "cuando quiero ir hacia un lugar pulsando Q, no se elige un anclaje
-## apropiado"): when the crosshair rests on a place 6–60 m away, Steel takes, among the best
-## few intent candidates, the anchor whose predicted push (trajectory_model.gd) passes
-## closest to that place. A new anchor must come 2 m closer to replace the current one.
-@export var steel_destination_enabled: bool = true
+## The place 6–60 m away the crosshair rests on (INF: none); a standing Q launches you at it.
 const DESTINATION_MIN := 6.0
 const DESTINATION_MAX := 60.0
-const DESTINATION_CANDIDATES := 4
-var last_destination := Vector3.INF
-var last_destination_miss := INF
-var _dest_pick: MistbornTargetable
 
-func _steel_destination() -> Vector3:
+func get_steel_destination() -> Vector3:
+	if _camera == null:
+		return Vector3.INF
 	var from := _camera.global_position
 	var q := PhysicsRayQueryParameters3D.create(from, from - _camera.global_basis.z * (DESTINATION_MAX + 8.0), 1)
 	q.exclude = [_player.get_rid()]
@@ -1471,56 +1465,6 @@ func _steel_destination() -> Vector3:
 		return Vector3.INF
 	var d := (hit["position"] as Vector3).distance_to(_player.global_position)
 	return hit["position"] if d >= DESTINATION_MIN and d <= DESTINATION_MAX else Vector3.INF
-
-func _pick_by_destination(ranked: Array, origin: Vector3) -> MistbornTargetable:
-	last_destination = _steel_destination()
-	last_destination_miss = INF
-	var steel := _player.get_node_or_null("Steel") as MistbornSteelController
-	if not last_destination.is_finite() or ranked.is_empty() or steel == null:
-		return null
-	var space := _camera.get_world_3d().direct_space_state
-	var top := float(ranked[0][0])
-	var best: MistbornTargetable = null
-	var best_miss := INF
-	var current_miss := INF
-	var checks := 0
-	for entry in ranked:
-		if checks >= DESTINATION_CANDIDATES or float(entry[0]) < top * 0.3:
-			break
-		var c := entry[1] as MistbornTargetable
-		if not _is_intent_target_physically_usable(c, &"steel", origin):
-			continue
-		checks += 1
-		var point := c.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
-		var m := _push_miss(steel, point, space)
-		if c == _dest_pick:
-			current_miss = m
-		if m < best_miss:
-			best_miss = m
-			best = c
-	if best != null and best != _dest_pick and is_instance_valid(_dest_pick) and current_miss < best_miss + 2.0:
-		best = _dest_pick
-		best_miss = current_miss
-	_dest_pick = best
-	last_destination_miss = best_miss
-	return best
-
-## Closest a fresh Q push off `point` carries you to last_destination (same model as the
-## TraversalPreview arc; the path stops at the first wall or floor, checked every 0.2 s).
-func _push_miss(steel: MistbornSteelController, point: Vector3, space: PhysicsDirectSpaceState3D) -> float:
-	var pts := TRAJECTORY.simulate(_player.global_position, _player.velocity, _player.gravity, _player.flight_gravity_scale, _player.air_drag_coefficient, 0.05, 2.0, &"steel", point, steel.steel_sustain_end_seconds, FORCE_MODEL.HERO_STRENGTH, 1.0, 0.0, {"kick": steel.steel_kick_speed, "kick_max_dv": _player.kick_max_delta_v, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds, "sustain_end": steel.steel_sustain_end_seconds})
-	var best := INF
-	var checked := pts[0]
-	for i in range(1, pts.size()):
-		if i % 4 == 0 or i == pts.size() - 1:
-			var q := PhysicsRayQueryParameters3D.create(checked + Vector3.UP * 0.2, pts[i] + Vector3.UP * 0.2, 1)
-			q.exclude = [_player.get_rid()]
-			var hit := space.intersect_ray(q)
-			if not hit.is_empty():
-				return minf(best, (hit["position"] as Vector3).distance_to(last_destination))
-			checked = pts[i]
-		best = minf(best, pts[i].distance_to(last_destination))
-	return best
 
 ## The intent pick. Ranking is cheap (dot products); only the best few candidates pay for
 ## line-of-sight and mass checks. The previous pick is kept unless a candidate is clearly
@@ -1546,6 +1490,10 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 		var chosen := get_steel_explicit()
 		if chosen != null:
 			return chosen
+	if action_name == &"steel":
+		var falling_on := _pick_bounce(exclude, origin)
+		if falling_on != null:
+			return falling_on
 	var desired := get_aim_intent_direction()
 	var ranked: Array = []
 	for target: MistbornTargetable in _get_targetables():
@@ -1555,11 +1503,6 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 		if utility > 0.0:
 			ranked.append([utility, target])
 	ranked.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
-	if action_name == &"steel" and exclude.is_empty() and steel_destination_enabled:
-		var by_place := _pick_by_destination(ranked, origin)
-		if by_place != null:
-			_intent_pick[String(action_name)] = by_place
-			return by_place
 	var best: MistbornTargetable = null
 	var best_utility := 0.0
 	var checks := 0
@@ -1591,35 +1534,52 @@ func _pick_by_intent(action_name: StringName, exclude: Array) -> MistbornTargeta
 		_intent_pick.erase(key)
 	return best
 
-## COMPUESTO (2026-12-16): up to max_count metals in range that could move you and push you
-## at least a little toward `desired` (reaction · desired > 0.1), best first, with line of
-## sight. Unlike the intent pick, metals well off the intent (one below you) are allowed.
-func find_composite_candidates(desired: Vector3, exclude: Array, max_count: int) -> Array[MistbornTargetable]:
-	var result: Array[MistbornTargetable] = []
-	if _player == null:
-		return result
-	var origin := _allomantic_origin()
+## 2026-12-23 ("caer y rebotar"): falling, Steel takes the metal you are about to pass, the one
+## you can see coming and time: close beneath you now, or close beneath your path within a second.
+## Standing, the nearest one at your feet or behind you, to launch from.
+var _bounce_pick: MistbornTargetable
+func _pick_bounce(exclude: Array, origin: Vector3) -> MistbornTargetable:
+	var v := (_player as CharacterBody3D).velocity
+	var standing := _player.is_on_floor()
+	if v.y > -1.0 and not standing:
+		_bounce_pick = null
+		return null
+	var heading: Vector3 = _player.call("get_move_heading") if standing else Vector3.ZERO
 	var ranked: Array = []
-	for t: MistbornTargetable in _get_targetables():
-		if exclude.has(t) or not t.selectable or not t.is_metallic or not t.steel_pushable:
+	for target: MistbornTargetable in _get_targetables():
+		if exclude.has(target) or not target.selectable or not target.is_metallic or not target.steel_pushable:
 			continue
-		var point: Vector3 = t.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
-		var d := origin.distance_to(point)
-		if d < 0.5 or d > FORCE_MODEL.SHARED_RANGE:
+		var rel: Vector3 = target.get_allomantic_action_point(&"steel", _player.global_position, false) - origin
+		if rel.length_squared() > 40.0 * 40.0:
 			continue
-		var dot := AIM_MODEL.reaction_direction(&"steel", origin, point).dot(desired)
-		if dot > 0.1:
-			ranked.append([dot * FORCE_MODEL.range_factor(d), t, point])
+		if standing:
+			var ahead := rel.normalized().dot(heading)
+			if rel.y < 0.0 and ahead < 0.3:
+				var launch := FORCE_MODEL.closeness(rel.length()) * (1.0 - 0.02 * rel.length()) * (1.0 - 0.3 * ahead) * (1.2 if target == _bounce_pick else 1.0)
+				if launch > 0.1:
+					ranked.append([launch, target])
+			continue
+		var time := clampf(rel.dot(v) / v.length_squared(), 0.0, 1.0)
+		var miss := rel - v * time
+		var score := maxf(_bounce_worth(rel), _bounce_worth(miss) * (1.0 - 0.2 * time))
+		if target == _bounce_pick:
+			score *= 1.2
+		if score > 0.1:
+			ranked.append([score, target])
 	ranked.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
-	for e in ranked:
-		if result.size() >= max_count:
+	_bounce_pick = null
+	for i in mini(ranked.size(), intent_max_physical_checks):
+		if _is_intent_target_physically_usable(ranked[i][1], &"steel", origin):
+			_bounce_pick = ranked[i][1]
 			break
-		var t := e[1] as MistbornTargetable
-		if t.requires_line_of_sight and not has_line_of_sight_from(origin, t, e[2]):
-			continue
-		if t.would_player_receive_response(&"steel", _player):
-			result.append(t)
-	return result
+	return _bounce_pick
+
+## Share of a bounce a metal `rel` away from you gives, a little better the nearer it is; 0 for
+## one beside you (its push is sideways, so the travel intent chooses).
+static func _bounce_worth(rel: Vector3) -> float:
+	var d := maxf(rel.length(), 0.5)
+	var under := FORCE_MODEL.underness(-rel / d)
+	return FORCE_MODEL.closeness(d) * under * (1.0 - 0.02 * d) if under >= 0.5 else 0.0
 
 ## Pass 17: up to max_count extra Steel metals that push you the same way as `reaction`
 ## (within max_angle_degrees). Used to bundle lines into one cleaner, straighter push.

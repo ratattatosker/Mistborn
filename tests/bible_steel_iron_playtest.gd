@@ -61,8 +61,8 @@ func _run() -> void:
 	_test_clang_pitch()
 	await _test_cloak_brake()
 	await _test_air_streams_at_speed()
-	await _test_destination_pick()
-	await _test_composite_push()
+	await _test_launch_at_place()
+	_test_bounce_model()
 	print("BIBLE_STEEL_IRON_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -246,59 +246,42 @@ func _test_air_streams_at_speed() -> void:
 	await _wait_landed(8.0)
 
 ## B13 (director 2026-12-16: "cuando quiero ir hacia un lugar pulsando Q, no se elige un
-## anclaje apropiado"): with the crosshair on a place, Steel takes the anchor whose push
-## passes closest to it, and the choice follows the place you look at.
-func _test_destination_pick() -> void:
+## anclaje apropiado"; 2026-12-23, bounce): standing with the crosshair on a roof edge, Q
+## launches you at the angle that takes you there, whatever metal is at your feet.
+func _test_launch_at_place() -> void:
 	_clear_anchors()
 	var base := BIBLE_BASE + Vector3(70, 0, 0)
-	var low := _anchor("BibleDestLow", base + Vector3(0, 0.3, 4))
-	var high := _anchor("BibleDestHigh", base + Vector3(0, 7.0, 9))
-	_box(base + Vector3(0, 4.0, -24), Vector3(12, 8, 6))
+	_anchor("BibleLaunch", base + Vector3(0, 0.3, 3))
+	_box(base + Vector3(0, 3.0, -11), Vector3(12, 6, 8))
 	var out := {}
-	for pitch in [8.0, -14.0]:
+	for pitch in [3.0, 24.0]:
 		await _reset(base + Vector3(0, 0.2, 0), 0.0, pitch)
 		await _wait(0.3)
-		var pick := _targeting.get_predicted_action_target(&"steel")
-		var dest: Vector3 = _targeting.last_destination
-		var steel_space := _player.get_world_3d().direct_space_state
-		var miss_low := float(_targeting.call("_push_miss", _steel, low.get_allomantic_action_point(&"steel", _player.global_position, true), steel_space))
-		var miss_high := float(_targeting.call("_push_miss", _steel, high.get_allomantic_action_point(&"steel", _player.global_position, true), steel_space))
-		var best := low if miss_low <= miss_high else high
-		out[str(pitch)] = {"pick": str(pick.name) if pick != null else "", "best": str(best.name), "dest": str(dest), "miss_low": miss_low, "miss_high": miss_high}
-	var ok := true
-	for k in out:
-		var r: Dictionary = out[k]
-		ok = ok and r["pick"] == r["best"] and r["dest"] != str(Vector3.INF)
-	_expect(ok, "B13_steel_picks_the_anchor_that_carries_you_closest_to_where_you_look", out)
+		var place := _targeting.get_steel_destination()
+		var miss := INF
+		Input.action_press("steel_push")
+		for i in 90:
+			await get_tree().physics_frame
+			if place.is_finite():
+				miss = minf(miss, (_player.global_position + Vector3.UP * 0.9).distance_to(place))
+		Input.action_release("steel_push")
+		out[str(pitch)] = {"place": place, "miss": miss, "end": _player.global_position - base}
+		await _wait_landed(4.0)
+	_expect(float(out["3.0"]["miss"]) < 2.5, "B13_standing_launch_goes_where_you_look", out)
 	_clear_anchors()
 
-## B14 (director 2026-12-16, composite push): with a lamp behind you at chest height (shoves
-## you flat) and a metal at your heels (throws you up steeply), Steel splits the force between
-## both: the sum climbs (lift from the metal below) instead of skimming the street.
-func _test_composite_push() -> void:
-	var out := {}
-	for composite in [false, true]:
-		_clear_anchors()
-		var base := BIBLE_BASE + Vector3(-70, 0, 40)
-		_anchor("BibleCompBehind", base + Vector3(0, 1.4, 7))
-		_anchor("BibleCompHeel", base + Vector3(0, 0.3, 0.35))
-		_box(base + Vector3(0, 6, -30), Vector3(1, 1, 1))  # keep the crosshair off the ground (no destination)
-		_steel.composite_enabled = composite
-		await _reset(base + Vector3(0, 0.2, 0), 0.0, 0.0)
-		await _wait(0.3)
-		var before := _steel.composite_count
-		Input.action_press("move_forward")
-		Input.action_press("steel_push")
-		await _wait(0.12)
-		var lines := _steel.get_live_line_targets().size()
-		var want := _elevation_deg(_targeting.get_aim_intent_direction())
-		var v := _player.velocity
-		Input.action_release("steel_push")
-		Input.action_release("move_forward")
-		out[str(composite)] = {"lines": lines, "composite": _steel.composite_count - before, "elev_deg": _elevation_deg(v), "want_deg": want, "speed": v.length()}
-		await _wait_landed(4.0)
-	_steel.composite_enabled = true
-	var off: Dictionary = out["false"]
-	var on: Dictionary = out["true"]
-	_expect(int(off["composite"]) == 0 and int(on["composite"]) == 1 and int(on["lines"]) >= 2 and float(on["elev_deg"]) > float(off["elev_deg"]) + 8.0 and float(on["speed"]) > 6.0, "B14_composite_push_splits_force_and_the_metal_below_lifts_you", out)
-	_clear_anchors()
+## B14 (director 2026-12-23, "caer y rebotar"): the fall is the fuel. The same push gives more the
+## faster you fall, more still at the right moment, and next to nothing when hammered.
+func _test_bounce_model() -> void:
+	const F := preload("res://scripts/allomancy/allomantic_force_model.gd")
+	var ahead := Vector3.FORWARD
+	var slow := F.bounce(Vector3(0, -4, -14), ahead, 0.6, 1.0)
+	var fast := F.bounce(Vector3(0, -24, -14), ahead, 0.6, 1.0)
+	var perfect := F.bounce(Vector3(0, -24, -14), ahead, 0.6, 1.0, 1)
+	var far := F.bounce(Vector3(0, -24, -14), ahead, 0.6, F.closeness(26.0))
+	var back := F.bounce(Vector3(0, -10, -20), Vector3.BACK, 0.6, 1.0)
+	var capped := F.bounce(Vector3(0, -60, -60), ahead, 0.6, 1.0, 9)
+	_expect(fast.length() > slow.length() + 5.0 and perfect.length() > fast.length() + 4.0 and far.y < 0.0 \
+		and back.z > 8.0 and capped.length() <= Vector3(0, -60, -60).length() + 0.01 and F.closeness(5.0) == 1.0 and F.closeness(40.0) == 0.0,
+		"B14_bounce_pays_for_the_fall_and_the_timing", {"slow": slow, "fast": fast, "perfect": perfect, "far": far, "back": back})
+

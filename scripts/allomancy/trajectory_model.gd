@@ -17,6 +17,9 @@ const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 ##   kick, kick_max_dv          the action's kick at t = 0 (m/s at close range, × range_factor)
 ##   sustain, sustain_full, sustain_end   Steel: share of the force while held, fading out
 ##   zip_speed, zip_accel, zip_side, zip_stop   Iron: the player's zip toward the metal
+##   bounce                     Steel off a metal under you: [heading, climb, share] (FORCE_MODEL.bounce)
+##   lift                       [share of your weight a held bounce carries, seconds it lasts]
+##   arc                        true: flight gravity by phase (FORCE_MODEL.arc_scale) when no metal acts
 static func simulate(
 	origin: Vector3,
 	velocity: Vector3,
@@ -47,6 +50,9 @@ static func simulate(
 			var kdir := to_metal0 / d0 * (-1.0 if action_name == &"steel" else 1.0)
 			var add := clampf(float(model["kick"]) * FORCE_MODEL.range_factor(d0) - v.dot(kdir), 0.0, float(model.get("kick_max_dv", 30.0)))
 			v += kdir * add
+	if model.has("bounce"):
+		var b: Array = model["bounce"]
+		v = FORCE_MODEL.bounce(v, b[0], float(b[1]), float(b[2]))
 	while t < max_time:
 		if action_name != &"" and t < push_time:
 			var to_metal := metal_point - p
@@ -66,24 +72,19 @@ static func simulate(
 					accel *= FORCE_MODEL.soft_cap_factor(v.length())
 					var ramp_share := 1.0
 					if action_name == &"steel" and model.has("sustain"):
-						var full := float(model["sustain_full"])
-						var ramp := 1.0 if t <= full else clampf(1.0 - (t - full) / maxf(float(model["sustain_end"]) - full, 0.001), 0.0, 1.0)
+						var full := float(model.get("sustain_full", 0.0))
+						var ramp := 1.0 if t <= full else clampf(1.0 - (t - full) / maxf(float(model.get("sustain_end", 0.0)) - full, 0.001), 0.0, 1.0)
 						ramp_share = float(model["sustain"]) * ramp
 					accel *= ramp_share
-					if action_name == &"steel" and model.has("lines"):
-						# COMPUESTO: the sum of every line's push, each with its share.
-						var sum := Vector3.ZERO
-						for line: Array in model["lines"]:
-							var away: Vector3 = p - (line[0] as Vector3)
-							var dl := away.length()
-							if dl > 0.3 and dl < FORCE_MODEL.HOLD_RANGE:
-								sum += away / dl * FORCE_MODEL.player_acceleration(dl, strength) * float(line[1])
-						v += sum * FORCE_MODEL.soft_cap_factor(v.length()) * ramp_share * dt
-					else:
-						v += dir * accel * dt
+					v += dir * accel * dt
 		var g_scale := gravity_scale
 		if after_push_gravity_scale >= 0.0 and t >= push_time + after_push_grace:
 			g_scale = after_push_gravity_scale
+		if model.has("arc") and (action_name == &"" or t >= push_time):
+			g_scale = FORCE_MODEL.arc_scale(v.y)
+		if model.has("lift"):
+			var lift: Array = model["lift"]
+			g_scale -= float(lift[0]) * clampf(1.0 - t / maxf(float(lift[1]), 0.001), 0.0, 1.0)
 		v.y -= gravity * g_scale * dt
 		var speed := v.length()
 		if drag > 0.0 and speed > 0.01:

@@ -632,15 +632,16 @@ func _apply_flight_gravity(delta: float) -> void:
 		_air_gravity_scale = jump_fall_gravity_scale if jump_fall else 1.0
 	else:
 		# Flight starting during a jump fall: drop the jump-fall extra at once, then ease as before.
-		_air_gravity_scale = minf(_air_gravity_scale, 1.0)
+		_air_gravity_scale = minf(_air_gravity_scale, FORCE_MODEL.FLIGHT_ARC[4 if is_diving() else 3])
 		var target_scale := flight_gravity_scale
 		# Option "flight_fast_fall" (on by default): with no metal acting, full gravity. The
 		# 2026-12-08 research did this for falls; the director's "less floating" (same day)
 		# extends it to the climb after a push. The short Steel chain / Iron release graces
 		# still count as acting, so chains keep their arc.
 		var grace := _steel_chain_momentum_grace_left > 0.0 or _iron_fall_assist_grace_left > 0.0
-		if not steel_active and not iron_active and not grace and _is_flight_fast_fall_enabled():
-			target_scale = 1.0
+		# 2026-12-23 ("caer y rebotar"): a light top and a heavy fall; crouch in the air dives.
+		if not steel_active and not iron_active and (not grace or velocity.y < 0.0) and _is_flight_fast_fall_enabled():
+			target_scale = FORCE_MODEL.arc_scale(velocity.y, is_diving())
 		_air_gravity_scale = move_toward(_air_gravity_scale, target_scale, gravity_blend_rate * delta)
 	var scale := _air_gravity_scale
 	if _coin_jump_arc:
@@ -764,6 +765,37 @@ func apply_allomantic_kick(direction: Vector3, speed: float) -> float:
 	last_kick_speed = speed
 	return added
 
+## Director 2026-12-23: a push off a metal under you turns the fall into climb and run.
+func apply_bounce(heading: Vector3, climb: float, share: float, streak: int = 0) -> void:
+	velocity = FORCE_MODEL.bounce(velocity, heading, climb, share, streak)
+	_allomantic_action_active = true
+	_flight_since_takeoff = true
+	_jump_arc_active = false
+	_space_rise_cut = false
+	_coin_jump_arc = false
+	kick_count += 1
+
+## Crouch in the air: you fold and drop. The faster you fall, the harder you bounce.
+func is_diving() -> bool:
+	return _flight_since_takeoff and not is_on_floor() and Input.is_action_pressed("crouch")
+
+## Metal has carried you since you last stood on something.
+func is_in_flight() -> bool:
+	return _flight_since_takeoff and not is_on_floor()
+
+## Flat unit direction WASD asks for in the world; ZERO without WASD.
+func get_move_heading() -> Vector3:
+	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	if input_vec.length_squared() <= 0.01:
+		return Vector3.ZERO
+	var dir := _get_world_move_direction(input_vec)
+	return Vector3(dir.x, 0.0, dir.z).normalized()
+
+## The heavier fall of a flight arc is for the eye and the hands, not for the bones: a landing
+## hurts by the height it came from.
+func felt_impact(speed: float) -> float:
+	return speed / sqrt(FORCE_MODEL.FLIGHT_ARC[3]) if _flight_since_takeoff and _is_flight_fast_fall_enabled() else speed
+
 ## Steel calls this when you let go of a Space push (coin jump / bounce) while rising.
 func begin_space_push_release() -> void:
 	_space_rise_cut = velocity.y > 0.0 and not is_on_floor()
@@ -784,14 +816,13 @@ func apply_allomantic_force(direction: Vector3, force_newtons: float, delta: flo
 	# No automatic trajectory stabilization: the new allomantic force is layered
 	# directly onto the velocity that the player already has. Existing momentum is
 	# preserved; only the requested Steel/Iron force changes the trajectory.
+	var top := maxf(FORCE_MODEL.MAX_TRAVERSAL_SPEED, velocity.length())
 	velocity += dir * acceleration * delta
 	_allomantic_action_active = true
 	_flight_since_takeoff = true
 	# Soft traversal ceiling: it only prevents runaway numeric energy. It does not
 	# prescribe a direction or a destination, so the player still owns the vector.
-	var speed := velocity.length()
-	if speed > FORCE_MODEL.MAX_TRAVERSAL_SPEED:
-		velocity = velocity.normalized() * FORCE_MODEL.MAX_TRAVERSAL_SPEED
+	velocity = velocity.limit_length(top)
 	return true
 
 ## Pass 14: forces that push along the current velocity fade out near the ceiling; forces that
@@ -1268,7 +1299,7 @@ func _update_post_move_state() -> void:
 		_landing_brake_pending = true
 	if just_landed and _vitals != null:
 		var timed := bible_controls and _coin_parry_left > 0.0
-		_vitals.on_landed(maxf(-_pre_move_velocity_y, 0.0), timed)
+		_vitals.on_landed(felt_impact(maxf(-_pre_move_velocity_y, 0.0)), timed)
 		if timed:
 			coin_landing_count += 1
 			_coin_parry_left = 0.0

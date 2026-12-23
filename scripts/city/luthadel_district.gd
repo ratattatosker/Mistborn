@@ -1126,7 +1126,7 @@ func _lamp(p: Vector3, arm_dir: Vector3) -> void:
 	detail.box(p + Vector3.UP * 6.25 + arm_dir * 0.45, Vector3(0.1, 0.1, 0.95), IRON, KIND_METAL, yaw)
 	detail.box(head + Vector3.DOWN * 0.3, Vector3(0.55, 0.62, 0.55), LANTERN, KIND_GLOW, yaw)
 	detail.pyramid(head + Vector3.UP * 0.02, yaw, 0.75, 0.75, 0.38, IRON, KIND_METAL)
-	_new_anchor("Farola", "Farola", head + Vector3.DOWN * 0.15, Vector3(0.9, 1.0, 0.9), Vector3(0.6, 0.7, 0.6))
+	_new_anchor("Farola", "Farola", head + Vector3.DOWN * 0.15, Vector3(0.9, 1.0, 0.9), Vector3(0.6, 0.7, 0.6)).post_foot = p + Vector3.UP * 0.3
 	_col_box(p + Vector3.UP * 3.2, Vector3(0.28, 6.4, 0.28))
 	_lamp_positions.append(head + Vector3.DOWN * 0.45)
 

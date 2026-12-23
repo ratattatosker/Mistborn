@@ -92,6 +92,62 @@ static func soft_cap_factor(speed: float, max_speed: float = MAX_TRAVERSAL_SPEED
 	var t := clampf((speed - soft_start) / maxf(max_speed - soft_start, 0.001), 0.0, 1.0)
 	return 1.0 - t * t * (3.0 - 2.0 * t)
 
+## Director 2026-12-23 ("caer y rebotar"): a push off a metal under you is a BOUNCE, and the fall
+## is its fuel. What you were falling at turns into climb and run. So speed comes from falling and
+## from timing; hammering the key gives next to nothing.
+## Close enough for the whole bounce (the nearest street lamp is ~11 m away) / too far for any.
+const BOUNCE_NEAR: float = 11.0
+const BOUNCE_FAR: float = 29.0
+## What a push gives by itself, with no fall behind it (m/s).
+const BOUNCE_BASE: float = 18.0
+## Share of the fall that comes back. Flight falls FLIGHT_ARC[3] times heavier than it rises, so
+## 0.8 returns you to the height you fell from; only a push at the right moment gains.
+const BOUNCE_KEEP: float = 0.8
+const PERFECT_KEEP: float = 0.95
+const PERFECT_CLIMB: float = 4.0
+const PERFECT_RUN: float = 4.0
+## Top speed out of a bounce, and what each perfect bounce of a streak adds to it.
+const BOUNCE_TOP: float = 32.0
+const STREAK_TOP: float = 2.0
+const STREAK_MAX: int = 4
+## Gravity of a flight arc: [rising, at the top, speed that still counts as the top, falling, diving].
+const FLIGHT_ARC: Array[float] = [1.0, 0.8, 2.5, 1.6, 2.4]
+
+static func closeness(distance: float) -> float:
+	return 1.0 - smoothstep(BOUNCE_NEAR, BOUNCE_FAR, distance)
+
+## How much a metal seen along `reaction` (from it to you) is under you: 0 beside, 1 below.
+static func underness(reaction: Vector3) -> float:
+	return smoothstep(-0.02, 0.22, reaction.y)
+
+## Velocity after a bounce. `heading`: flat unit direction you ask for (ZERO = the way you go).
+## `climb`: sine of the launch angle. `share` 0..1: closeness() × how rested the push is.
+static func bounce(v: Vector3, heading: Vector3, climb: float, share: float, streak: int = 0) -> Vector3:
+	var run := Vector3(v.x, 0.0, v.z)
+	var fall := maxf(-v.y, 0.0) * (PERFECT_KEEP if streak > 0 else BOUNCE_KEEP)
+	var up := fall * clampf(0.35 + climb * 0.85, 0.3, 1.0)
+	var flat := sqrt(maxf(run.length_squared() + fall * fall - up * up, 0.0))
+	var dir := heading
+	if dir.length_squared() < 0.0001:
+		dir = run.normalized()
+	elif run.length_squared() > 1.0:
+		flat *= lerpf(1.0, 0.5, run.angle_to(dir) / PI)  # turning costs speed
+	up = maxf(up, maxf(BOUNCE_BASE * climb, v.y))
+	if heading.length_squared() > 0.0001:
+		flat = maxf(flat, BOUNCE_BASE * sqrt(maxf(1.0 - climb * climb, 0.0)))
+	if streak > 0:
+		up += PERFECT_CLIMB
+		flat += PERFECT_RUN if dir.length_squared() > 0.0001 else 0.0
+	var top := BOUNCE_TOP + STREAK_TOP * mini(streak, STREAK_MAX)
+	return v.lerp((dir * flat + Vector3.UP * up).limit_length(maxf(top, v.length())), share)
+
+static func arc_scale(vy: float, diving: bool = false) -> float:
+	if diving:
+		return FLIGHT_ARC[4]
+	if absf(vy) <= FLIGHT_ARC[2]:
+		return FLIGHT_ARC[1]
+	return FLIGHT_ARC[0] if vy > 0.0 else FLIGHT_ARC[3]
+
 static func shared_range() -> float:
 	return SHARED_RANGE
 

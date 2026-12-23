@@ -158,6 +158,13 @@ func _recompute() -> void:
 	var g_scale := _player.get_air_gravity_scale()
 	if show_arc:
 		g_scale = _player.flight_gravity_scale  # any power use puts you in allomantic flight
+	var action := StringName(request.get("action", &""))
+	var model := _dynamic_model(action, float(request.get("hold", -1.0)), request.get("point", Vector3.ZERO))
+	var heavy_fall: bool = _player.call("_is_flight_fast_fall_enabled")
+	if not heavy_fall:
+		model.erase("arc")
+	elif show_arc or _player.is_in_flight():
+		model["arc"] = true
 	var points := TRAJECTORY.simulate(
 		origin,
 		_player.velocity,
@@ -166,13 +173,13 @@ func _recompute() -> void:
 		_player.air_drag_coefficient,
 		step_seconds,
 		max_predict_seconds,
-		StringName(request.get("action", &"")),
+		action,
 		request.get("point", Vector3.ZERO),
-		maxf(_dynamic_model(StringName(request.get("action", &"")), float(request.get("hold", -1.0))).get("sustain_end", arc_push_seconds), 0.0) if request.has("hold") else arc_push_seconds,
+		maxf(model.get("sustain_end", arc_push_seconds), 0.0) if request.has("hold") else arc_push_seconds,
 		TRAJECTORY.FORCE_MODEL.HERO_STRENGTH,
-		1.0 if show_arc and _player.call("_is_flight_fast_fall_enabled") else -1.0,
-		_player.steel_chain_momentum_grace if StringName(request.get("action", &"")) == &"steel" else _player.iron_chain_momentum_grace,
-		_dynamic_model(StringName(request.get("action", &"")), float(request.get("hold", -1.0)))
+		1.0 if show_arc and heavy_fall else -1.0,
+		_player.steel_chain_momentum_grace if action == &"steel" else _player.iron_chain_momentum_grace,
+		model
 	)
 	var space := _player.get_world_3d().direct_space_state
 	var kept := PackedVector3Array()
@@ -196,18 +203,16 @@ func _recompute() -> void:
 
 ## The same kick / held push / zip the player will get (director 2026-12-08).
 ## `hold` >= 0: a push already running that long (no kick; the fade is shifted to now).
-func _dynamic_model(action: StringName, hold: float = -1.0) -> Dictionary:
+func _dynamic_model(action: StringName, hold: float = -1.0, point := Vector3.ZERO) -> Dictionary:
 	if action == &"steel":
 		var steel := _player.get_node_or_null("Steel") as MistbornSteelController
 		if steel == null:
 			return {}
 		if hold >= 0.0:
-			var running := {"kick": 0.0, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds - hold, "sustain_end": steel.steel_sustain_end_seconds - hold}
-			var lines := steel.get_composite_lines()
-			if not lines.is_empty():
-				running["lines"] = lines
-			return running
-		return {"kick": steel.steel_kick_speed, "kick_max_dv": _player.kick_max_delta_v, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds, "sustain_end": steel.steel_sustain_end_seconds}
+			if steel.is_bouncing():
+				return {"kick": 0.0, "sustain": 0.0, "sustain_end": 0.0, "arc": true, "lift": [steel.bounce_lift * (1.0 - hold / steel.bounce_lift_seconds), steel.bounce_lift_seconds - hold]}
+			return {"kick": 0.0, "sustain": steel.steel_player_sustain, "sustain_full": steel.steel_sustain_full_seconds - hold, "sustain_end": steel.steel_sustain_end_seconds - hold}
+		return steel.push_model(point)
 	if action == &"iron":
 		var iron := _player.get_node_or_null("Iron") as MistbornIronController
 		var model := {"zip_speed": _player.iron_zip_speed, "zip_accel": _player.iron_zip_acceleration, "zip_side": _player.iron_zip_side_damping, "zip_stop": _player.iron_zip_stop_distance, "kick_max_dv": _player.kick_max_delta_v}
@@ -221,7 +226,7 @@ func _impact_color(speed: float, step: Vector3) -> Color:
 	if vitals == null or not vitals.is_fall_damage_enabled():
 		return COL_SAFE
 	# Fall damage is about the vertical part of the impact.
-	var vertical := speed * absf(step.normalized().y) if step.length_squared() > 0.0001 else speed
+	var vertical := _player.felt_impact(speed * absf(step.normalized().y) if step.length_squared() > 0.0001 else speed)
 	var excess := vertical - vitals.get_safe_impact_speed()
 	if excess <= 0.0:
 		return COL_SAFE

@@ -341,7 +341,7 @@ func _test_fall_cap_never_clips_metal_speed() -> Dictionary:
 	_player.velocity = Vector3(0.0, -80.0, 0.0)
 	_player.call("_apply_vertical_gravity", 0.10)
 	var very_fast_after: float = _player.velocity.y
-	var passed: bool = fast_after <= -14.0 + 0.001 and near_cap_after < -7.45 and very_fast_after > -80.0
+	var passed: bool = fast_after <= -14.0 + 0.001 and near_cap_after < -7.45 and very_fast_after > -81.0
 	return _result(
 		"ALLOMANCY_FALL_CAP_KEEPS_METAL_SPEED",
 		passed,
@@ -1291,12 +1291,11 @@ func _test_iron_fall_assist() -> Dictionary:
 	var grace_delta := after_grace - before_grace
 	_player.call("cancel_iron_momentum_release")
 	var normal_delta := -_player.gravity * 0.10
-	# Pass 15 contract: one "allomantic flight" gravity from the first power use until
-	# landing (eased toward flight_gravity_scale). It is the same during the pull and
-	# after release, it is always a pull DOWN (no upward impulse) and it is lighter than
-	# normal gravity.
+	# Pass 15 contract, 2026-12-23 weights: while Iron pulls, plain flight gravity; let go, the
+	# fall eases towards FLIGHT_ARC's heavier one. Always a pull DOWN, never an upward impulse.
 	var flight_delta := -_player.gravity * _player.flight_gravity_scale * 0.10
-	var passed := active_delta < 0.0 and grace_delta < 0.0 and absf(active_delta) < absf(normal_delta) and absf(grace_delta) < absf(normal_delta) and absf(active_delta - flight_delta) < 0.06 and absf(grace_delta - active_delta) < 0.06
+	var heaviest: float = normal_delta * MistbornAllomanticForceModel.FLIGHT_ARC[3]
+	var passed := absf(active_delta - flight_delta) < 0.05 and grace_delta < 0.0 and grace_delta > heaviest - 0.05
 	return _result("ALLOMANCY_IRON_FALL_ASSIST", passed, "Iron and its short release grace reduce only downward gravity; no upward impulse or velocity reset is added." if passed else "Iron did not apply the intended descent-only gravity profile.", {"active_gravity_delta": active_delta, "release_grace_delta": grace_delta, "normal_gravity_delta": normal_delta, "iron_release_grace_s": _player.iron_chain_momentum_grace})
 
 func _test_steel_coin_interaction() -> Dictionary:

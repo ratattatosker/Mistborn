@@ -258,7 +258,7 @@ func predict_landing() -> Dictionary:
 	var speed := predict_impact_speed(v0, height, g * scale, k)
 	return {
 		"height": height,
-		"speed": speed,
+		"speed": float(_player.call("felt_impact", speed)) if _player.has_method("felt_impact") else speed,
 		"time": height / maxf((v0 + speed) * 0.5, 0.1),
 		"safe": get_safe_impact_speed(),
 	}

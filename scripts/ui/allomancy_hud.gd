@@ -248,7 +248,7 @@ func _draw_overlay(canvas: Control) -> void:
 		var target: MistbornTargetable = entry["target"]
 		var key: String = entry["key"]
 		live_keys[key] = true
-		var point := target.get_allomantic_visual_point()
+		var point := target.get_allomantic_action_point(&"steel" if key.begins_with("steel") else &"", _player.global_position, false)
 		var behind := _camera.is_position_behind(point)
 		var screen := _camera.unproject_position(point) if not behind else Vector2.ZERO
 		var on_screen := not behind and Rect2(Vector2.ZERO, size).grow(-8.0).has_point(screen)
@@ -260,6 +260,8 @@ func _draw_overlay(canvas: Control) -> void:
 			pos = pos.lerp(screen, 1.0 - exp(-30.0 * dt))
 			_marker_positions[key] = pos
 			_draw_target_marker(canvas, pos, int(entry["mode"]), int(entry.get("moves", 0)), vis)
+			if key == "steel" and int(entry["mode"]) == 0:
+				_draw_bounce_cue(canvas, pos, target)
 			_draw_arrival_glyph(canvas, pos, int(entry.get("arrive", 0)), int(entry.get("moves", 0)), vis)
 		else:
 			_marker_positions.erase(key)
@@ -496,6 +498,19 @@ func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, moves: int, v
 	if mode != 0:
 		var t := fposmod(_time * 1.7, 1.0)
 		S.sign_at(canvas, ring, pos, 32.0 + 34.0 * (t if mode == 1 else 1.0 - t), Color(col, col.a * (1.0 - t if mode == 1 else t)))
+
+## 2026-12-23 ("caer y rebotar"): a ring closes on the metal while you fall towards it and turns
+## gold for as long as Q would be a "golpe justo".
+const CUE_SECONDS := 0.9
+func _draw_bounce_cue(canvas: Control, pos: Vector2, target: MistbornTargetable) -> void:
+	var left := _steel.moment_left(target)
+	if left > CUE_SECONDS or -_player.velocity.y < _steel.perfect_min_fall * 0.6:
+		return
+	if _steel.is_the_moment(target):
+		S.sign_at(canvas, S.Sign.RING, pos, 46.0, S.GOLD, _time * 2.0)
+		S.sign_at(canvas, S.Sign.RING, pos, 34.0, S.GOLD, -_time * 2.0)
+	else:
+		S.sign_at(canvas, S.Sign.RING, pos, lerpf(46.0, 170.0, left / CUE_SECONDS), Color(S.INK, 1.0 - left / CUE_SECONDS))
 
 ## S-HI-02: foot (a ledge to stand on) or hand (a hook to hang from), right of the marker.
 func _draw_arrival_glyph(canvas: Control, pos: Vector2, kind: int, moves: int, vis: float) -> void:

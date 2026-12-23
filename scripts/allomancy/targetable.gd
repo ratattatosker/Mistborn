@@ -297,10 +297,19 @@ func get_allomantic_profile() -> String:
 func get_allomantic_visual_point() -> Vector3:
 	return global_position
 
-func get_allomantic_action_point(_action_name: StringName, _actor_position: Vector3, _actor_grounded: bool) -> Vector3:
+## A standing iron post (street lamps): where the bar meets the ground, under the anchor point.
+## Steel pushes off the stretch of it that is POST_BELOW under your feet, so a lamp serves you all
+## the way down to the street. Iron still takes the head.
+var post_foot := Vector3.INF
+const POST_BELOW := 4.0
+
+func get_allomantic_action_point(action_name: StringName, actor_position: Vector3, _actor_grounded: bool) -> Vector3:
 	# The active line always terminates at the exact metal point. Gameplay may use a
 	# separate stand surface, but it never changes the visible Allomantic anchor.
-	return get_allomantic_visual_point()
+	var head := get_allomantic_visual_point()
+	if action_name != &"steel" or post_foot == Vector3.INF or actor_position.y - POST_BELOW >= head.y:
+		return head
+	return Vector3(post_foot.x, maxf(actor_position.y - POST_BELOW, post_foot.y), post_foot.z)
 
 func is_mountable_on_arrival() -> bool:
 	return mountable_on_arrival and standable_on

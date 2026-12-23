@@ -2,9 +2,12 @@ class_name MistbornSteelController
 extends Node
 
 signal steel_target_used(target: MistbornTargetable)
+## A push off a metal under you (or a coin). `streak` 0: plain; 1..4: at the right moment.
+signal bounced(at: Vector3, streak: int)
 
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 const HOVER_MODEL = preload("res://scripts/allomancy/allomantic_hover_model.gd")
+const TRAJECTORY = preload("res://scripts/allomancy/trajectory_model.gd")
 const AIM_MODEL = preload("res://scripts/allomancy/allomantic_aim_model.gd")
 
 @export_category("Steel Traversal")
@@ -72,7 +75,7 @@ var _coin_push_vertical_only: bool = false
 ## Held Q after the kick: this share of the full force, for steel_sustain_full_seconds, then
 ## fading to nothing at steel_sustain_end_seconds. There the push ends and a held Q looks for
 ## the next metal (the chain). Only for pushes that move YOU; a loose metal is pushed as before.
-@export_range(0.0, 1.0, 0.05) var steel_player_sustain: float = 0.7
+@export_range(0.0, 1.0, 0.05) var steel_player_sustain: float = 0.35
 @export_range(0.0, 2.0, 0.05) var steel_sustain_full_seconds: float = 0.25
 @export_range(0.1, 3.0, 0.05) var steel_sustain_end_seconds: float = 0.8
 ## Held Space (coin jump / bounce) after the kick: lift worth this share of your weight,
@@ -83,6 +86,31 @@ var _coin_push_vertical_only: bool = false
 @export_range(0.1, 3.0, 0.05) var space_push_support_seconds: float = 2.8
 var _below_hold: float = 0.0
 var _push_spent_count: int = 0
+
+@export_category("Bounce (director 2026-12-23: caer y rebotar)")
+## Launch angle of a push off a metal under you: with WASD / without (up) / crouching (a skim).
+@export_range(0.0, 80.0, 1.0) var bounce_elevation_degrees: float = 38.0
+@export_range(0.0, 90.0, 1.0) var bounce_idle_elevation_degrees: float = 68.0
+@export_range(0.0, 60.0, 1.0) var bounce_crouch_elevation_degrees: float = 10.0
+## A push gathers again in this time (landing gathers it at once); sooner it gives next to nothing.
+@export_range(0.1, 2.0, 0.05) var bounce_rest_seconds: float = 0.8
+## "Golpe justo": Q this long before you pass the metal or hit the ground...
+@export_range(0.05, 0.6, 0.01) var perfect_window: float = 0.25
+## ...falling at least this fast, and not hammering the key.
+@export_range(0.0, 30.0, 0.5) var perfect_min_fall: float = 7.0
+@export_range(0.0, 1.0, 0.05) var perfect_press_gap: float = 0.45
+## A held Q bounces by itself this long before the moment passes (never a perfect one).
+@export_range(0.02, 0.4, 0.01) var auto_bounce_window: float = 0.1
+## Holding the key after a bounce carries this share of your weight, fading out: a longer arc.
+@export_range(0.0, 1.0, 0.05) var bounce_lift: float = 0.5
+@export_range(0.05, 2.0, 0.05) var bounce_lift_seconds: float = 0.6
+var streak := 0
+var bounce_count := 0
+var perfect_count := 0
+var _rest := INF
+var _since_press := INF
+var _floor_time := 0.0
+var _bounced := false
 
 @export_category("Pass 16 Multi-Line")
 ## Hold Q on a metal below you and Steel adds up to two more metals underneath to form a
@@ -105,16 +133,6 @@ var _push_spent_count: int = 0
 var _special_coin_interactions: Array[Dictionary] = []
 var _extra_lines: Array[MistbornTargetable] = []
 var _extra_mode: String = ""
-@export_category("Composite push (2026-12-16)")
-## Director 2026-12-16 ("¿y si puede utilizar más de un anclaje con Steel?"; canon: Vin and
-## Kelsier steer by pushing several metals at once). COMPUESTO: when Q starts, Steel adds up
-## to 2 more anchors and splits one line's force among them so the SUM points where you
-## want to go (an anchor below gives the lift). Only if that beats the primary alone by
-## composite_min_gain_degrees. Replaces HAZ; the hover TRIPODE still wins when it forms.
-@export var composite_enabled: bool = true
-@export_range(0.0, 30.0, 1.0) var composite_min_gain_degrees: float = 6.0
-## Instance id -> share of the force (primary included); empty when not COMPUESTO.
-var _line_weights := {}
 var _hold_time: float = 0.0
 var _tripod_search_left: float = 0.0
 var _hover_active: bool = false
@@ -236,6 +254,13 @@ func physics_step(delta: float) -> void:
 		_last_step_reason = "NO_PLAYER"
 		_stop()
 		return
+	_rest += delta
+	_since_press += delta
+	_floor_time = _floor_time + delta if _player.is_on_floor() else 0.0
+	if _floor_time > 0.0:
+		_rest = INF
+	if _floor_time > 1.0:
+		streak = 0
 	# Space×2 starts a sustained Steel interaction on a spawned coin. Its force
 	# lifecycle follows the held second Space, and it never needs Q.
 	_process_special_coin_interactions(delta)
@@ -288,6 +313,7 @@ func physics_step(delta: float) -> void:
 			_rearm_exclude = null
 	if not _active:
 		var rearm := _button_was_down
+		var timed := false
 		if rearm:
 			# Pass 22 (amends the Pass 13 contract): a held Q keeps searching. The
 			# target of each push is still fixed; only a push that has ENDED is replaced.
@@ -315,6 +341,8 @@ func physics_step(delta: float) -> void:
 			# Latch this press. While it stays held, re-acquisition is paced by
 			# held_rearm_interval instead of being attempted every tick.
 			_button_was_down = true
+			timed = _since_press >= perfect_press_gap
+			_since_press = 0.0
 			_rearm_left = held_rearm_interval
 			_rearm_exclude = null
 			_rearm_exclude_left = 0.0
@@ -327,9 +355,20 @@ func physics_step(delta: float) -> void:
 			initial_target = _aim_burst_target
 		else:
 			initial_target = _get_secondary_target() if _secondary else _get_target()
+		# 2026-12-23: a coin is an anchor wherever you need one. Q as the ground comes up, with no
+		# metal under you worth pushing, spends one.
+		if not rearm and not _player.is_on_floor() and (not _is_valid_target(initial_target) or _worth(initial_target) < 0.25) \
+				and moment_left(null) <= perfect_window and begin_coin_push(false):
+			_rearm_suppressed = true
+			_last_step_reason = "COIN_BOUNCE"
+			return
 		if not _is_valid_target(initial_target):
 			_last_step_reason = "REARM_SEARCHING" if rearm else "NO_VALID_INITIAL_TARGET"
 			_stop()
+			return
+		# A held Q falls with you and bounces when the metal or the ground is upon you.
+		if rearm and _receives(initial_target) and (_worth(initial_target) < 0.25 if _player.is_on_floor() else moment_left(initial_target) > auto_bounce_window):
+			_last_step_reason = "REARM_UNTIL_THE_MOMENT"
 			return
 		if rearm:
 			_rearm_count += 1
@@ -341,7 +380,6 @@ func physics_step(delta: float) -> void:
 		_tripod_search_left = 0.0
 		_extra_lines.clear()
 		_extra_mode = ""
-		_line_weights.clear()
 		_end_hover()
 		_last_target = initial_target
 		_last_block_reason = ""
@@ -349,8 +387,7 @@ func physics_step(delta: float) -> void:
 		steel_target_used.emit(initial_target)
 		# Director 2026-12-08: the push starts with a kick (what you had toward the metal is
 		# cancelled, you leave at the kick speed), then the held force below.
-		_select_composite(initial_target)
-		_kick_player(initial_target, steel_kick_speed)
+		_kick_player(initial_target, steel_kick_speed, timed)
 
 	var target: MistbornTargetable = _last_target
 	if not _is_valid_target(target, true):
@@ -373,6 +410,15 @@ func physics_step(delta: float) -> void:
 	_publish_lines()
 	var acted := false
 	if _step_hover(target, delta):
+		acted = true
+	elif _bounced:
+		var lift := bounce_lift * (1.0 - _hold_time / bounce_lift_seconds)
+		if lift <= 0.0 or _player.velocity.y <= 0.0:
+			_push_spent_count += 1
+			_end_held_action(target)
+			_last_step_reason = "PUSH_SPENT"
+			return
+		_player.apply_hover_acceleration(Vector3.UP * _player.gravity * lift, delta)
 		acted = true
 	elif _receives(target) and _player_sustain() <= 0.0:
 		# The push that moves you has run out. Wait for a balance (hover) that can still
@@ -493,12 +539,9 @@ func _update_extra_lines(primary: MistbornTargetable, delta: float) -> void:
 	#           (a straighter push that survives one line going out of range).
 	# Both share one force budget, so neither makes you stronger.
 	_drop_unusable_extra_lines(primary)
-	if _extra_mode == "COMPUESTO" and _wanted_extra_mode(primary) != "TRIPODE":
-		return
 	if _player.is_on_floor():
 		# Extra lines are an airborne thing; on the floor Q behaves exactly like before.
 		_extra_lines.clear()
-		_line_weights.clear()
 		_extra_mode = ""
 		return
 	if _targeting == null or _hover_active:
@@ -510,7 +553,6 @@ func _update_extra_lines(primary: MistbornTargetable, delta: float) -> void:
 	var wanted := _wanted_extra_mode(primary)
 	if wanted != _extra_mode:
 		_extra_lines.clear()
-		_line_weights.clear()
 		_extra_mode = wanted
 	if wanted == "" or _extra_lines.size() >= 2:
 		return
@@ -585,20 +627,140 @@ func _search_bundle_lines(primary: MistbornTargetable, exclude: Array) -> void:
 ## which is pushed instead). Along the same direction the held force uses, scaled by distance.
 var pushes_heard := 0
 
-func _kick_player(target: MistbornTargetable, speed: float) -> void:
+func _push_point(target: MistbornTargetable) -> Vector3:
+	return target.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
+
+func _worth(target: MistbornTargetable) -> float:
+	var point := _push_point(target)
+	return FORCE_MODEL.closeness(_player.get_allomantic_origin().distance_to(point)) * _under(point)
+
+## How gathered the next push is, 0..1 (squared, so hammering the key is worth nothing).
+func rested() -> float:
+	var r := clampf(_rest / bounce_rest_seconds, 0.0, 1.0)
+	return r * r
+
+## Seconds until the best moment to push off `target`: passing it, or the ground under your
+## path. INF while you are not falling or nothing comes.
+func moment_left(target: MistbornTargetable) -> float:
+	var v := _player.velocity
+	if v.y > -1.0 or _player.is_on_floor():
+		return INF
+	var best := INF
+	if target != null:
+		var pass_time := 0.0
+		var miss := Vector3.ZERO
+		for i in 2:  # twice: on a post, the point you push off moves down with you
+			var ahead := v * clampf(pass_time, 0.0, 1.5)
+			var rel := target.get_allomantic_action_point(&"steel", _player.global_position + ahead, false) - _player.get_allomantic_origin()
+			pass_time = rel.dot(v) / v.length_squared()
+			miss = rel - v * pass_time
+		if pass_time > -0.1 and miss.length() < FORCE_MODEL.BOUNCE_NEAR:
+			best = maxf(pass_time, 0.0)
+	var from := _player.global_position + Vector3.UP * 0.1
+	var q := PhysicsRayQueryParameters3D.create(from, from + v * minf(best, 1.0), 1)
+	q.exclude = [_player.get_rid()]
+	var hit := _player.get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and (hit["normal"] as Vector3).y > 0.5:
+		best = from.distance_to(hit["position"]) / v.length()
+	return best
+
+## A push now would be a "golpe justo".
+func is_the_moment(target: MistbornTargetable) -> bool:
+	return -_player.velocity.y >= perfect_min_fall and moment_left(target) <= perfect_window
+
+## Where a bounce sends you: [flat heading, sine of the launch angle].
+func _bounce_aim() -> Array:
+	var heading := _player.get_move_heading()
+	if _player.is_on_floor() and _targeting != null and not Input.is_action_pressed("crouch"):
+		var place := _targeting.get_steel_destination()
+		if place.is_finite() and place.y > _player.global_position.y + 1.5:
+			return _launch_at(place, heading)
+	var angle := bounce_idle_elevation_degrees if heading == Vector3.ZERO else bounce_elevation_degrees
+	if Input.is_action_pressed("crouch"):
+		angle = bounce_crouch_elevation_degrees
+	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
+	if camera != null:
+		var limit := _player.steel_intent_max_pitch_degrees
+		angle += clampf(rad_to_deg(asin(clampf(-camera.global_basis.z.y, -1.0, 1.0))) * _player.steel_intent_pitch_weight, -limit, limit)
+	return [heading, sin(deg_to_rad(clampf(angle, 0.0, 85.0)))]
+
+## 2026-12-16 ("cuando quiero ir hacia un lugar pulsando Q"): standing with the crosshair on a
+## place above you, the launch leaves at the angle that takes you closest to it.
+func _launch_at(place: Vector3, heading: Vector3) -> Array:
+	if heading == Vector3.ZERO:
+		heading = (place - _player.global_position) * Vector3(1.0, 0.0, 1.0)
+		heading = heading.normalized()
+	var best := [heading, sin(deg_to_rad(bounce_elevation_degrees))]
+	var best_miss := INF
+	for angle in range(24, 85, 6):
+		var climb := sin(deg_to_rad(angle))
+		var path := TRAJECTORY.simulate(_player.global_position, _player.velocity, _player.gravity, 1.0, _player.air_drag_coefficient, 0.05, 2.0, &"", Vector3.ZERO, 0.0, 1.0, -1.0, 0.0, {"bounce": [heading, climb, 1.0], "arc": true})
+		for p in path:
+			var miss := p.distance_to(place + Vector3.UP * 0.5)
+			if miss < best_miss:
+				best_miss = miss
+				best[1] = climb
+	return best
+
+## Share of a push off `point` that is a bounce, 0..1; the rest is a plain push away from it. In
+## the air the metal has to be under you. Standing, any metal at your feet or behind you launches
+## you; one ahead of you pushes you back.
+func _under(point: Vector3) -> float:
+	var away := (_player.get_allomantic_origin() - point).normalized()
+	if _player.is_on_floor() and away.y > 0.0:
+		return 1.0 if away.dot(_player.get_move_heading()) > -0.3 else 0.0
+	return FORCE_MODEL.underness(away)
+
+## What a push off `point` does to you right now (trajectory_model.simulate's `model`).
+func push_model(point: Vector3) -> Dictionary:
+	var away := _player.get_allomantic_origin() - point
+	var under := _under(point)
+	var model := {"kick": steel_kick_speed * (1.0 - under) * rested(), "kick_max_dv": _player.kick_max_delta_v, "arc": true}
+	if under > 0.0:
+		model["bounce"] = _bounce_aim() + [FORCE_MODEL.closeness(away.length()) * under * rested()]
+	if under >= 0.5:
+		model.merge({"sustain": 0.0, "lift": [bounce_lift, bounce_lift_seconds]})
+	else:
+		model.merge({"sustain": steel_player_sustain, "sustain_full": steel_sustain_full_seconds, "sustain_end": steel_sustain_end_seconds})
+	return model
+
+## A bounce is running (the key still held after it).
+func is_bouncing() -> bool:
+	return _active and _bounced
+
+func _bounce(point: Vector3, share: float, perfect: bool) -> void:
+	streak = mini(streak + 1, FORCE_MODEL.STREAK_MAX) if perfect else 0
+	var aim := _bounce_aim()
+	_player.apply_bounce(aim[0], aim[1], share, streak)
+	bounce_count += 1
+	perfect_count += int(perfect)
+	_rest = 0.0
+	bounced.emit(point, streak)
+
+func _kick_player(target: MistbornTargetable, speed: float, timed: bool = false) -> void:
+	_bounced = false
 	if speed <= 0.0 or target == null or not is_instance_valid(target):
 		return
 	if not target.would_player_receive_response(&"steel", _player) or target.is_crush_target(_player):
 		return
 	var reaction := _get_mechanical_steel_reaction_direction(target)
-	if not _line_weights.is_empty():
-		reaction = get_composite_direction()
 	# Metals all around you below (a tripod) push you straight up together, so the kick does
-	# not throw you off the balance. One metal pushes you straight away from it, as always.
-	if not _player.is_on_floor() and _tripod_surrounds(target):
-		reaction = Vector3.UP
+	# not throw you off the balance. That is for staying: with WASD you want to go.
 	var distance := _get_target_action_distance(target)
-	_player.apply_allomantic_kick(reaction, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
+	var point := _push_point(target)
+	var under := _under(point)
+	if not _player.is_on_floor() and not _player.has_move_input() and _tripod_surrounds(target):
+		reaction = Vector3.UP
+		under = 0.0
+	# 2026-12-23: a metal under you sends you where you ask; one beside you, away from it.
+	var gathered := rested()
+	if under < 1.0:
+		_player.apply_allomantic_kick(reaction, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale() * (1.0 - under) * gathered)
+	if under > 0.0:
+		_bounced = under >= 0.5
+		_bounce(point, FORCE_MODEL.closeness(distance) * under * gathered, timed and gathered > 0.9 and is_the_moment(target))
+	else:
+		_rest = 0.0
 	# S-AC-13: a push off an anchor is only the thrust, heard at 4 m (no coin ring).
 	pushes_heard += 1
 	# Demo feel: a whoosh and a jolt sell the push (cosmetic; silent headless).
@@ -642,98 +804,11 @@ func _apply_lines(primary: MistbornTargetable, delta: float) -> bool:
 	var scale := weight * _dual_key_scale()
 	if _receives(primary):
 		scale *= _player_sustain()
-	if not _line_weights.is_empty():
-		# COMPUESTO: each line gets its own share of one line's force.
-		var base := multi_line_total_budget * _dual_key_scale() * (_player_sustain() if _receives(primary) else 1.0)
-		var ok := _apply_sustained_steelpush(primary, delta, Vector3.ZERO, base * float(_line_weights.get(primary.get_instance_id(), 1.0)))
-		for t in _extra_lines:
-			if t != null and is_instance_valid(t):
-				_apply_sustained_steelpush(t, delta, Vector3.ZERO, base * float(_line_weights.get(t.get_instance_id(), 0.0)))
-		return ok
 	var acted := _apply_sustained_steelpush(primary, delta, Vector3.ZERO, scale)
 	for t in _extra_lines:
 		if t != null and is_instance_valid(t):
 			_apply_sustained_steelpush(t, delta, Vector3.ZERO, scale)
 	return acted
-
-## One line's reaction scaled by how hard it pushes at its distance.
-func _line_vector(t: MistbornTargetable, origin: Vector3) -> Vector3:
-	var point := t.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor())
-	return AIM_MODEL.reaction_direction(&"steel", origin, point) * FORCE_MODEL.range_factor(origin.distance_to(point))
-
-## How well a summed push `v` serves `desired`: direction first, then strength.
-static func _composite_score(v: Vector3, desired: Vector3) -> float:
-	return v.normalized().dot(desired) + 0.15 * v.length() if v.length_squared() > 0.000001 else -2.0
-
-## COMPUESTO choice: the primary plus 0–2 candidates, weights on a 0.1 grid summing to 1
-## (primary at least 0.2), maximising _composite_score toward the intent direction.
-func _select_composite(primary: MistbornTargetable) -> void:
-	_line_weights.clear()
-	if not composite_enabled or _targeting == null or not _receives(primary):
-		return
-	var desired := _targeting.get_aim_intent_direction().normalized()
-	var origin: Vector3 = _player.get_allomantic_origin()
-	var cands := _targeting.find_composite_candidates(desired, [primary], 5)
-	if cands.is_empty():
-		return
-	var v0 := _line_vector(primary, origin)
-	var vs: Array[Vector3] = []
-	for c in cands:
-		vs.append(_line_vector(c, origin))
-	var best := _composite_score(v0, desired)
-	var alone_dot := v0.normalized().dot(desired)
-	var pick: Array = []
-	for i in vs.size():
-		for j in range(i, vs.size()):
-			for a in range(2, 11):
-				for b in range(1, 11 - a + 1):
-					var c := 10 - a - b
-					if (j == i and c != 0) or (j != i and c < 1):
-						continue
-					var v := v0 * (a / 10.0) + vs[i] * (b / 10.0) + (vs[j] * (c / 10.0) if j != i else Vector3.ZERO)
-					var sc := _composite_score(v, desired)
-					if sc > best:
-						best = sc
-						pick = [a / 10.0, i, b / 10.0, j, c / 10.0]
-	if pick.is_empty():
-		return
-	var v_best := v0 * float(pick[0]) + vs[int(pick[1])] * float(pick[2]) + vs[int(pick[3])] * float(pick[4])
-	if int(pick[1]) == int(pick[3]):
-		v_best = v0 * float(pick[0]) + vs[int(pick[1])] * float(pick[2])
-	if rad_to_deg(acos(clampf(alone_dot, -1.0, 1.0)) - acos(clampf(v_best.normalized().dot(desired), -1.0, 1.0))) < composite_min_gain_degrees:
-		return
-	_extra_mode = "COMPUESTO"
-	_line_weights[primary.get_instance_id()] = float(pick[0])
-	_extra_lines.append(cands[int(pick[1])])
-	_line_weights[cands[int(pick[1])].get_instance_id()] = float(pick[2])
-	if int(pick[3]) != int(pick[1]):
-		_extra_lines.append(cands[int(pick[3])])
-		_line_weights[cands[int(pick[3])].get_instance_id()] = float(pick[4])
-	composite_count += 1
-
-var composite_count := 0
-
-## Unit direction of the summed COMPUESTO push (primary reaction when not composite).
-func get_composite_direction() -> Vector3:
-	var origin: Vector3 = _player.get_allomantic_origin()
-	var sum := Vector3.ZERO
-	for t in get_live_line_targets():
-		var w := float(_line_weights.get((t as MistbornTargetable).get_instance_id(), 0.0))
-		if w > 0.0:
-			sum += _line_vector(t, origin) * w
-	return sum.normalized() if sum.length_squared() > 0.000001 else _primary_reaction(_last_target)
-
-## [[point, weight], …] of a running COMPUESTO push (TraversalPreview arc); empty otherwise.
-func get_composite_lines() -> Array:
-	var out: Array = []
-	if _line_weights.is_empty():
-		return out
-	for t in get_live_line_targets():
-		var tt := t as MistbornTargetable
-		var w := float(_line_weights.get(tt.get_instance_id(), 0.0))
-		if w > 0.0:
-			out.append([tt.get_allomantic_action_point(&"steel", _player.global_position, _player.is_on_floor()), w])
-	return out
 
 func _line_points() -> Array:
 	var points: Array = []
@@ -768,6 +843,8 @@ func _step_hover(primary: MistbornTargetable, delta: float) -> bool:
 	var origin: Vector3 = _player.get_allomantic_origin()
 	var height := HOVER_MODEL.height_above_anchors(origin, points)
 	if not _hover_active:
+		if _player.has_move_input():
+			return false  # a balance is for staying; with WASD you bounce on
 		if _hold_time < hover_formation_hold_time or _player.velocity.y > hover_engage_max_rise_speed:
 			return false
 		_hover_active = true
@@ -969,9 +1046,14 @@ func begin_coin_push(vertical_only: bool = false, parry: bool = false) -> bool:
 		_push_below_coin_count += 1
 		if not parry and is_coin_push_anchored():
 			var target := (_special_coin_interactions.back().get("coin") as MistbornCoin).get_targetable()
-			var distance := _player.get_allomantic_origin().distance_to(target.get_allomantic_action_point(&"steel", _player.global_position, false))
-			var speed := coin_kick_speed if vertical_only else coin_bounce_kick_speed
-			_player.apply_allomantic_kick(Vector3.UP, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
+			var point := target.get_allomantic_action_point(&"steel", _player.global_position, false)
+			var distance := _player.get_allomantic_origin().distance_to(point)
+			if vertical_only or not _player.has_move_input():
+				var speed := coin_kick_speed if vertical_only else coin_bounce_kick_speed
+				_player.apply_allomantic_kick(Vector3.UP, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale())
+			else:
+				# A coin is an anchor wherever you need one: with WASD it bounces you like any metal.
+				_bounce(point, FORCE_MODEL.closeness(distance), is_the_moment(null))
 			var rig := get_viewport().get_camera_3d()
 			if vertical_only and rig != null and rig.get_parent() != null and rig.get_parent().has_method("add_shake"):
 				rig.get_parent().call("add_shake", 0.35)
@@ -1294,7 +1376,6 @@ func _stop(start_chain_grace: bool = false) -> void:
 	_set_active(false)
 	_extra_lines.clear()
 	_extra_mode = ""
-	_line_weights.clear()
 	_hold_time = 0.0
 	if _special_coin_interactions.is_empty():
 		_end_hover()

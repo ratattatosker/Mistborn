@@ -105,7 +105,7 @@ func _on_power_used(target: MistbornTargetable, power: StringName) -> void:
 	anchor_feedback_count += 1
 	var moves_you := target.would_player_receive_response(power, _player)
 	var mass := maxf(target.get_allomantic_mass(), 0.001)
-	var metal := target.get_allomantic_visual_point()
+	var metal := target.get_allomantic_action_point(power, _player.global_position, false)
 	_play_clang(power, mass, metal)
 	var origin := _player.get_allomantic_origin()
 	_draw_grip(power, origin, metal, mass)
