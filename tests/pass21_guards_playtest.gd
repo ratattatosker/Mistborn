@@ -905,6 +905,10 @@ func _test_guard_kinds() -> void:
 	cs.set_physics_process(true)
 	_expect(fired >= 1 and (cs.health < cs_hp or cs.is_down()), "GD26_a_coinshot_fires_and_a_returned_coin_hits_him", {"fired": fired, "hurt_player": hurt_player, "hp": cs.health, "outcome": cs.last_coin_outcome, "coin_alive": is_instance_valid(back_coin), "down": cs.is_down(), "deaths": int(_player.get_vitals().get("death_count")) - deaths0, "hp0": hp0})
 	_player.get_vitals().health = hp0
+	# 2026-12-23: the push that returns a coin is one you look at; flying on a coin below you is no shield.
+	var chest := _player.global_position + Vector3.UP
+	var ahead := -get_viewport().get_camera_3d().global_basis.z * 4.0
+	_expect(MistbornEnemyCoin._looks_at(_player, chest + ahead) and not MistbornEnemyCoin._looks_at(_player, chest - ahead), "GD27_only_a_coin_you_look_at_can_be_pushed_back", {})
 
 func _test_skeleton_hit_zones() -> void:
 	# Hit zones on the animated skeleton: rays from the front at several heights.

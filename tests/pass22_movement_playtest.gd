@@ -304,8 +304,8 @@ func _test_fall_cap_and_extreme() -> void:
 	var deaths := _vitals.death_count
 	await _drop(90.0)
 	_expect(_vitals.death_count > deaths, "D2_an_extreme_fall_still_kills", {"impact": _vitals.last_impact_speed})
-	_vitals.health = _vitals.max_health
-	await _wait(1.5)
+	while _vitals.is_collapsed():
+		await get_tree().physics_frame
 
 func _test_pewter_reflex() -> void:
 	_settings.set_value("pewter_reflex", true, false)

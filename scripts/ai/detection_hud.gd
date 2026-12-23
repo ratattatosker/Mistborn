@@ -8,8 +8,9 @@ class_name MistbornDetectionHUD
 ## you in plain view has his own stroke of health over his head, so the red one is only for
 ## those off screen. Nothing is drawn for guards that have noticed nothing: never a radar.
 ## A blow you can counter shows its key over his head, inside a ring that closes with it.
-## Being discovered (no guard fighting you -> one does): a red pulse at the screen edges,
-## a camera jolt, a low hit and combat drums that fade out once nobody fights you.
+## Being discovered (no guard fighting you -> one does): a pale pulse at the screen edges (red
+## there means you are bleeding, hurt_hud.gd), a camera jolt, a low hit and combat drums that
+## fade out once nobody fights you.
 ## Toggle: Opciones → "Indicadores de detección".
 
 const S := preload("res://scripts/ui/hud_style.gd")
@@ -20,6 +21,7 @@ const ARC_RADIUS := 0.125  # from the centre, in screen heights
 const ARC_HALF := 0.36     # half its opening (radians)
 const ARC_WIDTH := 13.0
 const PULSE_SECONDS := 0.7
+const MOST_ARCS := 4
 const DANGER_RING := Color(1.0, 0.68, 0.28, 0.8)
 const DRUMS_DB := -9.0
 const DRUMS_CALM_SECONDS := 4.0
@@ -116,7 +118,8 @@ func _enabled() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
 	return settings == null or bool(settings.call("get_value", "detection_indicators"))
 
-## Indicator data for tests and drawing: [{angle, fill, combat}].
+## Indicator data for tests and drawing: [{angle, fill, combat}]. The most dangerous first: one
+## arc speaks for the men beside him, and no more than MOST_ARCS (with the bell, a whole Keep looks for you).
 func collect() -> Array:
 	var out: Array = []
 	var cam := get_viewport().get_camera_3d()
@@ -132,8 +135,20 @@ func collect() -> Array:
 		var local := cam.global_transform.basis.inverse() * ((g as Node3D).global_position - cam.global_position)
 		var head := (g as Node3D).global_position + Vector3.UP * 1.6
 		var on_screen := not cam.is_position_behind(head) and get_viewport().get_visible_rect().has_point(cam.unproject_position(head))
-		out.append({"angle": atan2(local.x, -local.z), "fill": 1.0 if combat else a, "combat": combat, "on_screen": on_screen})
-	return out
+		var far := local.length()
+		if combat and on_screen and far <= _bar_range(g):
+			continue  # his health over his head says it
+		out.append({"angle": atan2(local.x, -local.z), "fill": 1.0 if combat else a, "combat": combat, "rank": (2.0 if combat else a) - far * 0.001})
+	out.sort_custom(func(one: Dictionary, two: Dictionary) -> bool: return one["rank"] > two["rank"])
+	var few: Array = []
+	for item: Dictionary in out:
+		if few.size() < MOST_ARCS and few.all(func(drawn: Dictionary) -> bool: return absf(angle_difference(drawn["angle"], item["angle"])) > ARC_HALF * 1.6):
+			few.append(item)
+	return few
+
+## The Coinshot who hunts you over the roofs shows his from as far as he follows you.
+func _bar_range(guard: Node) -> float:
+	return BAR_RANGE if guard.get("hunt") == null else MistbornCoinshotHunt.GIVES_UP
 
 ## Keeps one chip value per guard that should show a bar; true when any does.
 func _update_bars(delta: float) -> bool:
@@ -161,7 +176,7 @@ func _draw_bars() -> void:
 		return
 	for id: int in _chip:
 		var g := instance_from_id(id) as Node3D
-		if g == null or g.global_position.distance_to(cam.global_position) > BAR_RANGE:
+		if g == null or g.global_position.distance_to(cam.global_position) > _bar_range(g):
 			continue
 		var head := g.global_position + Vector3.UP * 2.05
 		if cam.is_position_behind(head):
@@ -198,15 +213,13 @@ func _on_draw() -> void:
 		return
 	var size := _draw.size
 	if _pulse > 0.0:
-		# "They have seen you": red strokes around the screen that fade in PULSE_SECONDS.
-		S.edges(_draw, Color(COMBAT.r * 0.8, COMBAT.g * 0.4, COMBAT.b * 0.4, 0.55 * _pulse * _pulse * (SOOTHED_ALPHA if is_soothed() else 1.0)))
+		# "They have seen you": pale strokes around the screen that fade in PULSE_SECONDS.
+		S.edges(_draw, Color(S.INK, 0.4 * _pulse * _pulse * (SOOTHED_ALPHA if is_soothed() else 1.0)))
 	var center := size * 0.5
 	var r := size.y * ARC_RADIUS
 	var calm := SOOTHED_ALPHA if is_soothed() else 1.0
 	for item in collect():
 		shown += 1
-		if bool(item["combat"]) and bool(item["on_screen"]):
-			continue
 		var mid := float(item["angle"]) - PI * 0.5  # 0 rad = up on screen
 		var fill := clampf(float(item["fill"]), 0.0, 1.0)
 		var col: Color = COMBAT if bool(item["combat"]) else SUSPECT.lerp(SURE, fill)

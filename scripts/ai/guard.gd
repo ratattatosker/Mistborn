@@ -533,6 +533,8 @@ func reset_to_post() -> void:
 	strike_damage = float(_profile()["damage"])
 	_max_poise = float(_profile().get("poise", 100.0))
 	_leaping = false
+	hunt = null
+	fall_pull = 9.8
 	_leap_cool = 0.0
 	_throw_t = -1.0
 	_throw_cool = 0.0
@@ -662,6 +664,8 @@ func on_sound_perceived(perception: Dictionary) -> void:
 	var from_player := src != null and src == _get_player()
 	if from_player and kind == &"footstep" and _cover != null and _cover.is_worn() and _cover.is_natural():
 		return  # one more pair of boots on the round
+	if from_player and kind == &"footstep" and emotion == &"calm" and _walks_by(_get_player()):
+		return  # soothed: somebody goes by, and it is all the same to him
 	if not from_player and kind != &"impact" and kind != &"object" and kind != &"coin":
 		return
 	if dread.step >= MistbornDread.Step.HUDDLED and state in [&"patrol", &"pause", &"suspicious", &"panic"]:
@@ -1490,7 +1494,7 @@ func _bring_help() -> void:
 
 ## Alone against an Allomancer with shaky nerve: he keeps off and calls (Watchmen wait).
 func _waiting_for_help() -> bool:
-	return knows_allomancer and _allies_near == 0 and morale < 0.6 and _help_wait < HELP_WAIT_SECONDS
+	return knows_allomancer and hunt == null and _allies_near == 0 and morale < 0.6 and _help_wait < HELP_WAIT_SECONDS
 
 func _circle_radius() -> float:
 	return 6.0 if _waiting_for_help() or emotion == &"listless" else CIRCLE_RADIUS
@@ -1551,7 +1555,7 @@ func _report_zone(level: int) -> void:
 ## the scene at all, as before). Outside, only once you make trouble before his eyes:
 ## attack a guard, Push or Pull in view, carry a body, break a lamp or a door.
 func _may_challenge(player: Node3D) -> bool:
-	if state == &"combat" or not MistbornRestrictedZone.any_zone(get_tree()):
+	if hunter or state == &"combat" or not MistbornRestrictedZone.any_zone(get_tree()):
 		return true
 	if MistbornRestrictedZone.zone_at(get_tree(), player.global_position) != null:
 		return true
@@ -1695,6 +1699,9 @@ func _speech_step(delta: float) -> void:
 const MAX_ATTACKERS := 2
 ## A fight in a zone that lasts this long rings its bell.
 const ESCALATE_SECONDS := 6.0
+## A sentry of the keep needs only this long to have the bell rung: silence him before.
+const SENTRY_SECONDS := 1.2
+var sentry := false
 var _combat_time := 0.0
 const CIRCLE_RADIUS := 3.4
 static var _attack_tokens: Dictionary = {}
@@ -2057,13 +2064,16 @@ func _physics_body(real_delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 			if _stun_left <= 0.0:
-				_begin_investigate(focus_point, true)
+				if hunt != null:
+					_set_state(&"combat")
+				else:
+					_begin_investigate(focus_point, true)
 	if state != &"stunned":
 		velocity.x = move.x * speed
 		velocity.z = move.z * speed
 	_push_velocity = _push_velocity.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
 	if not is_on_floor():
-		velocity.y -= 9.8 * delta
+		velocity.y -= fall_pull * delta
 	elif velocity.y <= 0.0:
 		velocity.y = -0.1
 	# A guard standing still on the ground has nothing to slide: skip the physics query.
@@ -2072,6 +2082,9 @@ func _physics_body(real_delta: float) -> void:
 		velocity *= _world_scale * stretch
 		move_and_slide()
 		velocity = v
+		if is_on_wall() and is_on_floor() and move.length() > 0.01:
+			_step_up(move.normalized())
+	rig.position.y = move_toward(rig.position.y, 0.0, delta * 2.5)
 	if move.length() > 0.01 and gait != &"leap" and gait != &"strike":
 		if state != &"combat" or not sees_player:
 			_face(global_position + move, delta, 6.0)
@@ -2106,18 +2119,22 @@ func _combat_step(delta: float) -> StringName:
 	if _poise_quiet <= -2.0:
 		daze = maxf(daze - 5.0 * delta, 0.0)  # left alone, he shakes it off
 	_turn_wait = maxf(_turn_wait - delta, 0.0)
-	_combat_time += delta
+	if _stagger_left <= 0.0 and emotion != &"listless":
+		_combat_time += delta  # a man reeling, or who lost his will, calls nobody
 	if kind in ALLOMANCER_KINDS:
 		_burn_metal(delta)
 	if _leaping:
 		_leap_air += delta
 		if is_on_floor() and _leap_air > 0.2:
 			_leaping = false
+			fall_pull = 9.8
 		else:
+			if hunt != null:
+				hunt.in_the_air(player, delta)
 			return &"leap"
 	var zone := _zone()
 	if zone != null:
-		if _combat_time > ESCALATE_SECONDS:
+		if _combat_time > (SENTRY_SECONDS if sentry else ESCALATE_SECONDS):
 			zone.report(2, last_known)  # the fight goes on: the bell
 		zone.keep_up()
 	_morale_step(player, delta)
@@ -2163,6 +2180,8 @@ func _combat_step(delta: float) -> StringName:
 	var to := player.global_position - global_position
 	var flat := Vector2(to.x, to.z).length()
 	var above := to.y
+	if hunt != null and emotion != &"listless":
+		return hunt.step(player, delta)
 	if emotion == &"listless":
 		_face(player.global_position, delta, 4.0)
 		return &"circle" if flat < _circle_radius() + 1.0 else &"alert"
@@ -2274,6 +2293,17 @@ var _leap_air := 0.0
 var _leap_cool := 0.0
 var _leap_dir := Vector3.ZERO
 var _leap_speed := 0.0
+var fall_pull := 9.8
+
+## The heist's Coinshot (coinshot_hunt.gd): once he sees you he comes after you by the roofs.
+var hunter := false
+var hunt: MistbornCoinshotHunt
+
+func hunt_down(player: CharacterBody3D) -> void:
+	hunter = true
+	knows_allomancer = true
+	_enter_combat(player)
+	say("¡A los tejados! ¡Ya es mío!")
 
 func _start_leap(target: Vector3) -> bool:
 	var flat := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
@@ -2402,7 +2432,18 @@ func _fire_coin(player: Node3D) -> void:
 	get_parent().add_child(coin)
 	# A little spread: a moving target is not always hit.
 	var aim := player.global_position + Vector3.UP * 1.0 + Vector3(randf_range(-0.5, 0.5), randf_range(-0.3, 0.3), randf_range(-0.5, 0.5))
-	coin.launch(global_position + Vector3.UP * 1.5 + (aim - global_position).normalized() * 0.6, aim, self)
+	var speed := MistbornEnemyCoin.SPEED
+	if hunt != null:
+		# He shoots where your flight takes you: drift and he hits, push, pull or turn and he misses.
+		speed = MistbornCoinshotHunt.COIN_SPEED
+		var you := player as MistbornPlayerController
+		var pull := Vector3.ZERO if you.is_on_floor() else Vector3.DOWN * you.gravity * you.get_air_gravity_scale()
+		var ahead := aim
+		for i in range(3):
+			var t := ahead.distance_to(global_position) / speed
+			ahead = aim + you.velocity * t + pull * t * t * 0.5
+		aim = aim.lerp(ahead, randf_range(0.75, 1.15))
+	coin.launch(global_position + Vector3.UP * 1.5 + (aim - global_position).normalized() * 0.6, aim, self, speed)
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"coin")
 
 ## Without his club he still has fists: they hurt this much of what the club did.
@@ -2413,6 +2454,8 @@ func _try_hit(player: CharacterBody3D) -> void:
 		return
 	if not _line_of_sight(global_position + Vector3.UP * 1.4, player.global_position + Vector3.UP * 1.0, player):
 		return
+	if MistbornPortcullis.between(self, player):
+		return  # he sees you through the bars; his club stays on his side
 	var vitals := player.get_node_or_null("Vitals")
 	if vitals == null or not vitals.has_method("take_blow"):
 		return
@@ -2539,7 +2582,7 @@ func _sense(dt: float) -> void:
 				gain = 0.0  # canon: outside the zone a Mistborn is left alone unless he makes trouble
 	if sees_player:
 		var before := awareness
-		awareness = minf(awareness + gain * dt, 1.0)
+		awareness = minf(awareness + gain * dt, maxf(SOOTHED_DOUBT, awareness) if emotion == &"calm" and _walks_by(player) else 1.0)
 		if gain > 0.0:
 			focus_point = player.global_position
 		if before < 0.5 and awareness >= 0.5:
@@ -2558,6 +2601,14 @@ func _sense(dt: float) -> void:
 			awareness = maxf(awareness - dt * 0.16, floor_level)
 	if state != &"combat":
 		_look_for_bodies(night)
+
+## Soothed, he lets a man who walks by go by, even at arm's length: his doubts never grow into a
+## question. Somebody who runs at him wakes him.
+const SOOTHED_DOUBT := 0.28
+const RUNNING := 5.5
+func _walks_by(player: Node3D) -> bool:
+	var v: Vector3 = (player as CharacterBody3D).velocity
+	return Vector2(v.x, v.z).length() < RUNNING
 
 ## S-PE-05: a body on the ground is seen like a player standing still (cone, line of
 ## sight), but closer. Dead: alarm and a 45 s search 20 m wide. Unconscious: go and wake.
@@ -2665,6 +2716,7 @@ func _line_of_sight(from: Vector3, to: Vector3, player: Node) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	q.collision_mask = 1
 	var ex: Array[RID] = [get_rid(), (player as CollisionObject3D).get_rid()]
+	ex.append_array(MistbornPortcullis.bars())
 	q.exclude = ex
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
@@ -2701,7 +2753,21 @@ func _guard_patrol_step(delta: float) -> Vector3:
 		return Vector3.ZERO
 	return _steer(target, delta)
 
+## Looking where to step costs rays; a dozen times a second is plenty, even at a run.
+const WAY_SECONDS := 0.08
+var _way := Vector3.ZERO
+var _way_to := Vector3.INF
+var _way_age := 0.0
 func _steer(target: Vector3, delta: float) -> Vector3:
+	_way_age += delta
+	if _way_age < WAY_SECONDS and target.distance_squared_to(_way_to) < 1.0:
+		return _way
+	_way = _find_way(target, _way_age)
+	_way_to = target
+	_way_age = 0.0
+	return _way
+
+func _find_way(target: Vector3, delta: float) -> Vector3:
 	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	if to.length() < 0.3:
 		return Vector3.ZERO
@@ -2738,6 +2804,20 @@ func _steer(target: Vector3, delta: float) -> Vector3:
 			return Vector3.ZERO
 	return dir
 
+## A kerb is no wall (2026-12-23: the median of the boulevard, 220 m of it, kept every guard on
+## his side of the street): up, a stride ahead, and down on it.
+const STEP_HEIGHT := 0.5
+func _step_up(dir: Vector3) -> void:
+	var raised := global_transform.translated(Vector3.UP * STEP_HEIGHT)
+	if test_move(global_transform, Vector3.UP * STEP_HEIGHT) or test_move(raised, dir * 0.35):
+		return
+	var floor_there := KinematicCollision3D.new()
+	raised = raised.translated(dir * 0.35)
+	if test_move(raised, Vector3.DOWN * STEP_HEIGHT, floor_there) and floor_there.get_normal().y > 0.7:
+		var was := global_position.y
+		global_position = raised.origin + floor_there.get_travel()
+		rig.position.y -= global_position.y - was  # the body follows in a moment, no jump cut
+
 ## Audit 2026-12-08: the quay guard sometimes sidestepped into the canal. True when one
 ## step along `dir` has no floor within 0.6 m below the guard's feet.
 func _drop_ahead(space: PhysicsDirectSpaceState3D, dir: Vector3) -> bool:
@@ -2773,6 +2853,9 @@ func _set_state(s: StringName) -> void:
 		if state == s:
 			return
 	state = s
+	if not s in [&"combat", &"stunned", &"held"]:
+		hunt = null
+		fall_pull = 9.8
 	_stuck_timer = 0.0
 	_detour_left = 0.0
 	if s != &"combat" and _strike_t >= 0.0:
@@ -2853,6 +2936,8 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	alarms_raised += 1
 	_speech_left = 0.0  # what he was saying is over
 	_set_state(&"combat")
+	if hunter:
+		hunt = MistbornCoinshotHunt.new(self)
 	_combat_time = 0.0
 	_report_zone(1)
 	_circle_side = 1.0 if randf() < 0.5 else -1.0

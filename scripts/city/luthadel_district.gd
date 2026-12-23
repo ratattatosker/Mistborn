@@ -113,6 +113,7 @@ var _nearest_cache_pos := Vector3(INF, INF, INF)
 ## S-AC-11: lamps a coin broke (scale 0) or a guard relit with his lantern (0.6 = 6 m of 10).
 const RELIT_SCALE := 0.6
 var _lamp_scale := {}
+var _lamp_base := {}  # small lamps: less than a street lantern from the start
 var _lamp_covers := {}
 var lamps_broken := 0
 var lamps_relit := 0
@@ -819,10 +820,11 @@ func _roof_metal(p: Vector3, yaw: float, kind: String, detail: CityMeshBuilder) 
 
 var _vial_count := 0
 
-func _vial(p: Vector3) -> void:
+func _vial(p: Vector3, metal: StringName = &"pewter") -> void:
 	_vial_count += 1
 	var v := VIAL.new()
 	v.name = "Vial_%03d" % _vial_count
+	v.flask_kind = metal
 	v.position = p
 	_metal_root.add_child(v)
 
@@ -1267,13 +1269,14 @@ func _build_boulevard() -> void:
 	_col_box(Vector3(0, 0.2, -185), Vector3(3.0, 0.4, 220))
 
 func _build_keeps() -> void:
-	_keep(Vector3(0, 0, -370), 0.0, 1.0, "Fortaleza Venture")
+	_keep(Vector3(0, 0, -370), 0.0, 1.0, "Fortaleza Venture", true)
 	_keep(Vector3(-225, 0, -465), 0.6, 0.72, "Fortaleza Hasting")
 	_keep(Vector3(230, 0, -252), -0.35, 0.78, "Fortaleza Lekal")
 
 ## A noble keep: walled forecourt, square main block, central tower and four
 ## corner towers with iron spires, stained-glass windows, iron gate.
-func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
+const WICKET := Vector2(1.8, 2.6)
+func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = false) -> void:
 	_building_count += 1
 	var b := Basis(Vector3.UP, yaw)
 	var stone := Color(0.66, 0.62, 0.56)
@@ -1285,7 +1288,7 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 	var bh := 28.0 * s
 	# Main block.
 	mass.box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), stone, KIND_PAINT, yaw, 0.72)
-	_col_box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), b)
+	_col_box(c + Vector3.UP * (bh * 0.5 + 0.6), Vector3(bw, bh + 1.2, bw), b)  # up to the top of the parapet slab
 	_landmark(c, yaw, bw, bw, bh)
 	_landmark(c, yaw, 22.0 * s, 22.0 * s, 74.0 * s)
 	mass.box(c + Vector3.UP * (bh + 0.6), Vector3(bw + 1.2, 1.2, bw + 1.2), stone_dark, KIND_PAINT, yaw)
@@ -1364,18 +1367,43 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 		mass.box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), stone_dark, KIND_PAINT, yaw)
 		_col_box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), b)
 		_landmark(side_c, yaw, 2.0, 18.0 * s + 2.0, 7.0)
-	detail.box(fc + Vector3.UP * 4.0, Vector3(15.6, 8.0, 0.4), IRON, KIND_METAL, yaw)
+	if wicket:
+		# The gate stays shut; the wicket in it stands open for the relief, between two sentries.
+		for side: float in [-1.0, 1.0]:
+			var leaf := fc + b.x * (side * (WICKET.x + 15.6) * 0.25) + Vector3.UP * 4.0
+			detail.box(leaf, Vector3((15.6 - WICKET.x) * 0.5, 8.0, 0.4), IRON, KIND_METAL, yaw)
+			_col_box(leaf, Vector3((15.6 - WICKET.x) * 0.5, 8.0, 0.4), b)
+			detail.box(fc + b.x * (side * (WICKET.x * 0.5 + 0.12)) + Vector3.UP * WICKET.y * 0.5, Vector3(0.24, WICKET.y + 0.2, 0.6), stone_dark, KIND_PAINT, yaw)
+		var over := fc + Vector3.UP * (4.0 + WICKET.y * 0.5)
+		detail.box(over, Vector3(WICKET.x, 8.0 - WICKET.y, 0.4), IRON, KIND_METAL, yaw, 0.82, false)
+		_col_box(over, Vector3(WICKET.x, 8.0 - WICKET.y, 0.4), b)
+		_portcullis("Postigo", fc, WICKET, -front)
+		_wall_lantern(fc + Vector3.UP * 4.2 + front * 0.2, front)
+	else:
+		detail.box(fc + Vector3.UP * 4.0, Vector3(15.6, 8.0, 0.4), IRON, KIND_METAL, yaw)
 	for k in range(15):
 		detail.box(fc + b.x * (-7.0 + float(k)) + Vector3.UP * 8.4, Vector3(0.12, 0.9, 0.12), IRON, KIND_METAL, yaw)
-	_new_anchor("Porton", "Portón de hierro (%s)" % keep_name, fc + Vector3.UP * 4.0, Vector3(15.8, 8.0, 0.8), Vector3(15.6, 8.0, 0.4))
+	_new_anchor("Porton", "Portón de hierro (%s)" % keep_name, fc + Vector3.UP * 4.0, Vector3(15.8, 8.0, 0.8), Vector3.ZERO if wicket else Vector3(15.6, 8.0, 0.4))
 	# Lamps flanking the gate.
 	for side: float in [-1.0, 1.0]:
 		_lamp(fc + b.x * (side * 10.5) + front * 3.0, front)
 
-## Demo mission (director 2026-12-17): House Venture's counting house against the keep's
-## west face, 14 x 12 m. Four ways in, one per metal: the guarded west door (Brass/Zinc),
-## the skylight under an iron frame (Steel), the dark drain from the south with a patrol and
-## a niche to wait in (Tin), and the rotten service door with an iron bolt (Pewter/Iron).
+## A grille hung over a way in, out of sight until it falls. `inward`: which side the room is on.
+func _portcullis(id: String, foot: Vector3, size: Vector2, inward: Vector3) -> void:
+	var p := MistbornPortcullis.new()
+	p.name = id
+	p.width = size.x
+	p.height = size.y
+	p.inward = inward
+	p.position = foot
+	p.rotation.y = atan2(inward.x, inward.z)
+	_metal_root.add_child(p)
+
+## Demo mission (director 2026-12-17, 2026-12-23): House Venture's counting house against the
+## keep's west face, 14 x 12 m. Four ways in, one per metal: the guarded west door (Brass/Zinc,
+## or a guard's uniform), the skylight under an iron frame (Steel), the dark drain from the south
+## behind a rusted grate (Iron), and the rotten service door barred from inside (Pewter). When the
+## bell rings a portcullis falls over all but the skylight: the way out is up, off the iron safe.
 # Places under a roof: mist, ash and sunlight stay outside (canon: the mist does not come in).
 const ROOMS: Array[AABB] = [
 	AABB(Vector3(-43.5, -0.2, -375.5), Vector3(13.0, 6.7, 11.0)),   # counting house
@@ -1413,11 +1441,11 @@ func _build_counting_house() -> void:
 		[Vector3(-43.5, h * 0.5, -364.3), Vector3(1.0, h, 0.6), stone],
 		[Vector3(-35.5, h * 0.5, -364.3), Vector3(11.0, h, 0.6), stone],
 		[Vector3(-42.0, 2.2 + (h - 2.2) * 0.5, -364.3), Vector3(2.0, h - 2.2, 0.6), stone],
-		# Roof around a 2 x 2 m skylight at (-37, -370).
-		[Vector3(-41.0, h + 0.2, -370.0), Vector3(6.0, 0.4, 12.0), dark],
-		[Vector3(-33.0, h + 0.2, -370.0), Vector3(6.0, 0.4, 12.0), dark],
-		[Vector3(-37.0, h + 0.2, -373.5), Vector3(2.0, 0.4, 5.0), dark],
-		[Vector3(-37.0, h + 0.2, -366.5), Vector3(2.0, 0.4, 5.0), dark],
+		# Roof around a 3 x 3 m skylight at (-37, -370).
+		[Vector3(-41.25, h + 0.2, -370.0), Vector3(5.5, 0.4, 12.0), dark],
+		[Vector3(-32.75, h + 0.2, -370.0), Vector3(5.5, 0.4, 12.0), dark],
+		[Vector3(-37.0, h + 0.2, -373.75), Vector3(3.0, 0.4, 4.5), dark],
+		[Vector3(-37.0, h + 0.2, -366.25), Vector3(3.0, 0.4, 4.5), dark],
 		# Drain: 18 m covered channel to the south, niche on its east side at z -355..-353.
 		[Vector3(-43.2, 1.2, -355.0), Vector3(0.4, 2.4, 18.0), dark],
 		[Vector3(-40.8, 1.2, -359.5), Vector3(0.4, 2.4, 9.0), dark],
@@ -1434,24 +1462,56 @@ func _build_counting_house() -> void:
 	# Shelves of ledgers along the east wall.
 	detail.box(Vector3(-31.2, 1.2, -370.0), Vector3(1.0, 2.4, 8.0), Color(0.28, 0.20, 0.13), KIND_PAINT)
 	_col_box(Vector3(-31.2, 1.2, -370.0), Vector3(1.0, 2.4, 8.0))
-	# Skylight: an iron frame, the Steel anchor over the hole (no collision: you drop through).
+	# Skylight: a wooden kerb, and over it the hoist that let the safe down. Its iron pulley is
+	# the anchor, high enough for a Pull to bring you out above the roof (nothing here collides).
 	for k in range(4):
 		var along := k < 2
-		var off := (1.05 if k % 2 == 0 else -1.05)
-		var p := Vector3(-37.0 + (0.0 if along else off), h + 0.45, -370.0 + (off if along else 0.0))
-		detail.box(p, Vector3(2.2, 0.1, 0.1) if along else Vector3(0.1, 0.1, 2.2), IRON, KIND_METAL)
-	_new_anchor("Claraboya", "Claraboya de hierro (Contaduría)", Vector3(-37.0, h + 0.45, -370.0), Vector3(2.4, 0.3, 2.4))
+		var off := (1.6 if k % 2 == 0 else -1.6)
+		var p := Vector3(-37.0 + (0.0 if along else off), h + 0.5, -370.0 + (off if along else 0.0))
+		detail.box(p, Vector3(3.4, 0.24, 0.2) if along else Vector3(0.2, 0.24, 3.4), Color(0.33, 0.24, 0.16))
+	var beam := Color(0.30, 0.22, 0.15)
+	detail.box(Vector3(-34.9, h + 2.3, -370.0), Vector3(0.26, 3.9, 0.26), beam)
+	detail.box(Vector3(-36.05, h + 4.1, -370.0), Vector3(2.7, 0.24, 0.24), beam)
+	detail.box_basis(Vector3(-35.45, h + 3.5, -370.0), Basis(Vector3.BACK, PI * 0.25), Vector3(0.16, 1.5, 0.16), beam)
+	detail.box(Vector3(-37.0, h + 3.7, -370.0), Vector3(0.18, 0.55, 0.55), IRON, KIND_METAL)
+	detail.box(Vector3(-37.0, h + 3.15, -370.0), Vector3(0.06, 0.7, 0.06), IRON, KIND_METAL)
+	detail.box(Vector3(-36.92, h + 2.75, -370.0), Vector3(0.26, 0.12, 0.1), IRON, KIND_METAL)
+	_new_anchor("Polea", "Polea de hierro (Contaduría)", Vector3(-37.0, h + 3.5, -370.0), Vector3(1.0, 1.4, 1.0))
 	var door := BREAKABLE.new()
 	door.name = "Contaduria_PuertaServicio"
 	door.kind = "door"
-	door.position = Vector3(-34.25, 0.0, -375.7)
+	door.bolted = false
+	door.position = Vector3(-34.25, 0.0, -375.85)
 	_metal_root.add_child(door)
+	var grate := BREAKABLE.new()
+	grate.name = "Contaduria_RejaDesague"
+	grate.kind = "grate"
+	grate.position = Vector3(-42.0, 0.0, -346.0)
+	_metal_root.add_child(grate)
+	_portcullis("Rastrillo_Puerta", Vector3(-43.7, 0.0, -370.0), Vector2(2.0, 2.6), Vector3.RIGHT)
+	_portcullis("Rastrillo_Servicio", Vector3(-34.25, 0.0, -375.5), Vector2(1.5, 2.5), Vector3.BACK)
+	_portcullis("Rastrillo_Desague", Vector3(-42.0, 0.0, -364.3), Vector2(2.0, 2.2), Vector3.FORWARD)
+	# The iron safe under the skylight: stand on it, Push it, and you are on the roof.
+	var safe := Vector3(-37.0, 0.45, -370.0)
+	detail.box(safe, Vector3(1.3, 0.9, 1.0), Color(0.24, 0.25, 0.28), KIND_METAL)
+	detail.box(safe + Vector3(0, 0, 0.53), Vector3(1.0, 0.65, 0.06), Color(0.34, 0.35, 0.38), KIND_METAL)
+	for bar: Vector3 in [Vector3(0.3, 0.05, 0.05), Vector3(0.05, 0.3, 0.05)]:
+		detail.box(safe + Vector3(0.2, 0.0, 0.6), bar, Color(0.60, 0.54, 0.38), KIND_METAL)
+	_new_anchor("CajaFuerte", "Caja fuerte de hierro", safe, Vector3(1.4, 1.0, 1.1), Vector3(1.3, 0.9, 1.0))
+	_vial(Vector3(-39.5, 0.0, -367.0), &"steel_iron")
+	# One oil lamp, on the ledger's desk: the only light in here besides the skylight.
+	var lamp := MISSION_LEDGER + Vector3(0.32, 0.12, -0.1)
+	detail.box(lamp, Vector3(0.14, 0.2, 0.14), LANTERN, KIND_GLOW)
+	detail.box(lamp + Vector3.UP * 0.13, Vector3(0.2, 0.05, 0.2), IRON, KIND_METAL)
+	_lamp_positions.append(lamp + Vector3.UP * 0.25)
+	_lamp_base[lamp + Vector3.UP * 0.25] = 0.6
+	_lamp_scale = _lamp_base.duplicate()
 
 ## Director 2026-12-18 ("crea una fortaleza real con progresión"): a curtain wall closes
 ## the keep's grounds around the counting house. Layer 1, the wall: the guarded gate (the
 ## forecourt's iron gate), iron spikes along the top (Steel/Iron over it), the drain that
-## runs under its south-west stretch (Tin, dark), and a rear postern with an iron bolt
-## (Iron/Pewter). Layer 2: the grounds (restricted zone, patrols, a Tineye on the roofs).
+## runs under its south-west stretch (Iron on its grate, then dark), and a rear postern with an
+## iron bolt (Iron/Pewter). On foot, only the wicket in the gate: a uniform, or Brass and Zinc. Layer 2: the grounds (restricted zone, patrols, a Tineye on the roofs).
 ## Layer 3: the counting house and its four ways in. The rumours are heard from outside
 ## the west wall, 6 m from the sentries.
 const VENTURE_WALL_H := 7.0
@@ -1507,7 +1567,8 @@ func _build_venture_walls() -> void:
 	_metal_root.add_child(postern)
 	venture_zone = MistbornRestrictedZone.new()
 	venture_zone.name = "ZonaVenture"
-	venture_zone.rects = [Rect2(-50.0, -412.0, 102.0, 62.0), Rect2(-38.0, -350.0, 76.0, 26.0)]
+	venture_zone.rects = [Rect2(-50.0, -412.0, 102.0, 62.0), Rect2(-38.0, -350.0, 76.0, 26.0),
+		Rect2(-6.0, -324.0, 12.0, 8.0)]  # the last one: the doorstep the sentries watch
 	venture_zone.muster = [Vector3(-8.0, 0.0, -334.0), Vector3(8.0, 0.0, -334.0), Vector3(24.0, 0.0, -342.0), Vector3(-24.0, 0.0, -342.0)]
 	add_child(venture_zone)
 
@@ -1996,7 +2057,7 @@ func _check_player_death() -> void:
 			cover.queue_free()
 		_lamp_covers.clear()
 		var restored := _lamp_scale.keys()
-		_lamp_scale.clear()
+		_lamp_scale = _lamp_base.duplicate()
 		_lamps_changed(restored)
 	_deaths_seen = deaths
 
@@ -2264,10 +2325,11 @@ func _build_pass20_content() -> void:
 		["Keep_Drain", [Vector3(-42.0, 0, -348.0), Vector3(-42.0, 0, -362.5)], 0.0],
 		# Director 2026-12-17: a noble Soother strolls the yard (Brass on you; Copper resists).
 		["Keep_Noble", [Vector3(-30, 0, -330), Vector3(30, 0, -330)], 0.0, &"aplacador"],
-		# 2026-12-18: inside the new curtain wall. Two sentries at the gate, a patrol in each
-		# side yard (the east one a Coinshot), one along the rear wall by the postern.
-		["Keep_Gate_A", [Vector3(-4.0, 0, -327.0)], PI],
-		["Keep_Gate_B", [Vector3(4.0, 0, -327.0)], PI],
+		# 2026-12-18: inside the new curtain wall. A patrol in each side yard (the east one a
+		# Coinshot), one along the rear wall by the postern. Two sentries before the gate, in
+		# plain view from the street: Brass or Zinc reach them from there (2026-12-23).
+		["Keep_Gate_A", [Vector3(-3.4, 0, -321.6)], PI],
+		["Keep_Gate_B", [Vector3(3.4, 0, -321.6)], PI],
 		["Keep_Yard", [Vector3(-47.8, 0, -356), Vector3(-47.8, 0, -406)], 0.0],
 		["Keep_Coinshot", [Vector3(46, 0, -356), Vector3(46, 0, -406)], 0.0, &"lanzamonedas"],
 		["Keep_Rear", [Vector3(-40, 0, -408), Vector3(40, 0, -408)], 0.0],
@@ -2279,6 +2341,7 @@ func _build_pass20_content() -> void:
 		guard.kind = d[3] if d.size() > 3 else &"soldado"
 		if String(d[0]).begins_with("Keep_"):
 			guard.house = &"venture"
+			guard.sentry = d[1].size() == 1
 		var pts: Array[Vector3] = []
 		for p in d[1]:
 			pts.append(p)

@@ -47,12 +47,41 @@ func _run() -> void:
 	mission.call("hear_next_rumor")
 	var objs := get_tree().get_nodes_in_group("mistborn_objective")
 	_check("mission_rumor_reveals_ledger", on_gate and objs.size() == 1 and objs[0].name == "LibroDeCuentas", objs)
-	# The service door: Iron on its bolt tears it out (the bolt weighs too much to move).
-	var door := _city.find_child("Contaduria_PuertaServicio", true, false)
+	# 2026-12-23: a metal per way in. Iron tears the drain's grate out; the service door has no
+	# iron left and only a body full of Pewter goes through it.
+	var grate := _city.find_child("Contaduria_RejaDesague", true, false)
 	for i in range(40):
-		if door != null:
-			door.call("receive_allomantic_force", Vector3.FORWARD, 0.0, 1.0 / 60.0)
-	_check("service_door_iron_pull_breaks", door != null and bool(door.get("broken")))
+		grate.call("receive_allomantic_force", Vector3.FORWARD, 0.0, 1.0 / 60.0)
+	_check("drain_grate_iron_pull_breaks", bool(grate.get("broken")))
+	var door := _city.find_child("Contaduria_PuertaServicio", true, false)
+	door.call("on_player_impact", 7.4, 1.0, Vector3.BACK, _player)
+	var held := not bool(door.get("broken")) and door.find_child("Cerrojo_*", true, false) == null
+	door.call("on_player_impact", 11.0, 2.2, Vector3.BACK, _player)
+	_check("service_door_only_pewter", held and bool(door.get("broken")))
+	# The bell drops the four grilles; when the keep calms down they go up again.
+	var grilles := get_tree().get_nodes_in_group("mistborn_portcullis")
+	var keep: MistbornRestrictedZone = _city.venture_zone
+	var open_before := grilles.all(func(g: Node3D) -> bool: return not g.get("down"))
+	keep.report(2, _player.global_position)
+	await _frames(60)
+	var shut := grilles.all(func(g: Node3D) -> bool: return g.get("down") and g.position.y < 0.05)
+	# A sentry at the west door and you behind its grille: he sees you, his club does not reach.
+	var one := Marker3D.new()
+	var two := Marker3D.new()
+	_city.add_child(one)
+	_city.add_child(two)
+	one.global_position = Vector3(-45.0, 0.0, -370.0)
+	two.global_position = Vector3(-43.0, 0.0, -370.0)
+	shut = shut and MistbornPortcullis.between(one, two)
+	keep.reset()
+	await _frames(200)
+	var lifted := grilles.all(func(g: Node3D) -> bool: return not g.get("down") and g.position.y > 2.0)
+	lifted = lifted and not MistbornPortcullis.between(one, two)
+	one.free()
+	two.free()
+	_check("bell_drops_the_portcullises", grilles.size() == 4 and open_before and shut and lifted, [grilles.size(), open_before, shut, lifted])
+	for g in guards:
+		g.call("reset_to_post")
 	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.2, -0.8)
 	await _frames(3)
 	var stolen := String(mission.get("state")) == "escape" and get_tree().get_nodes_in_group("mistborn_objective").is_empty()
@@ -60,7 +89,10 @@ func _run() -> void:
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		if g.get("state") == &"search":
 			searching += 1
-	_check("mission_alarm_searches_and_reinforces", bool(mission.get("alarm_raised")) and searching >= 4 and _city.find_child("Guard_Refuerzo_1", true, false) != null, searching)
+	await _frames(40)
+	var hunter := mission.get("_hunter") as MistbornGuard
+	_check("mission_alarm_shuts_the_house_and_posts_the_coinshot", bool(mission.get("alarm_raised")) and searching >= 4 and hunter != null and not hunter.is_in_combat() and hunter.global_position.y > 28.0
+		and grilles.all(func(g: Node3D) -> bool: return g.get("down")), [searching, hunter])
 	# 2026-12-18: dying mid-escape brings you back at the ledger, ledger kept, alarm calmed.
 	await _frames(30)
 	_player.get_node("Vitals").call("apply_damage", 1000.0)
@@ -69,8 +101,46 @@ func _run() -> void:
 	await _frames(4)
 	var cp: Vector3 = mission.get("checkpoint")
 	_check("mission_checkpoint_after_death", String(mission.get("state")) == "escape" and int(mission.get("checkpoints_used")) == 1 and _player.global_position.distance_to(cp) < 1.0 and not bool(mission.get("alarm_raised")), [String(mission.get("state")), _player.global_position, cp])
+	# He waits while you are inside; out on the roofs he comes after you, and the mist hides you.
 	await _frames(10)
-	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.3, -120)
+	hunter = mission.get("_hunter") as MistbornGuard
+	var waited := hunter != null and not hunter.is_in_combat()
+	# The way out: up on the safe, jump and hold Space; its iron throws you over the roof.
+	_player.global_position = Vector3(-37.0, 0.95, -370.0)
+	_player.velocity = Vector3.ZERO
+	await _frames(24)
+	Input.action_press("jump")
+	await _frames(6)
+	Input.action_release("jump")
+	await _frames(8)
+	Input.action_press("jump")
+	var top := 0.0
+	for i in range(60):
+		await _frames(1)
+		top = maxf(top, _player.global_position.y)
+	Input.action_release("jump")
+	_check("space_on_the_safe_throws_you_out_of_the_skylight", top > 8.0, top)
+	var roof := Vector3(-37.0, 6.95, -374.0)
+	_player.global_position = roof
+	_player.velocity = Vector3.ZERO
+	var near := 999.0
+	for i in range(360):
+		await _frames(1)
+		_player.get_node("Vitals").set("health", 100.0)
+		near = minf(near, hunter.global_position.distance_to(_player.global_position))
+	var hunted := hunter.hunt != null and hunter.leaps >= 1 and near < 16.0
+	for g in guards:
+		g.set_physics_process(false)  # nobody else tells him where you are
+	_player.global_position = Vector3(-46.0, 0.02, -300.0)
+	_player.velocity = Vector3.ZERO
+	hunter.sees_player = false  # nobody is in two places from one frame to the next
+	var lost_in := 0
+	while hunter.hunt != null and lost_in < 900:
+		await _frames(1)
+		_player.get_node("Vitals").set("health", 100.0)
+		lost_in += 1
+	_check("coinshot_hunts_over_the_roofs_and_loses_you_in_the_mist", waited and hunted and lost_in < 900, [waited, hunted, snappedf(near, 0.1), hunter.leaps, lost_in, hunter.global_position])
+	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.3, -125)
 	for i in range(180):
 		await _frames(1)
 		if String(mission.get("state")) == "done":
@@ -78,6 +148,12 @@ func _run() -> void:
 	var summary: Dictionary = mission.get("last_summary")
 	_check("demo_mission_steal_and_escape", marked and stolen and String(mission.get("state")) == "done" and summary.has("detections") and summary.has("challenges"), summary)
 	_player.global_position = back
+	# The chase stirred the whole keep: a new night for what comes next.
+	mission.call("_dismiss_hunter")
+	keep.forget()
+	for g in guards:
+		g.set_physics_process(true)
+		g.call("reset_to_post")
 	await _frames(3)
 	_check("nineteen_guards_in_city", guards.size() == 19 and _city.guards.size() == 19, guards.size())
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
@@ -203,19 +279,22 @@ func _run() -> void:
 	_check("street_guard_ignores_you_until_trouble", ignored and noticed, boulevard.get_awareness())
 	# Inside the keep's walls they challenge you at once, and the keep grows uneasy.
 	var zone := _city.venture_zone
-	# A gate sentry looks out at the street; turn him to face the courtyard.
+	# A gate sentry looks out at the street: he lets you be until you set foot on his doorstep.
 	var keeper := _city.find_child("Guard_Keep_Gate_A", true, false) as MistbornGuard
 	var inside := false
+	var let_be := false
 	if keeper != null:
-		keeper.look_at(keeper.global_position + Vector3(0, 0, -1), Vector3.UP)
-		_player.global_position = keeper.global_position + Vector3(0, 0.2, -6)
+		_player.global_position = keeper.global_position + Vector3(0, 0.2, 12)
 		_player.velocity = Vector3.ZERO
+		await _frames(120)
+		let_be = keeper.get_awareness() < 0.3
+		_player.global_position = keeper.global_position + Vector3(1, 0.2, 4)
 		for i in range(150):
 			await get_tree().physics_frame
 			if keeper.get_awareness() > 0.55:
 				inside = true
 				break
-	_check("keep_guard_challenges_you_inside_the_walls", inside and zone.level >= 1, {"keeper": keeper.name if keeper != null else "", "level": zone.level})
+	_check("keep_guard_challenges_you_inside_the_walls", let_be and inside and zone.level >= 1, {"let_be": let_be, "level": zone.level})
 	var bells := zone.bells
 	zone.report(2, _player.global_position)
 	_check("keep_alarm_rings_the_zone_bell", zone.level == 2 and zone.bells == bells + 1 and zone.get_level_name() == "en alerta", zone.level)
@@ -237,9 +316,9 @@ func _run() -> void:
 		stripped = not soldier.has_metal() and not soldier.helmet_on
 		zone.set("_summon_left", 0.01)
 		await _frames(3)
-		var hunter := zone.summoned as MistbornGuard
+		var called := zone.summoned as MistbornGuard
 		var mate := zone.summoned_mate as MistbornGuard
-		hunter_ok = hunter != null and hunter.kind == &"matabrumas" and zone.contains(hunter.global_position) and mate != null and mate.kind == &"matabrumas"
+		hunter_ok = called != null and called.kind == &"matabrumas" and zone.contains(called.global_position) and mate != null and mate.kind == &"matabrumas"
 		soldier.reset_to_post()
 		await _frames(2)
 	_check("keep_learns_allomancer_strips_metal_calls_matabrumas", stripped and hunter_ok and soldier.has_metal() and not zone.knows_mancer and zone.summoned == null,
@@ -256,7 +335,10 @@ func _run() -> void:
 	MistbornGuard.cost_us = 0
 	await _frames(300)
 	var close_us := MistbornGuard.cost_us / 300.0
-	print("PASS21_CITY_COST | guards_us_per_frame spawn=%.1f next_to_a_patrol=%.1f" % [near_us, close_us])
+	var doing := {}
+	for g in guards:
+		doing[g.get_state()] = int(doing.get(g.get_state(), 0)) + 1
+	print("PASS21_CITY_COST | guards_us_per_frame spawn=%.1f next_to_a_patrol=%.1f | %s" % [near_us, close_us, doing])
 	# Budget per guard: the old 0.5 ms for 12 guards (2026-12-17: the mission adds 3 posts and
 	# 2 reinforcements after the alarm).
 	var per_guard := 500.0 / 12.0 * float(get_tree().get_nodes_in_group("mistborn_guard").size())
@@ -287,7 +369,7 @@ func _run() -> void:
 			relit = true
 			break
 	var after := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
-	_check("guard_relights_the_lamp_dimmer", relit and is_equal_approx(_city.get_lamp_scale(lamp), 0.6), [dark, after, lit, String(boulevard.get_state())])
+	_check("guard_relights_the_lamp_dimmer", relit and is_equal_approx(_city.get_lamp_scale(lamp), 0.6), [dark, after, lit, String(boulevard.get_state()), boulevard.global_position, boulevard.focus_point, under, boulevard.get("_wake_target")])
 	# Player death: the night starts again, lamps included.
 	_city.break_lamp_near(lamp, 1.0)
 	_player.get_node("Vitals").call("apply_damage", 1000.0)

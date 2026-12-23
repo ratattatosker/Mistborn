@@ -275,6 +275,8 @@ func pick_target() -> Node3D:
 		var facing := wish.dot(to / d) if d > 0.01 else 1.0
 		if d > punch_range and facing < 0.3:
 			continue  # far and off to the side: not the one you meant
+		if MistbornPortcullis.between(_player, guard):
+			continue
 		var score := facing * 2.0 - d * 0.5
 		if score > best_score:
 			best_score = score

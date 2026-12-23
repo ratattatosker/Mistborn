@@ -929,6 +929,8 @@ func _assisted_steel_reaction(target: MistbornTargetable) -> Vector3:
 	var upward_weight := clampf(vertical_assist_upward_priority, 0.50, 0.80)
 	var horizontal_weight := 1.0 - upward_weight
 	var upward_preferred := (horizontal_reaction * horizontal_weight + Vector3.UP * upward_weight).normalized()
+	if natural.y >= upward_preferred.y:
+		return natural  # metal right under you already lifts more than the assist would
 	return natural.lerp(upward_preferred, cone_strength).normalized()
 
 # ---------------------------------------------------------------------------------------

@@ -21,6 +21,7 @@ const RIG := preload("res://scripts/perception/humanoid_rig.gd")
 const HALF_RATE_DISTANCE := 25.0
 const FAR_DISTANCE := 90.0
 const FAR_FRAMES := 12
+const ALERT_FAR_FRAMES := 6
 
 @export var patrol: Array[Vector3] = []
 @export_enum("walk", "run", "crouch") var style: String = "walk"
@@ -136,7 +137,7 @@ func _step_time(real_delta: float, alert: bool) -> float:
 	var far := _player_ref.global_position.distance_squared_to(global_position) if _player_ref != null else 0.0
 	_step_every = 1
 	if far > HALF_RATE_DISTANCE * HALF_RATE_DISTANCE:
-		_step_every = FAR_FRAMES if far > FAR_DISTANCE * FAR_DISTANCE and not alert else 2
+		_step_every = 2 if far <= FAR_DISTANCE * FAR_DISTANCE else (ALERT_FAR_FRAMES if alert else FAR_FRAMES)
 	_time_owed += real_delta
 	if (Engine.get_physics_frames() + _turn_offset) % _step_every != 0:
 		return 0.0

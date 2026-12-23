@@ -1,8 +1,8 @@
 class_name MistbornEnemyCoin
 extends Node3D
 ## A coin fired by an enemy Coinshot (demo, director 2026-12-11). Flies straight; hurts the
-## player on contact. Pushing with Steel while it is within DEFLECT_RANGE sends it back at
-## whoever fired it (counter the push with a push).
+## player on contact. Pushing with Steel, your eyes on it, while it is within DEFLECT_RANGE
+## sends it back at whoever fired it (counter the push with a push).
 
 const SPEED := 42.0
 const DEFLECT_RANGE := 5.0
@@ -29,11 +29,12 @@ func _ready() -> void:
 	_streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_streak)
 
-func launch(from: Vector3, target: Vector3, by: Node3D) -> void:
+func launch(from: Vector3, target: Vector3, by: Node3D, speed := SPEED) -> void:
 	global_position = from
 	shooter = by
-	velocity = (target - from).normalized() * SPEED
+	velocity = (target - from).normalized() * speed
 	_orient()
+	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.SPARKS, from, 1.3, Color(1.0, 0.78, 0.42, 1.0), 0.28)  # you see him shoot
 
 func _orient() -> void:
 	var dir := velocity.normalized()
@@ -46,7 +47,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	var player := get_tree().get_first_node_in_group("mistborn_player") as Node3D
-	if not reflected and player != null and _player_pushing(player) and global_position.distance_to(player.global_position + Vector3.UP) <= DEFLECT_RANGE and shooter != null and is_instance_valid(shooter):
+	if not reflected and player != null and _player_pushing(player, global_position) and global_position.distance_to(player.global_position + Vector3.UP) <= DEFLECT_RANGE and shooter != null and is_instance_valid(shooter):
 		reflected = true
 		velocity = (shooter.global_position + Vector3.UP * 1.5 - global_position).normalized() * SPEED * 1.2
 		_orient()
@@ -78,6 +79,11 @@ static func _segment_hits(a: Vector3, b: Vector3, c: Vector3, r: float) -> bool:
 	var t := clampf((c - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 	return (a + ab * t).distance_to(c) <= r
 
-static func _player_pushing(player: Node) -> bool:
+## Flying on a coin below you is no shield: you must look at the one that comes.
+static func _player_pushing(player: Node3D, coin: Vector3) -> bool:
 	var steel := player.get_node_or_null("Steel")
-	return steel != null and steel.has_method("is_active") and bool(steel.call("is_active"))
+	return steel != null and steel.has_method("is_active") and bool(steel.call("is_active")) and _looks_at(player, coin)
+
+static func _looks_at(player: Node3D, coin: Vector3) -> bool:
+	var cam := player.get_viewport().get_camera_3d()
+	return cam == null or (-cam.global_basis.z).dot((coin - player.global_position - Vector3.UP).normalized()) > 0.5

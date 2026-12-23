@@ -8,7 +8,7 @@ class_name MistbornBreakableProp
 ## Breaking is loud (a sound event the AI can hear) and costs strain (effort).
 ## Rest resets it.
 
-@export_enum("crate", "barrel", "door") var kind: String = "crate"
+@export_enum("crate", "barrel", "door", "grate") var kind: String = "crate"
 @export var break_threshold: float = 20.0
 @export var size: float = 1.2
 
@@ -17,11 +17,15 @@ var _visual: MeshInstance3D
 var _shape: CollisionShape3D
 var _mat: StandardMaterial3D
 var _debris: Array[RigidBody3D] = []
+## A door barred from inside with a beam has no iron to Pull: only Pewter opens it.
+var bolted := true
 ## Door (counting house, 2026-12-17): rotten wood with an iron bolt. Pewter breaks it like a
 ## crate; Iron pulling the bolt for DOOR_PULL_SECONDS tears it out. The bolt is an anchor
 ## that weighs too much to move, so the pull reaches `receive_allomantic_force`.
 const DOOR_SIZE := Vector3(1.5, 2.5, 0.3)
 const DOOR_PULL_SECONDS := 0.6
+## Grate (drain, 2026-12-23): a rusted iron grille. Only Iron tears it out, and it is heard.
+const GRATE_SIZE := Vector3(2.0, 2.4, 0.16)
 const ARCH := preload("res://scripts/city/luthadel_architecture_library.gd")
 var _bolt: Node
 var _pull_time := 0.0
@@ -50,9 +54,17 @@ func _ready() -> void:
 		iron.metallic = 0.8
 		bolt.material_override = iron
 		bolt.position = Vector3(0.35, 0.0, -DOOR_SIZE.z * 0.5 - 0.05)
-		_visual.add_child(bolt)
-		_bolt = ARCH.add_target(self, "Cerrojo_" + name, Vector3(0.35, 1.25, -0.25), Vector3(0.6, 0.3, 0.3))
-		_bolt.set("display_name", "Cerrojo de hierro")
+		if bolted:
+			_visual.add_child(bolt)
+			_bolt = ARCH.add_target(self, "Cerrojo_" + name, Vector3(0.35, 1.25, -0.25), Vector3(0.6, 0.3, 0.3))
+			_bolt.set("display_name", "Cerrojo de hierro")
+		else:
+			bolt.free()
+	elif kind == "grate":
+		_visual.mesh = MistbornPortcullis.grille(GRATE_SIZE.x, GRATE_SIZE.y)
+		_bolt = ARCH.add_target(self, "Reja_" + name, Vector3.UP * GRATE_SIZE.y * 0.5, GRATE_SIZE + Vector3(0, 0, 0.2))
+		_bolt.set("display_name", "Reja oxidada")
+		MistbornPortcullis.see_through(self)
 	elif kind == "crate":
 		var box := BoxMesh.new()
 		box.size = Vector3.ONE * size
@@ -63,13 +75,15 @@ func _ready() -> void:
 		cyl.bottom_radius = size * 0.38
 		cyl.height = size
 		_visual.mesh = cyl
-	_visual.material_override = _mat
-	_visual.position = Vector3.UP * (DOOR_SIZE.y if kind == "door" else size) * 0.5
+	var tall := DOOR_SIZE.y if kind == "door" else (GRATE_SIZE.y if kind == "grate" else size)
+	if kind != "grate":  # the grille is painted iron and stands on its own foot
+		_visual.material_override = _mat
+		_visual.position = Vector3.UP * tall * 0.5
 	add_child(_visual)
 	_shape = CollisionShape3D.new()
-	if kind == "door":
+	if kind == "door" or kind == "grate":
 		var ds := BoxShape3D.new()
-		ds.size = DOOR_SIZE
+		ds.size = DOOR_SIZE if kind == "door" else GRATE_SIZE
 		_shape.shape = ds
 	elif kind == "crate":
 		var bs := BoxShape3D.new()
@@ -80,21 +94,21 @@ func _ready() -> void:
 		cs.radius = size * 0.38
 		cs.height = size
 		_shape.shape = cs
-	_shape.position = _visual.position
+	_shape.position = Vector3.UP * tall * 0.5
 	add_child(_shape)
 
 func is_too_heavy() -> bool:
-	return kind == "door"
+	return kind == "door" or kind == "grate"
 
 func receive_allomantic_force(_direction: Vector3, _force: float, delta: float) -> void:
-	if kind != "door" or broken:
+	if not is_too_heavy() or broken:
 		return
 	_pull_time += delta
 	if _pull_time >= DOOR_PULL_SECONDS:
 		smash(get_tree().get_first_node_in_group("mistborn_player"))
 
 func on_player_impact(impact_speed: float, strength: float, _normal: Vector3, player: Node) -> void:
-	if broken:
+	if broken or kind == "grate":
 		return
 	if impact_speed * strength < break_threshold:
 		return
@@ -108,18 +122,44 @@ func smash(player: Node = null) -> void:
 	_shape.set_deferred("disabled", true)
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
-		bus.call("emit_sound", global_position + Vector3.UP * 0.6, 30.0, &"impact", self)
+		bus.call("emit_sound", global_position + Vector3.UP * 0.6, 18.0 if kind == "grate" else 30.0, &"impact", self)
 	MistbornGuard.note_altered(get_tree(), global_position)
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	if sfx != null:
-		sfx.call("play_at", "crate_break", global_position)
-	if player != null:
+		sfx.call("play_at", "iron_anchor" if kind == "grate" else "crate_break", global_position)
+	if player != null and kind != "grate":
 		var pewter := player.get_node_or_null("Pewter")
 		if pewter != null:
 			pewter.call("add_strain", 1.5)
 	if _bolt != null and _bolt.get_parent() == self:
 		remove_child(_bolt)  # a torn-out bolt is no anchor; back on rest
-	_spawn_debris()
+	if kind == "grate":
+		_throw_grate(player as Node3D)
+	else:
+		_spawn_debris()
+
+## The whole grille comes away and lands on its face, towards whoever Pulled.
+func _throw_grate(to: Node3D) -> void:
+	var piece := RigidBody3D.new()
+	piece.collision_layer = 0
+	piece.collision_mask = 1
+	piece.mass = 60.0
+	var m := MeshInstance3D.new()
+	m.mesh = _visual.mesh
+	m.position = Vector3.DOWN * GRATE_SIZE.y * 0.5
+	piece.add_child(m)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = GRATE_SIZE
+	cs.shape = bs
+	piece.add_child(cs)
+	get_parent().add_child(piece)
+	piece.global_transform = global_transform.translated(Vector3.UP * GRATE_SIZE.y * 0.5)
+	var way := Vector3.ZERO if to == null else to.global_position - global_position
+	way.y = 0.0
+	piece.linear_velocity = way.normalized() * 3.5 + Vector3.UP * 1.2
+	piece.angular_velocity = Vector3.UP.cross(way.normalized()) * 2.0
+	_debris.append(piece)
 
 func _spawn_debris() -> void:
 	for i in range(6):

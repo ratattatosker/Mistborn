@@ -1,17 +1,19 @@
 class_name MistbornHeistMission
 extends Node3D
-## Demo mission (director 2026-12-11, deepened 2026-12-17): steal House Venture's ledger from
-## the counting house against the keep's west face, then get away.
-## Steps: steal -> escape (>= ESCAPE_DISTANCE from the ledger with no guard in combat) -> done.
+## Demo mission (director 2026-12-11, 2026-12-17, 2026-12-23 "entras a pie, sales volando"): steal
+## House Venture's ledger from the counting house against the keep's west face, then get away.
+## Steps: steal -> escape (>= ESCAPE_DISTANCE from the ledger with nobody after you) -> done.
 ## - Rumours: listening (Tin, standing still) near the door sentries plays their talk, one line
 ##   every RUMOR_GAP s. The first says where the ledger is (the gold mark moves from the keep's
 ##   gate to the ledger); the others give away one way in each.
-## - Alarm: taking the ledger rings the keep's bell; every guard within ALARM_RANGE searches
-##   the counting house and two more come in through the gate.
+## - The bell (a sentry who sees you, a long fight, the ledger gone) drops the portcullises: the
+##   ways in on foot are shut until the keep calms down. The skylight never is.
+## - Taking the ledger keeps them down, and a Coinshot waits for you on the keep's roof: he
+##   comes after you as soon as you leave the counting house (coinshot_hunt.gd).
 ## - Summary: time, way in, rumours heard and four optional challenges.
 ## Dying before the end puts the ledger back; the rumours stay heard.
 
-const ESCAPE_DISTANCE := 80.0
+const ESCAPE_DISTANCE := 120.0
 const PICKUP_RADIUS := 1.6
 const DOOR_POINT := Vector3(-45.5, 0.0, -370.0)
 const GATE_POINT := Vector3(0.0, 1.0, -322.0)
@@ -20,14 +22,16 @@ const RUMOR_GAP := 4.5
 const ALARM_RANGE := 150.0
 const FAST_SECONDS := 240.0
 const GUARD := preload("res://scripts/ai/guard.gd")
+const HUNTER_POST := Vector3(-28.2, 29.3, -370.0)  # the keep's parapet, right above the skylight
 ## The counting house as built by `LuthadelDistrict._build_counting_house` (keep them in step).
 const HOUSE_MIN := Vector3(-43.4, -1.0, -375.4)
-const HOUSE_MAX := Vector3(-30.6, 4.5, -364.6)
+const HOUSE_MAX := Vector3(-30.6, 6.5, -364.6)
 const RUMORS := [
 	"«Desde que sacaron el libro del patio, el amo lo guarda en la contaduría, pegada al ala oeste.»",
-	"«¿Y el desagüe que entra por el sur? Le quitaron la reja. Dox hace la ronda ahí abajo, a oscuras... hay un hueco a medio camino donde se echa la siesta.»",
+	"«¿El desagüe del sur? Le han vuelto a poner reja, pero está comida de óxido: con un buen tirón saldría entera. Dox hace la ronda ahí abajo, a oscuras.»",
 	"«Arriba, junto a la claraboya, está Fenn, con sus ojos de estaño. Oye caer una moneda a cincuenta pasos.»",
-	"«La puerta de servicio, la del norte, es madera podrida con un cerrojo de hierro. Un buen tirón y se viene abajo.»",
+	"«La puerta de servicio, la del norte, está podrida, pero la atrancamos por dentro con una viga. Para echarla abajo haría falta un bruto.»",
+	"«Por el postigo del portón pasa cualquiera que lleve el uniforme: ni lo miramos. Eso sí, si suena la campana caen los rastrillos y de aquí no sale nadie.»",
 ]
 const ENTRY_NAMES := {&"puerta": "por la puerta", &"arriba": "por la claraboya", &"abajo": "por el desagüe", &"fuerza": "por la puerta de servicio", &"": "—"}
 
@@ -46,8 +50,10 @@ var _hint: Node3D
 var _player: Node3D
 var _deaths_seen := -1
 var _in_combat := {}
-var _base := {"kills": 0, "knockouts": 0}
-var _reinforcements: Array[Node] = []
+var _base := {"kills": 0, "knockouts": 0, "deserters": 0}
+var _hunter: MistbornGuard
+var _out := false  # you have left the counting house with the ledger
+var _zone: MistbornRestrictedZone
 var _panel: CanvasLayer
 var last_summary: Dictionary = {}
 ## Director 2026-12-18: on death you come back at the last milestone (first rumor,
@@ -100,10 +106,7 @@ func _restart() -> void:
 	entry = &""
 	_last_zone = &""
 	_in_combat.clear()
-	for g in _reinforcements:
-		if is_instance_valid(g):
-			g.queue_free()
-	_reinforcements.clear()
+	_dismiss_hunter()
 	_calm_zones()
 	_base = _guard_totals()
 	checkpoint = Vector3.INF
@@ -124,10 +127,9 @@ func _resume() -> void:
 	alarm_raised = false
 	_calm_zones()
 	_in_combat.clear()
-	for g in _reinforcements:
-		if is_instance_valid(g):
-			g.queue_free()
-	_reinforcements.clear()
+	_dismiss_hunter()
+	if state == &"escape":
+		_post_hunter()
 	_say("Vuelves al último punto de control.", 3.0)
 	_tell_objective()
 
@@ -140,10 +142,11 @@ func _mark(on_ledger: bool) -> void:
 		(_ledger if on_ledger else _hint).add_to_group("mistborn_objective")
 
 func _guard_totals() -> Dictionary:
-	var t := {"kills": 0, "knockouts": 0}
+	var t := {"kills": 0, "knockouts": 0, "deserters": 0}
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		t["kills"] += int(g.get("kills"))
 		t["knockouts"] += int(g.get("knockouts"))
+		t["deserters"] += int(g.get("deserted"))
 	return t
 
 func _process(delta: float) -> void:
@@ -157,18 +160,53 @@ func _process(delta: float) -> void:
 	var any_combat := false
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		var c := bool(g.call("is_in_combat"))
-		if c and not _in_combat.get(g, false):
+		if c and state == &"steal" and not _in_combat.get(g, false):
 			detections += 1
 		_in_combat[g] = c
 		any_combat = any_combat or c
 	var p := _player.global_position
+	_work_portcullises()
 	if state == &"steal":
 		_step_rumors(delta, p)
 		_track_entry(p)
 		if p.distance_to(_ledger.global_position) <= PICKUP_RADIUS:
 			_steal()
-	elif state == &"escape" and not any_combat and p.distance_to(_ledger.global_position) >= ESCAPE_DISTANCE:
-		_finish()
+	elif state == &"escape":
+		if not _out and not _is_inside(p):
+			_out = true
+			_tell_objective()
+			if _hunter != null:
+				_hunter.hunt_down(_player as CharacterBody3D)
+		if not any_combat and p.distance_to(_ledger.global_position) >= ESCAPE_DISTANCE:
+			_finish()
+
+## The keep's portcullises: down while its bell rings, and from the theft to the end.
+func _work_portcullises() -> void:
+	if _zone == null:
+		_zone = MistbornRestrictedZone.zone_at(get_tree(), _ledger.global_position)
+	var shut := state == &"escape" or (_zone != null and _zone.level >= 2)
+	for n in get_tree().get_nodes_in_group("mistborn_portcullis"):
+		n.call("drop" if shut else "lift")
+
+## The Coinshot takes his place above the skylight, looking down.
+func _post_hunter() -> void:
+	_out = false
+	_hunter = GUARD.new()
+	_hunter.name = "Guard_Cazador"
+	_hunter.kind = &"lanzamonedas"
+	_hunter.house = &"venture"
+	_hunter.patrol = [HUNTER_POST] as Array[Vector3]
+	_hunter.position = HUNTER_POST
+	_hunter.rotation.y = PI * 0.5
+	var city := get_parent()
+	if city.has_method("get_people_draw_distance"):
+		_hunter.set_draw_distance(city.call("get_people_draw_distance"))
+	city.add_child(_hunter)
+
+func _dismiss_hunter() -> void:
+	if _hunter != null and is_instance_valid(_hunter):
+		_hunter.queue_free()
+	_hunter = null
 
 func _step_rumors(delta: float, p: Vector3) -> void:
 	if rumors_heard >= RUMORS.size() or p.distance_to(DOOR_POINT) > RUMOR_RANGE:
@@ -205,9 +243,11 @@ func hear_next_rumor() -> void:
 			_set_checkpoint(_player.global_position)
 
 ## Which way in: the last zone you crossed before first standing inside the counting house.
+func _is_inside(p: Vector3) -> bool:
+	return AABB(HOUSE_MIN, HOUSE_MAX - HOUSE_MIN).has_point(p)
+
 func _track_entry(p: Vector3) -> void:
-	var inside := p.x > HOUSE_MIN.x and p.x < HOUSE_MAX.x and p.z > HOUSE_MIN.z and p.z < HOUSE_MAX.z and p.y > HOUSE_MIN.y and p.y < HOUSE_MAX.y
-	if inside:
+	if _is_inside(p):
 		if entry == &"":
 			entry = _last_zone
 			_set_checkpoint(p)
@@ -231,12 +271,13 @@ func _steal() -> void:
 		entry = _last_zone
 	_set_checkpoint(_player.global_position)
 	_raise_alarm()
-	_say("¡La campana de la Fortaleza!", 3.0)
+	_post_hunter()
+	_say("¡La campana! Los rastrillos caen: solo queda salir por arriba.", 4.0)
 	_tell_objective()
 
 func _raise_alarm() -> void:
 	alarm_raised = true
-	var at := _ledger.global_position
+	var at := DOOR_POINT + Vector3(-1.5, 0.0, 0.0)  # they cannot get in either: they gather at the door
 	# The keep's own zone rings its bell and stirs its guards; others in range hear it too.
 	var zone := MistbornRestrictedZone.zone_at(get_tree(), at)
 	if zone != null:
@@ -252,20 +293,6 @@ func _raise_alarm() -> void:
 		var p := (g as Node3D).global_position
 		if p.distance_to(at) <= ALARM_RANGE and (zone == null or not zone.contains(p)):
 			g.call("raise_alarm", at)
-	# Two more soldiers run in through the gate and search the counting house.
-	var city := get_parent()
-	for i in range(2):
-		var guard := GUARD.new()
-		guard.name = "Guard_Refuerzo_%d" % i
-		guard.house = &"venture"
-		var pts: Array[Vector3] = [Vector3(-4.0 + 8.0 * float(i), 0.0, -316.0), Vector3(DOOR_POINT.x - 3.0, 0.0, DOOR_POINT.z + 3.0 * float(i))]
-		guard.patrol = pts
-		guard.position = pts[0] + Vector3.UP * 0.1
-		if city != null and city.has_method("get_people_draw_distance"):
-			guard.call("set_draw_distance", city.call("get_people_draw_distance"))
-		city.add_child(guard)
-		_reinforcements.append(guard)
-		guard.call_deferred("raise_alarm", at)
 
 func _watch_death() -> void:
 	var vitals := _player.get_node_or_null("Vitals")
@@ -291,10 +318,11 @@ func _finish() -> void:
 		"detections": detections,
 		"knockouts": kos,
 		"kills": kills,
+		"deserters": int(now["deserters"]) - int(_base["deserters"]),
 		"entry": String(entry),
 		"rumors": rumors_heard,
 		"challenges": {
-			"Fantasma (nadie te vio)": detections == 0,
+			"Fantasma (nadie te vio hasta la campana)": detections == 0,
 			"Sin sangre (ningún muerto)": kills == 0,
 			"Sombra (nadie derribado)": kos == 0,
 			"Rápido (menos de 4:00)": seconds < FAST_SECONDS,
@@ -312,8 +340,9 @@ func _tell_objective() -> void:
 		how = "Está en la contaduría, pegada al ala oeste de la Fortaleza." if rumors_heard > 0 \
 			else "Ya no está en el patio. Escucha a los guardias de la Fortaleza (quieto, con Estaño) para saber dónde lo guardan."
 	elif state == &"escape":
-		title = "Huye con el libro"
-		how = "Aléjate %d m de la contaduría sin que nadie te persiga." % int(ESCAPE_DISTANCE)
+		title = "Huye con el libro" if _out else "Sal por la claraboya"
+		how = "Un lanzamonedas te sigue por los tejados. Aléjate %d m y piérdelo: abajo, la bruma te esconde." % int(ESCAPE_DISTANCE) if _out \
+			else "Súbete a la caja fuerte, salta y mantén Espacio: la empujas y sales disparado. O tira con Hierro de la polea de arriba."
 	get_tree().call_group("mistborn_metal_hud", "show_objective", title, how)
 
 func _say(text: String, seconds: float) -> void:
@@ -343,7 +372,7 @@ func _show_summary(s: Dictionary) -> void:
 	box.add_child(title)
 	var label := Label.new()
 	var t := int(s["seconds"])
-	var lines := "Tiempo  %d:%02d\nEntraste  %s\nRumores oídos  %d de %d\nVeces detectado  %d\nDejados inconscientes  %d\nMuertos  %d\n" % [t / 60, t % 60, ENTRY_NAMES.get(StringName(s["entry"]), "—"), s["rumors"], RUMORS.size(), s["detections"], s["knockouts"], s["kills"]]
+	var lines := "Tiempo  %d:%02d\nEntraste  %s\nRumores oídos  %d de %d\nVeces detectado  %d\nDejados inconscientes  %d\nMuertos  %d\nHuyeron de miedo  %d\n" % [t / 60, t % 60, ENTRY_NAMES.get(StringName(s["entry"]), "—"), s["rumors"], RUMORS.size(), s["detections"], s["knockouts"], s["kills"], s["deserters"]]
 	var ch: Dictionary = s["challenges"]
 	for k in ch:
 		lines += "\n%s  %s" % ["✔" if ch[k] else "✘", k]

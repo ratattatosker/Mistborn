@@ -108,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var chest := _pushed.global_position + Vector3.UP * 1.3
 	var seen := _player.global_position.distance_to(chest) <= FOCUS_RANGE + 3.0 \
-		and (-cam.global_basis.z).angle_to(chest - cam.global_position) < deg_to_rad(KEEP_CONE_DEG) and _sees(cam.global_position, chest, _pushed)
+		and (-cam.global_basis.z).angle_to(chest - cam.global_position) < deg_to_rad(KEEP_CONE_DEG) and _sees(cam.global_position, chest)
 	_unseen = 0.0 if seen else _unseen + delta
 	if _unseen > LOST_SECONDS:
 		_end_push(false)
@@ -130,16 +130,14 @@ func _pick_focus(cam: Camera3D) -> MistbornGuard:
 		if _player.global_position.distance_to(chest) > FOCUS_RANGE:
 			continue
 		var ang := fwd.angle_to(chest - cam.global_position)
-		if ang < best_ang and _sees(cam.global_position, chest, g):
+		if ang < best_ang and _sees(cam.global_position, chest):
 			best_ang = ang
 			best = g
 	return best
 
-func _sees(from: Vector3, to: Vector3, guard: Node3D) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(from, to)
-	q.exclude = [_player.get_rid()]
-	var hit := _player.get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.is_empty() or hit["collider"] == guard
+## Walls hide him from you; the comrade who stands before him does not.
+func _sees(from: Vector3, to: Vector3) -> bool:
+	return _player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1, [_player.get_rid()])).is_empty()
 
 func _sfx(id: String, db: float) -> void:
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
