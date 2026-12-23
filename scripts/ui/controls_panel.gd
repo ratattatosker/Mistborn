@@ -109,7 +109,7 @@ func refresh() -> void:
 	elif not on_floor:
 		_add("Shift", "Pasar por encima de muros", true)
 	else:
-		_add("Shift", "Correr · salta petos y huecos", true)
+		_add("Shift", "Correr", true)
 	# Space.
 	if carrying:
 		_add("Espacio", "No se salta con un cuerpo", false)
