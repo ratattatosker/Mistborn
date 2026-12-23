@@ -9,9 +9,15 @@ Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están 
 
 ## S-AC-01 — Física canónica, por golpes, sin volante de cámara
 - Fuerza en la línea pecho-del-alomántico ↔ metal. Acero aleja, Hierro acerca. La cámara solo selecciona.
-- Cada acción que te mueve es un **golpe**: Q pone tu velocidad en la línea del metal a 15 m/s × alcance,
-  anula lo que llevabas en contra, empuja después al 70 % hasta 0,25 s y se agota a 0,8 s. Tope de un golpe
-  30 m/s; velocidad total 34 m/s. Gravedad completa en vuelo (15 m/s²).
+- **Caer y rebotar (director 2026-12-23).** Un metal debajo de ti no te empuja: te devuelve la caída hacia donde
+  pides. La salida es la mayor de dos: 21 m/s, o el 80 % de lo que caías convertido en subida y carrera. Vale entera
+  hasta 11 m del metal y nada a 29 m, y crece con lo descansado que esté el empuje (0,8 s): machacar Q no sirve.
+- **Golpe justo:** Q en el último cuarto de segundo antes de pasar el metal o tocar el suelo, cayendo a 7 m/s o más y
+  sin haber pulsado en 0,45 s. Devuelve el 95 % y suma 4 m/s de subida y 4 de carrera; seguidos, suben el tope de 32 a 40 m/s.
+- **Q mantenida** cae contigo y rebota sola en el momento, sin premio. Donde no hay metal gasta una moneda.
+- **Arco de vuelo:** gravedad × 1,0 al subir, × 0,8 arriba, × 1,6 al caer y × 2,4 en picado (C). Aterrizar duele por
+  la altura de la que vienes, no por esa caída más pesada.
+- Un metal a tu lado sigue dando un golpe en su línea: 15 m/s × alcance, 70 % hasta 0,25 s, agotado a 0,8 s.
 - Alcance: 35 m para empezar, 42 m para mantener; `range_factor` = 1,0 a 0 m, 0,80 a 10 m, 0,42 a 35 m y
   cae suave a 0 a 42 m (decisión de diseño: un corte seco se siente a tirones, R13).
 - Quién se mueve: si la masa del metal (más lo que lo bloquea a ≤ 2 m) ≥ la tuya, te mueves tú; si no, el
@@ -71,7 +77,10 @@ trayectoria completo (supone 0,6 s de empuje). En la acción: etiqueta de result
 ## S-AC-06 — Verbos aéreos del Acero (P02)
 | Verbo | Entrada | Efecto |
 |---|---|---|
-| Cambiar ancla | Q mantenida (engancha al empezar a caer) o pulsación nueva | Golpe en la línea del nuevo metal |
+| Rebotar | Q al cerrarse el aro, o mantenida | La caída se vuelve salida hacia donde vas (S-AC-01) |
+| Caer con Hierro | E sobre un metal de abajo, y Q al llegar | Más caída, más rebote: E y Q alternadas son la forma experta |
+| Picado | C en el aire | Cae × 2,4 |
+| Rebote sin metal | Q con el suelo encima y nada que empujar | Gasta una moneda y rebota igual |
 | Rebote con moneda | Espacio×2 en el aire | +15 m/s × alcance hacia arriba; 1 moneda; ruido 10 m |
 | Aterrizaje con moneda | Espacio×2 ≤ 0,35 s antes de un golpe que duele | Caída a 5 m/s, sin daño |
 | Tapa o placa debajo | Q por intención | Subida silenciosa, sin gastar moneda |

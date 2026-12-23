@@ -801,3 +801,21 @@ Recorrido entero con un robot que solo pulsa teclas: con el uniforme, 28 s hasta
 **Coste.** Con doce guardias buscándote, los guardias gastan 445 µs de procesador por fotograma (antes 1006): miran por dónde pisar doce veces por segundo en vez de sesenta, y los que están a más de 90 m se mueven diez veces por segundo aunque estén en alerta. Medido en la máquina de pruebas, no en el equipo del director.
 
 **Sin hacer:** el árbol de habilidades, el dinero, el Bronce como escáner, el Peltre con deuda, las debilidades del Estaño, una lección de Latón y Cinc en el tutorial y las calles.
+
+## 2026-12-23, segunda ronda: el movimiento y por qué jugar
+
+El director: «quiero seguir puliendo el movimiento y la jugabilidad. no me gusta». Medido con un robot, el vuelo cruzaba 135 m en 6 s a la misma altura, en la misma postura y sin decidir nada. Respuestas:
+
+| Pregunta | Decisión |
+|---|---|
+| Volar | **Caer y rebotar.** Te lanzas hacia un farol y empujas en el último momento: cuanto más cerca del metal y más rápido caes, más fuerte sales. Empujar pronto apenas te levanta. Alternar E y Q es la forma experta. |
+| A pie | **Fluido.** Con Mayús se pasa por encima de petos, cajas y huecos cortos sin frenar. Al aterrizar ruedas y sigues con la velocidad que traías. |
+| Qué deja frío al jugar | Acechar guardias, pelear y la falta de un porqué. |
+| Método | Una sola versión: se entrega y se corrige con lo que diga. |
+
+**El movimiento (hecho).** Reglas y números en la biblia: S-AC-01 y S-AC-06 (vuelo), P03 (a pie), P05 (cámara) y P07 (cuerpo). Cambian dos decisiones anteriores:
+
+- «Al aterrizar no debe deslizarse» (8 de diciembre) rige solo cuando no pides dirección.
+- El reparto de un empuje entre varios metales para llegar a un punto (16 de diciembre) desaparece. De pie, con la mira en un sitio más alto a menos de 60 m, el rebote elige el ángulo que te lleva allí.
+
+Cuatro robots durante 40 s, velocidad media sobre el suelo: machacar Q, 11 m/s; mantenerla, 14–15; acertar el momento, 19–21; alternar Hierro y Acero, 25. A pie: media vuelta corriendo de 59 a 22 fotogramas; muros de 0,3 a 2,2 m y huecos de 2 a 5 m se cruzan sin bajar de 5,7 m/s.

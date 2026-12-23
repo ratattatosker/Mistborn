@@ -24,6 +24,10 @@ Foco. En la acción (clic izq.) manda la retícula. La dirección de la fuerza e
 ## P03 — El impulso no se pierde por culpa del sistema
 **Regla.** Encadenar acciones conserva la velocidad. Solo la pierdes por chocar, por
 decidir frenar o por quedarte sin metal.
+**A pie (director, 2026-12-23): fluido.** Con Mayús se pasa por encima de todo lo que mida 2,2 m o menos y se salta
+de los bordes, sin bajar de la velocidad de carrera; andando, un peto te para y te cubre. La media vuelta corriendo dura
+menos de medio segundo. Al aterrizar con una dirección pulsada ruedas, conservas la velocidad y el golpe duele un
+quinto menos; sin dirección te paras donde caes.
 **Ref.** R01 (Spider-Man: «no queríamos parar el impulso del jugador»), R05 (Far Reach conserva el impulso), R08 (Titanfall 2).
 
 ## P04 — Asistencia invisible, intención visible
@@ -39,6 +43,8 @@ del empuje previsto antes de pulsar. (3) Cada entrada tiene su lista de objetivo
 ## P05 — La cámara vende velocidad y enseña el destino
 **Regla.** La cámara encuadra hacia donde vas (trayectoria), no hacia donde apuntas el
 empuje. Distancia y FOV crecen con la velocidad. Nunca negro, nunca dentro de muros.
+**Desde el 2026-12-23:** 60° en reposo y 76° a 34 m/s. Cada rebote abre 8° más un instante y deja la cámara hasta 0,9 m
+atrás. Tras 1 s sin tocar el ratón gira hacia tu rumbo, a 40° por segundo como mucho. Todo se escala con «Efectos de velocidad».
 **Ref.** R01 (cámara diseñada para aumentar velocidad y poder), R18 (ingredientes de cámara dinámica), R04 (crítica: cámara que no sigue).
 
 ## P06 — El mundo se lee en medio segundo
@@ -55,7 +61,8 @@ tejados bajos: los tejados asoman como islas y la Fortaleza se ve desde lejos.
 ## P07 — El cuerpo cuenta la física
 **Regla.** Cada estado de fuerza tiene pose: empujar hacia abajo (brazos/ piernas hacia
 la moneda), tirar (brazo extendido al ancla), caída libre, frenado, aterrizaje con
-Peltre (rodilla al suelo, polvo). La capa de bruma volvió el 2026-12-22 (S-ART-06): ondea con la velocidad.
+Peltre (rodilla al suelo, polvo). En vuelo (2026-12-23): salida estirada, zancada en lo alto, picado de cabeza, pies por
+delante al llegar y voltereta en el golpe justo; el cuerpo entero se inclina con la trayectoria y se echa a las curvas. La capa de bruma volvió el 2026-12-22 (S-ART-06): ondea con la velocidad.
 **Ref.** R01 (la animación es parte del tacto), R22 (Prototype/Hulk: el cuerpo comunica poder).
 
 ## P08 — Los recursos piden decisiones, no cobran impuestos

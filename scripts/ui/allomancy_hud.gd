@@ -127,9 +127,10 @@ func _build_help() -> void:
 	var label := Label.new()
 	label.text = "\n".join([
 		"BÁSICO",
-		"WASD  mover · Shift  correr · Espacio  saltar · C  agacharse",
-		"Q  ACERO: empuja el metal que te lleva hacia donde vas",
-		"E  HIERRO: tira del metal que marca la retícula",
+		"WASD  mover · Shift  correr y pasar por encima de petos y huecos · Espacio  saltar · C  agacharse",
+		"Q  ACERO: te lanza hacia donde vas. Cayendo, púlsala al cerrarse el aro: cuanto más caes y más cerca está el metal, más fuerte sales",
+		"Q mantenida  rebota sola en cada farol; donde no hay metal gasta una moneda. Suéltala para aterrizar",
+		"E  HIERRO: tira del metal que marca la retícula. También para caer más deprisa y rebotar más",
 		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (cabeza: letal)",
 		"Clic izq. sin apuntar  golpe (guardia que te ha visto, cerca) · R con el icono  contraataque",
 		"F  cuerpo: por detrás derriba (mantén: estrangular) · coger / soltar · apuntando con Peltre: lanzar",
@@ -139,7 +140,8 @@ func _build_help() -> void:
 		"G  beber frasco / descansar en refugio · Ctrl  Foco (en el aire) · con Estaño en el suelo: escuchar",
 		"",
 		"AVANZADO",
-		"Q mantenido sobre metal bajo tus pies  flotar · Espacio sube · C baja",
+		"Q mantenida entre varios metales, sin WASD  flotar · Espacio sube · C baja",
+		"C en el aire  picado · aterrizar con una dirección pulsada  ruedas y sigues con tu velocidad",
 		"Retícula quieta sobre un metal pesado y Q  empujas ese (frenar, invertir)",
 		"Q + E a la vez  empuja uno y tira de otro · botón central  fija el metal",
 		"Rueda del ratón  Acero y Hierro ↔ Latón y Cinc · con Latón y Cinc, apunta a un guardia y 1–4: calmar, intrigar, asustar, desanimar",

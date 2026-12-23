@@ -107,9 +107,9 @@ func refresh() -> void:
 	if carrying:
 		_add("Shift", "No se corre con un cuerpo", false)
 	elif not on_floor:
-		_add("Shift", "—", false)
+		_add("Shift", "Pasar por encima de muros", true)
 	else:
-		_add("Shift", "Correr", true)
+		_add("Shift", "Correr · salta petos y huecos", true)
 	# Space.
 	if carrying:
 		_add("Espacio", "No se salta con un cuerpo", false)
@@ -120,8 +120,10 @@ func refresh() -> void:
 	# Q / E.
 	if carrying:
 		_add("Q · E", "Empujar · tirar del metal", false)
+	elif aiming and not mind:
+		_add("Q · E", "Empujar · tirar de la pieza", true)
 	else:
-		_add("Q · E", "Empujar · tirar de la pieza" if aiming and not mind else "Empujar · tirar del metal", true)
+		_add("Q · E", "Empujar · tirar del metal" if on_floor else "Rebotar (al cerrarse el aro) · caer hacia el metal", true)
 	# Right click.
 	if aiming:
 		_add("Clic der.", "Soltar: dejar de apuntar", true)
@@ -151,8 +153,10 @@ func refresh() -> void:
 	# R.
 	_add("R", "Contraataque" if counter else "Contraataque (con el icono)", counter)
 	# C.
-	if carrying or not on_floor:
+	if carrying:
 		_add("C", "Agacharse", false)
+	elif not on_floor:
+		_add("C", "Picado: más caída, más rebote", true)
 	elif crouching:
 		_add("C", "Agachado · mantén + Espacio: salto cargado" if pewter_on else "Agachado · no te notan a 2 m", true)
 	else:
