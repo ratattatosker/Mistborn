@@ -343,8 +343,9 @@ func would_player_receive_response(action_name: StringName, actor: CharacterBody
 		return false
 	if not selectable or not is_metallic:
 		return false
-	# S-AC-12 R2: a body too heavy to move never moves you either.
-	if _physical_body != null and is_instance_valid(_physical_body) and _physical_body.has_method("is_too_heavy") and bool(_physical_body.call("is_too_heavy")):
+	# S-AC-12 R2: a body too heavy to move never moves you either, unless you come down on it (R5).
+	if _physical_body != null and is_instance_valid(_physical_body) and _physical_body.has_method("is_too_heavy") and bool(_physical_body.call("is_too_heavy")) \
+			and not (action_name == &"steel" and is_crush_target(actor)):
 		return false
 	if action_name == &"steel" and not steel_pushable:
 		return false
@@ -442,13 +443,18 @@ func apply_allomantic_interaction(action_name: StringName, actor: CharacterBody3
 
 	return player_receives or target_receives
 
-## S-AC-12 R5: a guard below an airborne Allomancer (<= 10 m, <= 45 deg off the vertical).
+## S-AC-12 R5: a guard you are falling on: under you within CRUSH_RANGE and your fall passes
+## within CRUSH_MISS of him. Flying over him is not falling on him.
+const CRUSH_RANGE := 14.0
+const CRUSH_MISS := 3.0
 func is_crush_target(actor: CharacterBody3D) -> bool:
 	var body := _physical_body
-	if actor == null or actor.is_on_floor() or body == null or not is_instance_valid(body) or not body.has_method("try_crush"):
+	if actor == null or actor.is_on_floor() or body == null or not is_instance_valid(body) or not body.has_method("try_crush") or not bool(body.call("can_be_landed_on")):
 		return false
-	var down := (body as Node3D).global_position - actor.global_position
-	return down.length() <= 10.0 and down.normalized().y <= -0.707
+	var v := Vector3(actor.velocity.x, minf(actor.velocity.y, -4.0), actor.velocity.z)  # at the top of an arc: as you will fall
+	var down := (body as Node3D).global_position + Vector3.UP - actor.global_position
+	return actor.velocity.y < 2.0 and down.y < 0.0 and down.length() <= CRUSH_RANGE \
+		and (down - v * (down.dot(v) / v.length_squared())).length() <= CRUSH_MISS
 
 func _get_blocking_support_mass(target_force_direction: Vector3, actor: CharacterBody3D) -> float:
 	# Binary mass pass: support is based on DIRECTIONAL BLOCKING, not mere contact.

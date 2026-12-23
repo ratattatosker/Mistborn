@@ -13,8 +13,10 @@ extends Node
 ## - With Pewter, a blow to an unconscious man's head finishes him.
 ## - Keys 1 / 2 (not aiming, F3 closed): fists or glass daggers. Daggers are quick and
 ##   short, and kill through his guard (director: "letales siempre"); silent.
-## - Mid-combo (2+ blows): Q Pushes his helmet into his face, E Pulls his cudgel away
-##   (6 Steel / Iron). A short tap of right click throws a quick coin at a farther
+## - Mid-combo: Q Pushes his breastplate: he is thrown back (a wall behind him finishes him)
+##   and you the other way, where WASD points, onto the next man there if there is one. E Pulls
+##   his cudgel away (6 Steel / Iron). A blow that arrives at SLAM_SPEED (run on Pewter, fly)
+##   throws him too. A short tap of right click throws a quick coin at a farther
 ##   hostile guard without breaking the combo.
 ## - Every blow lands with a 60 ms hit-stop, camera shake and its own sound.
 @export var punch_action: StringName = &"coin_throw"
@@ -60,6 +62,8 @@ var _aim_press_ms := -100000
 var _dagger: MeshInstance3D
 var _last_blow_ms := -100000
 var _guard_up := false
+## This blow brings your whole speed with it (SLAM_SPEED).
+var _charge := false
 var _lunge_guard: Node3D
 var _lunge_left := 0.0
 var _windup_left := 0.0
@@ -88,6 +92,7 @@ func _on_struck(_from: Vector3, weight: float) -> void:
 	if _pewter_on() or weight < 0.5:
 		return
 	_lunge_guard = null
+	_leap_guard = null
 	_press_left = 0.0
 	combo = 0
 	_cooldown_left = maxf(_cooldown_left, 0.45)
@@ -105,6 +110,8 @@ func _physics_process(delta: float) -> void:
 		var body := _player.get_node_or_null("Visual") as MistbornExternalCharacter
 		if body != null:
 			body.fight_stance = "" if not in_fight else ("FIGHT_IDLE" if mode == &"daggers" else "FISTS_IDLE")
+	if _leap_guard != null:
+		_step_leap(delta)
 	if _lunge_guard != null:
 		_step_lunge(delta)
 	var router := _player.get_node_or_null("Allomancy")
@@ -122,9 +129,8 @@ func _physics_process(delta: float) -> void:
 			set_mode(&"fists")
 		elif Input.is_action_just_pressed(&"combat_mode_daggers"):
 			set_mode(&"daggers")
-	for metal: StringName in [&"steel", &"iron"]:
-		if Input.is_action_just_pressed(&"steel_push" if metal == &"steel" else &"iron_pull") and (_combo_live() or _face_to_face()):
-			try_allomantic_blow(metal)
+	if Input.is_action_just_pressed(&"iron_pull") and (_combo_live() or _face_to_face()):
+		try_allomantic_blow(&"iron")
 	if Input.is_action_just_pressed(&"combat_aim"):
 		_aim_press_ms = Time.get_ticks_msec()
 	elif Input.is_action_just_released(&"combat_aim") and Time.get_ticks_msec() - _aim_press_ms <= QUICK_COIN_TAP_MS and _combo_live():
@@ -202,6 +208,83 @@ func try_allomantic_blow(metal: StringName) -> bool:
 	_animate("SPELL_SHOOT" if metal == &"steel" else "HEAVY_ATTACK")
 	_feel(&"staggered", guard.global_position + Vector3.UP * 1.5)
 	return true
+
+## Director 2026-12-23 ("usar su coraza para salir despedido hacia otro"). Steel asks here first
+## on every fresh Q: true when the push went into the man in front of you.
+const LEAP_RANGE := 11.0
+const LEAP_SPEED := 16.0
+const PUSH_OFF_SHARE := 0.6
+const PUSH_OFF_CLIMB := 0.55
+const SLAM_SPEED := 9.0
+var leaps := 0
+var sky_blows := 0
+var _leap_guard: Node3D
+var _leap_left := 0.0
+
+func push_off() -> bool:
+	if _is_aiming() or not (_combo_live() or _face_to_face()):
+		return false
+	var guard := pick_target()
+	if guard == null or not try_allomantic_blow(&"steel"):
+		return false
+	var you := _player as MistbornPlayerController
+	var heading := you.get_move_heading()
+	if heading == Vector3.ZERO:
+		heading = ((_player.global_position - guard.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+	_lunge_guard = null  # the blow on its way is this push
+	_leap_guard = _next_that_way(heading, guard)
+	_player.velocity = Vector3.ZERO
+	if _leap_guard == null:
+		you.apply_bounce(heading, PUSH_OFF_CLIMB, PUSH_OFF_SHARE)
+		return true
+	leaps += 1
+	var to := _leap_guard.global_position - _player.global_position
+	var time := maxf(Vector2(to.x, to.z).length() / LEAP_SPEED, 0.2)
+	var throw := Vector3(to.x / time, to.y / time + you.gravity * time * 0.5, to.z / time)
+	you.apply_allomantic_kick(throw, throw.length())
+	_leap_left = time + 0.3
+	_face(_leap_guard)
+	_animate("HEAVY_ATTACK", time)
+	return true
+
+## The hostile man you would fly onto that way, other than the one you push off.
+func _next_that_way(heading: Vector3, but: Node3D) -> Node3D:
+	var best: Node3D = null
+	var best_d := LEAP_RANGE
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var guard := g as Node3D
+		if guard == null or guard == but or not bool(guard.call("is_hostile")) or absf(guard.global_position.y - _player.global_position.y) > 1.5:
+			continue
+		var to := (guard.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)
+		if to.length() < best_d and to.normalized().dot(heading) > 0.8 and not MistbornPortcullis.between(_player, guard):
+			best_d = to.length()
+			best = guard
+	return best
+
+func _step_leap(delta: float) -> void:
+	_leap_left -= delta
+	if not is_instance_valid(_leap_guard) or not bool(_leap_guard.call("is_hostile")) or _leap_left <= 0.0:
+		_leap_guard = null
+		return
+	var guard := _leap_guard
+	var gap := _face(guard)
+	var to := ((guard.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+	if gap > 1.6:
+		_player.velocity = Vector3(to.x * LEAP_SPEED, _player.velocity.y, to.z * LEAP_SPEED)
+		return
+	_leap_guard = null
+	_player.velocity = to * 2.0 + Vector3.DOWN * 2.0
+	combo += 1
+	_last_blow_ms = Time.get_ticks_msec()
+	punches += 1
+	last_result = StringName(guard.call("receive_slam", _player.global_position))
+	_feel(last_result, guard.global_position + Vector3.UP * 1.3)
+
+## You come down on a man (Q off his breastplate, or F): the blow, its noise and its feel.
+func sky_blow(guard: Node3D, hard: bool) -> void:
+	sky_blows += 1
+	guard.call("fall_upon", hard, 4.0 if _pewter_on() else 10.0)
+	_feel(&"ko" if hard else &"staggered", guard.global_position + Vector3.UP * 1.2)
 
 ## Right-click tap mid-combo: one coin at the chest of a farther hostile guard.
 func try_quick_coin() -> bool:
@@ -317,6 +400,7 @@ func try_punch() -> bool:
 	var now := Time.get_ticks_msec()
 	combo = combo + 1 if now - _last_blow_ms <= int(_combo_window() * 1000.0) else 1
 	_last_blow_ms = now
+	_charge = Vector2(_player.velocity.x, _player.velocity.z).length() >= SLAM_SPEED
 	var arrival := maxf(WINDUP, (_face(guard) - 1.1) / lunge_speed)
 	if mode == &"daggers":
 		_animate(["CLUB_A", "CLUB_B"][(combo - 1) % 2], arrival)
@@ -333,6 +417,9 @@ func _strike(guard: Node3D) -> void:
 	if mode == &"daggers":
 		stabs += 1
 		last_result = StringName(guard.call("receive_stab", _player.global_position, last_zone, power))
+	elif _charge:
+		punches += 1
+		last_result = StringName(guard.call("receive_slam", _player.global_position))
 	else:
 		punches += 1
 		last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))

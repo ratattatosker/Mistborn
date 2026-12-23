@@ -7,7 +7,7 @@ extends Node
 ##   (0.8 s with Pewter), noise 4 m. A stealth player must know the noise before pressing,
 ##   so there is no tap/hold split and nothing random. Any other guard seeing you within
 ##   15 m cancels it and the victim is alerted.
-## - With Pewter, falling onto a guard from ≥ 2.5 m above: derribo aéreo (0.8 s).
+## - In the air, over a guard: F throws you on him (see "from the sky" below).
 ## - Body on the ground (unconscious or dead): F picks it up (0.6 s). Without Pewter you
 ##   drag it (1.5 m/s, noisy); with Pewter you carry it on your shoulders (3.5 m/s).
 ##   No running or jumping while holding a body. F again puts it down (0.3 s).
@@ -18,8 +18,6 @@ extends Node
 @export var takedown_range_pewter: float = 2.0
 @export var takedown_seconds: float = 1.5
 @export var takedown_seconds_pewter: float = 0.8
-@export var aerial_min_height: float = 2.5
-@export var aerial_seconds: float = 0.8
 @export var witness_range: float = 15.0
 @export var pickup_range: float = 1.5
 @export var pickup_seconds: float = 0.6
@@ -32,11 +30,10 @@ extends Node
 @export var throw_range: float = 5.0
 ## Noise radii (m), S-PE-05.
 @export var takedown_noise: float = 4.0
-@export var aerial_noise: float = 4.0
 @export var drag_noise: float = 4.0
 @export var throw_noise: float = 8.0
 
-enum Phase { IDLE, TAKEDOWN, PICKUP, CARRY, DROP, THROW }
+enum Phase { IDLE, TAKEDOWN, PICKUP, CARRY, DROP, THROW, SKY }
 
 var takedowns := 0
 var takedowns_cancelled := 0
@@ -50,7 +47,6 @@ var _player: CharacterBody3D
 var _phase := Phase.IDLE
 var _phase_t := 0.0
 var _victim: Node3D
-var _kind := &""  # takedown: &"ground" or &"aerial"
 var _body: Node3D
 var _dragging := false
 var _drag_noise_left := 0.0
@@ -92,6 +88,12 @@ func _physics_process(delta: float) -> void:
 func _on_press() -> void:
 	match _phase:
 		Phase.IDLE:
+			if not _player.is_on_floor():
+				_victim = sky_target()
+				if _victim != null:
+					_phase = Phase.SKY
+					_phase_t = 0.0
+				return
 			var body := _body_in_reach()
 			if body != null:
 				_begin_pickup(body)
@@ -118,11 +120,74 @@ func _is_aiming() -> bool:
 	var focus := _player.get_node_or_null("Focus")
 	return focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming"))
 
-func _height_above(guard: Node3D) -> float:
-	return _player.global_position.y - guard.global_position.y
+# ------------------------------------------------------------------ from the sky
 
-## A live guard you can take down now (any side while he has not detected you; or below
-## you with Pewter).
+## Director 2026-12-23 ("caer del cielo sobre uno, tumbarlo y salir rebotado hacia la bruma sea
+## un solo gesto"): in the air, the man under you that you look at is marked in gold. F throws you
+## on him and he is out; with Q held as you arrive, you leave off his breastplate.
+const SKY_DROP := 2.5
+const SKY_RANGE := 26.0
+const SKY_ANGLE := 0.42
+const SKY_SPEED := 26.0
+const SKY_CONTACT := 1.7
+var _sky_pick: Node3D
+var _sky_frame := -1
+
+func sky_target() -> Node3D:
+	if _sky_frame == Engine.get_physics_frames():
+		return _sky_pick if is_instance_valid(_sky_pick) else null
+	_sky_frame = Engine.get_physics_frames()
+	_sky_pick = null
+	var cam := _player.get_viewport().get_camera_3d()
+	if cam == null or _phase != Phase.IDLE or _player.is_on_floor():
+		return null
+	var best := SKY_ANGLE
+	for guard: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		var to := guard.global_position - _player.global_position
+		if -to.y < SKY_DROP or to.length() > SKY_RANGE or not guard.can_be_landed_on():
+			continue
+		var chest := guard.global_position + Vector3.UP * 1.2
+		# The one you look at; straight under you, wherever you look.
+		var off := (-cam.global_basis.z).angle_to(chest - cam.global_position)
+		if Vector2(to.x, to.z).length() < -to.y * 0.35:
+			off = minf(off, SKY_ANGLE * 0.9)
+		if off >= best:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(_player.global_position + Vector3.UP, chest, 1)
+		q.exclude = [_player.get_rid()]
+		if _player.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			best = off
+			_sky_pick = guard
+	return _sky_pick
+
+func is_falling_on_guard() -> bool:
+	return _phase == Phase.SKY
+
+## The dive owns the body until it lands (player_controller moves it). True while it does.
+func step_sky(delta: float) -> bool:
+	if _phase != Phase.SKY:
+		return false
+	_phase_t += delta
+	var guard := _victim as MistbornGuard if is_instance_valid(_victim) else null
+	if guard == null or not guard.can_be_landed_on() or _phase_t > 1.6 or _player.is_on_floor() or (_phase_t > 0.2 and _player.is_on_wall()):
+		_player.velocity = _player.velocity.limit_length(8.0)
+		_end_takedown()
+		return false
+	var to := guard.global_position + Vector3.UP - _player.global_position
+	if to.length() > SKY_CONTACT:
+		_player.velocity = to.normalized() * move_toward(_player.velocity.length(), SKY_SPEED, 80.0 * delta)
+		return true
+	takedowns += 1
+	_player.get_node("Melee").call("sky_blow", guard, true)
+	_end_takedown()
+	if not bool(_player.get_node("Steel").call("bounce_off", guard)):
+		_player.velocity = Vector3.ZERO  # he breaks your fall
+		var visual := _player.get_node_or_null("Visual")
+		if visual != null and visual.has_method("play_action"):
+			visual.call("play_action", "HEAVY_ATTACK")
+	return false
+
+## A live guard you can take down now (any side while he has not detected you).
 func _takedown_target() -> Node3D:
 	var pewter := _pewter_on()
 	var reach := takedown_range_pewter if pewter else takedown_range
@@ -134,30 +199,16 @@ func _takedown_target() -> Node3D:
 			continue
 		var to := _player.global_position - guard.global_position
 		var flat := Vector2(to.x, to.z).length()
-		if flat > reach or flat >= best_d:
-			continue
-		var aerial := pewter and not _player.is_on_floor() and to.y >= aerial_min_height
-		if not aerial and absf(to.y) > 1.0:
+		if flat > reach or flat >= best_d or absf(to.y) > 1.0:
 			continue
 		best = guard
 		best_d = flat
-	if best == null and pewter and not _player.is_on_floor():
-		# Falling onto a guard: up to the aerial height straight above, a little wider.
-		for g in get_tree().get_nodes_in_group("mistborn_guard"):
-			var guard := g as Node3D
-			if guard == null or not bool(guard.call("can_be_taken_down")):
-				continue
-			var to := _player.global_position - guard.global_position
-			if Vector2(to.x, to.z).length() <= reach and to.y >= aerial_min_height and to.y <= 8.0:
-				return guard
 	return best
 
 func _begin_takedown(guard: Node3D) -> void:
 	_victim = guard
 	_phase = Phase.TAKEDOWN
 	_phase_t = 0.0
-	var aerial := _pewter_on() and not _player.is_on_floor() and _height_above(guard) >= aerial_min_height
-	_kind = &"aerial" if aerial else &"ground"
 	guard.call("grab")
 	var visual := _player.get_node_or_null("Visual")
 	if visual != null and visual.has_method("play_action"):
@@ -171,15 +222,10 @@ func _step_takedown(delta: float) -> void:
 	if _witnessed():
 		_cancel_takedown()
 		return
-	var needed := aerial_seconds
-	var noise := aerial_noise
-	if _kind == &"ground":
-		needed = takedown_seconds_pewter if _pewter_on() else takedown_seconds
-		noise = takedown_noise
-	if _phase_t >= needed:
+	if _phase_t >= (takedown_seconds_pewter if _pewter_on() else takedown_seconds):
 		takedowns += 1
 		_victim.call("knock_out_by_takedown")
-		_emit(_victim.global_position + Vector3.UP * 0.8, noise, &"takedown")
+		_emit(_victim.global_position + Vector3.UP * 0.8, takedown_noise, &"takedown")
 		_end_takedown()
 
 ## Another guard (alive, not the victim) who can see you within 15 m.
@@ -202,7 +248,6 @@ func _cancel_takedown() -> void:
 
 func _end_takedown() -> void:
 	_victim = null
-	_kind = &""
 	_phase = Phase.IDLE
 	_phase_t = 0.0
 
@@ -343,7 +388,7 @@ func get_phase_name() -> String:
 func get_movement_multiplier() -> float:
 	match _phase:
 		Phase.TAKEDOWN:
-			return 1.0 if _kind == &"aerial" else 0.0
+			return 0.0
 		Phase.PICKUP, Phase.DROP, Phase.THROW:
 			return 0.0
 		Phase.CARRY:
@@ -374,6 +419,8 @@ func get_prompt() -> String:
 				return "F · LANZAR"
 			return "F · ESCONDER" if MistbornBodyContainer.nearest_with_room(get_tree(), _player.global_position) != null else "F · SOLTAR"
 		Phase.IDLE:
+			if not _player.is_on_floor():
+				return "F · CAER SOBRE ÉL" if sky_target() != null else ""
 			if _body_in_reach() != null:
 				return "F · COGER"
 			if _takedown_target() != null:

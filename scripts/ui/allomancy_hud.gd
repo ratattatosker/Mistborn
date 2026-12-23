@@ -278,6 +278,7 @@ func _draw_overlay(canvas: Control) -> void:
 	if _aims_at_metal():
 		_draw_aim_label(canvas, center, dt)
 	_draw_hover_state(canvas, size)
+	_draw_prey(canvas)
 	_draw_throw_ring(canvas, dt)
 	_draw_tin_sound_rings(canvas)
 
@@ -342,7 +343,7 @@ func _who_moves(target: MistbornTargetable, action_name: StringName) -> int:
 		return int(cached[1])
 	var body := target.get_physical_body()
 	var value := 1 if target.would_player_receive_response(action_name, _player) else 2
-	if body != null and body.has_method("is_too_heavy") and bool(body.call("is_too_heavy")):
+	if value == 2 and body != null and body.has_method("is_too_heavy") and bool(body.call("is_too_heavy")):
 		value = 3  # PESADO: nobody moves
 	_who_moves_cache[key] = [_time, value]
 	if _who_moves_cache.size() > 64:
@@ -504,6 +505,15 @@ func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, moves: int, v
 ## 2026-12-23 ("caer y rebotar"): a ring closes on the metal while you fall towards it and turns
 ## gold for as long as Q would be a "golpe justo".
 const CUE_SECONDS := 0.9
+## The man F would throw you on (director 2026-12-23): a gold mark over his head.
+func _draw_prey(canvas: Control) -> void:
+	var prey := _player.get_node("Body").call("sky_target") as Node3D
+	if prey == null:
+		return
+	var at := prey.global_position + Vector3.UP * 2.35
+	if not _camera.is_position_behind(at):
+		S.sign_at(canvas, S.Sign.DIAMOND, _camera.unproject_position(at), 30.0 + 4.0 * sin(_time * 9.0), S.GOLD)
+
 func _draw_bounce_cue(canvas: Control, pos: Vector2, target: MistbornTargetable) -> void:
 	var left := _steel.moment_left(target)
 	if left > CUE_SECONDS or -_player.velocity.y < _steel.perfect_min_fall * 0.6:

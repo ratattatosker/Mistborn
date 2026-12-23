@@ -1105,8 +1105,11 @@ func _magnet_score(target: MistbornTargetable) -> float:
 ## Heavy-enough Steel metal below the player within a downward cone, with clear line from the
 ## chest. Used by the underfoot fallback and by the Steel tripod.
 func _find_underfoot_steel_target(exclude: Array) -> MistbornTargetable:
-	var found := find_underfoot_steel_targets(exclude, 1, magnet_underfoot_cone_degrees, magnet_underfoot_max_distance)
-	return found[0] if not found.is_empty() else null
+	for found in find_underfoot_steel_targets(exclude, 3, magnet_underfoot_cone_degrees, magnet_underfoot_max_distance):
+		# A man you are not falling on is too heavy to push.
+		if not (found.get_physical_body() is MistbornGuard) or found.would_player_receive_response(&"steel", _player):
+			return found
+	return null
 
 ## Pass 16: Steel targets below the player, nearest first. No camera involved.
 func find_underfoot_steel_targets(exclude: Array, max_count: int, cone_degrees: float, max_distance: float) -> Array[MistbornTargetable]:

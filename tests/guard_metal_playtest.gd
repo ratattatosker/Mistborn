@@ -62,6 +62,8 @@ func _run() -> void:
 	await _test_body_bin()
 	await _test_search_glances_at_perches()
 	await _test_crush_from_above()
+	await _test_from_the_sky()
+	await _test_fight_on_the_move()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -979,8 +981,8 @@ func _test_search_glances_at_perches() -> void:
 	await _clear()
 
 func _test_crush_from_above() -> void:
-	# S-AC-12 R5 (Aplastar): in the air, Q on the armour of a guard below knocks him down
-	# 2.5 s; you get no kick.
+	# S-AC-12 R5 (Aplastar): in the air, Q on the armour of a guard below knocks him down 2.5 s
+	# and, since 2026-12-23, bounces you off him.
 	var guard := await _guard(BASE + Vector3(60, 0.1, 0))
 	await _reset(BASE + Vector3(60, 8.0, 1.5))
 	_player.velocity = Vector3.ZERO
@@ -993,5 +995,108 @@ func _test_crush_from_above() -> void:
 	var knocked := guard.get_state() == &"stunned"
 	var vy := _player.velocity.y
 	var rise := _player.global_position.y - p0.y
-	_expect(knocked and guard.crushes == 1 and rise < 0.3, "GM_AC12_R5_crush_a_guard_below_without_a_kick", {"knocked": knocked, "crushes": guard.crushes, "rise_m": rise, "vy": vy, "state": String(guard.get_state())})
+	_expect(knocked and guard.crushes == 1 and rise > 1.0, "GM_AC12_R5_an_early_push_flattens_him_and_bounces_you", {"knocked": knocked, "crushes": guard.crushes, "rise_m": rise, "vy": vy, "state": String(guard.get_state())})
+	await _clear()
+
+## Director 2026-12-23 ("caer del cielo sobre uno, tumbarlo y salir rebotado hacia la bruma"): a
+## man under you is a lamp post that falls over, and F throws you on him.
+func _test_from_the_sky() -> void:
+	var steel := _player.get_node("Steel") as MistbornSteelController
+	var body := _player.get_node("Body") as MistbornBodyController
+	var at := BASE + Vector3(-30, 0.1, 40)
+	var guard := await _guard(at)
+	var witness := await _guard(at + Vector3(0, 0, 4))
+	for g: MistbornGuard in [guard, witness]:
+		g.set_physics_process(false)
+	await _reset(at + Vector3(0.6, 14, 0.3))
+	for i in range(120):
+		if steel.is_the_moment(guard.armour) or _player.is_on_floor():
+			break
+		await get_tree().physics_frame
+	Input.action_press("steel_push")
+	await _wait(0.1)
+	Input.action_release("steel_push")
+	var up := _player.velocity.y
+	_expect(guard.get_state() == &"unconscious" and up > 10.0 and witness.dread.value >= 0.45, "GM40_golden_push_on_a_man_below", {"state": String(guard.get_state()), "vy": up, "fear": witness.dread.value})
+	await _clear()
+	# Flying past him is not falling on him.
+	guard = await _guard(at)
+	guard.set_physics_process(false)
+	await _reset(at + Vector3(5.0, 9, 0))
+	var aside := _targeting.get_predicted_action_target(&"steel") != guard.armour
+	await _clear()
+	# F from the side: you land on him and stop; with Q held you leave again.
+	var out := {}
+	for with_q: bool in [false, true]:
+		guard = await _guard(at)
+		guard.set_physics_process(false)
+		await _reset(at + Vector3(0, 9, 9))
+		(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, -40.0)
+		await _wait(0.05)
+		var marked := body.sky_target() == guard
+		if with_q:
+			_player.velocity = Vector3.UP
+		_tap(&"body")
+		await _wait(0.1)
+		if with_q:
+			Input.action_press("steel_push")
+		var best_up := 0.0
+		for i in range(90):
+			await get_tree().physics_frame
+			if guard.is_down():
+				best_up = maxf(best_up, _player.velocity.y)
+		out[with_q] = [marked, String(guard.get_state()), best_up, _player.global_position.distance_to(at)]
+		await _clear()
+		_release_all()
+	_expect(aside and out[false][0] and out[false][1] == "unconscious" and out[false][2] < 1.0 and out[false][3] < 3.0 and out[true][1] == "unconscious" and out[true][2] > 10.0, "GM41_f_throws_you_on_him", {"aside": aside, "f": out[false], "f_q": out[true]})
+
+## Director 2026-12-23 ("usar su coraza para salir despedido hacia otro y rematar contra las paredes").
+func _test_fight_on_the_move() -> void:
+	var melee := _player.get_node("Melee") as MistbornMeleeController
+	var at := BASE + Vector3(-30, 0.1, 60)
+	var first := await _guard(at + Vector3(0, 0, -1.6))
+	var second := await _guard(at + Vector3(8, 0, 0))
+	await _reset(at)
+	for g: MistbornGuard in [first, second]:
+		g.defends = false
+		g.call("_enter_combat", _player)
+	second.set_physics_process(false)
+	melee.combo = 0
+	await _click()
+	Input.action_press("move_right")
+	Input.action_press("steel_push")
+	var thrown := 0.0
+	var arrived := -1
+	for i in range(70):
+		await get_tree().physics_frame
+		thrown = maxf(thrown, first.global_position.distance_to(at + Vector3(0, 0, -1.6)))
+		if arrived < 0 and second.daze >= 50.0:
+			arrived = i
+			Input.action_release("move_right")
+	_release_all()
+	_expect(melee.leaps == 1 and thrown > 1.5 and arrived > 0 and _player.global_position.distance_to(second.global_position) < 3.0, "GM42_steel_off_one_man_onto_the_next", {"leaps": melee.leaps, "thrown_m": thrown, "frames": arrived, "gap": _player.global_position.distance_to(second.global_position), "daze": second.daze})
+	await _clear()
+	# A wall behind him finishes him; so does arriving at full speed push him back.
+	var wall := _box(at + Vector3(0, 1.5, -4.6), Vector3(6, 3, 1))
+	first = await _guard(at + Vector3(0, 0, -1.6))
+	await _reset(at)
+	first.defends = false
+	first.call("_enter_combat", _player)
+	melee.combo = 0
+	await _click()
+	Input.action_press("steel_push")
+	await _wait(0.6)
+	_release_all()
+	var crashed := first.wall_crashes
+	var state := String(first.get_state())
+	wall.queue_free()
+	await _clear()
+	first = await _guard(at + Vector3(0, 0, -2.4))
+	await _reset(at)
+	first.defends = false
+	first.call("_enter_combat", _player)
+	_player.velocity = Vector3(0, 0, -10)
+	melee.try_punch()
+	await _wait(0.3)
+	_expect(crashed == 1 and state == "unconscious" and first.daze >= 50.0, "GM43_walls_and_speed_finish_the_job", {"crashed": crashed, "state": state, "charge_daze": first.daze})
 	await _clear()

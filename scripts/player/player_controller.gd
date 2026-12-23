@@ -514,6 +514,13 @@ func _physics_process(delta: float) -> void:
 				_update_post_move_state()
 				return
 
+	if _body != null and _body.step_sky(sim_delta):
+		_flight_since_takeoff = true
+		_pre_move_velocity_y = velocity.y
+		_pre_move_velocity = velocity
+		move_and_slide()
+		_update_post_move_state()
+		return
 	if _run_over_obstacles(wish, sim_delta):
 		return
 	_update_jump()
@@ -847,7 +854,7 @@ func apply_bounce(heading: Vector3, climb: float, share: float, streak: int = 0)
 
 ## Crouch in the air: you fold and drop. The faster you fall, the harder you bounce.
 func is_diving() -> bool:
-	return _flight_since_takeoff and not is_on_floor() and Input.is_action_pressed("crouch")
+	return _flight_since_takeoff and not is_on_floor() and (Input.is_action_pressed("crouch") or (_body != null and _body.is_falling_on_guard()))
 
 ## Landing with a direction held is a roll: you keep the speed you bring, and it takes part of
 ## the blow (director 2026-12-23).

@@ -343,6 +343,11 @@ func physics_step(delta: float) -> void:
 			_button_was_down = true
 			timed = _since_press >= perfect_press_gap
 			_since_press = 0.0
+			# In a fight the nearest metal is the breastplate in front of you (director 2026-12-23).
+			if bool(_player.get_node("Melee").call("push_off")):
+				_rearm_suppressed = true
+				_last_step_reason = "PUSHED_OFF_A_GUARD"
+				return
 			_rearm_left = held_rearm_interval
 			_rearm_exclude = null
 			_rearm_exclude_left = 0.0
@@ -746,11 +751,20 @@ func _bounce(point: Vector3, share: float, perfect: bool) -> void:
 	_rest = 0.0
 	bounced.emit(point, streak, share)
 
+## You landed on him with F and Q is down: you leave off his breastplate, as from any lamp post.
+func bounce_off(guard: Node3D) -> bool:
+	if not Input.is_action_pressed("steel_push") or not _has_steel() or not bool(guard.call("has_metal")):
+		return false
+	_button_was_down = true
+	_rearm_left = held_rearm_interval
+	_bounce(guard.global_position + Vector3.UP * 1.25, 1.0, true)
+	return true
+
 func _kick_player(target: MistbornTargetable, speed: float, timed: bool = false) -> void:
 	_bounced = false
 	if speed <= 0.0 or target == null or not is_instance_valid(target):
 		return
-	if not target.would_player_receive_response(&"steel", _player) or target.is_crush_target(_player):
+	if not target.would_player_receive_response(&"steel", _player):
 		return
 	var reaction := _get_mechanical_steel_reaction_direction(target)
 	# Metals all around you below (a tripod) push you straight up together, so the kick does
@@ -767,7 +781,10 @@ func _kick_player(target: MistbornTargetable, speed: float, timed: bool = false)
 		_player.apply_allomantic_kick(reaction, speed * FORCE_MODEL.range_factor(distance) * _dual_key_scale() * (1.0 - under) * gathered)
 	if under > 0.0:
 		_bounced = under >= 0.5
-		_bounce(point, FORCE_MODEL.closeness(distance) * under * gathered, timed and gathered > 0.9 and is_the_moment(target))
+		var perfect := timed and gathered > 0.9 and is_the_moment(target)
+		if target.is_crush_target(_player):
+			_player.get_node("Melee").call("sky_blow", target.get_physical_body(), perfect)
+		_bounce(point, FORCE_MODEL.closeness(distance) * under * gathered, perfect)
 	else:
 		_rest = 0.0
 	# S-AC-13: a push off an anchor is only the thrust, heard at 4 m (no coin ring).

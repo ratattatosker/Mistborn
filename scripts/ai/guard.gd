@@ -228,7 +228,7 @@ var _deaths_seen := -1
 var _enabled := true
 var _settings_left := 0.0
 
-static var _vis_frame := -1
+static var _vis_frame := -100
 static var _vis_value := 1.0
 static var _night_frame := -1
 static var _night := false
@@ -999,7 +999,8 @@ func _fall(down_state: StringName) -> void:
 	_unconscious_left = SELF_WAKE_SECONDS
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		if g != self and (g as Node3D).global_position.distance_squared_to(global_position) <= 400.0:
-			g.call("witness_fall", global_position)
+			g.call("witness_fall", global_position, _from_sky)
+	_from_sky = false
 	_stun_left = 0.0
 	_stagger_left = 0.0
 	_strike_t = -1.0
@@ -1082,6 +1083,24 @@ func release_alerted(player: CharacterBody3D) -> void:
 		return
 	awareness = 1.0
 	_enter_combat(player)
+
+## Director 2026-12-23 ("caer del cielo sobre uno, tumbarlo y salir rebotado"): you come down on
+## him. `hard` (the golden moment, or F with your whole weight) knocks him out; an early push only
+## flattens him 2.5 s. A Thug on Pewter takes two.
+var _from_sky := false
+
+func can_be_landed_on() -> bool:
+	return _enabled and not is_down() and state != &"held" and state != &"surrender"
+
+func fall_upon(hard: bool, noise: float) -> void:
+	_emit(global_position + Vector3.UP * 0.8, noise, &"takedown")
+	if hard:
+		daze += 60.0
+	if not hard or (_pewter() and daze < KO_DAZE):
+		try_crush()
+		return
+	_from_sky = true
+	_knock_out()
 
 func knock_out_by_takedown() -> void:
 	if state == &"held":
@@ -1356,13 +1375,14 @@ func receive_allomantic_blow(metal: StringName, from: Vector3) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
 	var result := &"none"
-	if metal == &"steel" and helmet_on and has_metal():
+	if metal == &"steel" and has_metal():
+		# His helmet into his face, and his breastplate takes him with it (director 2026-12-23).
+		result = &"helmet" if helmet_on else &"armour"
+		daze += 45.0 if helmet_on else 20.0
 		helmet_on = false
 		_refresh_uniform()
-		daze += 45.0
 		_stagger_left = 1.2
 		_stagger_gait = &"knockback"
-		result = &"helmet"
 	elif metal == &"iron" and not disarmed and _club != null and has_metal():
 		disarmed = true
 		_club.visible = false
@@ -1376,14 +1396,55 @@ func receive_allomantic_blow(metal: StringName, from: Vector3) -> StringName:
 	_cancel_swing()
 	knows_allomancer = true
 	_shock += 0.1
-	var away := global_position - from
-	away.y = 0.0
-	if away.length_squared() > 0.0001:
-		velocity = away.normalized() * 3.0
+	_throw_back(from, THROW_SPEED if metal == &"steel" else 3.0)
 	_emit(global_position + Vector3.UP * 1.5, 14.0, &"impact")
 	if daze >= KO_DAZE:
 		_knock_out()
 	return result
+
+## Fighting on the move (director 2026-12-23): thrown by your Steel or by your whole weight, a
+## wall within some 3.5 m of his back finishes him.
+const THROW_SPEED := 9.0
+const CRASH_SPEED := 3.5
+var wall_crashes := 0
+var _thrown := false
+
+func _throw_back(from: Vector3, speed: float) -> void:
+	var away := (global_position - from) * Vector3(1.0, 0.0, 1.0)
+	if away.length_squared() > 0.0001:
+		velocity = away.normalized() * speed
+		_thrown = speed > CRASH_SPEED
+
+## You hit him at full speed: he reels back, wide open.
+func receive_slam(from: Vector3) -> StringName:
+	if not _enabled or is_down():
+		return &"none"
+	last_hit_ms = Time.get_ticks_msec()
+	_cancel_swing()
+	daze += 25.0 if _pewter() else 50.0
+	_emit(global_position + Vector3.UP * 1.3, 10.0, &"impact")
+	if daze >= KO_DAZE:
+		_knock_out()
+		return &"ko"
+	_stagger_left = 0.6 if _pewter() else 1.3
+	_stagger_gait = &"knockback"
+	_throw_back(from, 2.0 if _pewter() else THROW_SPEED)
+	return &"staggered"
+
+func _crash_step(v: Vector3) -> void:
+	if Vector2(v.x, v.z).length() < CRASH_SPEED:
+		_thrown = false
+		return
+	for i in get_slide_collision_count():
+		var wall := get_slide_collision(i).get_normal()
+		if absf(wall.y) < 0.5 and -v.dot(wall) >= CRASH_SPEED:
+			_thrown = false
+			wall_crashes += 1
+			_emit(global_position + Vector3.UP * 1.3, 14.0, &"impact")
+			MistbornBrushFx.play(self, MistbornBrushFx.Drawing.DUST, get_slide_collision(i).get_position() + Vector3.UP * 0.6, 1.6, Color(0.80, 0.77, 0.74, 0.0), 0.7, MistbornBrushFx.Pose.FACE, Vector3.UP, wall * 2.0, 0.6)
+			get_tree().call_group("mistborn_sfx", "play_at", "punch_heavy", global_position + Vector3.UP * 1.3, 0.0)
+			_knock_out()
+			return
 
 ## Morale (director 2026-12-18; canon: soldiers dread Mistborn), 0..1. Seeing Allomancy,
 ## comrades fall, being alone, his wounds and your Zinc lower it; a group, an allied
@@ -1446,17 +1507,17 @@ func _morale_step(player: Node3D, delta: float) -> void:
 	morale = nerve()
 
 ## A comrade fell near him (he saw it or heard it): his nerve takes the blow.
-func witness_fall(at: Vector3) -> void:
+func witness_fall(at: Vector3, from_sky := false) -> void:
 	if is_down():
 		return
 	_shock += 0.2 if knows_allomancer else 0.05
-	if state == &"combat" and sees_player:
+	if state == &"combat" and sees_player and not from_sky:
 		return
 	# Taken by nobody he can see: that is what they tell stories about.
 	var to := at - global_position
 	var facing := (-global_basis.z).dot(to.normalized()) > cos(deg_to_rad(cone_peripheral_deg))
 	if to.length() <= 5.0 or (facing and _line_of_sight(global_position + Vector3.UP * 1.65, at + Vector3.UP, self)):
-		dread.scare(0.35)
+		dread.scare(0.5 if from_sky else 0.35)
 
 ## Low morale in a fight: yield or run for help. True if he broke.
 func _morale_break(player: Node3D) -> bool:
@@ -2069,7 +2130,7 @@ func _physics_body(real_delta: float) -> void:
 					_set_state(&"combat")
 				else:
 					_begin_investigate(focus_point, true)
-	if state != &"stunned":
+	if state != &"stunned" and not (state == &"combat" and _stagger_left > 0.0):
 		velocity.x = move.x * speed
 		velocity.z = move.z * speed
 	_push_velocity = _push_velocity.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
@@ -2082,6 +2143,10 @@ func _physics_body(real_delta: float) -> void:
 		var v := velocity
 		velocity *= _world_scale * stretch
 		move_and_slide()
+		if _thrown:
+			_crash_step(v)
+			if is_down():
+				return
 		velocity = v
 		if is_on_wall() and is_on_floor() and move.length() > 0.01:
 			_step_up(move.normalized())
@@ -2619,9 +2684,8 @@ func _look_for_bodies(night: bool) -> void:
 	var sight := sight_range_night if night else sight_range_dusk
 	var eye := global_position + Vector3.UP * 1.65
 	var fwd := -global_transform.basis.z
-	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		var body := g as Node3D
-		if body == self or not bool(body.call("is_down")) or bool(body.get("carried")) or body.has_meta("found"):
+	for body: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if body == self or not body.is_down() or body.carried or body.has_meta("found"):
 			continue
 		var at := body.global_position + Vector3.UP * 0.3
 		var to := at - eye
@@ -2681,8 +2745,9 @@ func _begin_body_search(center: Vector3) -> void:
 
 ## How visible the player is right now, 0..1 (shared by all guards per frame).
 static func player_visibility(player: CharacterBody3D) -> float:
+	# Lamps with walls in the way are dear to ask about; they look ten times a second at most.
 	var frame := Engine.get_physics_frames()
-	if frame == _vis_frame:
+	if frame - _vis_frame < 4:
 		return _vis_value
 	_vis_frame = frame
 	var tree := player.get_tree()
