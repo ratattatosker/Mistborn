@@ -13,6 +13,12 @@ void main() {
     expect(d('1.000'), Dec.int(1000));
     expect(d('0.5').format(), '0,5');
     expect(() => d('abc'), throwsFormatException);
+    // Como se teclea al contar: sin el cero delante, con coma final, y 0.150 no es 150.
+    expect(d(',15'), d('0,15'));
+    expect(d('.15'), d('0,15'));
+    expect(d('12,'), Dec.int(12));
+    expect(d('0.150'), d('0,15'));
+    expect(() => d(','), throwsFormatException);
   });
 
   test('aritmética exacta', () {

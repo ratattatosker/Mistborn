@@ -123,14 +123,44 @@ void main() {
     expect(ShiftCash.of(v.cycle.shifts.first, v.catalog, v.cycle.shifts).noted, d('120'));
   });
 
-  test('conteo por zonas: total = suma, vacío = 0', () async {
+  test('conteo por zonas: total = suma, vacío = 0, cada celda por separado', () async {
     final a = await repo.addProduct('Pizzas', d('100'));
     final b = await repo.addProduct('Yogurt', d('120'));
     final c = await repo.createCycle(day1);
-    await repo.setZoneCount(c, a, 'final', [d('2'), null, d('3'), d('0,5')]);
-    final v = await repo.loadCycle(c);
+    // Varias celdas a la vez, sin esperar: ninguna pisa a otra.
+    await Future.wait([
+      repo.setZone(c, a, 'final', 0, d('2')),
+      repo.setZone(c, a, 'final', 2, d('3')),
+      repo.setZone(c, a, 'final', 3, d('0,5')),
+    ]);
+    var v = await repo.loadCycle(c);
     expect(v.cycle.finalCount, {'$a': d('5,5'), '$b': Dec.zero});
-    expect(v.zoneCounts['final']!['$a'], [d('2'), Dec.zero, d('3'), d('0,5')]);
+    expect(v.zoneCounts['final']!['$a'], [d('2'), null, d('3'), d('0,5')]);
+
+    // Un total importado se conserva en Estante al escribir otra zona.
+    await repo.setCount(c, b, 'final', d('10'));
+    await repo.setZone(c, b, 'final', 3, d('4'));
+    v = await repo.loadCycle(c);
+    expect(v.cycle.finalCount['$b'], d('14'));
+    expect(v.zoneCounts['final']!['$b'], [d('10'), null, null, d('4')]);
+
+    // Borrar todas las celdas deja el ciclo sin conteo; el cero escrito cuenta.
+    for (final (p, z) in [(a, 0), (a, 2), (a, 3), (b, 0), (b, 3)]) {
+      await repo.setZone(c, p, 'final', z, null);
+    }
+    expect((await repo.loadCycle(c)).cycle.finalCount, isEmpty);
+    await repo.setZone(c, a, 'final', 1, Dec.zero);
+    v = await repo.loadCycle(c);
+    expect(v.cycle.finalCount, {'$a': Dec.zero, '$b': Dec.zero});
+    expect(v.zoneCounts['final']!['$a'], [null, Dec.zero, null, null]);
+  });
+
+  test('ventas: toques seguidos sin esperar suman todos', () async {
+    final p = await repo.addProduct('Pizzas', d('350'));
+    final c = await repo.createCycle(day1);
+    final s = (await repo.loadCycle(c)).shifts.first.id;
+    await Future.wait([for (var i = 0; i < 5; i++) repo.addSale(s, p, d('1'))]);
+    expect((await repo.loadCycle(c)).shifts.first.shift.sales.single.qty, d('5'));
   });
 
   test('corregir precio cambia el tramo vigente; borrar producto borra lo suyo', () async {

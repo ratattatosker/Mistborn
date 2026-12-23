@@ -104,8 +104,8 @@ class CycleView {
   final List<ShiftView> shifts;
   final List<Product> products; // precio inicial = vigente al abrir el ciclo
 
-  /// Zonas por conteo ('inicial' | 'final') y producto; null = sin zonas.
-  final Map<String, Map<String, List<Dec>>> zoneCounts;
+  /// Zonas por conteo ('inicial' | 'final') y producto; null = celda vacía.
+  final Map<String, Map<String, List<Dec?>>> zoneCounts;
   const CycleView(this.row, this.cycle, this.shifts, this.products, [this.zoneCounts = const {}]);
   Map<String, Product> get catalog => {for (final p in products) p.id: p};
   Reports get reports => Reports(products);
@@ -254,9 +254,9 @@ class Repo {
 
   /// Dónde vive un conteo: el inicial de un ciclo con anterior es el final
   /// de ese anterior (el mismo dato, D-11).
-  Future<(int, String)> _countSlot(int cycleId, String kind) async {
+  Future<(int, String)> _countSlot(int cycleId, String kind, [DatabaseExecutor? tx]) async {
     if (kind != 'inicial') return (cycleId, kind);
-    final c = await db.query('cycles', columns: ['previous_id'], where: 'id = ?', whereArgs: [cycleId]);
+    final c = await (tx ?? db).query('cycles', columns: ['previous_id'], where: 'id = ?', whereArgs: [cycleId]);
     final prev = c.first['previous_id'] as int?;
     return prev == null ? (cycleId, kind) : (prev, 'final');
   }
@@ -360,7 +360,7 @@ class Repo {
     }
 
     // Vacío = 0 (D-11): un conteo empezado pone a 0 lo que no se escribió.
-    final zoneCounts = <String, Map<String, List<Dec>>>{};
+    final zoneCounts = <String, Map<String, List<Dec?>>>{};
     Future<Map<String, Dec>> countsOf(String kind) async {
       final (cid, k) = await _countSlot(id, kind);
       final rows = await db.query('counts', where: 'cycle_id = ? AND kind = ?', whereArgs: [cid, k]);
@@ -369,7 +369,7 @@ class Repo {
       final z = zoneCounts[kind] = {};
       for (final c in rows) {
         out['${c['product_id']}'] = Dec.parse(c['qty'] as String);
-        if (zones.any((n) => c[n] != null)) z['${c['product_id']}'] = [for (final n in zones) _dec(c[n]) ?? Dec.zero];
+        z['${c['product_id']}'] = _zonesOf(c);
       }
       return out;
     }
@@ -385,11 +385,12 @@ class Repo {
   Future<void> _assertEditable(int shiftId) async {}
 
   /// Suma [delta] a la venta anotada del producto en el turno; a 0 o menos se borra.
-  Future<void> addSale(int shiftId, int productId, Dec delta) async {
-    final r = await db.query('sales', where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
-    final now = (r.isEmpty ? Dec.zero : Dec.parse(r.first['qty'] as String)) + delta;
-    await setSale(shiftId, productId, now);
-  }
+  /// En una transacción: dos toques seguidos no se pisan.
+  Future<void> addSale(int shiftId, int productId, Dec delta) => db.transaction((tx) async {
+        final r = await tx.query('sales', where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
+        final now = (r.isEmpty ? Dec.zero : Dec.parse(r.first['qty'] as String)) + delta;
+        await setSale(shiftId, productId, now, tx);
+      });
 
   /// Cuántos turnos ha tenido ventas anotadas cada producto: ordena la cuadrícula.
   Future<Map<String, int>> saleRank() async {
@@ -398,16 +399,17 @@ class Repo {
   }
 
   /// Fija la venta anotada del producto en el turno (0 la borra).
-  Future<void> setSale(int shiftId, int productId, Dec qty) async {
+  Future<void> setSale(int shiftId, int productId, Dec qty, [DatabaseExecutor? tx]) async {
+    final x = tx ?? db;
     if (qty.isZero || qty.isNegative) {
-      await db.delete('sales', where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
+      await x.delete('sales', where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
       return;
     }
-    final n = await db.update('sales', {'qty': qty.toCanonical()},
+    final n = await x.update('sales', {'qty': qty.toCanonical()},
         where: 'shift_id = ? AND product_id = ?', whereArgs: [shiftId, productId]);
     if (n == 0) {
-      final last = await db.rawQuery('SELECT COALESCE(MAX(id), 0) AS m FROM movements');
-      await db.insert('sales',
+      final last = await x.rawQuery('SELECT COALESCE(MAX(id), 0) AS m FROM movements');
+      await x.insert('sales',
           {'shift_id': shiftId, 'product_id': productId, 'qty': qty.toCanonical(), 'after_move': last.first['m']});
     }
   }
@@ -503,21 +505,35 @@ class Repo {
     }
   }
 
-  /// Conteo por zonas (Estante, Exhibición, Venta, Frío). Vacío = 0; el total es la suma.
-  Future<void> setZoneCount(int cycleId, int productId, String kind, List<Dec?> values) async {
-    final (cid, k) = await _countSlot(cycleId, kind);
-    final vs = [for (final v in values) v ?? Dec.zero];
-    await db.insert(
-        'counts',
-        {
-          'cycle_id': cid,
-          'product_id': productId,
-          'kind': k,
-          'qty': vs.fold(Dec.zero, (a, b) => a + b).toCanonical(),
-          for (var i = 0; i < zones.length; i++) zones[i]: vs[i].toCanonical(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace);
-  }
+  /// Zonas de un conteo; un total importado sin zonas se lee como Estante.
+  static List<Dec?> _zonesOf(Map<String, Object?> c) => zones.any((z) => c[z] != null)
+      ? [for (final z in zones) _dec(c[z])]
+      : [_dec(c['qty']), for (final _ in zones.skip(1)) null];
+
+  /// Guarda una sola celda y recalcula el total (la suma; vacía = 0) en la
+  /// misma transacción: nunca pisa las otras zonas. Con todas las celdas
+  /// vacías, el producto queda sin conteo.
+  Future<void> setZone(int cycleId, int productId, String kind, int zone, Dec? value) => db.transaction((tx) async {
+        final (cid, k) = await _countSlot(cycleId, kind, tx);
+        const where = 'cycle_id = ? AND product_id = ? AND kind = ?';
+        final r = await tx.query('counts', where: where, whereArgs: [cid, productId, k]);
+        final vs = r.isEmpty ? <Dec?>[for (final _ in zones) null] : _zonesOf(r.first);
+        vs[zone] = value;
+        if (vs.every((v) => v == null)) {
+          await tx.delete('counts', where: where, whereArgs: [cid, productId, k]);
+          return;
+        }
+        await tx.insert(
+            'counts',
+            {
+              'cycle_id': cid,
+              'product_id': productId,
+              'kind': k,
+              'qty': vs.fold<Dec>(Dec.zero, (a, b) => a + (b ?? Dec.zero)).toCanonical(),
+              for (var i = 0; i < zones.length; i++) zones[i]: vs[i]?.toCanonical(),
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      });
 
   // ---------- Cierre ----------
 

@@ -77,6 +77,76 @@ void main() {
     await t.runAsync(() => repo.db.close());
   });
 
+  testWidgets('inventario final: lo escrito no se pierde al buscar, desplazar, cambiar de zona o de pestaña', (t) async {
+    t.view.physicalSize = const Size(1080, 1800);
+    t.view.devicePixelRatio = 2.5;
+    addTearDown(t.view.reset);
+    late Repo repo;
+    await t.runAsync(() async {
+      repo = Repo(await openAppDb(databaseFactoryFfiNoIsolate, inMemoryDatabasePath));
+      for (var i = 10; i < 50; i++) {
+        await repo.addProduct('Producto $i', d('100'));
+      }
+      await repo.createCycle(const CommercialDate(2026, 12, 20));
+    });
+    Finder cell(String product, int zone) =>
+        find.descendant(of: find.ancestor(of: find.text(product), matching: find.byType(Row)).first, matching: find.byType(TextField)).at(zone);
+    String shown(String product, int zone) => t.widget<TextField>(cell(product, zone)).controller!.text;
+    Future<List<Dec?>?> saved(int id) async => (await t.runAsync(() => repo.loadCycle(1)))!.zoneCounts['final']?['$id'];
+
+    await t.pumpWidget(ControlComercialApp(repo));
+    await settle(t);
+    await t.tap(find.text('Inventario'));
+    await settle(t);
+
+    // Buscar, contar y volver a buscar: la fila sigue con su número.
+    Future<void> search(String q) async {
+      await t.enterText(find.byType(TextField).first, q);
+      await settle(t);
+    }
+
+    await search('25');
+    await t.enterText(cell('Producto 25', 0), '40');
+    await settle(t);
+    await search('');
+    await search('25');
+    expect(shown('Producto 25', 0), '40');
+
+    // Escribir otra zona no pone a cero la primera.
+    await t.enterText(cell('Producto 25', 1), '6');
+    await settle(t);
+    expect(await saved(16), [d('40'), d('6'), null, null]);
+    await search('');
+
+    // Contar dos productos, desplazar hasta el final y volver.
+    await t.enterText(cell('Producto 10', 0), '33');
+    await t.enterText(cell('Producto 11', 0), '34');
+    await settle(t);
+    await t.drag(find.byType(ListView), const Offset(0, -6000));
+    await settle(t);
+    await t.drag(find.byType(ListView), const Offset(0, 6000));
+    await settle(t);
+    expect([shown('Producto 10', 0), shown('Producto 11', 0)], ['33', '34']);
+
+    // Cambiar de pestaña sin esperar nada.
+    await t.enterText(cell('Producto 11', 2), '7');
+    await t.tap(find.text('Cierre'));
+    await t.pump();
+    await t.tap(find.text('Inventario'));
+    await settle(t);
+    expect(shown('Producto 11', 2), '7');
+
+    // Cigarros sueltos sin el cero delante, coma final y un cero escrito.
+    await t.enterText(cell('Producto 12', 0), ',15');
+    await t.enterText(cell('Producto 13', 0), '12,');
+    await t.enterText(cell('Producto 14', 3), '0');
+    await settle(t);
+    expect((await saved(3))![0], d('0,15'));
+    expect((await saved(4))![0], d('12'));
+    expect((await saved(5))![3], Dec.zero);
+    await t.runAsync(() => repo.db.close());
+  });
+
   testWidgets('importar inventario pegado, con vista previa y avisos', (t) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.5;

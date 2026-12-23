@@ -90,6 +90,25 @@ void main() {
     await r.db.close();
   });
 
+  test('migración v6 → v7 conserva los conteos ya guardados', () async {
+    final path = p.join(tmp.path, 'm6.db');
+    final v6 = Repo(await openAppDb(databaseFactoryFfi, path, version: 6));
+    final a = await v6.addProduct('Pizzas', d('350')), b = await v6.addProduct('Yogurt', d('150'));
+    final c = await v6.createCycle(const CommercialDate(2026, 12, 20));
+    for (final (id, est, frio, qty) in [(a, '40', '6.5', '46.5'), (b, '0', '0', '0')]) {
+      await v6.db.insert('counts', {
+        'cycle_id': c, 'product_id': id, 'kind': 'final', 'qty': qty, //
+        'estante': est, 'exhibicion': '0', 'venta': '0', 'frio': frio,
+      });
+    }
+    await v6.db.close();
+    final r = Repo(await openAppDb(databaseFactoryFfi, path));
+    final v = await r.loadCycle(c);
+    expect(v.cycle.finalCount, {'$a': d('46,5'), '$b': Dec.zero});
+    expect(v.zoneCounts['final']!['$a'], [d('40'), null, null, d('6,5')]);
+    await r.db.close();
+  });
+
   test('migración v3 → v4 conserva persona y deja las reglas para cualquier formato', () async {
     final path = p.join(tmp.path, 'm3.db');
     final v3 = await openAppDb(databaseFactoryFfi, path, version: 3);

@@ -150,6 +150,8 @@ final _migrations = <List<String>>[
   ],
   // v6: ajustes de la app (apariencia, datos precargados).
   ['CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)'],
+  // v7: una zona sin escribir es NULL; '0' queda para el cero que se escribe.
+  [for (final z in ['estante', 'exhibicion', 'venta', 'frio']) 'UPDATE counts SET $z = NULL WHERE CAST($z AS REAL) = 0'],
 ];
 
 int get schemaVersion => _migrations.length;

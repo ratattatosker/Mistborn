@@ -161,6 +161,20 @@ El director juzgó fea la v0.3: todo se veía igual y los colores estaban apagad
   Antes, esas líneas quedaban sin clasificar y el Dinero de Venta no las sumaba.
 - **Sin avisos de «falta»:** si el día está incompleto, el acumulado del día se muestra como «—».
 
+## D-14 — El inventario se guarda celda a celda (23/12/2026)
+El director avisó de que el inventario final «a veces no se guarda y a veces sí». Eran tres fallos:
+- Al buscar o desplazar la tabla, la fila volvía a crearse con datos anteriores a lo escrito: se veía vacía aunque el conteo estaba guardado.
+- Si en esa fila se escribía otra zona, se guardaban las cuatro zonas a la vez y las que se veían vacías quedaban en 0. Ese dato se perdía.
+- Un número sin cero delante («,15») o con la coma al final («12,») se guardaba como 0 sin avisar.
+
+Reglas desde ahora:
+- Cada celda se guarda sola y al momento, sin espera, y nunca toca las otras zonas.
+- La tabla muestra siempre lo que hay en la base. La columna Total solo cambia cuando el dato ya está guardado; si el guardado falla, sale el error.
+- «,15» y «.15» son 0,15; «12,» es 12; «0.150» es 0,15 y no 150. La celda no admite un segundo separador.
+- Un 0 escrito se queda escrito. Una celda vacía cuenta como 0. Si se vacían todas las celdas de un producto, se borra su conteo.
+- Ventas: los toques seguidos sobre un producto se suman todos, aunque el teléfono vaya lento.
+- Migración v7: las zonas que no se escribieron pasan de 0 a vacías. Los totales no cambian.
+
 ## Estado por fase (sección 19)
 | Fase | Estado |
 |---|---|

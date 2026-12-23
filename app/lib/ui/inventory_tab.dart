@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:control_core/control_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -117,6 +115,7 @@ class _InventoryTabState extends State<InventoryTab> {
                     price: Engine.closingPrice(list[i], v.cycle),
                     total: counts[list[i].id],
                     zones: zonesOf[list[i].id],
+                    reload: widget.reload,
                   ),
                 ),
               ),
@@ -200,7 +199,8 @@ Widget _row(Widget name, List<Widget> zoneCells, Widget total) => Padding(
       ]),
     );
 
-/// Fila editable: se guarda al escribir (vacío = 0) sin recargar la tabla.
+/// Fila editable. Cada celda se guarda sola y al momento; el Total es el de la
+/// base, así que solo cambia cuando el dato ya está guardado.
 class _CountRow extends StatefulWidget {
   final Repo repo;
   final int cycleId;
@@ -208,84 +208,80 @@ class _CountRow extends StatefulWidget {
   final Product product;
   final Dec price;
   final Dec? total;
-  final List<Dec>? zones;
+  final List<Dec?>? zones;
+  final Future<void> Function() reload;
   const _CountRow(
-      {super.key, required this.repo, required this.cycleId, required this.kind, required this.product, required this.price, this.total, this.zones});
+      {super.key, required this.repo, required this.cycleId, required this.kind, required this.product, required this.price, this.total, this.zones, required this.reload});
   @override
   State<_CountRow> createState() => _CountRowState();
 }
 
 class _CountRowState extends State<_CountRow> {
-  late final List<TextEditingController> ctl;
-  Dec? total;
-  Timer? save;
+  final focus = FocusNode(skipTraversal: true, canRequestFocus: false);
+  late final ctl = [for (final t in _texts()) TextEditingController(text: t)];
 
+  List<String> _texts() => [for (var i = 0; i < zones.length; i++) widget.zones?[i]?.format() ?? ''];
+
+  /// Lo guardado manda, salvo en la fila que se está escribiendo.
   @override
-  void initState() {
-    super.initState();
-    total = widget.total;
-    // Un total importado sin zonas se muestra en Estante para poder corregirlo.
-    final zs = widget.zones ?? (widget.total == null || widget.total!.isZero ? null : [widget.total!, Dec.zero, Dec.zero, Dec.zero]);
-    ctl = [for (var i = 0; i < zones.length; i++) TextEditingController(text: zs == null || zs[i].isZero ? '' : zs[i].format())];
+  void didUpdateWidget(_CountRow old) {
+    super.didUpdateWidget(old);
+    if (focus.hasFocus) return;
+    for (final (i, t) in _texts().indexed) {
+      if (ctl[i].text != t) ctl[i].text = t;
+    }
   }
 
   @override
   void dispose() {
-    if (save?.isActive ?? false) {
-      save!.cancel();
-      _save();
-    }
+    focus.dispose();
     for (final c in ctl) {
       c.dispose();
     }
     super.dispose();
   }
 
-  List<Dec?> _values() => [
-        for (final c in ctl)
-          () {
-            try {
-              return c.text.trim().isEmpty ? null : Dec.parse(c.text);
-            } on FormatException {
-              return null;
-            }
-          }()
-      ];
-
-  void _changed() {
-    setState(() => total = _values().fold<Dec>(Dec.zero, (a, b) => a + (b ?? Dec.zero)));
-    save?.cancel();
-    save = Timer(const Duration(milliseconds: 500), _save);
+  Future<void> _save(int zone) async {
+    final w = widget, t = ctl[zone].text;
+    final v = t.contains(RegExp(r'\d')) ? Dec.parse(t) : null;
+    await guard(context, () => w.repo.setZone(w.cycleId, int.parse(w.product.id), w.kind, zone, v));
+    await w.reload();
   }
 
-  Future<void> _save() => widget.repo.setZoneCount(widget.cycleId, int.parse(widget.product.id), widget.kind, _values());
-
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: _row(
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.15)),
-            Text(widget.price.money(), style: TextStyle(fontSize: 11, color: context.pal.muted)),
-          ]),
-          [
-            for (final c in ctl)
-              TextField(
-                controller: c,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, fontFeatures: tabular),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                decoration: const InputDecoration(
-                  contentPadding: EdgeInsets.symmetric(vertical: 8),
-                  border: OutlineInputBorder(),
-                  hintText: '·',
+  Widget build(BuildContext context) => Focus(
+        focusNode: focus,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: _row(
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.15)),
+              Text(widget.price.money(), style: TextStyle(fontSize: 11, color: context.pal.muted)),
+            ]),
+            [
+              for (final (i, c) in ctl.indexed)
+                TextField(
+                  controller: c,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14, fontFeatures: tabular),
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*[.,]?\d*'))], // un solo separador
+                  decoration: const InputDecoration(
+                    contentPadding: EdgeInsets.symmetric(vertical: 8),
+                    border: OutlineInputBorder(),
+                    hintText: '·',
+                  ),
+                  onChanged: (_) => _save(i),
                 ),
-                onChanged: (_) => _changed(),
-              ),
-          ],
-          Text(total?.format() ?? '—',
-              textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, fontFeatures: tabular)),
+            ],
+            Text(widget.total?.format() ?? '—',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    fontFeatures: tabular,
+                    color: widget.total?.isZero ?? true ? context.pal.muted : null)),
+          ),
         ),
       );
 }

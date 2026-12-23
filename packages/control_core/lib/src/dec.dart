@@ -18,13 +18,14 @@ class Dec implements Comparable<Dec> {
     if (s.isEmpty) throw FormatException('Número vacío', raw);
     if (s.contains(',')) {
       s = s.replaceAll('.', '').replaceAll(',', '.');
-    } else if (RegExp(r'^-?\d{1,3}(\.\d{3})+$').hasMatch(s)) {
+    } else if (RegExp(r'^-?[1-9]\d{0,2}(\.\d{3})+$').hasMatch(s)) {
       s = s.replaceAll('.', '');
     }
-    final m = RegExp(r'^(-?)(\d+)(?:\.(\d+))?$').firstMatch(s);
-    if (m == null) throw FormatException('Número no válido', raw);
-    final frac = m.group(3) ?? '';
-    final u = BigInt.parse('${m.group(2)}$frac');
+    // «,15» es 0,15 y «12,» es 12: así se teclean los sueltos.
+    final m = RegExp(r'^(-?)(\d*)(?:\.(\d*))?$').firstMatch(s);
+    final frac = m?.group(3) ?? '';
+    final u = m == null ? null : BigInt.tryParse('${m.group(2)}$frac');
+    if (m == null || u == null) throw FormatException('Número no válido', raw);
     return Dec._(m.group(1) == '-' ? -u : u, frac.length);
   }
 
