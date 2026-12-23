@@ -9,11 +9,11 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Golpe y contraataque del jugador (`pick_target`, `try_punch`, `_feel` = pausa de impacto, `block_hit` = guardia con R, `_try_finisher`, `try_counter`): `player/melee_controller.gd`. Daño del puño en el guardia: `receive_punch`, `punch_daze`, `DEFENSE`, turnos de ataque `_hold_attack_token` en `ai/guard.gd`. Modos puños/dagas (`set_mode`, teclas `combat_mode_fists`/`combat_mode_daggers`), golpe alomántico `try_allomantic_blow`, moneda rápida `try_quick_coin`: `player/melee_controller.gd`; en el guardia `receive_stab`, `receive_allomantic_blow`, moral `_morale_step`/`_morale_break`/`_bring_help`/`_waiting_for_help`. Puntos de control de misión: `checkpoint`, `_resume` en `mission/heist_mission.gd`. Animaciones UAL2: `assets/characters/ual2_combat.res` (claves en `ANIMATION_MAP` de `player/external_character.gd`).
 - Modelo del personaje y andar de los PNJ (`drive_npc_gait`): `player/external_character.gd`; animaciones (`play_action`): `player/body_controller.gd`.
 - Capa de bruma del jugador: `player/mist_cloak.gd` (simulación y tiras) y `mist_cloak.gdshader`; la pone `player/external_character.gd`, y `dress()` viste también el cuerpo con el aspecto `nacido_de_la_bruma`.
-- Vida, daño, caídas, aterrizaje con moneda: `metals/player_vitals.gd`.
+- Vida, daño, caídas, aterrizaje con moneda, golpe recibido (`take_blow`, señal `struck`) y muerte con caída (`FALL_SECONDS`, `cause`): `metals/player_vitals.gd`. Trazo rojo, latido y pantalla de caída: `ui/hurt_hud.gd`.
 
 ## Alomancia
 - Acero: empuje con Q, patada, fuerza sostenida, haz/trípode/**COMPUESTO** (`_select_composite`), salto con moneda (`begin_coin_push`): `metals/steel_controller.gd`.
-- Latón y Cinc (empuje emocional al guardia de la mira): `metals/emotion_controller.gd`; los estados calma/furia/miedo y el aplomo (`apply_emotion_pulse`, `COMPOSURE`): `ai/guard.gd`. Puñado de monedas (V apuntando, `throw_coin_fan`): `allomancy/allomantic_focus_controller.gd`.
+- Latón y Cinc (cuatro empujones, `ACTIONS`, `push`, `get_pushed`): `metals/emotion_controller.gd`; qué hace cada guardia con ellos (`outlook`, `take_emotion`, `nerve`, `COMPOSURE`): `ai/guard.gd`; cambio de pareja con la rueda del ratón (`pair_swap`): `metals/allomancy_router.gd`; lista en pantalla: `ui/pair_hud.gd`. Puñado de monedas (V apuntando, `throw_coin_fan`): `allomancy/allomantic_focus_controller.gd`.
 - Hierro: `metals/iron_controller.gd`. Peltre: `metals/pewter_controller.gd`. Estaño: `metals/tin_controller.gd`. Reservas: `metals/metal_reserves.gd`.
 - Qué metal se elige (intención, destino `_pick_by_destination`, retícula, candidatos del compuesto): `allomancy/targeting_controller.gd`.
 - Física de la fuerza (alcance, `range_factor`, `player_acceleration`): `allomancy/allomantic_force_model.gd`.
@@ -25,7 +25,10 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Metal con el que se puede interactuar (masa, punto de acción): `allomancy/targetable.gd`.
 
 ## Guardias y sigilo
-- Guardia: percepción, estados, combate, aguante (`_wear_poise`), zonas de impacto de moneda (`OUTCOMES`), tipos (`KINDS`): `ai/guard.gd`.
+- Guardia: percepción, estados, combate, aguante (`_wear_poise`), zonas de impacto de moneda (`OUTCOMES`), tipos (`KINDS`): `ai/guard.gd`. Andar: `_steer` (mira el camino 12 veces por segundo) y `_step_up` (bordillos).
+- Miedo contagioso (`scare`, `soothe`, pasos `UNEASY`/`HUDDLED`/`BROKEN`): `ai/dread.gd`, uno por guardia (`dread`).
+- Uniforme de guardia (`put_on`, `doubt`, `seen_through`, `is_natural`): `player/disguise.gd`; el guardia lo consulta en `_sense` (`_cover`).
+- Lanzamonedas que te persigue por los tejados (`step`, `_perch`, `_fly`, bolsa `COINS`): `ai/coinshot_hunt.gd`; se activa con `hunt_down` en `ai/guard.gd`.
 - Cuerpo humano procedural y reacción a un golpe (`flinch`): `perception/humanoid_rig.gd`; base de las personas: `perception/test_person.gd`.
 - Aspecto pintado de las personas (`wear`, `prop`): `characters/character_looks.gd` con `character_painted.gdshader`. Quién lleva qué: `_choose_clothes` en `ai/guard.gd` (uniforme según `house`, detalles `CARRIES`, `_refresh_uniform` al perder el casco) y en `perception/test_person.gd`. Sombra suave en el suelo: `characters/ground_shadows.gd`.
 - Ritmo de guardias y vecinos según la distancia (cada fotograma, uno de cada dos o cinco veces por segundo, con turnos): `_step_time` en `perception/test_person.gd`.
@@ -68,5 +71,5 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 ## Herramientas (fuera de `scripts/`)
 - Una suite con salida mínima: `tools/t.sh <suite>`. Regresión: `tools/run_regression.sh`.
 - Partida a ciegas con capturas: `tools/arnes/` (ver su `LEEME.md`).
-- Misión del libro de cuentas: contaduría con cuatro entradas en `city/luthadel_district.gd` (`_build_counting_house`); rumores, alarma con refuerzos, entrada y retos en `mission/heist_mission.gd`; puerta rompible con Peltre o Hierro en `metals/breakable_prop.gd` (`kind = "door"`); `raise_alarm` en `ai/guard.gd`.
+- Misión del libro de cuentas: contaduría con cuatro entradas en `city/luthadel_district.gd` (`_build_counting_house`); rumores, objetivos, rastrillos, cazador, entrada y retos en `mission/heist_mission.gd` (`_work_portcullises`, `_post_hunter`); rastrillos (`drop`, `lift`, `bars` = se ve a través, `between` = los golpes no pasan): `mission/portcullis.gd`; puerta atrancada (solo Peltre) y reja oxidada (Hierro) en `metals/breakable_prop.gd` (`kind = "door"` y `"grate"`); `raise_alarm` en `ai/guard.gd`.
 - Bronce (pulsos, progresión `bronze_skill`, nube de Cobre que oculta): `metals/bronze_controller.gd`; metal que quema cada guardia (`get_burning_metal`), Buscador canon (`_bronze_sense`) y noble aplacador (`_soothe_step`): `ai/guard.gd`; recibir el aplacamiento (`receive_soothe`): `metals/emotion_controller.gd`.

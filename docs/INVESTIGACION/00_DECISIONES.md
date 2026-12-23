@@ -744,3 +744,60 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - **Los faroles como reloj de sigilo:** descartado por ahora. El anochecer dura 16 s, y un reloj del que fiarse necesitaría varios minutos. Se puede retomar si una misión dura una noche entera.
 - **Colores de la Casa Venture:** azul y hueso se quedan. Se leen de lejos, no chocan con el rojo de la Guarnición y el canon no dice otros.
 - **Ponerse el uniforme de un guardia inconsciente:** aceptado. Se programa junto con Latón y Cinc, porque ambos tratan de lo que los guardias creen de ti. Regla de partida: el uniforme sirve a distancia; te delatan acercarte demasiado, usar metales a la vista y hacer cosas que un guardia no haría.
+
+## 2026-12-23 — Jugabilidad antes que calles
+
+El director corrige el orden («no, lo siguiente es jugabilidad»): las calles esperan. Antes de preguntar se midió el juego con robots. Corriendo, sin quemar un metal, se robaba el libro y se acababa la misión en 20 segundos sin un rasguño; pulsando un solo botón caían tres soldados en 6 segundos. Nada obligaba a usar un poder, y de ahí venía el «es aburrido».
+
+**Respuestas del director:**
+
+- **Huir:** ellos ganan la carrera si no quemas Peltre. Con Peltre los dejas atrás; sin él escapas escondiéndote en la bruma o subiendo con Acero.
+- **Pelear sin metales:** «uno, y debe existir retroceso o algo que me diga que me golpearon, actualmente muero sin enterarme prácticamente».
+- **El robo:** «entras a pie, sales volando». Cada entrada pide un metal distinto y ninguna se cruza corriendo. Al coger el libro suena la campana, caen los rastrillos y solo se sale hacia arriba, con un Lanzamonedas detrás.
+- **Qué empuja a usar los poderes:** primero el miedo. El árbol de habilidades y el dinero, después.
+
+**Los golpes que recibes (hecho).** Cada uno te empuja, te hace tambalear, da un tirón a la cámara, suena y deja un trazo rojo hacia quien te pegó. Con menos del 35 % de vida laten el corazón y los bordes de la pantalla. Al morir se ve la caída durante 2,4 s, con el nombre de quien la causó, antes de despertar en el refugio. El Peltre evita el tambaleo y deja el empujón en menos de la mitad.
+
+**La carrera (hecho).** Un soldado corre a 8 m/s (antes 4,6) y tú a 7,4 sin Peltre. Con 6 m de ventaja te alcanza a los 47 m; con 12 m, a los 103 m. Con Peltre la distancia crece hasta perderlos.
+
+**La pelea (hecho).** Los puños desnudos rebotan en la guardia y en el peto; contraatacar abre al enemigo; dos guardias golpean en pareja. Solo temen a quien usa Alomancia. Medido con robots, uno perfecto y otro que falla como una persona:
+
+| Cómo peleas | Antes | Ahora |
+|---|---|---|
+| Aporrear un botón contra uno | gana en 1,9 s | gana, con 34–56 de vida |
+| Aporrear un botón contra dos | gana en 4,3 s | pierde 7 de 7 |
+| Contraatacar contra uno | — | gana 8 de 8 (34–100) |
+| Contraatacar contra dos | — | gana 3 de 4 (12–34) |
+| Acero y Hierro contra dos | — | gana 8 de 8 (45–100) |
+| Peltre contra tres | — | gana 9 de 9 (69 de media) |
+
+**Latón y Cinc (hecho; decisión del 18 de diciembre).** La rueda del ratón cambia de pareja: Acero y Hierro, o Latón y Cinc. Apuntando a un guardia a la vista, a menos de 25 m, 1–4 lo calman (8 de latón), lo intrigan (8 de cinc), lo asustan (12 de cinc) o lo desaniman (15 de latón). Se paga al empezar. Tarda 1,9 s con un soldado tranquilo y 3,1 s con uno que pelea, y se pierde si dejas de mirarlo. Bajo cada acción se lee qué hará ese guardia, según su moral. Un guardia calmado te deja pasar a su lado durante 20 s si andas; si corres, despierta. Se retiran el empuje de zona, el empujón forzado, la palabra sobre la cabeza y el cambio de anclaje con la rueda.
+
+**El miedo (hecho).** Nace de lo que un guardia no se explica: un compañero que cae sin que nadie vea quién fue, un cuerpo, una porra arrancada desde la bruma, tu Cinc. Se contagia a menos de 9 m y se gasta en una pelea cara a cara. Por pasos, el guardia susurra y mira atrás; deja su puesto para juntarse con otro y pega golpes al aire; y al final huye y no vuelve en toda la noche. Un Aplacador cerca borra ese miedo, así que es el primero al que hay que quitar de en medio. El Bruto y el Matabrumas se asustan la mitad que un soldado o menos.
+
+**El uniforme (hecho).** G junto a un guardia inconsciente. De lejos te saludan. Te delatan acercarte a menos de 4 m (7 m el Ojo de Estaño), quemar metal a la vista, correr, saltar, agacharte o cargar un cuerpo. El uniforme de otra Casa multiplica esa distancia por 2,5 y ir sin casco por 1,5. Si encuentran al hombre en camisa, durante 2 minutos se fijan el doble. Al primer grito te lo arrancas y vuelve la capa.
+
+**El robo (hecho).** Entradas y qué piden:
+
+- **La puerta**, con dos centinelas: Latón, Cinc o el uniforme. Se llega por el postigo del portón, con otros dos centinelas delante, a la vista desde la calle.
+- **El desagüe**, con reja: Hierro para arrancarla.
+- **La puerta de servicio**, podrida y atrancada: Peltre para echarla abajo.
+- **La claraboya**: Acero para subir.
+
+Al coger el libro suena la campana y caen cuatro rastrillos. Se sale empujando la caja fuerte (súbete, salta y mantén Espacio) o tirando con Hierro de la polea del techo. En el tejado espera un Lanzamonedas: vuela como tú, dispara adonde te lleva el vuelo y deja una estela azul. Lo pierdes en la bruma, a 95 m, con Latón o Cinc, derribándolo o aguantando hasta que se queda sin monedas (35–40 s).
+
+Recorrido entero con un robot que solo pulsa teclas: con el uniforme, 28 s hasta el libro sin que nadie te vea y entre 47 y 72 s hasta el final. Con Latón, cinco guardias calmados, 40 de latón y ninguna detección. Corriendo sin metales ya no se puede: el portón te mata y el desagüe te para en la reja.
+
+**Decidido por el agente al probar:**
+
+- El rojo en los bordes de la pantalla significa solo heridas. Que te descubran es un pulso pálido.
+- Como mucho cuatro flechas de atención a la vez, primero quien te ataca.
+- Para devolver una moneda con Acero hay que mirarla. Antes, volar con Espacio las devolvía todas sin querer.
+- La porra no pasa los barrotes: el rastrillo te da un respiro para subir a la caja.
+- El Lanzamonedas castiga el vuelo en línea recta: 14 de daño cada vez que acierta, un tiro cada 2,2 s.
+- Los guardias suben bordillos de hasta medio metro. La mediana del bulevar los dejaba atascados.
+- Fuera de los muros, los centinelas del portón te dejan en paz hasta que pisas su umbral.
+
+**Coste.** Con doce guardias buscándote, los guardias gastan 445 µs de procesador por fotograma (antes 1006): miran por dónde pisar doce veces por segundo en vez de sesenta, y los que están a más de 90 m se mueven diez veces por segundo aunque estén en alerta. Medido en la máquina de pruebas, no en el equipo del director.
+
+**Sin hacer:** el árbol de habilidades, el dinero, el Bronce como escáner, el Peltre con deuda, las debilidades del Estaño, una lección de Latón y Cinc en el tutorial y las calles.

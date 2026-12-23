@@ -26,8 +26,9 @@ Pilares: P06, P10. Problemas: V11–V14.
   está a ≤ 2,5 m; Ctrl en el aire = Foco de travesía, en el suelo con Estaño = escuchar, nunca aviva; F = cuerpo
   (derribar, coger, soltar; apuntando = lanzar); Tab mantener = rueda de metales y frascos (metal marcado + soltar =
   encender o apagar; frasco marcado + R o clic izq. = beber, como Red Dead Redemption 2); X soltar objetivo / cancelar lanzamiento; botón central fijar; rueda del ratón
-  ciclar; laterales = alias de Q y E. Libres: V (preajuste «moneda en tecla propia»), G, Z (moneda en una
-  pulsación), 1–0.
+  = cambiar de pareja, Acero y Hierro o Latón y Cinc (2026-12-23), y con Latón y Cinc a mano, apuntando, 1–4 = los
+  cuatro empujones (S-ZI-06); G = ponerse o quitarse el uniforme junto a un guardia inconsciente, y descansar en el
+  refugio; laterales = alias de Q y E.
 - **S-UI-08 — Reasignar y accesibilidad (R42, R43).** Todas las acciones del jugador se reasignan, en teclado y en
   mando, con tecla principal y alternativa; se guarda en `user://controles.cfg` con tipos simples (nunca
   `get_var(true)`). Los avisos leen el `InputMap` en vivo y muestran el icono del último dispositivo. «Mantener o
@@ -54,11 +55,16 @@ Pilares: P06, P10. Problemas: V11–V14.
   - **Arriba a la izquierda:** vida (en combate, herido o recién golpeado; el trozo perdido queda pálido un momento) y
     objetivo con su pista (9 s al cambiar). **Arriba en el centro:** nombre de la zona, la primera vez que entras.
   - **Abajo a la derecha:** un trazo con su signo por metal encendido; la cola roja del Peltre es lo que costará curarte.
-  - **Heridas:** brochazos rojos en los bordes de la pantalla; laten al límite. Los mismos, más vivos, al ser descubierto.
+  - **Heridas (2026-12-23):** el rojo en los bordes es solo daño. Cada golpe deja además un trazo rojo alrededor de la mira,
+    hacia quien pegó; por debajo del 35 % de vida, los bordes laten con el corazón. `scripts/ui/hurt_hud.gd`. Ser
+    descubierto es un pulso pálido, nunca rojo.
+  - **Pareja de metales (2026-12-23):** al girar la rueda del ratón se pinta el nombre de la pareja y se borra. Con Latón y
+    Cinc, apuntando, salen las cuatro acciones con su tecla, su precio y qué hará ese guardia. `scripts/ui/pair_hud.gd`.
   - **Metal apuntado:** un aro. Entero = el metal aguanta y te mueves tú; roto = está suelto y vuela él; con aspa = no se
     puede. Al empujar salen aros del metal y al tirar se cierran sobre él. Punta en el borde = metal a tu espalda.
   - **Detección:** un arco alrededor de la mira, de cara al guardia, que se llena desde el centro: blanco sospecha, ámbar
-    casi seguro, rojo te ataca desde fuera de la pantalla. Quien te ataca a la vista lleva solo su trazo de vida.
+    casi seguro, rojo te ataca desde fuera de la pantalla. Quien te ataca a la vista lleva solo su trazo de vida. Como mucho cuatro
+    arcos, primero el más peligroso; los vecinos se funden en uno (2026-12-23).
   - **Contraataque:** la tecla sobre el guardia, en un aro que se cierra con el golpe; dorada = ahora.
   - **Minimapa:** plano a tinta de 180 px y 160 m de lado, visto desde arriba, que gira con la cámara. Más tinta cuanto más
     alto el edificio; el canal con olas, la muralla, las fortalezas y la zona prohibida rayada en rojo. Encima, guardias con

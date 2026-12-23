@@ -29,6 +29,14 @@ Todos los números son iniciales.
   (se contraataca), bruto (no; esquivar o 2 golpes cargados), capitán (corta la cadena, bloquea un combo repetido
   3 veces), tirador (lo resuelve el Acero). Golpe cargado 0,5 s. Regla: el combate abierto cuesta más que el
   sigilo; contra 4 o más, la salida esperada es huir. Golpe en picado y Aplastar: S-AC-12.
+  **Quién gana (director 2026-12-23):** sin quemar nada puedes con un soldado, y mejor contraatacando: los puños
+  desnudos rebotan en la guardia y el peto. Con dos o más hace falta metal o desaparecer; golpean en pareja.
+  **Cada golpe se siente:** empuja, tambalea, suena, da un tirón a la cámara y deja un trazo rojo hacia quien pegó. El
+  Peltre quita el tambaleo y deja el empujón en un 40 %. Por debajo del 35 % de vida late el corazón; al morir se ve la
+  caída 2,4 s y quién la causó.
+- **S-PE-08 — Huir pide un metal (director 2026-12-23).** Sin Peltre corres a 7,4 m/s y un soldado a 8: en una recta
+  larga te alcanza (con 6 m de ventaja, a los 47 m; con 12 m, a los 103 m). Con Peltre los dejas atrás. Sin él se
+  escapa subiendo con Acero o escondiéndose en la bruma. Bruto 9,4; Ojo de Estaño 8,4; Matabrumas 7,7.
 - **S-PE-05 — Derribo silencioso y cuerpos (R30).** Guardia que no te ha detectado, por detrás o desde arriba.
   Alcance 1,5 m (2,0 m con Peltre). **Un solo derribo** (director 2026-12-10: se fusionan
   estrangular y golpe seco): una pulsación de F, 1,5 s (0,8 s con Peltre), ruido 4 m. Sin mantener y sin azar: en
@@ -98,7 +106,7 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
 | S-PE-01 | Hecho: salto cargado (C mantenida en el suelo con Peltre ardiendo, hasta ×1,45, cuesta fatiga). Carrera, aguante y equilibrio ya existían (Pass 19/20). Pendiente: cargar cuerpos y cajas. |
 | S-PE-02 | **Hecho el 2026-12-09:** sin avivar, sin arrastre, sin derrumbe y sin curación; gasto 0,3 u/s y +0,5 u/s al correr; agotarlo con la vida < 30 % frena ×0,8 durante 2 s. R ya no lo enciende (rueda). Antes: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
 | S-PE-03 | 2026-12-10: el Peltre de la reserva (aunque no arda) paga las caídas por encima de ~12 m (45 m ≈ 8 u). Hecho, rehecho el 2026-12-08 por decisión del director: **aterrizaje con moneda**. Espacio×2 cuya segunda pulsación cae en los últimos 0,35 s antes de un aterrizaje que dolería: la moneda corta la caída a 5 m/s y ese aterrizaje no hace daño, no gasta Peltre y no hace tropezar, con o sin Peltre. Una sola pulsación no suelta moneda. Círculo de tiempo sobre el anillo (blanco = ahora). La Z ya no hace nada. Sin voltereta. |
-| S-PE-04 | Pendiente (pasada de combate, junto con S-AC-07). Rehecho en `04_PELTRE.md`. |
+| S-PE-04 | Hecho (2026-12-18 y 2026-12-23): contraataque con R, puños y dagas, aturdimiento, golpes que se sienten y ventaja de los guardias en pareja. Medidas en `00_DECISIONES.md`, 2026-12-23. |
 | S-PE-05 | Hecho (2026-12-10): derribo único con F, cuerpos persistentes, cargar/arrastrar según peso y Peltre, esconder en el canal y en la oscuridad, despertar. Contenedores hechos (2026-12-10): 57 cajones de madera en un tercio de los patios; con un cuerpo a cuestas al lado, F = «Esconder» (2 por cajón, ruido 3 m); escondido no se encuentra ni despierta. |
 | S-PE-06 | Hecho (2026-12-10): un frasco por metal (Acero y Hierro comparten), llenan al máximo, se beben en la rueda. Pendiente: elegir la ranura y la economía (cómo se consiguen). |
 | S-ES-01, S-ES-02 | Hecho (2026-12-10): blanco cálido a la vista ≤ 60 m; a través de paredes solo escuchando (≤ 25 m, 2,5 s, máx. 4); deslizador «Bruma con Estaño». Pendiente: eco de 4 s al soltar. |

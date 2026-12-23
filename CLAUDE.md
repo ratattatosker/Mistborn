@@ -51,7 +51,7 @@ PR solo si se pide.
 
 ## Trampas conocidas
 
-- Teclas F4–F8 ya tienen acciones de depuración (`scripts/input_setup.gd`); libres: V, G, Z y 1–0 (1–4 = diagnóstico con F3 abierto; 1/2/3 reservadas a modos de combate pendientes).
+- Teclas F4–F8 ya tienen acciones de depuración (`scripts/input_setup.gd`); libres: 5–0. 1 y 2 = puños y dagas, 3 reservada a otro modo de combate; al apuntar con Latón y Cinc, 1–4 son sus empujones; con F3 abierto, 1–4 son diagnóstico.
 - `assets/characters/character.glb` lo reimporta el director: se usa tal cual, sin tocar sus materiales. Si falta, el juego avisa en pantalla.
 - Inicio de partida: `START`/`START_YAW` en `luthadel_district.gd`; al morir se reaparece en el refugio (`SPAWN`).
 - Medir antes de optimizar: la ciudad son cajas (~60 000 triángulos); el coste está en efectos de pantalla (bruma volumétrica, glow), no en geometría.

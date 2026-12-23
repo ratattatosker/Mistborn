@@ -86,11 +86,11 @@ Cada frente sigue el mismo orden: **Hoy · Referentes · Brecha · Propuesta · 
 | Tab (mantener) | **Rueda: metales y frascos**; tiempo ×0,40. Metal marcado + soltar = encender o apagar; frasco marcado + R o clic izq. = beber | — | Rueda, S-PE-06 |
 | X | Soltar el objetivo | **Cancelar el lanzamiento** | S-AC-09 |
 | Botón central | Fijar objetivo | Fijar pieza | — |
-| Rueda del ratón | Ciclar objetivo | Ciclar pieza | S-AC-09 |
+| Rueda del ratón | Cambiar de pareja: Acero y Hierro o Latón y Cinc (director 2026-12-23; antes, ciclar objetivo) | Igual; con Latón y Cinc, 1–4 empujan un sentimiento | S-ZI-06 |
 | Laterales del ratón | Alias de Q y E | Alias de Q y E | Arkham |
 | Esc | Opciones; cancela la rueda | — | — |
 
-**Quedan libres:** V, G, Z y 1–0.
+**Quedan libres (2026-12-09; hoy solo 5–0):** V, G, Z y 1–0.
 - **Z** es la tecla alternativa a la doble pulsación de Espacio (frente 5).
 - **V** se propone para el preajuste «moneda en F». En ese preajuste, la moneda pasa a V mantenida, porque F es ya el cuerpo. Es decir: «moneda en F» se convierte en «moneda en una tecla propia», V por defecto.
 

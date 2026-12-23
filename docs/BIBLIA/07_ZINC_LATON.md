@@ -20,24 +20,22 @@ Un buscador (Bronce) detecta su uso; un humeador (Cobre) lo oculta.
 - **S-ZI-05 — Sigilo social (R30).** Paciencia y observación: Latón para pasar
   desapercibido en fiestas nobles; Zinc para crear la distracción.
 
-## Implementado (2026-12-17, versión canon)
+## Cómo funciona (2026-12-23)
 
-La primera versión se rehízo el mismo día para acercarla a los libros (`docs/LORE`): la Alomancia emocional toca sentimientos, no mentes; puede ser un toque suave sobre un grupo o un empujón forzado que la víctima nota; y dura mientras se empuja.
+Sustituye a la versión del 17 de diciembre. Se retiran el empuje de zona, el empujón forzado, la furia y la palabra sobre la cabeza del guardia.
 
-**Zona y foco.** Con el Latón o el Cinc encendidos, todos los guardias a menos de 18 m reciben un empuje suave, que no notan y que se debilita con la distancia. El guardia que tienes en la mira (hasta 25 m, dentro de un cono de 12° y a la vista) recibe uno más fuerte: sobre un soldado tranquilo tarda unos 2,5 s. Si arden los dos metales, actúa solo el último que encendiste.
+- **S-ZI-06 — Cuatro empujones (director 2026-12-18 y 2026-12-23).** La rueda del ratón cambia de pareja: Acero y Hierro, o Latón y Cinc. Con Latón y Cinc a mano, apuntando (clic derecho) a un guardia a la vista y a menos de 25 m, 1–4 le empujan un sentimiento. Se paga al empezar. El empujón entra poco a poco, como en los libros: 1,9 s con un soldado tranquilo, 3,1 s con uno que pelea. Se pierde si dejas de mirarlo 0,8 s; un compañero que se cruza no lo corta, una pared sí.
 
-**Forzar.** Si además apuntas con clic derecho, el empujón sobre el guardia de la mira es forzado: tres veces más rápido, pero él lo siente, como en los libros. Se vuelve hacia de dónde vino y queda con algo de sospecha. Es la alternativa a avivar, que está prohibido.
+  | Tecla | Acción | Precio | Guardia tranquilo o inquieto | Guardia que pelea |
+  |---|---|---|---|---|
+  | 1 | Calmar | 8 de latón | Olvida sus dudas. Durante 20 s te deja pasar a su lado si andas; si corres, despierta | Te pierde de vista y te busca |
+  | 2 | Intrigar | 8 de cinc | Va a mirar lo último que oyó; si fue una moneda, corriendo; si no oyó nada, unos pasos adelante | Mira atrás un instante |
+  | 3 | Asustar | 12 de cinc | Según su valor: grita, huye o se esconde | Igual |
+  | 4 | Desanimar | 15 de latón | Duda en atacarte | Deja de pegar; si ya está roto, se rinde |
 
-**Qué emoción.** El Cinc no fabrica una emoción concreta: enciende la que hay.
+  Bajo cada acción se lee qué hará ese guardia **antes** de pagar. Se llama a un sentimiento, nunca a una orden: el mismo empujón hace cosas distintas en un valiente y en un cobarde. El Buscador oye cada empujón, salvo que quemes Cobre.
+- **S-ZI-07 — El miedo se contagia (director 2026-12-23).** Un guardia teme lo que no se explica: un compañero que cae sin que nadie vea quién fue, un cuerpo, una porra arrancada desde la bruma, tu Cinc. El miedo pasa a los que están a menos de 9 m y se gasta en una pelea cara a cara, porque un fantasma asusta más que un hombre. Tres pasos: **inquieto** (susurra y se para a mirar atrás), **apiñado** (deja su puesto, busca a un compañero y pega golpes al aire a cualquier ruido) y **roto** (huye y no vuelve esa noche). Un Aplacador a menos de 18 m borra ese miedo. El Matabrumas y el Bruto se asustan la mitad o menos.
 
-- Latón: **calma**. Deja lo que estaba haciendo por sus dudas y vuelve a su ronda. Mientras dura, su sospecha no pasa de un «?» pequeño y anda más despacio. En combate cuesta mucho más y, si funciona, baja la porra y pasa a buscar.
-- Cinc sobre un guardia tranquilo: **furia**. Sale corriendo hacia lo último que oyó (si fue hace menos de un minuto y a menos de 50 m) o, si no oyó nada, abandona su ronda hacia delante.
-- Cinc sobre un guardia inquieto o en combate: **miedo**. Huye de lo que le inquietaba y luego se encoge.
+**Aplomo** (cuánto tarda el empujón). Soldado 0,3; ojo de estaño 0,35; matabrumas y lanzamonedas 0,5; buscador 0,6. El bruto se enfurece fácil y se calma difícil (0,6). Un guardia inquieto resiste más y uno en combate, mucho más. Quien quema Cobre es inmune, y su nube de 12 m oculta los pulsos de quien esté dentro.
 
-**Duración.** La emoción dura mientras empujas: al parar, la presión baja y la emoción se apaga en unos segundos. Lo que queda son sus decisiones: el guardia calmado ya volvió a su ronda, el furioso ya corre hacia el ruido y el asustado ya huyó.
-
-**Leer al guardia.** En los libros hay que leer a la persona con los ojos. Sin Estaño, solo se nota en su cuerpo: el calmado anda despacio, el furioso corre y el asustado huye y se encoge. Con el Estaño encendido (sentidos agudizados, conexión inventada para el juego) aparece además la palabra sobre su cabeza («calma», «furia», «miedo»), tenue mientras se carga.
-
-**Aplomo.** Soldado 0,3; ojo de estaño 0,35; matabrumas y lanzamonedas 0,5; buscador 0,6. El bruto se enfurece fácil (0,1) y se calma difícil (0,6). Un guardia inquieto resiste más y uno en combate mucho más.
-
-**Quién lo nota.** La víctima de un empujón forzado, y el Buscador, que oye todos los pulsos, suaves o forzados. La nube de cobre (2026-12-17): quien quema Cobre es inmune al Latón y al Cinc, y su nube de 12 m oculta los pulsos de quien esté dentro.
+Código: `metals/emotion_controller.gd` (empujar), `outlook` y `take_emotion` en `ai/guard.gd` (qué hace con ello), `ai/dread.gd` (miedo), `ui/pair_hud.gd` (la lista en pantalla).

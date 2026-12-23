@@ -27,8 +27,8 @@ Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están 
 - Acción (clic izq.): manda la retícula (S-AC-09, S-AC-10).
 - Antes de pulsar: rombo sobre el metal (flecha en el borde si está fuera de pantalla) + **anillo de destino**
   del empuje previsto (colores de S-CAM-06, alfa 0,35). Sin candidato: «SIN METAL» en gris.
-- Mantener fija el objetivo hasta soltar. Rueda entre los 3 mejores (caduca a 3 s). Con el Foco, la retícula
-  gana siempre.
+- Mantener fija el objetivo hasta soltar. Con el Foco, la retícula gana siempre. La rueda del ratón ya no cambia de
+  metal: cambia de pareja, Acero y Hierro o Latón y Cinc (director 2026-12-23, S-ZI-06).
 - Opciones (solo travesía): «Apuntado del Acero: Asistido (por defecto) / Al soltar / Retícula» (aprobado por
   el director el 2026-12-09).
 - **Dos Focos con una regla de tiempo (aprobado por el director el 2026-12-09; `01_ACERO.md`, anexos B y D):**
@@ -234,6 +234,8 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
   sin actuar, nunca arrastre al mantener; cae 2,5 s solo si choca o pierde el apoyo (R4); distancia final
   ≥ 2,5 m. El metal dentro del cuerpo nunca es diana.
 - Desbloqueable: «Empujón firme» (piezas solas aunque esté alerta).
+- R7 (2026-12-23): la moneda que te dispara un Lanzamonedas se devuelve empujando mientras la miras. Volar no la
+  devuelve sola.
 
 ## S-AC-13 — Tapas de alcantarilla y densidad de metal
 - Tapa: disco de hierro de 0,9 m a ras de suelo, ancla fija que nunca se levanta. Empujarla no suena a
