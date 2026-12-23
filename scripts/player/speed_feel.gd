@@ -27,6 +27,7 @@ var _strokes_level := 0.0
 ## you while you fly fast, so you can read the arc you just drew.
 var _trail: Node3D
 const TRAIL_SPEED := 12.0
+const TRAIL_LENGTH := 3.2
 var _headless := false
 var _wind_level := 0.0
 var _hum_level := 0.0
@@ -40,8 +41,7 @@ func _ready() -> void:
 	_build_strokes()
 	if not _headless and _player != null:
 		_trail = ClassDB.instantiate("Trail3D") as Node3D
-		_trail.set("lifetime", 0.7)
-		_trail.set("width", 0.07)
+		_trail.set("width", 0.05)
 		_trail.set("material_mode", 1)  # LineBase3D.MATERIAL_MODE_ADD
 		var g := Gradient.new()
 		g.set_color(0, Color(0.35, 0.78, 1.0, 0.0))
@@ -121,6 +121,8 @@ func _process(delta: float) -> void:
 		var fly := on and speed >= TRAIL_SPEED and not _player.is_on_floor()
 		if bool(_trail.get("emitting")) != fly:
 			_trail.set("emitting", fly)
+		# It ends short of the camera, which flies right behind you: longer, it slices the screen.
+		_trail.set("lifetime", clampf(TRAIL_LENGTH / maxf(speed, 1.0), 0.05, 0.4))
 	# Power hum.
 	var kind := StringName("")
 	if on:

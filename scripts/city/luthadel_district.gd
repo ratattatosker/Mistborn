@@ -480,7 +480,7 @@ func _new_anchor(name_prefix: String, display: String, center: Vector3, size: Ve
 	# Director 2026-12-23: the more metal, the further away you can take hold of it.
 	var bulk := size.x * size.x * size.y * PI if cylinder else size.x * size.y * size.z
 	if bulk >= BIG_METAL:
-		target.carries = 1.5
+		target.carries = MistbornTargetable.MOST_CARRIES
 	if size.y >= 6.0:
 		target.tall = size.y * 0.5
 	return target
@@ -1614,7 +1614,7 @@ func _spire(base: Vector3, height: float, keep_name: String) -> void:
 	var detail := _detail_at(base)
 	detail.cylinder(base, 0.32, 0.06, height, 8, IRON, KIND_METAL)
 	detail.cylinder(base + Vector3.UP * (height * 0.35), 0.7, 0.7, 0.25, 8, IRON, KIND_METAL)
-	_new_anchor("Aguja", "Aguja de hierro (%s)" % keep_name, base + Vector3.UP * (height * 0.45), Vector3(1.0, height * 0.9, 1.0), Vector3(0.5, height * 0.9, 0.5)).carries = 1.5
+	_new_anchor("Aguja", "Aguja de hierro (%s)" % keep_name, base + Vector3.UP * (height * 0.45), Vector3(1.0, height * 0.9, 1.0), Vector3(0.5, height * 0.9, 0.5)).carries = MistbornTargetable.MOST_CARRIES
 
 func _build_canton() -> void:
 	# Cantón de la Ortodoxia: an obligator hall in the skaa quarter with a tall

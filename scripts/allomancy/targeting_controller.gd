@@ -130,7 +130,6 @@ var _lock_validation_left := 0.0
 var _target_cache_refresh_left := 0.0
 var _preview_refresh_left := 0.0
 const TARGET_CACHE_REFRESH_INTERVAL: float = 0.20
-var _targetables_cache: Array = []
 var _reticle_center_target: MistbornTargetable
 ## Pass 16: live lines owned by Steel/Iron beyond the primary action target (tripod lines,
 ## the second key of Q+E). Key = owner name, value = Array of MistbornTargetable.
@@ -172,7 +171,7 @@ func _process(delta: float) -> void:
 	_manual_cycle_suppression = maxf(_manual_cycle_suppression - delta, 0.0)
 	_target_cache_refresh_left -= delta
 	if _target_cache_refresh_left <= 0.0:
-		_refresh_targetables_cache()
+		_refresh_nearby_cache()
 		_target_cache_refresh_left = TARGET_CACHE_REFRESH_INTERVAL
 		_hold_tall_metals()
 
@@ -371,21 +370,10 @@ func _refresh_focus(allow_sight_range: bool) -> void:
 	if _sight_active or _locked:
 		_last_sight_count = _sight_line_targets_cache.size()
 
-func _refresh_targetables_cache() -> void:
-	_targetables_cache.clear()
-	for node in get_tree().get_nodes_in_group("mistborn_targetable"):
-		# A node can disappear between group enumeration and use. Never cast a
-		# potentially freed object; validate the raw Variant first.
-		if not is_instance_valid(node):
-			continue
-		if node is MistbornTargetable:
-			_targetables_cache.append(node)
-	_refresh_nearby_cache()
-
 ## Pass 18 — spatial pre-filter. A real city has thousands of metal anchors, but
 ## every power and Sight only ever reach START_RANGE. All per-frame
 ## selection work runs on the targets inside a bubble around the player; the
-## bubble is rebuilt with the group refresh (0.2 s) or as soon as the player
+## bubble is rebuilt every 0.2 s or as soon as the player
 ## leaves its centre, and its margin covers the fastest flight between rebuilds.
 const NEARBY_MARGIN := 12.0
 const NEARBY_RECENTER_DISTANCE := 10.0
@@ -396,12 +384,7 @@ func _refresh_nearby_cache() -> void:
 	_nearby_cache.clear()
 	var center := _player.global_position if _player != null and is_instance_valid(_player) else Vector3.ZERO
 	_nearby_center = center
-	for candidate in _targetables_cache:
-		if not is_instance_valid(candidate):
-			continue
-		var target := candidate as MistbornTargetable
-		if target == null or not target.is_inside_tree():
-			continue
+	for target: MistbornTargetable in MistbornTargetable.around(center, FORCE_MODEL.START_RANGE * MistbornTargetable.MOST_CARRIES + NEARBY_MARGIN):
 		var near := FORCE_MODEL.START_RANGE * target.carries + NEARBY_MARGIN
 		if target.global_position.distance_squared_to(center) <= near * near:
 			_nearby_cache.append(target)
@@ -423,10 +406,7 @@ func _hold_tall_metals() -> void:
 				target.hold_height = target.tall * share
 
 func _get_targetables() -> Array[MistbornTargetable]:
-	if _targetables_cache.is_empty():
-		_refresh_targetables_cache()
-		_target_cache_refresh_left = TARGET_CACHE_REFRESH_INTERVAL
-	elif _player != null and is_instance_valid(_player) and _player.global_position.distance_squared_to(_nearby_center) > NEARBY_RECENTER_DISTANCE * NEARBY_RECENTER_DISTANCE:
+	if _player != null and is_instance_valid(_player) and _player.global_position.distance_squared_to(_nearby_center) > NEARBY_RECENTER_DISTANCE * NEARBY_RECENTER_DISTANCE:
 		_refresh_nearby_cache()
 	# Pass 22 (CPU): callers only iterate, so hand out the bubble itself instead of a
 	# fresh copy per call (this ran many times per frame). queue_free() leaves stale

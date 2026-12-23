@@ -15,7 +15,8 @@ const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 @export_range(0.0, 1.0, 0.01) var target_height_priority: float = 0.5
 @export_range(0.0, 1.0, 0.01) var target_accessibility: float = 0.5
 ## How much further than ordinary metal Steel and Iron feel it (a spire: 1.5, whole strength at 75 m).
-@export_range(0.2, 3.0, 0.05) var carries: float = 1.0
+@export_range(0.2, 1.5, 0.05) var carries: float = 1.0
+const MOST_CARRIES := 1.5
 @export var selectable: bool = true
 @export var requires_line_of_sight: bool = true
 @export var show_in_allomantic_sight: bool = true
@@ -40,6 +41,43 @@ var _distance_hint_m: float = -1.0
 var _sight_highlight_layers: Array[MeshInstance3D] = []
 var _sight_source_nodes: Array[MeshInstance3D] = []
 var _sight_highlights_initialized := false
+
+## Every metal in the world, by square of ground: a power asks only about the ones around you.
+const SQUARE := 32.0
+const NOWHERE := Vector2i.MAX
+static var _squares := {}
+var _square := NOWHERE
+
+static func _square_at(point: Vector3) -> Vector2i:
+	return Vector2i(floori(point.x / SQUARE), floori(point.z / SQUARE))
+
+## Metal at most `reach` away on the ground plan, and some a little further.
+static func around(center: Vector3, reach: float) -> Array[MistbornTargetable]:
+	var found: Array[MistbornTargetable] = []
+	var from := _square_at(center - Vector3(reach, 0.0, reach))
+	var to := _square_at(center + Vector3(reach, 0.0, reach))
+	for x in range(from.x, to.x + 1):
+		for z in range(from.y, to.y + 1):
+			if _squares.has(Vector2i(x, z)):
+				found.append_array(_squares[Vector2i(x, z)])
+	return found
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_TRANSFORM_CHANGED:
+		_settle(_square_at(global_position))
+	elif what == NOTIFICATION_EXIT_TREE:
+		_settle(NOWHERE)
+
+func _settle(square: Vector2i) -> void:
+	if square == _square:
+		return
+	if _square != NOWHERE:
+		(_squares[_square] as Array).erase(self)
+	_square = square
+	if square != NOWHERE:
+		if not _squares.has(square):
+			_squares[square] = [] as Array[MistbornTargetable]
+		(_squares[square] as Array).append(self)
 
 func _ready() -> void:
 	add_to_group("mistborn_targetable")

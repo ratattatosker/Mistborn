@@ -906,7 +906,7 @@ func _guard(position: Vector3, kind: StringName = &"soldado") -> MistbornGuard:
 	_main.add_child(guard)
 	_fixtures.append(guard)
 	await _wait(0.3)
-	_targeting.call("_refresh_targetables_cache")
+	_targeting.call("_refresh_nearby_cache")
 	return guard
 
 func _clear() -> void:
@@ -917,7 +917,7 @@ func _clear() -> void:
 			f.queue_free()
 	_fixtures.clear()
 	await _wait(0.1)
-	_targeting.call("_refresh_targetables_cache")
+	_targeting.call("_refresh_nearby_cache")
 
 func _lock(target: MistbornTargetable) -> void:
 	_targeting.call("_set_target", target)

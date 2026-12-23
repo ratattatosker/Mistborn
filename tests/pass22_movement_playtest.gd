@@ -724,7 +724,7 @@ func _anchor(target_name: String, position: Vector3) -> MistbornTargetable:
 	_main.add_child(target)
 	target.global_position = position
 	_fixtures.append(target)
-	_targeting.call("_refresh_targetables_cache")
+	_targeting.call("_refresh_nearby_cache")
 	return target
 
 func _clear_anchors() -> void:
@@ -736,7 +736,7 @@ func _clear_anchors() -> void:
 			_fixtures.remove_at(i)
 			f.queue_free()
 	await get_tree().physics_frame
-	_targeting.call("_refresh_targetables_cache")
+	_targeting.call("_refresh_nearby_cache")
 
 func _lock(target: MistbornTargetable) -> void:
 	_targeting.call("_set_target", target)

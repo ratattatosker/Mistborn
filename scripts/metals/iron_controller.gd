@@ -324,7 +324,7 @@ func _zip_step(dir: Vector3, distance: float, grip: float, delta: float) -> void
 	# Past its whole strength the pull is weak: it never brakes you, and lets you sink a little.
 	if grip < 1.0:
 		want = maxf(radial, want * firm)
-	radial = move_toward(radial, want, lerpf(WEAK_ZIP_ACCELERATION, 300.0, grip * grip) * delta)
+	radial = move_toward(radial, want, lerpf(WEAK_ZIP_ACCELERATION, 300.0, pow(grip, 4.0)) * delta)
 	if _over > 0.0 and distance < OVER_FROM:
 		lateral *= exp(-OVER_SETTLE * delta)
 	elif distance < 3.0:

@@ -256,7 +256,7 @@ func _anchor(target_name: String, position: Vector3) -> MistbornTargetable:
 	_main.add_child(target)
 	target.global_position = position
 	_fixtures.append(target)
-	_targeting.call("_refresh_targetables_cache")
+	_targeting.call("_refresh_nearby_cache")
 	return target
 
 func _ground(center: Vector3) -> void:
@@ -302,7 +302,7 @@ func _clear_fixtures() -> void:
 			node.queue_free()
 	_fixtures.clear()
 	await get_tree().process_frame
-	_targeting.call("_refresh_targetables_cache")
+	_targeting.call("_refresh_nearby_cache")
 
 func _name(target: Variant) -> String:
 	return (target as MistbornTargetable).display_name if target != null and is_instance_valid(target) else "NINGUNO"
