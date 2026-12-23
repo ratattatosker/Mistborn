@@ -53,6 +53,7 @@ var _in_combat := {}
 var _base := {"kills": 0, "knockouts": 0, "deserters": 0}
 var _hunter: MistbornGuard
 var _out := false  # you have left the counting house with the ledger
+var _gate_told := false
 var _zone: MistbornRestrictedZone
 var _panel: CanvasLayer
 var last_summary: Dictionary = {}
@@ -169,6 +170,9 @@ func _process(delta: float) -> void:
 	if state == &"steal":
 		_step_rumors(delta, p)
 		_track_entry(p)
+		if not _gate_told and p.y < 3.0 and p.distance_to(GATE_POINT) < 30.0:
+			_gate_told = true  # Brass is taught where it is first of use
+			_say("Dos centinelas en el postigo. La rueda del ratón te da Latón y Cinc: apunta a uno y pulsa %s para calmarlo." % MistbornInputSetup.key_label(&"mind_1"), 8.0)
 		if p.distance_to(_ledger.global_position) <= PICKUP_RADIUS:
 			_steal()
 	elif state == &"escape":

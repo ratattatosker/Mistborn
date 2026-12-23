@@ -1677,6 +1677,7 @@ func say(text: String) -> void:
 		_speech.outline_size = 9
 		_speech.modulate = Color(0.95, 0.92, 0.85)
 		_speech.position = Vector3.UP * 2.35
+		_speech.offset.y = 30.0  # from afar his life bar would strike it through
 		add_child(_speech)
 	_speech.text = text
 	_speech.visible = true
