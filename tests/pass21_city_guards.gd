@@ -169,8 +169,10 @@ func _run() -> void:
 	var covers := _city.manhole_positions
 	var near_lamp := 0
 	for c in covers:
-		if _city._near_lamp(c, 10.0):
-			near_lamp += 1
+		for l: Vector3 in _city._lamp_positions:
+			if Vector2(l.x - c.x, l.z - c.z).length() < 10.0:
+				near_lamp += 1
+				break
 	var street := 0
 	var covered := 0
 	var rng := RandomNumberGenerator.new()
