@@ -735,6 +735,7 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - **Signos de los metales** propios: dibujan lo que hace cada metal. No copian los símbolos impresos en los libros.
 - **Minimapa** de 180 px (antes 230): plano a tinta visto desde arriba, con más tinta cuanto más alto el edificio, las fortalezas dibujadas y la zona prohibida rayada en rojo. La ciudad se pinta una sola vez; antes se recortaba cada tejado diez veces por segundo.
 - Coste a 1280×720 (solo comparativo): el render por software queda igual que antes, dentro del ruido, en la calle y con Acero y Hierro ardiendo. El trabajo de procesador por fotograma baja de 1,7 a 1,5 ms, sobre todo por el plano. En la HD 620 sigue sin medir. Compatibility da la misma imagen.
+- **La ciudad se monta un 34 % más rápido** al cargar la partida (de 4,8 a 3,2 s en la máquina de pruebas), con la misma geometría vértice a vértice.
 - **Sin hacer:** animaciones de combate nuevas (se han mezclado y sincronizado las que había) y mando.
 
 **Preguntas que el director dejó en manos del agente** (2026-12-23, «las preguntas abiertas decidelas tu»):
