@@ -28,7 +28,10 @@ Todos los números son iniciales.
   Peltre, lo desarma. Cadena de hasta 2 remates a ≤ 4 m. Como mucho 2 enemigos atacan a la vez. Tipos: soldado
   (se contraataca), bruto (no; esquivar o 2 golpes cargados), capitán (corta la cadena, bloquea un combo repetido
   3 veces), tirador (lo resuelve el Acero). Golpe cargado 0,5 s. Regla: el combate abierto cuesta más que el
-  sigilo; contra 4 o más, la salida esperada es huir. Golpe en picado y Aplastar: S-AC-12.
+  sigilo; contra 4 o más, la salida esperada es huir.
+  **Pelear en movimiento (director 2026-12-23):** golpe, Q y tecla: despides al que tienes delante y saltas sobre el
+  siguiente (S-AC-12 R3). Un golpe a ≥ 9 m/s suma 50 de aturdimiento y hace volar al guardia; contra una pared lo deja sin
+  sentido. Cuesta el Acero de cada empujón. Con un guardia de frente, tus golpes también lo hacen retroceder.
   **Quién gana (director 2026-12-23):** sin quemar nada puedes con un soldado, y mejor contraatacando: los puños
   desnudos rebotan en la guardia y el peto. Con dos o más hace falta metal o desaparecer; golpean en pareja.
   **Cada golpe se siente:** empuja, tambalea, suena, da un tirón a la cámara y deja un trazo rojo hacia quien pegó. El
@@ -40,7 +43,7 @@ Todos los números son iniciales.
 - **S-PE-05 — Derribo silencioso y cuerpos (R30).** Guardia que no te ha detectado, por detrás o desde arriba.
   Alcance 1,5 m (2,0 m con Peltre). **Un solo derribo** (director 2026-12-10: se fusionan
   estrangular y golpe seco): una pulsación de F, 1,5 s (0,8 s con Peltre), ruido 4 m. Sin mantener y sin azar: en
-  sigilo el jugador sabe cuánto ruido hará antes de pulsar. Derribo aéreo (solo Peltre, desde ≥ 2,5 m): 0,8 s, ruido 4 m. Cadena: +1 guardia a
+  sigilo el jugador sabe cuánto ruido hará antes de pulsar. **Caer sobre un guardia (director 2026-12-23):** en el aire, un rombo dorado marca al que miras (≥ 2,5 m más abajo, ≤ 26 m); F te lanza sobre él a 26 m/s y, si no te ve venir, queda sin sentido. Q al llegar rebota y te saca a la bruma: un solo gesto. Los que lo ven se asustan más (0,5 en vez de 0,35). No pide Peltre; con Peltre el ruido baja de 10 a 4 m. **Quien pelea contigo y te ve venir se defiende según su tipo**, y el signo lo avisa: rombo pálido, solo cae 2,5 s (soldado); aspa, el Matabrumas te para con el escudo y el Lanzamonedas salta a un lado, salvo en los 1,2 s que siguen a su disparo o en pleno salto. Cadena: +1 guardia a
   ≤ 3 m (máximo 2). Todo guardia con línea de visión a ≤ 15 m lo ve; si te ven a mitad, se cancela y el guardia
   pasa a alerta. Las manos no matan.
   Cuerpos persistentes toda la noche (inconscientes y muertos); los inconscientes no despiertan solos; un guardia que
@@ -106,8 +109,8 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
 | S-PE-01 | Hecho: salto cargado (C mantenida en el suelo con Peltre ardiendo, hasta ×1,45, cuesta fatiga). Carrera, aguante y equilibrio ya existían (Pass 19/20). Pendiente: cargar cuerpos y cajas. |
 | S-PE-02 | **Hecho el 2026-12-09:** sin avivar, sin arrastre, sin derrumbe y sin curación; gasto 0,3 u/s y +0,5 u/s al correr; agotarlo con la vida < 30 % frena ×0,8 durante 2 s. R ya no lo enciende (rueda). Antes: barra de fatiga con las marcas de arrastre y de daño; durante el arrastre hay tropiezos con aterrizajes normales, visión borrosa y sin color, y una viñeta que late. |
 | S-PE-03 | 2026-12-10: el Peltre de la reserva (aunque no arda) paga las caídas por encima de ~12 m (45 m ≈ 8 u). Hecho, rehecho el 2026-12-08 por decisión del director: **aterrizaje con moneda**. Espacio×2 cuya segunda pulsación cae en los últimos 0,35 s antes de un aterrizaje que dolería: la moneda corta la caída a 5 m/s y ese aterrizaje no hace daño, no gasta Peltre y no hace tropezar, con o sin Peltre. Una sola pulsación no suelta moneda. Círculo de tiempo sobre el anillo (blanco = ahora). La Z ya no hace nada. Sin voltereta. |
-| S-PE-04 | Hecho (2026-12-18 y 2026-12-23): contraataque con R, puños y dagas, aturdimiento, golpes que se sienten y ventaja de los guardias en pareja. Medidas en `00_DECISIONES.md`, 2026-12-23. |
-| S-PE-05 | Hecho (2026-12-10): derribo único con F, cuerpos persistentes, cargar/arrastrar según peso y Peltre, esconder en el canal y en la oscuridad, despertar. Contenedores hechos (2026-12-10): 57 cajones de madera en un tercio de los patios; con un cuerpo a cuestas al lado, F = «Esconder» (2 por cajón, ruido 3 m); escondido no se encuentra ni despierta. |
+| S-PE-04 | Hecho (2026-12-18 y 2026-12-23): contraataque con R, puños y dagas, aturdimiento, golpes que se sienten, ventaja de los guardias en pareja y pelea en movimiento. Medidas en `00_DECISIONES.md`, 2026-12-23. |
+| S-PE-05 | Hecho (2026-12-10; caer sobre un guardia, 2026-12-23): derribo único con F, cuerpos persistentes, cargar/arrastrar según peso y Peltre, esconder en el canal y en la oscuridad, despertar. Contenedores hechos (2026-12-10): 57 cajones de madera en un tercio de los patios; con un cuerpo a cuestas al lado, F = «Esconder» (2 por cajón, ruido 3 m); escondido no se encuentra ni despierta. |
 | S-PE-06 | Hecho (2026-12-10): un frasco por metal (Acero y Hierro comparten), llenan al máximo, se beben en la rueda. Pendiente: elegir la ranura y la economía (cómo se consiguen). |
 | S-ES-01, S-ES-02 | Hecho (2026-12-10): blanco cálido a la vista ≤ 60 m; a través de paredes solo escuchando (≤ 25 m, 2,5 s, máx. 4); deslizador «Bruma con Estaño». Pendiente: eco de 4 s al soltar. |
 | S-ES-04 a S-ES-06 | S-ES-04 retirado (no se aviva). S-ES-05 hecho (2026-12-10): con Estaño encendido, tus ruidos dibujan un anillo blanco con su radio real y los ajenos ≥ 25 a ≤ 40 m uno ámbar (máx. 6, 0,6 s). S-ES-02: eco de 4 s al dejar de escuchar, hecho. S-ES-06 hecho (2026-12-10): tipo «buscador» (Bronce, sin metal, 65 kg); una vez por segundo, si ardes Estaño a ≤ 30 m y no ardes Cobre, pasa a sospecha (≥ 0,45) y va a mirar a ±4 m de donde estás. Colocado como 9.º guardia (director 2026-12-10): patrulla en el borde del Barrio noble (x = −12, z −130 a −260). |

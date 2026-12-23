@@ -29,7 +29,7 @@ const JOBS: Array[Dictionary] = [
 		"how": "Haz que uno huya. Derriba a otro desde la bruma y desaparece, o empuja su miedo: Cinc con la rueda y {mind_3}."},
 	{"id": &"duelo", "title": "Te han encontrado",
 		"voice": "«Cuidado arriba. Te sigue un lanzamonedas.»",
-		"how": "Túmbalo. Cáele encima con {body} en el aire, o mira la moneda que te lanza y devuélvesela con {steel_push}."},
+		"how": "Túmbalo. Justo después de que dispare, cáele encima con {body} desde el aire; o mira la moneda que te lanza y devuélvesela con {steel_push}."},
 ]
 const GOSSIP: Array[Array] = [
 	["Esta noche me ha tocado la peor ronda...", "La nómina duerme en la calle, ¿te lo puedes creer? Dos hombres y una caja."],
@@ -113,7 +113,7 @@ func _physics_process(delta: float) -> void:
 	_deaths = deaths
 	if stage == Stage.WAITING:
 		_wait -= delta
-		if _wait <= 0.0:
+		if _wait <= 0.0 and not _city.mission.showing:
 			_open()
 		return
 	_seconds += delta
@@ -157,6 +157,7 @@ func _set_up() -> bool:
 				return false
 			_mark(self, _at + Vector3.UP * 1.5)
 			_clock = PACE_BREATH + _at.distance_to(_player.global_position) / (PACE * (1.0 + 0.15 * _round()))
+			_marks[0].set_meta(&"clock", _clock)
 		&"faroles":
 			var spot := _street(10.0)
 			if spot.is_empty():

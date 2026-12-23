@@ -133,11 +133,13 @@ func _build_help() -> void:
 		"E  HIERRO: tira del metal que marca la retícula. También para caer más deprisa y rebotar más",
 		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (cabeza: letal)",
 		"Clic izq. sin apuntar  golpe (guardia que te ha visto, cerca) · R con el icono  contraataque",
-		"F  cuerpo: por detrás derriba (mantén: estrangular) · coger / soltar · apuntando con Peltre: lanzar",
+		"Peleando, Q  despide al que tienes pegado; con una dirección, además saltas sobre el siguiente",
+		"F  derribar por detrás · en el aire, caer sobre el guardia que miras · coger y soltar un cuerpo",
 		"Espacio mantenido en el aire  empuja el metal de debajo (subir, frenar)",
 		"Espacio×2  salto con moneda · cayendo: frena · justo al tocar suelo: sin daño",
 		"Tab mantenido  rueda: marca un metal y suelta para quemarlo o apagarlo (Acero/Hierro = Visión)",
-		"G  beber frasco / descansar en refugio · Ctrl  Foco (en el aire) · con Estaño en el suelo: escuchar",
+		"G  descansar en un refugio y pedir encargos (8) · ponerte el uniforme de un guardia sin sentido",
+		"Ctrl  Foco (en el aire) · con Estaño en el suelo: escuchar",
 		"",
 		"AVANZADO",
 		"Q mantenida entre varios metales, sin WASD  flotar · Espacio sube · C baja",
@@ -507,12 +509,15 @@ func _draw_target_marker(canvas: Control, pos: Vector2, mode: int, moves: int, v
 const CUE_SECONDS := 0.9
 ## The man F would throw you on (director 2026-12-23): a gold mark over his head.
 func _draw_prey(canvas: Control) -> void:
-	var prey := _player.get_node("Body").call("sky_target") as Node3D
+	var prey := _player.get_node("Body").call("sky_target") as MistbornGuard
 	if prey == null:
 		return
 	var at := prey.global_position + Vector3.UP * 2.35
 	if not _camera.is_position_behind(at):
-		S.sign_at(canvas, S.Sign.DIAMOND, _camera.unproject_position(at), 30.0 + 4.0 * sin(_time * 9.0), S.GOLD)
+		# Gold: he will not get up. Pale: he sees you, it only flattens him. Crossed: he has an answer.
+		var outcome := prey.sky_outcome()
+		S.sign_at(canvas, S.Sign.CROSS if outcome == 0 else S.Sign.DIAMOND, _camera.unproject_position(at),
+			(30.0 if outcome == 2 else 22.0) + 4.0 * sin(_time * 9.0), S.GOLD if outcome == 2 else S.INK)
 
 func _draw_bounce_cue(canvas: Control, pos: Vector2, target: MistbornTargetable) -> void:
 	var left := _steel.moment_left(target)

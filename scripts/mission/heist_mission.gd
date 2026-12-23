@@ -58,6 +58,8 @@ var _gate_told := false
 var _zone: MistbornRestrictedZone
 var _panel: CanvasLayer
 var last_summary: Dictionary = {}
+## The card with your results is up or about to be: what comes next waits.
+var showing := false
 ## Director 2026-12-18: on death you come back at the last milestone (first rumor,
 ## inside the counting house, ledger in hand) with what you got kept; the guards go
 ## back to their posts (they reset on your death). Vector3.INF = none yet.
@@ -364,9 +366,16 @@ func _say(text: String, seconds: float) -> void:
 	if hud != null and hud.has_method("show_message"):
 		hud.call("show_message", text, seconds)
 
+## Your results, once you stand on something; they leave when you do.
 func _show_summary(s: Dictionary) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	showing = true
+	var body := _player as CharacterBody3D
+	for i in 25:
+		if body == null or body.is_on_floor():
+			break
+		await get_tree().create_timer(0.2).timeout
 	_panel = CanvasLayer.new()
 	_panel.layer = 20
 	var middle := CenterContainer.new()
@@ -399,7 +408,13 @@ func _show_summary(s: Dictionary) -> void:
 	box.add_child(label)
 	_panel.add_child(middle)
 	add_child(_panel)
-	get_tree().create_timer(CARD_SECONDS).timeout.connect(_panel.queue_free)
+	var at := _player.global_position
+	for i in int(CARD_SECONDS * 5.0):
+		await get_tree().create_timer(0.2).timeout
+		if i > 12 and _player.global_position.distance_to(at) > 8.0:
+			break
+	_panel.queue_free()
+	showing = false
 
 func get_ledger_position() -> Vector3:
 	return _ledger.global_position

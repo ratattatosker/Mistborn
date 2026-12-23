@@ -819,3 +819,19 @@ El director: «quiero seguir puliendo el movimiento y la jugabilidad. no me gust
 - El reparto de un empuje entre varios metales para llegar a un punto (16 de diciembre) desaparece. De pie, con la mira en un sitio más alto a menos de 60 m, el rebote elige el ángulo que te lleva allí.
 
 Cuatro robots durante 40 s, velocidad media sobre el suelo: machacar Q, 11 m/s; mantenerla, 14–15; acertar el momento, 19–21; alternar Hierro y Acero, 25. A pie: media vuelta corriendo de 59 a 22 fotogramas; muros de 0,3 a 2,2 m y huecos de 2 a 5 m se cruzan sin bajar de 5,7 m/s.
+
+**Acechar (hecho).** Un solo gesto: en el aire, F te lanza sobre el guardia que miras y Q al llegar te saca rebotado hacia la bruma. Si no te ve venir queda sin sentido, y los que lo ven se asustan más que con un derribo normal. También vale rebotar en él con Q, como en un farol. Ya no pide Peltre; con Peltre haces menos ruido. Reglas: S-PE-05 y S-AC-12 R5.
+
+**Pelear (hecho).** Golpe, Q y una dirección: el que tienes delante sale despedido y tú saltas sobre el siguiente. Quien choca contra una pared cae sin sentido, y llegar a toda velocidad pega más fuerte. Los guardias retroceden con los golpes: antes su propio andar tapaba el retroceso y no se veía. Reglas: S-AC-12 R3 y S-PE-04.
+
+**El porqué (hecho).** Seis encargos cortos en cadena, cada uno con un metal distinto, que el juego coloca cerca de ti con los tejados, faroles y calles de la propia ciudad. Empiezan al terminar el robo o en cualquier refugio (G y luego 8). Reglas: `docs/BIBLIA/11_ENCARGOS.md`.
+
+**Decidido por el agente al probar:**
+
+- Rebotar en un guardia vale solo si tu caída pasa a menos de 3 m de él. Al principio bastaba con tenerlo debajo, y volar de lado por la calle te enganchaba a cualquiera.
+- Caer sobre alguien que te ve venir no basta: el soldado solo cae un momento, el Matabrumas te para con el escudo y el Lanzamonedas salta a un lado salvo justo después de disparar. Sin esto, F desde el aire ganaba cualquier pelea y el duelo duraba 4 segundos.
+- En pelea, Q empuja siempre al más cercano; las teclas solo dicen adónde sales tú.
+- Los encargos reponen los metales y curan un cuarto de la vida, para no cortar la cadena buscando frascos. Fallar acaba la racha, nunca los encargos.
+- El objetivo de los encargos se ve en pantalla, no solo en el plano: a 20 m/s no hay tiempo de mirar una esquina.
+- Las filas del panel de teclas que ya has visto 12 segundos dejan de dibujarse.
+- El resumen del robo dura 9 segundos en vez de 12 y da paso al primer encargo.

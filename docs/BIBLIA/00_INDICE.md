@@ -17,6 +17,7 @@ Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 | **S-PE / S-ES** | Peltre y Estaño | `06_PELTRE_ESTANO.md` |
 | **S-ZI / S-LA** | Zinc y Latón | `07_ZINC_LATON.md` |
 | **S-UI** | Lectura, HUD, tutorial | `08_LECTURA_HUD_TUTORIAL.md` |
+| **S-JU** | Encargos: por qué seguir jugando tras el robo | `11_ENCARGOS.md` |
 | **V-xx** | Problemas detectados en vídeo de juego | `01_ANALISIS_VIDEO_2026-12-07.md` |
 | **Q-xx** | Checklist de validación de cada build | `09_CHECKLIST.md` |
 | **S-ART** | Arte conceptual de referencia (Souls & Forge) y propuestas: modelo único, aterrizaje con moneda | `10_ARTE_CONCEPTUAL.md` |

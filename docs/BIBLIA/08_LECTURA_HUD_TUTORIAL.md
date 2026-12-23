@@ -24,7 +24,7 @@ Pilares: P06, P10. Problemas: V11–V14.
   moneda); Shift correr; C agacharse; Q/E empujar/atraer (apuntando: la pieza); clic der. mantener = apuntar;
   R = contraataque (solo con icono sobre el enemigo); clic izq. apuntando = moneda, sin apuntar = golpe si un enemigo que te ha visto
   está a ≤ 2,5 m; Ctrl en el aire = Foco de travesía, en el suelo con Estaño = escuchar, nunca aviva; F = cuerpo
-  (derribar, coger, soltar; apuntando = lanzar); Tab mantener = rueda de metales y frascos (metal marcado + soltar =
+  (derribar, coger, soltar; apuntando = lanzar; en el aire = caer sobre el guardia que miras); Tab mantener = rueda de metales y frascos (metal marcado + soltar =
   encender o apagar; frasco marcado + R o clic izq. = beber, como Red Dead Redemption 2); X soltar objetivo / cancelar lanzamiento; botón central fijar; rueda del ratón
   = cambiar de pareja, Acero y Hierro o Latón y Cinc (2026-12-23), y con Latón y Cinc a mano, apuntando, 1–4 = los
   cuatro empujones (S-ZI-06); G = ponerse o quitarse el uniforme junto a un guardia inconsciente, y descansar en el
@@ -44,7 +44,7 @@ Pilares: P06, P10. Problemas: V11–V14.
   cuerpo en el suelo (F coger), cargando (F soltar; Shift y Espacio atenuados), apuntando (clic izq. moneda, F lanzar
   con Peltre), en el aire (Ctrl Foco, F derribo aéreo), combate (clic izq. golpe, R contraataque con el icono).
   Perfil bajo / alto: Shift mantenido moviéndote; lo que cambia sale en dorado (hoy solo el ruido de los pasos,
-  18–24 m). Las teclas sin uso se atenúan, nunca se esconden. Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
+  18–24 m). Una fila vista 12 s en total se da por aprendida y ya no se dibuja; F, G y R salen siempre (2026-12-23). Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
 - **S-UI-11 — Minimapa 3D, estilo Watch Dogs (director 2026-12-10).** Sustituido por el plano a tinta de S-UI-13.
 - **S-UI-13 — Interfaz casi invisible, a pincel (director 2026-12-22, hecho).** Manda sobre todo este capítulo; lo que
   no menciona sigue como en S-UI-12.
@@ -65,6 +65,11 @@ Pilares: P06, P10. Problemas: V11–V14.
   - **Detección:** un arco alrededor de la mira, de cara al guardia, que se llena desde el centro: blanco sospecha, ámbar
     casi seguro, rojo te ataca desde fuera de la pantalla. Quien te ataca a la vista lleva solo su trazo de vida. Como mucho cuatro
     arcos, primero el más peligroso; los vecinos se funden en uno (2026-12-23).
+  - **Adónde ir (2026-12-23):** los encargos (S-JU-01) marcan su meta con un rombo dorado y los metros, sobre el propio
+    sitio; fuera de la vista es una punta en el borde. Con contrarreloj, los segundos debajo. La marca del robo solo se ve
+    mientras se lee su objetivo.
+  - **Sobre quién caes (2026-12-23):** un signo sobre el guardia al que F te lanzaría: rombo dorado, no se levantará; rombo
+    pálido, te ve y solo caerá un momento; aspa, sabe defenderse.
   - **Contraataque:** la tecla sobre el guardia, en un aro que se cierra con el golpe; dorada = ahora.
   - **Minimapa:** plano a tinta de 180 px y 160 m de lado, visto desde arriba, que gira con la cámara. Más tinta cuanto más
     alto el edificio; el canal con olas, la muralla, las fortalezas y la zona prohibida rayada en rojo. Encima, guardias con

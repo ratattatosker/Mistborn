@@ -24,7 +24,7 @@ Grabar 2–3 minutos de juego (como el vídeo de 2026-12-07) y revisar.
 - **Q-B04** Desde un tejado se identifican suelo, altura y 3 metales útiles (P06).
 - **Q-B05** Encadenar 4 anclas seguidas conserva ≥ 80 % de la velocidad (P03).
 - **Q-B06** El anillo de ruido de la moneda coincide (±1 m) con el radio al que la oye un guardia de oído medio (S-AC-14).
-- **Q-B07** Ningún clic de acción, incluido el empujón a un guardia, mueve al jugador (S-AC-09, S-AC-12 R3).
+- **Q-B07** Ningún clic de acción, incluido el empujón a un guardia, mueve al jugador fuera de una pelea (S-AC-09, S-AC-12 R3) ni al pasar de lado sobre un guardia (R5).
 - **Q-B08** Distracciones limpias ≥ 80 %: tras una moneda de distracción, el guardia que la oye va al punto de
   impacto en ≤ 3 s sin sospechar del jugador (S-AC-14; aprobada por el director el 2026-12-09).
 - **Q-B09** Llegadas silenciosas ≥ 90 %: tirones a un posadero que llegan a ≤ 4 m/s sin ruido de golpe (S-HI-01;

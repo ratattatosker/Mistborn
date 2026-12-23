@@ -174,11 +174,16 @@ func step_sky(delta: float) -> bool:
 		_end_takedown()
 		return false
 	var to := guard.global_position + Vector3.UP - _player.global_position
+	var outcome := guard.sky_outcome()
+	if outcome == 0 and guard.answer_fall(_player, to.length()):
+		_player.velocity = _player.velocity.limit_length(12.0)
+		_end_takedown()
+		return false
 	if to.length() > SKY_CONTACT:
 		_player.velocity = to.normalized() * move_toward(_player.velocity.length(), SKY_SPEED, 80.0 * delta)
 		return true
 	takedowns += 1
-	_player.get_node("Melee").call("sky_blow", guard, true)
+	_player.get_node("Melee").call("sky_blow", guard, outcome == 2)
 	_end_takedown()
 	if not bool(_player.get_node("Steel").call("bounce_off", guard)):
 		_player.velocity = Vector3.ZERO  # he breaks your fall

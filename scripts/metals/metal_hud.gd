@@ -112,7 +112,7 @@ func _connect() -> void:
 	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
 	if service != null:
 		service.rested.connect(func(n: String) -> void: show_message("DESCANSAS · %s" % n, 2.5))
-		service.discovered.connect(func(n: String) -> void: show_message("%s · G para descansar" % n, 2.5))
+		service.discovered.connect(func(n: String) -> void: show_message("%s · G: descansar, comprar y pedir encargos" % n, 3.0))
 
 func _on_drink(added: Dictionary) -> void:
 	var parts: Array[String] = []

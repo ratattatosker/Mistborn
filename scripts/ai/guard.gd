@@ -1092,6 +1092,26 @@ var _from_sky := false
 func can_be_landed_on() -> bool:
 	return _enabled and not is_down() and state != &"held" and state != &"surrender"
 
+## What F from the air would do to him now: 2 = out cold; 1 = flattened, for he saw you come and
+## braced; 0 = he has an answer (a Coinshot with his next coin in hand, a Mistkiller's shield).
+func sky_outcome() -> int:
+	if state != &"combat" or not sees_player or _stagger_left > 0.0:
+		return 2
+	if hunt != null:
+		return 2 if hunt.is_open() else 0
+	return 0 if _has_shield else 1
+
+## That answer, once you are close enough. True = your fall on him is over.
+func answer_fall(player: CharacterBody3D, distance: float) -> bool:
+	if hunt != null:
+		return distance < 9.0 and hunt.slip_away(player)
+	if not _has_shield or distance > 2.0:
+		return false
+	_stagger_left = maxf(_stagger_left, 0.5)
+	_emit(global_position + Vector3.UP, 18.0, &"impact")
+	player.velocity = ((player.global_position - global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * 7.0 + Vector3.UP * 4.0
+	return true
+
 func fall_upon(hard: bool, noise: float) -> void:
 	_emit(global_position + Vector3.UP * 0.8, noise, &"takedown")
 	if hard:

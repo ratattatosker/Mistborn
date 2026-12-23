@@ -63,6 +63,7 @@ func _run() -> void:
 	await _test_search_glances_at_perches()
 	await _test_crush_from_above()
 	await _test_from_the_sky()
+	await _test_who_sees_you_come()
 	await _test_fight_on_the_move()
 	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -1017,7 +1018,7 @@ func _test_from_the_sky() -> void:
 	await _wait(0.1)
 	Input.action_release("steel_push")
 	var up := _player.velocity.y
-	_expect(guard.get_state() == &"unconscious" and up > 10.0 and witness.dread.value >= 0.45, "GM40_golden_push_on_a_man_below", {"state": String(guard.get_state()), "vy": up, "fear": witness.dread.value})
+	_expect(guard.get_state() == &"unconscious" and up > 10.0 and witness.dread.value >= 0.45, "GM50_golden_push_on_a_man_below", {"state": String(guard.get_state()), "vy": up, "fear": witness.dread.value})
 	await _clear()
 	# Flying past him is not falling on him.
 	guard = await _guard(at)
@@ -1048,7 +1049,39 @@ func _test_from_the_sky() -> void:
 		out[with_q] = [marked, String(guard.get_state()), best_up, _player.global_position.distance_to(at)]
 		await _clear()
 		_release_all()
-	_expect(aside and out[false][0] and out[false][1] == "unconscious" and out[false][2] < 1.0 and out[false][3] < 3.0 and out[true][1] == "unconscious" and out[true][2] > 10.0, "GM41_f_throws_you_on_him", {"aside": aside, "f": out[false], "f_q": out[true]})
+	_expect(aside and out[false][0] and out[false][1] == "unconscious" and out[false][2] < 1.0 and out[false][3] < 3.0 and out[true][1] == "unconscious" and out[true][2] > 10.0, "GM51_f_throws_you_on_him", {"aside": aside, "f": out[false], "f_q": out[true]})
+
+## Who sees you come has an answer, each kind its own.
+func _test_who_sees_you_come() -> void:
+	var at := BASE + Vector3(-30, 0.1, 40)
+	var out := {}
+	for kind: StringName in [&"soldado", &"matabrumas", &"lanzamonedas"]:
+		for shot: bool in [false, true]:
+			if shot and kind != &"lanzamonedas":
+				continue
+			var guard := await _guard(at, kind)
+			guard.hunter = kind == &"lanzamonedas"
+			await _reset(at + Vector3(0, 9, 9))
+			(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, -40.0)
+			guard.call("_enter_combat", _player)
+			guard.set_physics_process(false)
+			guard.sees_player = true
+			if guard.hunt != null:
+				guard.hunt._shot = MistbornCoinshotHunt.SHOT_SECONDS if shot else 0.1
+			_player.velocity = Vector3.UP
+			await get_tree().physics_frame
+			var said := guard.sky_outcome()
+			_tap(&"body")
+			var back := 0.0
+			for i in range(60):
+				await get_tree().physics_frame
+				back = maxf(back, _player.velocity.z)
+			out[String(kind) + ("_shot" if shot else "")] = [said, String(guard.get_state()), guard.leaps, snappedf(back, 0.1)]
+			await _clear()
+			_release_all()
+	_expect(out["soldado"][0] == 1 and out["soldado"][1] == "stunned" and out["matabrumas"][0] == 0 and out["matabrumas"][1] == "combat" and out["matabrumas"][3] > 3.0
+		and out["lanzamonedas"][0] == 0 and out["lanzamonedas"][2] == 1 and out["lanzamonedas_shot"][0] == 2 and out["lanzamonedas_shot"][1] == "unconscious",
+		"GM54_who_sees_you_come_has_an_answer", out)
 
 ## Director 2026-12-23 ("usar su coraza para salir despedido hacia otro y rematar contra las paredes").
 func _test_fight_on_the_move() -> void:
@@ -1074,7 +1107,7 @@ func _test_fight_on_the_move() -> void:
 			arrived = i
 			Input.action_release("move_right")
 	_release_all()
-	_expect(melee.leaps == 1 and thrown > 1.5 and arrived > 0 and _player.global_position.distance_to(second.global_position) < 3.0, "GM42_steel_off_one_man_onto_the_next", {"leaps": melee.leaps, "thrown_m": thrown, "frames": arrived, "gap": _player.global_position.distance_to(second.global_position), "daze": second.daze})
+	_expect(melee.leaps == 1 and thrown > 1.5 and arrived > 0 and _player.global_position.distance_to(second.global_position) < 3.0, "GM52_steel_off_one_man_onto_the_next", {"leaps": melee.leaps, "thrown_m": thrown, "frames": arrived, "gap": _player.global_position.distance_to(second.global_position), "daze": second.daze})
 	await _clear()
 	# A wall behind him finishes him; so does arriving at full speed push him back.
 	var wall := _box(at + Vector3(0, 1.5, -4.6), Vector3(6, 3, 1))
@@ -1098,5 +1131,5 @@ func _test_fight_on_the_move() -> void:
 	_player.velocity = Vector3(0, 0, -10)
 	melee.try_punch()
 	await _wait(0.3)
-	_expect(crashed == 1 and state == "unconscious" and first.daze >= 50.0, "GM43_walls_and_speed_finish_the_job", {"crashed": crashed, "state": state, "charge_daze": first.daze})
+	_expect(crashed == 1 and state == "unconscious" and first.daze >= 50.0, "GM53_walls_and_speed_finish_the_job", {"crashed": crashed, "state": state, "charge_daze": first.daze})
 	await _clear()

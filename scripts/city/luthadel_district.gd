@@ -295,7 +295,7 @@ func build() -> void:
 	jobs = MistbornNightJobs.new()
 	jobs.name = "Encargos"
 	add_child(jobs)
-	mission.finished.connect(func(_summary: Dictionary) -> void: jobs.start(MistbornHeistMission.CARD_SECONDS))
+	mission.finished.connect(func(_summary: Dictionary) -> void: jobs.start())
 	if build_far_filler:
 		_build_far_filler()
 	_build_pass20_content()

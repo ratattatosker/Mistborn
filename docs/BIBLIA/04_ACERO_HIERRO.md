@@ -22,7 +22,8 @@ Física del vuelo: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md` (sus valores están 
   cae suave a 0 a 42 m (decisión de diseño: un corte seco se siente a tirones, R13).
 - Quién se mueve: si la masa del metal (más lo que lo bloquea a ≤ 2 m) ≥ la tuya, te mueves tú; si no, el
   metal. **La protagonista pesa 60 kg** (`HERO_STRENGTH` 2,08 para conservar la aceleración).
-- **Guardias:** un empujón a un guardia nunca mueve al jugador (S-AC-12).
+- **Guardias:** un empujón a un guardia no te mueve, salvo en dos casos (director 2026-12-23): si caes sobre él rebotas
+  como en un farol, y peleando sales despedido hacia donde digan tus teclas (S-AC-12 R3 y R5).
 - Subir = empujar algo que está debajo; nunca mirar al cielo.
 
 ## S-AC-02 — Selección de objetivo visible (P04): modo híbrido
@@ -86,7 +87,8 @@ trayectoria completo (supone 0,6 s de empuje). En la acción: etiqueta de result
 | Tapa o placa debajo | Q por intención | Subida silenciosa, sin gastar moneda |
 | Trípode | Q mantenida ≥ 0,25 s con metal debajo y 2 alrededor | Subida recta |
 | Disparo | Clic izq. (acción) | Moneda (S-AC-10) |
-| Aplastar | Apuntar + Q sobre un guardia debajo | S-AC-12 R5 |
+| Rebotar en un guardia | Q cuando tu caída pasa a ≤ 3 m de él | Él al suelo, tú arriba (S-AC-12 R5) |
+| Caer sobre un guardia | F en el aire, mirándolo | Sin sentido (S-PE-05); Q al llegar te saca de allí |
 Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objetivo válido (P06).
 
 ## S-HI-01 — Hierro como tirón recto con llegada (R05, R36)
@@ -224,12 +226,14 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
   casco, arma de mano y farol cuentan solos. Coraza y escudo, siempre con el guardia.
 - R2: más ligero que 60 kg → golpe de 10 m/s × alcance (derribo ≥ 5 m/s, sin arrastre al mantener); igual o
   más pesado → nada, avisado antes con «PESADO» tachado.
-- R3: un empujón a un guardia nunca mueve al jugador; un guardia ligero con pared a ≤ 2 m cae derribado 2,5 s.
+- R3 (rehecha el 2026-12-23): fuera de una pelea, empujar a un guardia no te mueve. **En pelea, Q empuja la coraza del que
+  tienes pegado (≤ 2,5 m):** él sale despedido a 9 m/s y tú hacia donde pulses. Si allí hay otro guardia (≤ 11 m), saltas
+  sobre él y le pegas al llegar; sin tecla de dirección, solo se mueve él. Quien choca con una pared a ≥ 3,5 m/s cae sin
+  sentido.
 - R4: guardia ligero a ≤ 1,5 m de un borde con caída > 4 m se cae (> 8 m: muere).
-- R5 (**aprobado por el director el 2026-12-09, solo contra la familia con mucho metal**): Aplastar. En el aire,
-  apuntando, Q sobre la coraza o el casco de un guardia debajo (≤ 10 m, ≤ 45° de la vertical):
-  él derribado 2,5 s con grito; tú no recibes golpe (los clics no mueven al jugador, S-AC-09). Si se quiere
-  el golpe canónico de +12 m/s hacia arriba, es la única excepción a esa regla, con etiqueta «APLASTAR».
+- R5 (rehecha el 2026-12-23, solo contra la familia con mucho metal): **un guardia debajo de ti es un farol que se cae.**
+  Vale cuando tu caída pasa a ≤ 3 m de él y está a ≤ 14 m; no hace falta apuntar. Con el golpe justo queda sin sentido; si
+  empujas antes, cae 2,5 s y grita. Tú rebotas con las reglas de S-AC-01. Al Bruto le protege el Peltre una vez.
 - Tabla completa por tipo y pieza: `docs/INVESTIGACION/01_ACERO.md`, §4.
 - **Aprobado por el director (2026-12-09, canon):** tres familias por metal. Con mucho metal (guardia
   de puerta, de casa noble, Inquisidor): casco, coraza, arma, hebilla y bolsa. Con poco metal (alomántico

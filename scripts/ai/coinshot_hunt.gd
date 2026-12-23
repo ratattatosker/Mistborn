@@ -12,6 +12,8 @@ const KEEP_AWAY := 9.0
 const FALL := 16.0  # he pushes himself down too: snappier than a free fall
 const PAUSE := 0.45
 const SHOT_SECONDS := 2.2
+## His hand is empty this long after a shot: the moment to fall on him.
+const OPEN_SECONDS := 1.2
 const COIN_SPEED := 65.0  # you may be flying away from him
 const SIGHT := 75.0
 const SIGHT_IN_MIST := 15.0
@@ -89,6 +91,16 @@ func _shoot(player: Node3D) -> void:
 	if _me._spend_coin():
 		_shot = SHOT_SECONDS
 		_me._fire_coin(player)
+
+func is_open() -> bool:
+	return _me._leaping or _shot > SHOT_SECONDS - OPEN_SECONDS
+
+## You dive at him with his next coin ready: he is gone before you land.
+func slip_away(player: CharacterBody3D) -> bool:
+	var perch := _perch(player)
+	if perch.is_finite():
+		_fly(perch)
+	return perch.is_finite()
 
 func _give_up() -> void:
 	_me.say("Se lo ha tragado la bruma...")
