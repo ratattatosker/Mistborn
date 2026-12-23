@@ -453,7 +453,6 @@ func _new_anchor(name_prefix: String, display: String, center: Vector3, size: Ve
 	body.collision_layer = 1
 	body.collision_mask = 1
 	body.add_to_group("allomantic_coin_support")
-	_metal_root.add_child(body)
 	if body_size != Vector3.ZERO:
 		var shape := CollisionShape3D.new()
 		if cylinder:
@@ -483,6 +482,7 @@ func _new_anchor(name_prefix: String, display: String, center: Vector3, size: Ve
 		target.carries = MistbornTargetable.MOST_CARRIES
 	if size.y >= 6.0:
 		target.tall = size.y * 0.5
+	_metal_root.add_child(body)  # whole: there are thousands, and each piece added to the live tree costs
 	return target
 
 # ===================================================================== layout
@@ -1184,6 +1184,12 @@ func _build_manholes() -> void:
 				if not bins.has(kk):
 					bins[kk] = []
 				bins[kk].append(f)
+	var lamps := {}  # by squares of 10 m, the clearance asked for below
+	for l in _lamp_positions:
+		var k := _key(l, 10.0)
+		if not lamps.has(k):
+			lamps[k] = PackedVector3Array()
+		lamps[k].append(l)
 	var keeps := [[Vector2(0, -370), 95.0], [Vector2(-225, -465), 70.0], [Vector2(230, -252), 75.0]]
 	var x := WALL_WEST_X + 14.0
 	while x < HALF - 14.0:
@@ -1201,7 +1207,7 @@ func _build_manholes() -> void:
 				for kp in keeps:
 					if Vector2(q.x, q.z).distance_to(kp[0]) < float(kp[1]):
 						in_keep = true
-				if in_keep or _near_lamp(q, 10.0) or _in_footprint(q, bins.get(_key(q, 30.0), []), 1.5):
+				if in_keep or _near_lamp(q, 10.0, lamps) or _in_footprint(q, bins.get(_key(q, 30.0), []), 1.5):
 					continue
 				p = q
 				break
@@ -1212,10 +1218,14 @@ func _build_manholes() -> void:
 			manhole_positions.append(p)
 		x += STEP
 
-func _near_lamp(p: Vector3, d: float) -> bool:
-	for l in _lamp_positions:
-		if Vector2(l.x - p.x, l.z - p.z).length() < d:
-			return true
+## `lamps`: the lamps by squares of `d` metres.
+func _near_lamp(p: Vector3, d: float, lamps: Dictionary) -> bool:
+	var k := _key(p, d)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for l: Vector3 in lamps.get(k + Vector2i(dx, dz), PackedVector3Array()):
+				if Vector2(l.x - p.x, l.z - p.z).length() < d:
+					return true
 	return false
 
 func _in_footprint(p: Vector3, list: Array, margin: float) -> bool:
