@@ -240,8 +240,16 @@ func try_allomantic_blow(metal: StringName, guard: Node3D = pick_target()) -> bo
 	combo += 1
 	_face(guard)
 	_animate("SPELL_SHOOT" if metal == &"steel" else "HEAVY_ATTACK")
-	_feel(&"staggered", guard.global_position + Vector3.UP * 1.5)
+	last_result = result
+	if result == &"braced":
+		# He is planted: your own Push sends you back.
+		var away := ((_player.global_position - guard.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+		_player.velocity = away * BRACED_KICK
+	_feel(&"blocked" if result == &"braced" else &"staggered", guard.global_position + Vector3.UP * 1.5)
 	return true
+
+## How fast a man who expects your Push sends you back off his breastplate (some 2 m).
+const BRACED_KICK := 8.0
 
 ## Director 2026-12-23 ("usar su coraza para salir despedido hacia otro"). Steel asks here first
 ## on every fresh Q: true when the push went into the man in front of you.

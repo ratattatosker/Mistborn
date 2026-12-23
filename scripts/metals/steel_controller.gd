@@ -778,7 +778,8 @@ func _kick_player(target: MistbornTargetable, speed: float, timed: bool = false)
 		_bounced = under >= 0.5
 		var perfect := timed and gathered > 0.9 and is_the_moment(target)
 		if target.is_crush_target(_player):
-			_player.get_node("Melee").call("sky_blow", target.get_physical_body(), perfect)
+			var man := target.get_physical_body() as MistbornGuard
+			_player.get_node("Melee").call("sky_blow", man, perfect and man.sky_outcome() == 2)
 		_bounce(point, FORCE_MODEL.closeness(distance) * under * gathered, perfect)
 	else:
 		_rest = 0.0

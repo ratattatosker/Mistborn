@@ -1065,10 +1065,10 @@ func _test_who_sees_you_come() -> void:
 			for i in range(60):
 				await get_tree().physics_frame
 				back = maxf(back, _player.velocity.z)
-			out[String(kind) + ("_shot" if shot else "")] = [said, String(guard.get_state()), guard.leaps, snappedf(back, 0.1)]
+			out[String(kind) + ("_shot" if shot else "")] = [said, String(guard.get_state()), guard.leaps, snappedf(back, 0.1), guard.is_open()]
 			await _clear()
 			_release_all()
-	_expect(out["soldado"][0] == 1 and out["soldado"][1] == "stunned" and out["matabrumas"][0] == 0 and out["matabrumas"][1] == "combat" and out["matabrumas"][3] > 3.0
+	_expect(out["soldado"][0] == 1 and out["soldado"][1] == "combat" and out["soldado"][4] and out["matabrumas"][0] == 0 and out["matabrumas"][1] == "combat" and out["matabrumas"][3] > 3.0
 		and out["lanzamonedas"][0] == 0 and out["lanzamonedas"][2] == 1 and out["lanzamonedas_shot"][0] == 2 and out["lanzamonedas_shot"][1] == "unconscious",
 		"GM54_who_sees_you_come_has_an_answer", out)
 

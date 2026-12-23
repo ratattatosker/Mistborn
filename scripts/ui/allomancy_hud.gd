@@ -561,7 +561,7 @@ func _draw_prey(canvas: Control) -> void:
 		return
 	var at := prey.global_position + Vector3.UP * 2.35
 	if not _camera.is_position_behind(at):
-		# Gold: he will not get up. Pale: he sees you, it only flattens him. Crossed: he has an answer.
+		# Gold: he will not get up. Pale: he sees you, it only opens him. Crossed: he has an answer.
 		var outcome := prey.sky_outcome()
 		# (Above his shout and his health bar.)
 		S.sign_at(canvas, S.Sign.CROSS if outcome == 0 else S.Sign.DIAMOND, _camera.unproject_position(at) + Vector2.UP * 40.0,

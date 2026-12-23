@@ -13,7 +13,8 @@ func _run() -> void:
 	_melee = _player.get_node("Melee") as MistbornMeleeController
 	_vitals = _player.get_vitals()
 	await PARTS.run(self, [
-		"_test_white_and_gold", "_test_red", "_test_blue", "_test_step_aside", "_test_heavy"])
+		"_test_white_and_gold", "_test_red", "_test_blue", "_test_step_aside", "_test_heavy",
+		"_test_push_twice", "_test_man_into_man", "_test_fall_opens_the_fight", "_test_cover"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -201,4 +202,94 @@ func _test_heavy() -> void:
 	await _click()
 	await _wait(0.5)
 	_expect(_melee.heavies == before and man.punches_taken == 1, "CB10_a_short_click_is_the_light_blow", {"heavies": _melee.heavies - before, "taken": man.punches_taken})
+	await _clear()
+
+func _press(action: String, seconds := 0.05) -> void:
+	Input.action_press(action)
+	await _wait(seconds)
+	Input.action_release(action)
+
+## How far `man` slides in `seconds`.
+func _slide_of(man: MistbornGuard, seconds: float) -> float:
+	var from := man.global_position
+	await _wait(seconds)
+	return man.global_position.distance_to(from)
+
+func _test_push_twice() -> void:
+	var man := await _duel(&"soldado", 1.5)
+	man.defends = false
+	man._fetching = true  # alone against an Allomancer he would run for help
+	man._strike_cool = 99.0
+	_melee.combo = 0
+	await _press("steel_push")
+	var first := await _slide_of(man, 1.6)
+	# Beside him again: he expects it, slides a step and it is you who goes back.
+	man._strike_cool = 99.0
+	_player.global_position = man.global_position + Vector3(0, 0, 1.5)
+	_player.velocity = Vector3.ZERO
+	await _wait(0.1)
+	var you := _player.global_position
+	await _press("steel_push")
+	var second := await _slide_of(man, 0.7)
+	var back := _player.global_position.distance_to(you)
+	var braces := man.braces
+	# Opened by a parry, he flies farther than the first time.
+	_player.global_position = man.global_position + Vector3(0, 0, 1.5)
+	_player.velocity = Vector3.ZERO
+	await _wait(0.1)
+	man.receive_counter(false)
+	await _press("steel_push")
+	var third := await _slide_of(man, 1.2)
+	_expect(first > 2.0 and braces == 1 and second < 1.4 and back > 1.2 and third > first + 1.0, "CB11_the_second_push_meets_a_planted_man_and_an_open_one_flies", {"first": first, "second": second, "back": back, "third": third, "braces": braces})
+	await _clear()
+
+func _test_man_into_man() -> void:
+	var man := await _duel(&"soldado", 1.5)
+	var mate := await _guard(BASE + Vector3(0, 0.1, -4.0))
+	mate.call("_enter_combat", _player)
+	mate._cancel_swing()
+	for g: MistbornGuard in [man, mate]:
+		g.defends = false
+		g._strike_cool = 99.0
+		g._turn_wait = 99.0
+	_player.global_position = man.global_position + Vector3(0, 0, 1.5)
+	await _press("steel_push")
+	await _wait(0.6)
+	_expect(man.bowled == 1 and mate.bowled == 1 and mate.is_open() and mate.daze >= 30.0, "CB12_a_man_thrown_into_another_takes_both_down", {"thrown": man.bowled, "mate": mate.bowled, "open": mate.is_open(), "daze": mate.daze})
+	await _clear()
+
+func _test_fall_opens_the_fight() -> void:
+	var first := await _duel(&"soldado", 2.0)
+	var second := await _guard(BASE + Vector3(4.0, 0.1, -2.0))
+	second.call("_enter_combat", _player)
+	var said: Array[int] = []
+	for man: MistbornGuard in [first, second]:
+		for g: MistbornGuard in [first, second]:
+			g.sees_player = true
+			g._cancel_swing()
+			g._strike_cool = 99.0
+		_player.global_position = man.global_position + Vector3(0, 7.0, 4.0)
+		_player.velocity = Vector3.ZERO
+		(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, -50.0)
+		await _wait(0.03)
+		said.append(man.sky_outcome())
+		await _press("body")
+		await _wait(0.7)
+	_expect(said == [1, 0] and first.daze >= 20.0 and String(first.get_state()) == "combat" and second.dodges >= 1 and second.daze == 0.0, "CB13_a_fall_he_sees_opens_him_and_the_next_man_steps_aside", {"said": said, "daze": [first.daze, second.daze], "state": String(first.get_state()), "dodges": second.dodges})
+	await _clear()
+
+func _test_cover() -> void:
+	var roof := _box(BASE + Vector3(0, 3.0, 6.0), Vector3(12, 6, 8))
+	var man := await _duel(&"soldado", 4.0)
+	var mate := await _guard(BASE + Vector3(5, 0.1, -6.0))
+	mate.call("_enter_combat", _player)
+	_player.global_position = BASE + Vector3(0, 6.1, 2.6)
+	await _wait(0.3)
+	man.receive_coin_hit(60.0, (man.global_position - _player.global_position).normalized(), man.global_position + Vector3.UP * 1.2)
+	await _wait(5.0)
+	var hidden: Array[bool] = []
+	for g: MistbornGuard in [man, mate]:
+		hidden.append(not g._line_of_sight(_player.global_position + Vector3.UP * 1.5, g.global_position + Vector3.UP * 1.2, _player))
+	_expect(man.covers >= 1 and mate.covers >= 1 and hidden == [true, true], "CB14_under_fire_from_a_roof_they_take_cover", {"hidden": hidden, "covers": [man.covers, mate.covers], "at": [man.global_position - BASE, mate.global_position - BASE]})
+	roof.queue_free()
 	await _clear()

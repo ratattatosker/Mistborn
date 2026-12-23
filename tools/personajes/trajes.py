@@ -772,7 +772,50 @@ def _(p):
 def _(p): return caja(p, (-.210, .840, .080), (.027, .056, .027), .006)
 
 
-ACCESORIOS = {'porra': ['porra'], 'baston': ['baston'], 'escudo': ['escudo'], 'farol': ['farol', 'farol_llama']}
+# lo que hay suelto por la calle: Acero lo lanza y Hierro lo trae
+def duelas(n, aros, ancho=.017):
+    """Madera en `n` duelas con aros de hierro a las alturas `aros`."""
+    def pinta(p, _):
+        a = np.arctan2(p[:, 0], p[:, 2]) * n / (2 * np.pi); k = np.mod(a, 1.0); i = np.floor(a); veta = np.sin(p[:, 1] * 60 + 6 * np.sin(p[:, 1] * 11 + i * 2) + a * 55) * .08
+        c = np.asarray((.37, .26, .17), F) * (1 + .17 * np.sin(i * 7.7) + veta - .6 * np.exp(-(np.minimum(k, 1 - k) / .07) ** 2))[:, None]
+        aro = np.min([np.abs(p[:, 1] - y) for y in aros], 0) < ancho; c[aro] = np.asarray((.29, .29, .31), F) * (1 + .6 * veta[aro][:, None]); return c
+    return pinta
+
+
+def ceniza_dentro(p, n):
+    c = duelas(12, (.05, .245))(p, n); dentro = (largo(p[:, [0, 2]]) < .150) & (p[:, 1] > .20) & (n[:, 1] > .5); c[dentro] = np.asarray((.47, .455, .45), F); return c
+
+
+@pieza('cubo', (-.21, -.02, -.21), (.21, .47, .21), .0066, 460, ceniza_dentro, pint=dict(grano=.5, gasto=.9))
+def _(p):
+    y = p[:, 1]; r = largo(p[:, [0, 2]]) - .135 - .115 * y; d = np.maximum(np.abs(r) - .009, np.abs(y - .15) - .15); d = np.minimum(d, np.maximum(r, np.abs(y - .02) - .014))
+    d = np.minimum(d, np.maximum(r, np.abs(y - .225 - .025 * np.cos(p[:, 0] * 22) * np.cos(p[:, 2] * 17)) - .02))
+    for h in (.05, .245): d = np.minimum(d, np.maximum(np.abs(r - .008) - .009, np.abs(y - h) - .016))
+    a = np.linspace(0, np.pi, 9); return np.minimum(d, tubo(p, np.stack([.170 * np.cos(a), .285 + .150 * np.sin(a), 0 * a], 1), .0085, .01))
+
+
+@pieza('barril', (-.29, -.03, -.29), (.29, .65, .29), .0120, 420, duelas(16, (.055, .185, .425, .555), .021), pint=dict(grano=.55, gasto=.85))
+def _(p):
+    y = p[:, 1]; r = largo(p[:, [0, 2]]) - .262 + .050 * ((y - .305) / .305) ** 2; suelo = .012 * np.cos(largo(p[:, [0, 2]]) * 9); d = corta(r, np.maximum(y - .610, suelo - y), .012); d = quita(d, np.maximum(r + .030, .578 - y), .008)
+    for h in (.055, .185, .425, .555): d = une(d, np.maximum(r - .008, np.abs(y - h) - .020), .004)
+    return d
+
+
+def fundida(p, n):
+    r = largo(p[:, [0, 2]]); a = np.arctan2(p[:, 0], p[:, 2]); mancha = np.sin(p[:, 0] * 31 + 4 * np.sin(p[:, 2] * 23)) * np.sin(p[:, 2] * 27 + 3 * np.sin(p[:, 0] * 19))
+    c = np.asarray((.30, .30, .32), F) * (1 + .18 * mancha)[:, None]; hondo = (r > .075) & (r < .285) & (np.abs(np.sin(a * 6)) > .35); c[hondo] *= .72
+    oxido = np.clip(mancha - .25, 0, 1)[:, None]; return c * (1 - oxido) + np.asarray((.42, .24, .14), F) * oxido
+
+
+@pieza('tapa', (-.36, -.04, -.36), (.36, .13, .36), .0080, 420, fundida, pint=dict(grano=.45, gasto=1.0))
+def _(p):
+    x, y, z = p[:, 0], p[:, 1] - .030 * (1 - (largo(p[:, [0, 2]]) / .33) ** 2), p[:, 2]; r = largo(p[:, [0, 2]]); a = np.arctan2(x, z)
+    d = np.maximum(r - .33, np.abs(y) - .011); d = np.minimum(d, largo(np.stack([r - .325, y], 1)) - .020); d = une(d, largo(np.stack([r - .065, y - .008], 1)) - .013, .006)
+    rayo = np.abs(np.sin(a * 3)) * r / 3 - .010; d = une(d, np.maximum(np.maximum(rayo, r - .315), np.maximum(np.abs(y - .006) - .012, .06 - r)), .005)
+    b = np.linspace(0, np.pi, 7); return np.minimum(d, tubo(p, np.stack([.060 * np.cos(b), .040 + .050 * np.sin(b), 0 * b], 1), .0090, .01))
+
+
+ACCESORIOS = {'porra': ['porra'], 'baston': ['baston'], 'escudo': ['escudo'], 'farol': ['farol', 'farol_llama'], 'cubo': ['cubo'], 'barril': ['barril'], 'tapa': ['tapa'], 'casco_suelto': ['casco']}
 
 # ---------------------------------------------------------------- trajes
 GUARNICION = ['gambeson', 'peto', 'cinto', 'escarcelas', 'faldon', 'pantalon', 'botas', 'embozo', 'capa']

@@ -696,6 +696,7 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	last_coin_outcome = &"miss"
 	if not _enabled or is_dead():
 		return
+	_under_fire()
 	if is_down():
 		# Director 2026-12-18: what kills a man standing kills him on the ground.
 		var d := direction.normalized() if direction.length_squared() > 0.0001 else Vector3.DOWN
@@ -1140,28 +1141,41 @@ func release_alerted(player: CharacterBody3D) -> void:
 	awareness = 1.0
 	_enter_combat(player)
 
-## Director 2026-12-23 ("caer del cielo sobre uno, tumbarlo y salir rebotado"): you come down on
-## him. `hard` (the golden moment, or F with your whole weight) knocks him out; an early push only
-## flattens him 2.5 s. A Thug on Pewter takes two.
+## Director 2026-12-23 ("caer del cielo sobre uno, tumbarlo y salir rebotado"; then "golpe de
+## entrada"): you come down on him. `hard` (the golden moment, or F with your whole weight) knocks
+## out a man who does not see you; an early push only flattens him 2.5 s. In a fight your weight
+## opens him, and whoever saw it looks up from then on. A Thug on Pewter takes two.
+const WARY_SECONDS := 9.0
+const WARY_RANGE := 18.0
+const SKY_REEL := 1.0
+var _wary_left := 0.0
 var _from_sky := false
 
 func can_be_landed_on() -> bool:
 	return _enabled and not is_down() and state != &"held" and state != &"surrender"
 
-## What F from the air would do to him now: 2 = out cold; 1 = flattened, for he saw you come and
-## braced; 0 = he has an answer (a Coinshot with his next coin in hand, a Mistkiller's shield).
+## What F from the air would do to him now: 2 = out cold; 1 = he saw you come and braced: he reels,
+## open; 0 = he has an answer (a Coinshot with his next coin in hand, a Mistkiller's shield, or
+## anyone who has already seen you fall on a man).
 func sky_outcome() -> int:
 	if state != &"combat" or not sees_player or _stagger_left > 0.0:
 		return 2
 	if hunt != null:
 		return 2 if hunt.is_open() else 0
-	return 0 if _has_shield else 1
+	return 0 if _has_shield or _wary_left > 0.0 else 1
 
 ## That answer, once you are close enough. True = your fall on him is over.
 func answer_fall(player: CharacterBody3D, distance: float) -> bool:
 	if hunt != null:
 		return distance < 9.0 and hunt.slip_away(player)
-	if not _has_shield or distance > 2.0:
+	if not _has_shield:
+		if distance > 3.5:
+			return false
+		_sidestep()  # out of the way, and you come down beside his club
+		_turn_wait = 0.0
+		_strike_cool = 0.0
+		return true
+	if distance > 2.0:
 		return false
 	_stagger_left = maxf(_stagger_left, 0.5)
 	_emit(global_position + Vector3.UP, 18.0, &"impact")
@@ -1170,6 +1184,18 @@ func answer_fall(player: CharacterBody3D, distance: float) -> bool:
 
 func fall_upon(hard: bool, noise: float) -> void:
 	_emit(global_position + Vector3.UP * 0.8, noise, &"takedown")
+	var saw := sky_outcome()
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g.is_hostile() and g.sees_player and g.global_position.distance_to(global_position) <= WARY_RANGE:
+			g._wary_left = WARY_SECONDS
+	if saw < 2:
+		_cancel_swing()
+		if saw == 1:
+			daze += 25.0
+			_stagger_left = SKY_REEL
+			_stagger_gait = &"guard_break"
+			_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+		return
 	if hard:
 		daze += 60.0
 	if not hard or (_pewter() and daze < KO_DAZE):
@@ -1533,7 +1559,12 @@ func receive_allomantic_blow(metal: StringName, from: Vector3) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
 	var result := &"none"
+	var opened := is_open() and _stagger_left > _push_reel  # by more than your last Push
 	if metal == &"steel" and has_metal():
+		if _brace_left > 0.0 and not opened:
+			return _brace(from)
+		_brace_left = BRACE_SECONDS
+		_push_reel = 1.2
 		# His helmet into his face, and his breastplate takes him with it (director 2026-12-23).
 		result = &"helmet" if helmet_on else &"armour"
 		daze += 45.0 if helmet_on else 20.0
@@ -1554,7 +1585,7 @@ func receive_allomantic_blow(metal: StringName, from: Vector3) -> StringName:
 	_cancel_swing()
 	knows_allomancer = true
 	_shock += 0.1
-	_throw_back(from, THROW_SPEED if metal == &"steel" else 3.0)
+	_throw_back(from, 3.0 if metal != &"steel" else (OPEN_THROW if opened else THROW_SPEED))
 	_emit(global_position + Vector3.UP * 1.5, 14.0, &"impact")
 	if daze >= KO_DAZE:
 		_knock_out()
@@ -1563,7 +1594,44 @@ func receive_allomantic_blow(metal: StringName, from: Vector3) -> StringName:
 ## Fighting on the move (director 2026-12-23): thrown by your Steel or by your whole weight, a
 ## wall within some 3.5 m of his back finishes him.
 const THROW_SPEED := 9.0
+const OPEN_THROW := 13.0
 const CRASH_SPEED := 3.5
+## Q on the same man again (director 2026-12-23: "siempre hago lo mismo"): for this long after a Push
+## he expects the next one. He plants his feet, slides a step, and it is you who gives way. Opened
+## by anything else, he flies farther than the first time.
+const BRACE_SECONDS := 8.0
+var braces := 0
+var _brace_left := 0.0
+var _push_reel := 0.0
+var _slide := Vector3.ZERO
+
+func _brace(from: Vector3) -> StringName:
+	braces += 1
+	last_hit_ms = Time.get_ticks_msec()
+	_stagger_left = 0.0
+	_defend_left = 0.35
+	_defend_gait = &"block"
+	_slide = ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
+	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
+	return &"braced"
+
+## A man thrown into another: both reel.
+const MAN_WIDTH := 1.0
+const BOWLED_REEL := 1.7
+const BOWLED_DAZE := 35.0
+var bowled := 0
+func _bowl_over(push: Vector3) -> void:
+	bowled += 1
+	_cancel_swing()
+	daze += BOWLED_DAZE * (0.5 if _pewter() else 1.0)
+	if daze >= KO_DAZE:
+		_knock_out(push)
+	elif state == &"combat":
+		_stagger_left = 0.7 if _pewter() else BOWLED_REEL
+		_stagger_gait = &"knockback"
+		velocity = push
+	else:
+		try_crush()
 var wall_crashes := 0
 var _thrown := false
 
@@ -1592,6 +1660,15 @@ func receive_slam(from: Vector3) -> StringName:
 func _crash_step(v: Vector3) -> void:
 	if Vector2(v.x, v.z).length() < CRASH_SPEED:
 		_thrown = false
+		return
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		var to := g.global_position - global_position
+		if g == self or not g._enabled or g.is_down() or absf(to.y) > 1.0 or Vector2(to.x, to.z).length() > MAN_WIDTH or to.dot(v) <= 0.0:
+			continue
+		_thrown = false
+		get_tree().call_group("mistborn_sfx", "play_at", "heavy_hit", g.global_position + Vector3.UP * 1.3, 0.0)
+		g._bowl_over(v * 0.6)
+		_bowl_over(v * 0.2)
 		return
 	for i in get_slide_collision_count():
 		var wall := get_slide_collision(i).get_normal()
@@ -2002,6 +2079,11 @@ func receive_allomantic_force(direction: Vector3, force: float, delta: float) ->
 	if puller != null and (puller.global_position - global_position).dot(direction) > 0.0:
 		_iron_pulled()
 		return
+	if state != &"stunned" and _brace_left > 0.0 and not is_open():
+		_slide = (direction * Vector3(1.0, 0.0, 1.0)).normalized()
+		_defend_left = 0.2
+		_defend_gait = &"block"
+		return
 	_push_velocity += direction * (force / GUARD_MASS) * delta
 	if _push_velocity.length() > MAX_THROW_SPEED:
 		_push_velocity = _push_velocity.normalized() * MAX_THROW_SPEED
@@ -2012,6 +2094,7 @@ func receive_allomantic_force(direction: Vector3, force: float, delta: float) ->
 	if _push_velocity.length() < KNOCKDOWN_SPEED:
 		return
 	allomantic_knockdowns += 1
+	_brace_left = BRACE_SECONDS
 	stuns += 1
 	_stun_left = 2.0
 	_strike_t = -1.0
@@ -2104,6 +2187,10 @@ func _physics_body(real_delta: float) -> void:
 		_sense(SIGHT_INTERVAL - _sense_left)
 		_sense_left += SIGHT_INTERVAL
 	_watchful_left = maxf(_watchful_left - delta, 0.0)
+	_wary_left = maxf(_wary_left - delta, 0.0)
+	_brace_left = maxf(_brace_left - delta, 0.0)
+	_push_reel = maxf(_push_reel - delta, 0.0)
+	_fire_left = maxf(_fire_left - delta, 0.0)
 	_step_emotion(delta)
 	dread.advance(delta)
 	_strike_cool = maxf(_strike_cool - delta, 0.0)
@@ -2228,7 +2315,11 @@ func _physics_body(real_delta: float) -> void:
 				_set_state(&"patrol")
 		&"combat":
 			gait = _combat_step(delta)
-			if gait == &"run":
+			if gait == &"cover":
+				gait = &"run"
+				move = _steer(_shelter, delta)
+				speed = chase_speed
+			elif gait == &"run":
 				move = _steer(last_known, delta)
 				speed = chase_speed
 				if _flat_distance(last_known) < 6.0 and not _prey_flees():
@@ -2256,6 +2347,9 @@ func _physics_body(real_delta: float) -> void:
 			elif gait == &"dodge":
 				move = _dodge_dir
 				speed = 3.5
+			elif gait == &"block" and _slide != Vector3.ZERO:
+				move = _slide
+				speed = 3.0
 			elif gait == &"leap":
 				move = _leap_dir
 				speed = _leap_speed
@@ -2321,7 +2415,7 @@ func _physics_body(real_delta: float) -> void:
 		if is_on_wall() and is_on_floor() and move.length() > 0.01:
 			_step_up(move.normalized())
 	rig.position.y = move_toward(rig.position.y, 0.0, delta * 2.5)
-	if move.length() > 0.01 and gait != &"leap" and gait != &"strike":
+	if move.length() > 0.01 and not gait in [&"leap", &"strike", &"block"]:
 		if state != &"combat" or not sees_player:
 			_face(global_position + move, delta, 6.0)
 		gait = &"run" if speed >= chase_speed else &"walk"
@@ -2338,6 +2432,50 @@ func _physics_body(real_delta: float) -> void:
 	if _breath_left <= 0.0:
 		_breath_left = 1.4 if state == &"combat" else 3.4
 		_emit(global_position + Vector3.UP * 1.5, 5.0 if state == &"combat" else 3.0, &"breath")
+
+## Coins from a roof he cannot climb (director 2026-12-23): he and the men near him run to the nearest
+## spot your eye does not reach, and call for help from there. Found, they change it.
+const FIRE_SECONDS := 9.0
+const FIRE_RANGE := 14.0
+const COVER_RINGS: Array[float] = [3.0, 6.0, 10.0]
+var covers := 0
+var _fire_left := 0.0
+var _shelter := Vector3.INF
+var _shelter_look := 0.0
+var _shelter_call := 0.0
+
+func _under_fire() -> void:
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g.global_position.distance_to(global_position) <= FIRE_RANGE:
+			g._fire_left = FIRE_SECONDS
+
+func _cover_step(player: Node3D, delta: float) -> StringName:
+	_shelter_look -= delta
+	_shelter_call -= delta
+	if _shelter_call <= 0.0:
+		_shelter_call = 5.0
+		say("¡Está arriba! ¡A cubierto!")
+		_emit(global_position + Vector3.UP * 1.6, 30.0, &"alarm")
+	var there := _shelter != Vector3.INF and _flat_distance(_shelter) < 0.8
+	if _shelter == Vector3.INF or (there and sees_player and _shelter_look <= 0.0):
+		_shelter_look = 1.0
+		_shelter = _find_cover(player)
+		covers += 1
+		there = false
+	if there:
+		_face(player.global_position, delta, 5.0)
+		return &"crouch"
+	return &"cover"
+
+func _find_cover(player: Node3D) -> Vector3:
+	var eye := player.global_position + Vector3.UP * 1.5
+	for ring in COVER_RINGS:
+		for i in 8:
+			var spot := global_position + Vector3(ring, 0.0, 0.0).rotated(Vector3.UP, TAU * (float(i) + 0.5) / 8.0)
+			if _line_of_sight(global_position + Vector3.UP * 0.6, spot + Vector3.UP * 0.6, player) and not _line_of_sight(eye, spot + Vector3.UP * 1.3, player):
+				return spot
+	# Nothing to hide behind: out of your range.
+	return global_position + ((global_position - player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * 12.0
 
 func _combat_step(delta: float) -> StringName:
 	var player := _get_player()
@@ -2398,6 +2536,8 @@ func _combat_step(delta: float) -> StringName:
 	_stagger_gait = &"stagger"
 	if _defend_left > 0.0:
 		_defend_left -= delta
+		if _defend_left <= 0.0:
+			_slide = Vector3.ZERO
 		_face(player.global_position, delta, 8.0)
 		return _defend_gait
 	if _strike_t >= 0.7 and blow == Blow.RED:
@@ -2441,6 +2581,8 @@ func _combat_step(delta: float) -> StringName:
 	# Director 2026-12-18: the Pewter thug leaps up to a low roof after you; the Coinshot
 	# Steel-jumps (a coin dropped and pushed). Both land beside you.
 	_leap_cool = maxf(_leap_cool - delta, 0.0)
+	if _fire_left > 0.0 and above > 2.5 and not _pewter() and not bool(_profile().get("coinshot", false)):
+		return _cover_step(player, delta)
 	if sees_player and above > 2.5 and _leap_cool <= 0.0 and is_on_floor():
 		if (_pewter() and above <= BRUTO_LEAP_HEIGHT and flat <= 9.0) or (bool(_profile().get("coinshot", false)) and flat <= 16.0 and _spend_coin()):
 			if _start_leap(player.global_position):
