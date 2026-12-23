@@ -8,6 +8,7 @@ import 'catalog.dart';
 import 'close_tab.dart';
 import 'common.dart';
 import 'history_screen.dart';
+import 'icons.dart';
 import 'imports_screen.dart';
 import 'inventory_tab.dart';
 import 'shift_tab.dart';
@@ -71,13 +72,14 @@ class _CycleShellState extends State<CycleShell> {
     final v = this.v;
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 50,
         title: v == null
             ? const Text('Control Comercial')
-            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Ciclo ${v.row.start.ddmmyyyy.substring(0, 5)} – ${v.row.end.ddmmyyyy}',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+            : Row(children: [
+                Flexible(child: Text('Ciclo ${v.row.start.ddmmyyyy.substring(0, 5)} – ${v.row.end.ddmmyyyy.substring(0, 5)}')),
+                const SizedBox(width: 10),
                 Text(v.row.closed ? 'Cerrado' : 'Abierto',
-                    style: TextStyle(fontSize: 12, color: v.row.closed ? context.pal.muted : context.pal.positive)),
+                    style: ts(15, FontWeight.w600, v.row.closed ? context.pal.muted : context.pal.positive)),
               ]),
       ),
       drawer: _menu(),
@@ -90,9 +92,9 @@ class _CycleShellState extends State<CycleShell> {
                 _load();
               },
               destinations: const [
-                NavigationDestination(icon: Icon(Icons.point_of_sale_outlined), selectedIcon: Icon(Icons.point_of_sale), label: 'Turnos'),
-                NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2), label: 'Inventario'),
-                NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Cierre'),
+                NavigationDestination(icon: Icon(Ic.sunMoon), label: 'Turnos'),
+                NavigationDestination(icon: Icon(Ic.boxes), label: 'Inventario'),
+                NavigationDestination(icon: Icon(Ic.clipboardCheck), label: 'Cierre'),
               ],
             ),
       body: v == null
@@ -112,7 +114,7 @@ class _CycleShellState extends State<CycleShell> {
               : '$productCount productos en el catálogo. Abre el primer ciclo.'),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-              icon: const Icon(Icons.sell_outlined), label: const Text('Catálogo'), onPressed: () => _go(CatalogScreen(repo))),
+              icon: const Icon(Ic.tag), label: const Text('Catálogo'), onPressed: () => _go(CatalogScreen(repo))),
           const SizedBox(height: 8),
           FilledButton.icon(icon: const Icon(Icons.add), label: const Text('Abrir ciclo'), onPressed: _newCycle),
         ]),
@@ -121,9 +123,9 @@ class _CycleShellState extends State<CycleShell> {
   Widget _menu() {
     Widget card(IconData icon, String title, String sub, Widget screen) => Card(
           child: ListTile(
-            leading: CircleAvatar(backgroundColor: context.accentColor.withValues(alpha: 0.15), child: Icon(icon, color: context.accentColor)),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(sub),
+            leading: CircleAvatar(backgroundColor: context.pal.tile, child: Icon(icon, size: 22, color: context.pal.ink)),
+            title: Text(title, style: ts(17, FontWeight.w700)),
+            subtitle: Text(sub, style: ts(14, FontWeight.w500, context.pal.muted)),
             onTap: () {
               Navigator.pop(context);
               _go(screen);
@@ -136,15 +138,15 @@ class _CycleShellState extends State<CycleShell> {
         child: ListView(children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
-            child: Text('Control Comercial', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            child: Text('Control Comercial', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           ),
-          card(Icons.history, 'Histórico', 'Todos los ciclos, abrir uno nuevo o borrar', HistoryScreen(repo)),
-          card(Icons.sell_outlined, 'Catálogo', '$productCount productos · precios e importar', CatalogScreen(repo)),
-          card(Icons.bar_chart, 'Estadísticas', 'Dinero, gastos, bajas y diferencias', StatsScreen(repo)),
-          if (v != null) card(Icons.move_to_inbox_outlined, 'Importaciones', 'Mensajes importados en este ciclo', ImportsScreen(repo, v!.row.id)),
-          card(Icons.translate, 'Equivalencias', 'Lo que la app aprendió de los mensajes', AliasScreen(repo)),
-          if (repo.backups != null) card(Icons.backup_outlined, 'Copias de seguridad', 'Crear, compartir y restaurar', BackupScreen(repo)),
-          card(Icons.palette_outlined, 'Apariencia', 'Temas, colores y tamaño de letra', AppearanceScreen(repo)),
+          card(Ic.history, 'Histórico', 'Todos los ciclos, abrir uno nuevo o borrar', HistoryScreen(repo)),
+          card(Ic.tag, 'Catálogo', '$productCount productos · precios e importar', CatalogScreen(repo)),
+          card(Ic.chart, 'Estadísticas', 'Dinero, gastos, bajas y diferencias', StatsScreen(repo)),
+          if (v != null) card(Ic.inbox, 'Importaciones', 'Mensajes importados en este ciclo', ImportsScreen(repo, v!.row.id)),
+          card(Ic.languages, 'Equivalencias', 'Lo que la app aprendió de los mensajes', AliasScreen(repo)),
+          if (repo.backups != null) card(Ic.backup, 'Copias de seguridad', 'Crear, compartir y restaurar', BackupScreen(repo)),
+          card(Ic.palette, 'Apariencia', 'Temas, colores y tamaño de letra', AppearanceScreen(repo)),
         ]),
       ),
     );

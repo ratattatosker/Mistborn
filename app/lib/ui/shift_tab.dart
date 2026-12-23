@@ -1,42 +1,29 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:control_core/control_core.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
 import 'common.dart';
+import 'icons.dart';
 import 'message_import_screen.dart';
 import 'style.dart';
 
-const _labels = {
-  'entrada': 'Entrada',
-  'baja': 'Baja',
-  'gasto': 'Gasto',
-  'reinversion': 'Reinversión',
-  'precio': 'Cambio de precio',
-  'nota': 'Nota',
-  'cifra': 'Cifra declarada',
-};
-const _icons = {
-  'entrada': Icons.south_west_rounded,
-  'baja': Icons.heart_broken_outlined,
-  'gasto': Icons.payments_outlined,
-  'reinversion': Icons.shopping_cart_outlined,
-  'precio': Icons.sell_outlined,
-  'nota': Icons.sticky_note_2_outlined,
-  'cifra': Icons.fact_check_outlined,
+/// Tipos de línea en el orden del informe que se copia: nombre, título e icono.
+const _types = {
+  'entrada': ('Entrada', 'Entradas', Ic.packageIn),
+  'gasto': ('Gasto', 'Gastos', Ic.banknote),
+  'baja': ('Baja', 'Bajas', Ic.packageOut),
+  'reinversion': ('Reinversión', 'Reinversión', Ic.cart),
+  'precio': ('Cambio de precio', 'Precios', Ic.tag),
+  'nota': ('Nota', 'Notas', Ic.receipt),
+  'cifra': ('Cifra que traía el mensaje', 'Mensaje', Ic.receipt),
 };
 
-Color _typeColor(BuildContext c, String t) => switch (t) {
-  'entrada' => c.pal.entrada,
-  'baja' => c.pal.baja,
-  'gasto' => c.pal.gasto,
-  'reinversion' => c.pal.reinversion,
-  'precio' => c.pal.precio,
-  _ => c.pal.muted,
-};
-
-/// Turnos (D-12): selector de los 6 turnos y dos pestañas. «Turno»: informe
-/// en vivo arriba y tarjetas de movimiento debajo (tocar = añadir). «Ventas»:
-/// cuadrícula para anotar rápido con la caja siempre a la vista.
+/// Turnos (D-12, D-15): selector de los 6 turnos y dos pestañas. «Turno»: el
+/// informe en vivo, escrito como una suma, y las tarjetas de añadir fijas
+/// debajo. «Ventas»: cuadrícula para anotar rápido con la caja a la vista.
 class ShiftTab extends StatefulWidget {
   final Repo repo;
   final CycleView v;
@@ -49,7 +36,7 @@ class ShiftTab extends StatefulWidget {
 }
 
 class _ShiftTabState extends State<ShiftTab> {
-  bool selling = false;
+  bool selling = false, copied = false;
   String q = '';
   Map<String, int> rank = {};
   Repo get repo => widget.repo;
@@ -73,15 +60,20 @@ class _ShiftTabState extends State<ShiftTab> {
   /// Precio vigente ahora en este turno (tras sus cambios de precio).
   Dec _priceNow(Product p) => Engine.priceAt(p, v.cycle.shifts, Instant(sv.shift.date, sv.shift.kind, 1 << 40));
 
+  /// Alto de lo que se toca: [min] en pantallas bajas, [max] en las altas, y
+  /// siempre con sitio para la letra elegida.
+  double _tall(double min, double max) =>
+      MediaQuery.textScalerOf(context)
+          .scale(lerpDouble(min, max, ((MediaQuery.sizeOf(context).height - 640) / 360).clamp(0.0, 1.0))!);
+
   @override
   Widget build(BuildContext context) {
-    final s = sv.shift;
-    final cash = ShiftCash.of(s, v.catalog, v.cycle.shifts);
+    final s = sv.shift, cash = ShiftCash.of(s, v.catalog, v.cycle.shifts);
     return Column(
       children: [
         _selector(),
-        _switch(),
-        Expanded(child: selling ? _sales(s, cash) : _turn(s, cash)),
+        _tabs(),
+        if (selling) Expanded(child: _sales(s, cash)) else ...[Expanded(child: _report(s, cash)), _cards(s)],
       ],
     );
   }
@@ -89,19 +81,18 @@ class _ShiftTabState extends State<ShiftTab> {
   // ---------- Selector y pestañas ----------
 
   Widget _selector() => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+    padding: const EdgeInsets.symmetric(horizontal: 9.5),
     child: Row(
       children: [
         for (var day = 0; day < v.shifts.length ~/ 2; day++)
           Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Text(
-                    'Día ${day + 1} · ${v.shifts[day * 2].shift.date.ddmmyyyy.substring(0, 5)}',
-                    style: TextStyle(fontSize: 11.5, color: context.pal.muted),
-                  ),
+                Text(
+                  textAlign: TextAlign.center,
+                  'Día ${day + 1} · ${v.shifts[day * 2].shift.date.ddmmyyyy.substring(0, 5)}',
+                  style: ts(13.5, FontWeight.w500, context.pal.muted),
                 ),
                 for (final x in v.shifts.skip(day * 2).take(2)) _shiftButton(x),
               ],
@@ -112,250 +103,376 @@ class _ShiftTabState extends State<ShiftTab> {
   );
 
   Widget _shiftButton(ShiftView x) {
-    final on = x.id == id, a = context.accentColor, fg = Theme.of(context).colorScheme.onPrimary;
+    final on = x.id == id, pal = context.pal, morning = x.shift.kind == ShiftKind.matutino;
+    final fg = on ? context.onAccent : (x.shift.isRecorded ? pal.ink : pal.muted);
     return Padding(
       padding: const EdgeInsets.all(2.5),
-      child: Material(
-        color: on ? a : context.pal.tile,
-        shape: RoundedRectangleBorder(
+      child: Semantics(
+        selected: on,
+        child: Material(
+          color: on ? context.accentColor : pal.card,
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: on ? a : context.pal.line),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => widget.onSelect(x.id),
-          child: SizedBox(
-            height: 34,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  x.shift.kind == ShiftKind.matutino ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
-                  size: 15,
-                  color: on ? fg : context.pal.muted,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  x.shift.kind == ShiftKind.matutino ? 'Mañana' : 'Noche',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: on ? fg : null),
-                ),
-                if (x.shift.isRecorded)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Icon(Icons.check_circle, size: 13, color: on ? fg : context.pal.positive),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _switch() {
-    Widget pill(String t, IconData i, bool on, VoidCallback f) => Expanded(
-      child: GestureDetector(
-        onTap: f,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          height: 40,
-          decoration: BoxDecoration(
-            color: on ? context.accentColor.withValues(alpha: 0.18) : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(i, size: 18, color: on ? context.accentColor : context.pal.muted),
-              const SizedBox(width: 6),
-              Text(
-                t,
-                style: TextStyle(fontWeight: FontWeight.w700, color: on ? context.accentColor : context.pal.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.pal.line),
-      ),
-      child: Row(
-        children: [
-          pill('Turno', Icons.receipt_long_outlined, !selling, () => setState(() => selling = false)),
-          pill('Ventas', Icons.point_of_sale_outlined, selling, () => setState(() => selling = true)),
-        ],
-      ),
-    );
-  }
-
-  // ---------- Turno: informe en vivo + tarjetas ----------
-
-  Widget _turn(Shift s, ShiftCash cash) =>
-      ListView(padding: const EdgeInsets.only(bottom: 24), children: [_report(s, cash), _cards(s)]);
-
-  Widget _report(Shift s, ShiftCash cash) {
-    final t = Engine.shift(s), day = Engine.day(v.cycle, s.date);
-    final diff = cash.difference;
-    final dl = diff == null ? null : diffLabel(context, diff);
-    final a = context.accentColor, muted = context.pal.muted;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: context.pal.line),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [a.withValues(alpha: 0.22), Theme.of(context).colorScheme.surface],
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 10, 6, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => widget.onSelect(x.id),
+            child: SizedBox(
+              height: _tall(36, 46),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
                   children: [
-                    Text(
-                      '${s.kind.label} · ${s.date.ddmmyyyy}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                    ),
-                    Text(
-                      [s.worker ?? 'Sin trabajador', if (s.noActivity) 'Sin actividad'].join(' · '),
-                      style: TextStyle(fontSize: 12, color: muted),
-                    ),
+                    Icon(morning ? Ic.sun : Ic.moon, size: 16, color: fg),
+                    const SizedBox(width: 6),
+                    Text(morning ? 'Mañana' : 'Noche', style: ts(15.5, FontWeight.w600, fg)),
+                    if (x.shift.isRecorded)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 5),
+                        child: Icon(Ic.check, size: 16, color: on ? fg : pal.positive, semanticLabel: 'con efectivo'),
+                      ),
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Importar mensaje',
-                icon: const Icon(Icons.move_to_inbox_outlined),
-                onPressed: () async {
-                  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MessageImportScreen(repo, v.row.id)));
-                  await widget.reload();
-                },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabs() {
+    Widget tab(String text, IconData icon, bool sales) {
+      final on = selling == sales, c = on ? context.pal.ink : context.pal.muted;
+      return Expanded(
+        child: Semantics(
+          selected: on,
+          child: InkWell(
+            onTap: on
+                ? null
+                : () => setState(() {
+                    selling = sales;
+                    q = '';
+                  }),
+            child: Container(
+              height: _tall(42, 48),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: on ? context.accentColor : context.pal.line, width: on ? 3 : 1),
+                ),
               ),
-              IconButton(
-                tooltip: 'Copiar informe',
-                icon: const Icon(Icons.copy_rounded),
-                onPressed: () => copyText(context, v.reports.shiftReport(v.cycle, s), done: 'Informe del turno copiado'),
-              ),
-              PopupMenuButton<String>(
-                onSelected: (x) => switch (x) {
-                  'worker' => _editWorker(),
-                  'clear' => _run(() => repo.updateShift(id, clearCash: true)),
-                  _ => _run(() => repo.updateShift(id, noActivity: !s.noActivity)),
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'worker', child: Text('Trabajador')),
-                  PopupMenuItem(value: 'idle', child: Text(s.noActivity ? 'Quitar «sin actividad»' : 'Marcar sin actividad')),
-                  if (s.cash != null) const PopupMenuItem(value: 'clear', child: Text('Borrar efectivo')),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: c),
+                  const SizedBox(width: 7),
+                  Text(text, style: ts(16.5, FontWeight.w700, c)),
                 ],
               ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Row(children: [tab('Turno', Ic.receipt, false), tab('Ventas', Ic.store, true)]),
+    );
+  }
+
+  // ---------- Turno: informe en vivo ----------
+
+  /// La cuenta como se escribe a mano: Efectivo + Gastos + Reinversión =
+  /// Dinero de Venta; debajo, los dos turnos del día con su suma, lo que sale
+  /// de las ventas anotadas y los movimientos.
+  Widget _report(Shift s, ShiftCash cash) {
+    final t = Engine.shift(s), pal = context.pal;
+    Widget row(String sign, String label, String value, Color c, {Color? bg, bool total = false, VoidCallback? onTap}) {
+      final ink = total ? context.onAccent : pal.ink;
+      return Material(
+        color: bg ?? Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            constraints: BoxConstraints(minHeight: bg == null ? 32 : _tall(46, 52)),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                SizedBox(width: 20, child: Text(sign, style: ts(19, FontWeight.w700, total ? ink : pal.muted))),
+                Text(label, style: ts(17, FontWeight.w600, ink)),
+                if (onTap != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 7),
+                    child: Icon(Ic.pencil, size: 15, color: pal.muted),
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(value, style: ts(total ? 31 : 22, total ? FontWeight.w800 : FontWeight.w700, c)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final rule = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      child: Container(height: 1, color: pal.line),
+    );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      children: [
+        Container(
+          decoration: BoxDecoration(color: pal.card, borderRadius: BorderRadius.circular(18)),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _head(s),
+              const SizedBox(height: 4),
+              row('', 'Efectivo', t.cash?.money() ?? 'Anotar', pal.ink, bg: pal.tile, onTap: _editCash),
+              const SizedBox(height: 3),
+              row('+', 'Gastos', t.expenses.money(), t.expenses.isZero ? pal.muted : pal.gasto),
+              row('+', 'Reinversión', t.reinvestments.money(), t.reinvestments.isZero ? pal.muted : pal.reinversion),
+              const SizedBox(height: 4),
+              if (t.dineroVenta case final dv?)
+                row('=', 'Dinero de Venta', dv.money(), context.onAccent, bg: context.accentColor, total: true)
+              else
+                row('=', 'Dinero de Venta', '—', pal.muted, bg: pal.tile),
+              if (v.shifts.any((x) => x.shift.date == s.date && x.shift.cash != null)) ...[const SizedBox(height: 10), _day(s)],
+              if (cash.hasSales) ...[rule, _check(cash)],
+              if (sv.lines.isNotEmpty) ...[rule, ..._moves()],
             ],
           ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Figure(
-                    'Efectivo',
-                    t.cash?.money() ?? 'Anotar',
-                    big: true,
-                    onTap: _editCash,
-                    color: t.cash == null ? a : null,
-                  ),
-                ),
-                Expanded(
-                  child: Figure(
-                    'Diferencia',
-                    dl?.$1 ?? (cash.hasSales ? 'Falta efectivo' : 'Sin ventas'),
-                    big: dl != null,
-                    color: dl?.$2 ?? muted,
-                    onTap: diff == null || diff.isZero ? null : () => _forgotten(diff),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Row(
-              children: [
-                Expanded(child: Figure('Caja esperada', cash.hasSales ? cash.expected.money() : '—')),
-                Expanded(child: Figure('Dinero de Venta', t.dineroVenta?.money() ?? 'pendiente')),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: Row(
-              children: [
-                Expanded(child: Figure('Gastos', t.expenses.money(), color: context.pal.gasto)),
-                Expanded(child: Figure('Reinversiones', t.reinvestments.money(), color: context.pal.reinversion)),
-              ],
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.fromLTRB(0, 8, 10, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: context.pal.tile, borderRadius: BorderRadius.circular(14)),
-            child: Column(
-              children: [
-                KV('Dinero recogido del día', day.cash?.money() ?? '—'),
-                KV('Dinero de Venta del día', day.dineroVenta?.money() ?? '—', strong: true),
-              ],
-            ),
-          ),
-          if (cash.hasSales)
-            Padding(
-              padding: const EdgeInsets.only(right: 10, top: 4),
-              child: KV('Ventas anotadas', cash.noted.money(), onTap: () => setState(() => selling = true)),
-            ),
-          if (sv.lines.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Movimientos · toca para editar o borrar', style: TextStyle(fontSize: 12, color: muted)),
-            for (final l in sv.lines) _line(l),
+        ),
+      ],
+    );
+  }
+
+  Widget _head(Shift s) {
+    final pal = context.pal;
+    Widget action(IconData icon, String text, VoidCallback onTap) => InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 52, minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 19, color: pal.ink),
+            const SizedBox(height: 2),
+            Text(text, style: ts(13, FontWeight.w600, pal.ink)),
           ],
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: _editWorker,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${s.kind.label} · ${s.date.ddmmyyyy.substring(0, 5)}',
+                      style: ts(17.5, FontWeight.w700, pal.ink),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          [s.worker ?? 'Trabajador', if (s.noActivity) 'Sin actividad'].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ts(14.5, FontWeight.w500, pal.muted),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Ic.pencil, size: 13, color: pal.muted),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        action(Ic.paste, 'Pegar', () async {
+          await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => MessageImportScreen(repo, v.row.id)));
+          await widget.reload();
+        }),
+        action(copied ? Ic.check : Ic.copy, copied ? 'Copiado' : 'Copiar', _copy),
+        PopupMenuButton<String>(
+          iconColor: pal.muted,
+          onSelected: (x) =>
+              _run(() => x == 'clear' ? repo.updateShift(id, clearCash: true) : repo.updateShift(id, noActivity: !s.noActivity)),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'idle', child: Text(s.noActivity ? 'Quitar «sin actividad»' : 'Marcar sin actividad')),
+            if (s.cash != null) const PopupMenuItem(value: 'clear', child: Text('Borrar efectivo')),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// La confirmación sale en el propio botón: un aviso flotante taparía las
+  /// tarjetas de añadir.
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: v.reports.shiftReport(v.cycle, sv.shift)));
+    if (!mounted) return;
+    setState(() => copied = true);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (mounted) setState(() => copied = false);
+  }
+
+  /// Mañana + Noche = Total del día, en efectivo recogido y en Dinero de Venta.
+  Widget _day(Shift s) {
+    final day = Engine.day(v.cycle, s.date), pal = context.pal;
+    Widget cell(String text, TextStyle style, [Alignment to = Alignment.centerRight]) => Expanded(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: to,
+        child: Text(text, style: style),
+      ),
+    );
+    Widget line(String label, Dec? Function(ShiftTotals) of, Dec? total) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          cell(label, ts(15.5, FontWeight.w600, pal.ink), Alignment.centerLeft),
+          for (final (x, kind) in [(day.morning, ShiftKind.matutino), (day.night, ShiftKind.nocturno)]) ...[
+            const SizedBox(width: 10),
+            cell((x == null ? null : of(x))?.money() ?? '—', ts(15.5, FontWeight.w600, kind == s.kind ? pal.ink : pal.muted)),
+          ],
+          const SizedBox(width: 10),
+          cell(total?.money() ?? '—', ts(17, FontWeight.w800, pal.ink)),
+        ],
+      ),
+    );
+    final head = ts(13.5, FontWeight.w500, pal.muted);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              cell('Día ${s.date.ddmmyyyy.substring(0, 5)}', head, Alignment.centerLeft),
+              for (final h in ['Mañana', 'Noche', 'Total']) ...[const SizedBox(width: 10), cell(h, head)],
+            ],
+          ),
+          line('Recogido', (t) => t.cash, day.cash),
+          line('Venta', (t) => t.dineroVenta, day.dineroVenta),
         ],
       ),
     );
   }
 
-  Widget _line(Line l) {
-    final c = _typeColor(context, l.type);
+  /// Lo que debería haber en caja según lo vendido y, con el efectivo puesto,
+  /// cuánto sobra o falta.
+  Widget _check(ShiftCash cash) {
+    final diff = cash.difference, pal = context.pal, tap = diff != null && !diff.isZero;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
-      onTap: () => _lineMenu(l),
+      onTap: tap ? () => _forgotten(diff) : null,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 7, 10, 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
         child: Row(
           children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(color: c.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
-              child: Icon(_icons[l.type], size: 16, color: c),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Debería haber en caja', style: ts(15.5, FontWeight.w600, pal.ink)),
+                  Text('Según tus ventas anotadas', style: ts(13.5, FontWeight.w500, pal.muted)),
+                ],
+              ),
             ),
             const SizedBox(width: 10),
-            Expanded(child: Text(l.text)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(cash.expected.money(), style: ts(15.5, FontWeight.w600, pal.ink)),
+                if (diff != null) Text(diffLabel(context, diff).$1, style: ts(17, FontWeight.w700, diffLabel(context, diff).$2)),
+              ],
+            ),
+            if (tap)
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Icon(Ic.chevronRight, size: 20, color: pal.muted),
+              ),
           ],
         ),
       ),
     );
   }
+
+  /// Movimientos agrupados por tipo, en el orden del informe que se copia.
+  List<Widget> _moves() => [
+    for (final MapEntry(key: type, value: (_, title, icon)) in _types.entries)
+      if (sv.lines.any((l) => l.type == type))
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: MediaQuery.textScalerOf(context).scale(126),
+              padding: const EdgeInsets.fromLTRB(12, 10, 0, 10),
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: context.pal.ofType(type)),
+                  const SizedBox(width: 7),
+                  Text(title, style: ts(15, FontWeight.w700, context.pal.ofType(type))),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  for (final l in sv.lines)
+                    if (l.type == type) _line(l),
+                ],
+              ),
+            ),
+          ],
+        ),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Text('Toca un movimiento para editarlo o borrarlo.', style: ts(13.5, FontWeight.w500, context.pal.muted)),
+    ),
+  ];
+
+  Widget _line(Line l) => InkWell(
+    borderRadius: BorderRadius.circular(8),
+    onTap: () => _lineMenu(l),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 12, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(l.label, style: ts(15.5, FontWeight.w500, context.pal.ink))),
+          if (l.value.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+              child: Text(l.value, textAlign: TextAlign.right, style: ts(15.5, FontWeight.w600, context.pal.ink)),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 
   Future<void> _lineMenu(Line shown) async {
     // La entrada reflejada de una reinversión se edita y borra como la reinversión.
@@ -369,7 +486,7 @@ class _ShiftTabState extends State<ShiftTab> {
           children: [
             ListTile(
               title: Text(l.text, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(shown.mirror ? 'Entrada de una reinversión' : _labels[l.type]!),
+              subtitle: Text(shown.mirror ? 'Entrada de una reinversión' : _types[l.type]!.$1),
             ),
             if (l.type != 'cifra')
               ListTile(
@@ -424,69 +541,58 @@ class _ShiftTabState extends State<ShiftTab> {
     if (upd.isNotEmpty) await _run(() => repo.updateLine(l, upd));
   }
 
-  /// 3 tarjetas arriba y 2 más grandes abajo: tocar = añadir directo.
+  /// 3 tarjetas arriba y 2 más grandes abajo: tocar = añadir directo. Van
+  /// fuera de la lista: siempre a la vista y sin perder el primer toque.
   Widget _cards(Shift s) {
-    final t = Engine.shift(s);
-    int n(String type) => sv.lines.where((l) => l.type == type).length;
-    Widget card(String type, String title, String sub, {bool big = false}) {
-      final c = _typeColor(context, type);
+    final t = Engine.shift(s), pal = context.pal, solid = pal.tint == 1;
+    Widget card(String type, String title, {bool big = false}) {
+      final c = pal.ofType(type), fg = solid ? inkOn(c) : pal.ink, mark = solid ? fg : c, soft = solid ? fg : pal.muted;
+      final n = sv.lines.where((l) => l.type == type).length, sum = type == 'reinversion' && n > 0;
+      final icon = Icon(_types[type]!.$3, size: 25, color: mark), plus = Icon(Ic.plus, size: 19, color: mark);
+      final name = Text(title, style: ts(16, FontWeight.w700, fg).copyWith(height: 1.1));
+      final count = Text(sum ? t.reinvestments.money() : '$n', style: ts(14.5, FontWeight.w600, soft));
       return Expanded(
         child: Padding(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(3),
           child: Material(
-            color: Theme.of(context).colorScheme.surface,
+            color: Color.alphaBlend(c.withValues(alpha: pal.tint), pal.card),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: c.withValues(alpha: 0.35)),
+              borderRadius: BorderRadius.circular(14),
+              side: pal.tint == 0 ? BorderSide(color: pal.line) : BorderSide.none,
             ),
             child: InkWell(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(14),
               onTap: () => _add(type),
               child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: big ? 20 : 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [c.withValues(alpha: 0.20), Colors.transparent],
-                  ),
-                ),
+                height: big ? _tall(54, 72) : _tall(62, 82),
+                padding: EdgeInsets.symmetric(horizontal: 11, vertical: _tall(7, 11)),
                 child: big
                     ? Row(
                         children: [
-                          Icon(_icons[type], color: c, size: 30),
-                          const SizedBox(width: 12),
+                          icon,
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                                Text(
-                                  sub,
-                                  style: TextStyle(color: c, fontWeight: FontWeight.w700, fontFeatures: tabular),
-                                ),
-                              ],
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, if (sum) count]),
                             ),
                           ),
-                          Icon(Icons.add_rounded, color: c),
+                          if (n > 0 && !sum) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: count),
+                          plus,
                         ],
                       )
                     : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
+                          Row(children: [icon, const Spacer(), plus]),
                           Row(
                             children: [
-                              Icon(_icons[type], color: c, size: 26),
-                              const Spacer(),
-                              Icon(Icons.add_rounded, color: c, size: 20),
+                              Expanded(
+                                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: name),
+                              ),
+                              if (n > 0) Padding(padding: const EdgeInsets.only(left: 6), child: count),
                             ],
-                          ),
-                          const SizedBox(height: 16),
-                          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                          Text(
-                            sub,
-                            style: TextStyle(color: c, fontSize: 12.5, fontWeight: FontWeight.w700, fontFeatures: tabular),
                           ),
                         ],
                       ),
@@ -497,30 +603,12 @@ class _ShiftTabState extends State<ShiftTab> {
       );
     }
 
-    String count(int k) => k == 0 ? 'Ninguna' : '$k';
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.fromLTRB(9, 0, 9, 5),
       child: Column(
         children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                card('entrada', 'Entradas', count(n('entrada'))),
-                card('baja', 'Bajas', count(n('baja'))),
-                card('gasto', 'Gastos', t.expenses.money()),
-              ],
-            ),
-          ),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                card('reinversion', 'Reinversión', t.reinvestments.money(), big: true),
-                card('precio', 'Cambio de precio', n('precio') == 0 ? 'Ninguno' : '${n('precio')}', big: true),
-              ],
-            ),
-          ),
+          Row(children: [card('entrada', 'Entradas'), card('baja', 'Bajas'), card('gasto', 'Gastos')]),
+          Row(children: [card('reinversion', 'Reinversión', big: true), card('precio', 'Cambio de\nprecio', big: true)]),
         ],
       ),
     );
@@ -605,41 +693,47 @@ class _ShiftTabState extends State<ShiftTab> {
         final r = (rank[b.id] ?? 0).compareTo(rank[a.id] ?? 0);
         return r != 0 ? r : a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
-    final diff = cash.difference;
-    final dl = diff == null ? null : diffLabel(context, diff);
+    final diff = cash.difference, over = diff != null && !diff.isNegative;
     return Column(
       children: [
-        // Barra fija: lo anotado, lo esperado y si cuadra con el efectivo.
-        Container(
-          margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.pal.line),
-          ),
+        // Siempre a la vista: lo que debería haber, lo que hay y si cuadra.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 12, 4),
           child: Row(
             children: [
-              Expanded(child: Figure('Esperado', cash.hasSales ? cash.expected.money() : '—')),
-              Expanded(child: Figure('Efectivo', s.cash?.money() ?? 'Anotar', onTap: _editCash)),
+              Expanded(child: Figure('Debería haber', cash.hasSales ? cash.expected.money() : '—')),
+              const SizedBox(width: 8),
+              Expanded(child: Figure('Hay en caja', s.cash?.money() ?? 'Anotar', onTap: _editCash)),
+              const SizedBox(width: 8),
               Expanded(
-                child: Figure(
-                  'Diferencia',
-                  dl?.$1 ?? '—',
-                  color: dl?.$2,
-                  onTap: diff == null || diff.isZero ? null : () => _forgotten(diff),
-                ),
+                child: diff == null || diff.isZero
+                    ? Figure('Diferencia', diff == null ? '—' : 'Cuadra', color: context.pal.muted)
+                    : Figure(
+                        over ? 'Sobra' : 'Falta',
+                        (over ? diff : -diff).money(),
+                        color: diffLabel(context, diff).$2,
+                        icon: Ic.chevronRight,
+                        onTap: () => _forgotten(diff),
+                      ),
               ),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: TextField(
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 20), hintText: 'Buscar producto'),
             onChanged: (x) => setState(() => q = x),
           ),
         ),
+        if (s.sales.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              'Toca para sumar uno. Mantén pulsado para escribir la cantidad.',
+              style: ts(13.5, FontWeight.w500, context.pal.muted),
+            ),
+          ),
         Expanded(
           child: list.isEmpty
               ? Center(
@@ -648,11 +742,11 @@ class _ShiftTabState extends State<ShiftTab> {
               : GridView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                   itemCount: list.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3,
-                    mainAxisExtent: 128,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
+                    mainAxisExtent: _tall(116, 136),
+                    crossAxisSpacing: 7,
+                    mainAxisSpacing: 7,
                   ),
                   itemBuilder: (_, i) => _tile(list[i], sold[list[i].id]),
                 ),
@@ -661,55 +755,89 @@ class _ShiftTabState extends State<ShiftTab> {
     );
   }
 
+  /// Un toque suma una unidad, «−» la quita y mantener pulsado deja escribirla.
   Widget _tile(Product p, Dec? qty) {
-    final on = qty != null, c = productColor(p.name);
+    final on = qty != null, pal = context.pal, c = pal.ofProduct(p.name), a = context.accentColor, onA = context.onAccent;
+    final (bg, fg, mark) = switch (pal.finish) {
+      Finish.plain => on ? (a, onA, onA) : (pal.card, pal.ink, c),
+      Finish.solid => on ? (c, inkOn(c), inkOn(c)) : (Color.alphaBlend(c.withValues(alpha: 0.26), pal.bg), pal.ink, c),
+      Finish.priceTag => (pal.card, pal.ink, c),
+    };
+    final tag = pal.finish == Finish.priceTag, tagBg = on ? a : const Color(0xFFF5EFE1), foot = tag ? inkOn(tagBg) : fg;
     return Material(
-      color: on ? c.withValues(alpha: 0.16) : Theme.of(context).colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: on ? c : context.pal.line, width: on ? 1.5 : 1),
-      ),
+      color: bg,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
         onTap: () => _run(() => repo.addSale(id, int.parse(p.id), p.unit)),
         onLongPress: () => _setQty(p, qty),
-        child: Padding(
-          padding: const EdgeInsets.all(9),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(productLook(p.name).$1, size: 26, color: mark),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(qty?.format() ?? '', style: ts(27, FontWeight.w800, tag ? a : fg).copyWith(height: 1)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      p.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ts(15, FontWeight.w600, fg).copyWith(height: 1.1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              height: _tall(36, 44),
+              color: tag ? tagBg : null,
+              padding: const EdgeInsets.only(left: 10),
+              child: Row(
                 children: [
-                  ProductAvatar(p.name, size: 30),
-                  const Spacer(),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _priceNow(p).money(),
+                        style: ts(tag ? 17 : 15, tag ? FontWeight.w800 : FontWeight.w600, tag || on ? foot : pal.muted),
+                      ),
+                    ),
+                  ),
                   if (on)
-                    Flexible(
-                      flex: 3,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          qty.format(),
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c, fontFeatures: tabular),
+                    Tooltip(
+                      message: 'Quitar uno',
+                      child: InkWell(
+                        onTap: () => _run(() => repo.addSale(id, int.parse(p.id), -p.unit)),
+                        child: Container(
+                          width: 48,
+                          margin: const EdgeInsets.all(4),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: foot.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                          child: Icon(Ic.minus, size: 20, color: foot),
                         ),
                       ),
                     ),
                 ],
               ),
-              const Spacer(),
-              Text(
-                p.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, height: 1.15, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _priceNow(p).money(),
-                style: TextStyle(fontSize: 11.5, color: context.pal.muted, fontFeatures: tabular),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -750,11 +878,11 @@ class _ShiftTabState extends State<ShiftTab> {
           stock[i.productId] = (stock[i.productId] ?? Dec.zero) + i.qty;
         }
       }
-      final sug = suggestForgotten(diff, [for (final p in v.products) (product: p, price: _priceNow(p))],
-              weight: weight, limit: 40)
-          .where((x) => stock.isEmpty || x.items.every((i) => i.qty.compareTo(stock[i.product.id] ?? Dec.zero) <= 0))
-          .take(5)
-          .toList();
+      final sug =
+          suggestForgotten(diff, [for (final p in v.products) (product: p, price: _priceNow(p))], weight: weight, limit: 40)
+              .where((x) => stock.isEmpty || x.items.every((i) => i.qty.compareTo(stock[i.product.id] ?? Dec.zero) <= 0))
+              .take(5)
+              .toList();
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 12, 16),
@@ -781,7 +909,8 @@ class _ShiftTabState extends State<ShiftTab> {
                           [for (final i in x.items) '${qtyLabel(i.qty, i.product.unit)} ${i.product.name}'].join(' + '),
                         ),
                       ),
-                      FilledButton.tonal(
+                      FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: ctx.pal.tile, foregroundColor: ctx.pal.ink),
                         onPressed: () {
                           Navigator.pop(ctx);
                           _run(() async {

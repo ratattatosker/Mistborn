@@ -33,7 +33,9 @@ void main() {
 
   test('importes grandes y formato', () {
     final big = d('999 999 999 999,99') + d('0,01');
-    expect(big.money(), r'$1 000 000 000 000,00');
+    expect(big.money(), r'$1 000 000 000 000');
+    expect(d('-2180.00').money(), r'-$2 180');
+    expect(d('12,50').money(), r'$12,50');
     expect(d('-1234,5').format(group: true), '-1 234,5');
   });
 }

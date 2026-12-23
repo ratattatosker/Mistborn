@@ -80,9 +80,8 @@ class CloseTab extends StatelessWidget {
       Panel(v.row.closed ? 'Ciclo cerrado' : 'Ciclo abierto', children: [
         Row(children: [
           Expanded(
-            child: FilledButton.icon(
-              icon: const Icon(Icons.copy),
-              label: const Text('Copiar informe'),
+            child: FilledButton(
+              child: const FittedBox(child: Text('Copiar informe')),
               onPressed: () => copyText(context, text, done: 'Informe copiado'),
             ),
           ),
@@ -94,17 +93,13 @@ class CloseTab extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 4),
-        Wrap(spacing: 4, children: [
-          TextButton.icon(
-              icon: const Icon(Icons.share_outlined, size: 18),
-              label: const Text('Compartir'),
-              onPressed: () => shareText(context, 'cierre_${dateKey(v.row.start)}.txt', text)),
-          TextButton.icon(
-              icon: const Icon(Icons.data_object, size: 18),
-              label: const Text('JSON'),
-              onPressed: () => shareText(context, 'ciclo_${dateKey(v.row.start)}.json', cycleToJson(v.cycle, v.products, status: v.row.status))),
-          TextButton.icon(
-              icon: const Icon(Icons.history, size: 18), label: const Text('Guardados'), onPressed: () => _revisions(context)),
+        Row(children: [
+          for (final (label, f) in [
+            ('Compartir', () => shareText(context, 'cierre_${dateKey(v.row.start)}.txt', text)),
+            ('JSON', () => shareText(context, 'ciclo_${dateKey(v.row.start)}.json', cycleToJson(v.cycle, v.products, status: v.row.status))),
+            ('Guardados', () => _revisions(context)),
+          ])
+            Expanded(child: TextButton(onPressed: f, child: FittedBox(child: Text(label)))),
         ]),
       ]),
       if (bal != null)
@@ -123,7 +118,7 @@ class CloseTab extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(i.problem, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(i.evidence),
-                Text('Qué hacer: ${i.fix}', style: TextStyle(fontSize: 12, color: context.pal.muted)),
+                Text('Qué hacer: ${i.fix}', style: ts(13.5, FontWeight.w500, context.pal.muted)),
               ]),
             ),
         ]),

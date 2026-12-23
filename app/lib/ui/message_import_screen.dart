@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
 import 'common.dart';
+import 'style.dart';
 
 /// Importar un mensaje de turno: pegar, revisar dudas en el mismo flujo,
 /// ver la vista previa con el motor real y confirmar en una transacción.
@@ -435,9 +436,9 @@ class _MessageImportScreenState extends State<MessageImportScreen> {
                 m.date != null &&
                 CommercialDate(received.year, received.month, received.day) != m.date)
               const Text('La fecha del texto manda sobre la de envío.', style: TextStyle(fontStyle: FontStyle.italic)),
-            for (final w in m.warnings) Text(w, style: TextStyle(color: Colors.orange.shade800)),
+            for (final w in m.warnings) Text(w, style: TextStyle(color: context.pal.gasto)),
             if (importedBefore != null)
-              Text('Este mismo texto ya se importó.', style: TextStyle(color: Colors.red.shade700)),
+              Text('Este mismo texto ya se importó.', style: TextStyle(color: context.pal.negative)),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               initialValue: shiftId,
@@ -454,7 +455,7 @@ class _MessageImportScreenState extends State<MessageImportScreen> {
                     },
             ),
             if (m.date != null && !v.cycle.days.contains(m.date))
-              Text('La fecha ${m.date!.ddmmyyyy} no pertenece a este ciclo.', style: TextStyle(color: Colors.red.shade700)),
+              Text('La fecha ${m.date!.ddmmyyyy} no pertenece a este ciclo.', style: TextStyle(color: context.pal.negative)),
           ]),
         ),
       ),
@@ -466,14 +467,14 @@ class _MessageImportScreenState extends State<MessageImportScreen> {
             refreshCoverage(m);
           }),
           controlAffinity: ListTileControlAffinity.leading,
-          title: Text('${_kindLabel[d.kind]} · ${_summary(d)}'),
+          title: Text(unbroken('${_kindLabel[d.kind]} · ${_summary(d)}')),
           subtitle: Text(
             [if (d.why != null) d.why!, 'Línea ${d.line}: ${d.raw}'].join('\n'),
             style: TextStyle(
                 color: d.blocking
-                    ? Colors.red.shade700
+                    ? context.pal.negative
                     : d.doubt == Doubt.label || d.doubt == Doubt.duplicate
-                        ? Colors.orange.shade800
+                        ? context.pal.gasto
                         : null),
           ),
           secondary: IconButton(

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../data/backup.dart';
 import '../data/repo.dart';
 import 'common.dart';
+import 'style.dart';
 
 class BackupScreen extends StatefulWidget {
   final Repo repo;
@@ -124,7 +125,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   ),
                 for (final (f, why) in bad)
                   ListTile(
-                    leading: const Icon(Icons.error_outline, color: Colors.red),
+                    leading: Icon(Icons.error_outline, color: context.pal.negative),
                     title: Text(p.basename(f.path)),
                     subtitle: Text('No se puede restaurar: $why'),
                     trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delete(f)),

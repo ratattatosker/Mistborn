@@ -175,6 +175,21 @@ Reglas desde ahora:
 - Ventas: los toques seguidos sobre un producto se suman todos, aunque el teléfono vaya lento.
 - Migración v7: las zonas que no se escribieron pasan de 0 a vacías. Los totales no cambian.
 
+## D-15 — Colores, cuenta escrita y distribución del turno (23/12/2026)
+El director rechazó los colores de la v0.4 («ese azul raro me mata») y dijo que la app no era intuitiva: «está mal distribuido», «es una pantalla pequeña», «tampoco quiero mucha navegación» y «los botones de añadir movimientos deben ser pulsables a la primera». Eligió entre cuatro propuestas dibujadas con sus propias pantallas. Esta decisión sustituye el tema de D-12.
+- **Tema por defecto, Carbón:** negro neutro. Lo elegido y lo vendido se ponen en blanco. El color se reserva para lo que significa algo: entradas en verde, bajas en rojo, gastos en amarillo, reinversión en violeta, cambio de precio en rosa, y sobra o falta en verde o rojo.
+- **Otros temas en Apariencia:** Recibo, Bloques, Café, Día (claro) y Papel (claro). Cada uno trae su fondo, así que ya no hay un ajuste de fondo aparte. El color principal es el del tema o uno de diez. Lo que hubiera guardado de antes pasa a Carbón y conserva el tamaño de letra.
+- **La cuenta escrita como a mano:** Efectivo + Gastos + Reinversión = Dinero de Venta, una línea por sumando.
+- **Totales del día:** una tabla con Mañana, Noche y Total. Recogido = Efectivo Matutino + Efectivo Nocturno. Venta = Dinero de Venta Matutino + Dinero de Venta Nocturno. La tabla aparece cuando uno de los dos turnos tiene efectivo; un total incompleto se muestra como «—».
+- **Tarjetas de movimiento fijas:** las cinco están siempre a la vista al pie del turno, fuera de la parte que se desplaza. Ningún aviso las tapa: «Copiar» confirma en el propio botón. Una prueba las toca una a una en una pantalla de 360×640 con la letra Grande.
+- **Elegir producto:** la lista sale con los más usados primero y sin abrir el teclado; se busca solo si hace falta.
+- **Ventas:** arriba, «Debería haber», «Hay en caja» y «Sobra» o «Falta». Cada producto vendido tiene un botón «−» que quita una unidad.
+- **Trabajador:** se cambia tocando su nombre en el cuadro del turno.
+- **Importes:** los decimales solo se ven cuando no son cero, y el signo va delante («-$2 180»).
+- **Informe final copiado:** conserva su fórmula. Donde falta un dato dice «pendiente», sin explicar qué falta (petición del director del 21/12).
+- **Letra e iconos:** Barlow (licencia OFL) y Lucide (licencia ISC), incluidos en la app para que funcione sin Internet. Los textos de las dos licencias van dentro de la APK.
+- **Icono y arranque:** el icono es la cuenta del turno (tres sumandos y el total) sobre negro, en lugar del azul de Flutter. La pantalla de arranque también es oscura.
+
 ## Estado por fase (sección 19)
 | Fase | Estado |
 |---|---|

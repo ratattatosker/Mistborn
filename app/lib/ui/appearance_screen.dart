@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
+import 'icons.dart';
 import 'style.dart';
 
-/// Apariencia (D-12): temas con nombre, fondo, color de acento y letra.
+/// Apariencia (D-15): temas completos, color principal y tamaño de letra.
 class AppearanceScreen extends StatelessWidget {
   final Repo repo;
   const AppearanceScreen(this.repo, {super.key});
@@ -19,46 +20,49 @@ class AppearanceScreen extends StatelessWidget {
         builder: (context, l, _) => Scaffold(
           appBar: AppBar(title: const Text('Apariencia')),
           body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-            Panel('Temas', children: [
-              SizedBox(
-                height: 112,
-                child: ListView(scrollDirection: Axis.horizontal, children: [
-                  for (final (name, p) in presets) _preset(context, name, p, p.base == l.base && p.accent == l.accent),
-                ]),
-              ),
+            Panel('Tema', children: [
+              for (var row = 0; row < skins.length; row += 3)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(children: [
+                    for (var i = row; i < row + 3; i++) ...[
+                      if (i > row) const SizedBox(width: 10),
+                      Expanded(child: _skin(context, i, i == l.skin)),
+                    ],
+                  ]),
+                ),
             ]),
-            Panel('Fondo', children: [
-              SegmentedButton<Base>(
-                segments: [for (final b in Base.values) ButtonSegment(value: b, label: Text(baseLabels[b]!))],
-                selected: {l.base},
-                onSelectionChanged: (x) => _set(l.copyWith(base: x.first)),
-              ),
-            ]),
-            Panel('Color de acento', children: [
-              Wrap(spacing: 12, runSpacing: 12, children: [
-                for (var i = 0; i < accents.length; i++)
-                  Tooltip(
-                    message: accents[i].$1,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => _set(l.copyWith(accent: i)),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: accents[i].$2,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: i == l.accent ? Theme.of(context).colorScheme.onSurface : Colors.transparent, width: 3),
+            Panel('Color principal', children: [
+              Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                ChoiceChip(
+                  label: Text(accents[0].$1),
+                  selected: l.accent == 0,
+                  showCheckmark: false,
+                  labelStyle: ts(15, FontWeight.w600, l.accent == 0 ? context.onAccent : context.pal.ink),
+                  selectedColor: context.accentColor,
+                  onSelected: (_) => _set(l.copyWith(accent: 0)),
+                ),
+                for (final (i, (name, c)) in accents.indexed)
+                  if (c != null)
+                    Tooltip(
+                      message: name,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => _set(l.copyWith(accent: i)),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: context.pal.line)),
+                          child: i == l.accent ? Icon(Ic.check, color: inkOn(c), semanticLabel: 'elegido') : null,
                         ),
-                        child: i == l.accent ? const Icon(Icons.check, color: Colors.black87) : null,
                       ),
                     ),
-                  ),
               ]),
             ]),
             Panel('Tamaño de letra', children: [
               SegmentedButton<int>(
-                segments: [for (var i = 0; i < scales.length; i++) ButtonSegment(value: i, label: Text(scales[i].$1))],
+                showSelectedIcon: false,
+                segments: [for (final (i, (name, _)) in scales.indexed) ButtonSegment(value: i, label: Text(name))],
                 selected: {l.scale},
                 onSelectionChanged: (x) => _set(l.copyWith(scale: x.first)),
               ),
@@ -67,29 +71,45 @@ class AppearanceScreen extends StatelessWidget {
         ),
       );
 
-  Widget _preset(BuildContext context, String name, Look p, bool on) {
-    final t = buildTheme(p);
-    return Padding(
-      padding: const EdgeInsets.only(right: 10),
+  /// El tema en miniatura: la cuenta del turno con sus colores.
+  Widget _skin(BuildContext context, int i, bool on) {
+    final k = skins[i];
+    Widget bar(Color c, double width, [double height = 7]) => Align(
+          alignment: Alignment.centerRight,
+          child: FractionallySizedBox(
+            widthFactor: width,
+            child: Container(height: height, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+          ),
+        );
+    return Semantics(
+      selected: on,
+      button: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _set(p.copyWith(scale: look.value.scale)),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _set(Look(skin: i, scale: look.value.scale)),
         child: Container(
-          width: 92,
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: t.scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: on ? p.color : t.dividerTheme.color!, width: on ? 2.5 : 1),
+            color: k.bg,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: on ? context.accentColor : context.pal.line, width: on ? 3 : 1),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(height: 10, width: 46, decoration: BoxDecoration(color: p.color, borderRadius: BorderRadius.circular(5))),
-            const SizedBox(height: 6),
-            Container(height: 22, decoration: BoxDecoration(color: t.colorScheme.surface, borderRadius: BorderRadius.circular(6))),
-            const Spacer(),
-            Text(name,
-                style: TextStyle(
-                    fontWeight: FontWeight.w700, fontSize: 12.5, color: p.base == Base.claro ? Colors.black87 : Colors.white)),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: k.card, borderRadius: BorderRadius.circular(8)),
+              child: Column(children: [
+                bar(k.ink, 0.6),
+                const SizedBox(height: 5),
+                bar(k.gasto, 0.4),
+                const SizedBox(height: 5),
+                bar(k.reinversion, 0.5),
+                const SizedBox(height: 6),
+                bar(k.accent, 1, 16),
+              ]),
+            ),
+            const SizedBox(height: 7),
+            Text(k.name, style: ts(15, FontWeight.w700, k.ink)),
           ]),
         ),
       ),

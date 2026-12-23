@@ -85,7 +85,7 @@ class _InventoryTabState extends State<InventoryTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
           child: Text('Es el inventario final del ciclo anterior: cambiarlo aquí también lo cambia allí.',
-              style: TextStyle(fontSize: 12, color: context.pal.muted)),
+              style: ts(13.5, FontWeight.w500, context.pal.muted)),
         ),
       Card(
         margin: const EdgeInsets.fromLTRB(8, 4, 8, 0),
@@ -146,10 +146,10 @@ class _InventoryTabState extends State<InventoryTab> {
         ]),
         if (b.shiftsWithoutCash > 0)
           Text('${b.shiftsWithoutCash} turno(s) sin efectivo: el Dinero de Venta está incompleto.',
-              style: TextStyle(color: context.pal.negative)),
+              style: ts(13.5, FontWeight.w500, context.pal.muted)),
         if (lines.any((l) => l.estimated))
           Text('Algún cambio de precio no tiene el conteo de ese momento: parte del cálculo es estimado.',
-              style: TextStyle(fontSize: 12, color: context.pal.muted)),
+              style: ts(13.5, FontWeight.w500, context.pal.muted)),
       ]),
       TopProducts(lines),
       if (unnoted.isNotEmpty)
@@ -187,7 +187,7 @@ class _InventoryTabState extends State<InventoryTab> {
   }
 }
 
-TextStyle _head(BuildContext c) => TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.pal.muted);
+TextStyle _head(BuildContext c) => ts(13, FontWeight.w600, c.pal.muted);
 const _zoneW = 50.0, _totalW = 56.0;
 
 Widget _row(Widget name, List<Widget> zoneCells, Widget total) => Padding(
@@ -255,15 +255,15 @@ class _CountRowState extends State<_CountRow> {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: _row(
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.15)),
-              Text(widget.price.money(), style: TextStyle(fontSize: 11, color: context.pal.muted)),
+              Text(widget.product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(14.5).copyWith(height: 1.1)),
+              Text(widget.price.money(), style: ts(13, FontWeight.w500, context.pal.muted)),
             ]),
             [
               for (final (i, c) in ctl.indexed)
                 TextField(
                   controller: c,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 14, fontFeatures: tabular),
+                  style: ts(16, FontWeight.w600),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*[.,]?\d*'))], // un solo separador
                   decoration: const InputDecoration(
@@ -276,11 +276,7 @@ class _CountRowState extends State<_CountRow> {
             ],
             Text(widget.total?.format() ?? '—',
                 textAlign: TextAlign.right,
-                style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                    fontFeatures: tabular,
-                    color: widget.total?.isZero ?? true ? context.pal.muted : null)),
+                style: ts(17, FontWeight.w700, widget.total?.isZero ?? true ? context.pal.muted : null)),
           ),
         ),
       );
@@ -298,7 +294,7 @@ class TopProducts extends StatelessWidget {
     return Panel('Top productos', children: [
       HBars([
         for (final l in top)
-          (ProductAvatar(l.product.name, size: 30), '${l.product.name} · ${qtyLabel(l.sold, l.product.unit)}', l.money.money(), toDouble(l.money)),
+          (l.product.name, '${l.product.name} · ${qtyLabel(l.sold, l.product.unit)}', l.money.money(), toDouble(l.money)),
       ]),
     ]);
   }

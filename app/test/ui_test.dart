@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:control_comercial/data/db.dart';
 import 'package:control_comercial/data/repo.dart';
 import 'package:control_comercial/main.dart';
 import 'package:control_comercial/ui/import_screen.dart';
 import 'package:control_comercial/ui/message_import_screen.dart';
 import 'package:control_comercial/ui/stats_screen.dart';
+import 'package:control_comercial/ui/style.dart';
 import 'package:control_core/control_core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -22,6 +26,20 @@ Future<void> settle(WidgetTester t) async {
 void main() {
   sqfliteFfiInit();
 
+  // Las fuentes de verdad: con la de prueba (letras cuadradas) nada cabe.
+  setUpAll(() async {
+    for (final (family, files) in [
+      ('Barlow', ['Barlow-500', 'Barlow-600', 'Barlow-700', 'Barlow-800']),
+      ('Lucide', ['Lucide']),
+    ]) {
+      final loader = FontLoader(family);
+      for (final f in files) {
+        loader.addFont(Future.value(ByteData.sublistView(File('fonts/$f.ttf').readAsBytesSync())));
+      }
+      await loader.load();
+    }
+  });
+
   testWidgets('recorrido: turno con efectivo y ventas, inventario por zonas y cierre', (t) async {
     t.view.physicalSize = const Size(1080, 6000);
     t.view.devicePixelRatio = 2.5;
@@ -35,7 +53,7 @@ void main() {
 
     await t.pumpWidget(ControlComercialApp(repo));
     await settle(t);
-    expect(find.text('Ciclo 08/12 – 10/12/2026'), findsOneWidget);
+    expect(find.text('Ciclo 08/12 – 10/12'), findsOneWidget);
     expect(find.text('Turnos'), findsOneWidget);
 
     await t.tap(find.text('Anotar'));
@@ -52,7 +70,8 @@ void main() {
     await t.tap(find.text('Pizzas'));
     await settle(t);
     expect(find.text(r'$700'), findsWidgets); // caja esperada
-    await t.tap(find.text(r'Sobra $34 840'));
+    expect(find.text('Sobra'), findsOneWidget);
+    await t.tap(find.text(r'$34 840'));
     await settle(t);
     expect(find.text('Posibles ventas sin anotar'), findsOneWidget);
     await t.tapAt(const Offset(10, 10));
@@ -75,6 +94,86 @@ void main() {
     expect(find.text('Cuadre por inventario'), findsOneWidget);
     expect(find.text('Dinero de Venta por día'), findsOneWidget);
     await t.runAsync(() => repo.db.close());
+  });
+
+  testWidgets('turno en pantalla pequeña: la cuenta, el día y las tarjetas al primer toque', (t) async {
+    t.view.physicalSize = const Size(720, 1280); // 360×640
+    t.view.devicePixelRatio = 2;
+    look.value = const Look(scale: 2); // letra grande: el peor caso
+    addTearDown(t.view.reset);
+    addTearDown(() => look.value = const Look());
+    late Repo repo;
+    await t.runAsync(() async {
+      repo = Repo(await openAppDb(databaseFactoryFfiNoIsolate, inMemoryDatabasePath));
+      await repo.addProduct('Pizzas', d('350'));
+      final v = await repo.loadCycle(await repo.createCycle(const CommercialDate(2026, 12, 21)));
+      final [day, night, ...] = v.shifts;
+      await repo.addReinvestment(day.id, 1, d('42'), d('5460'));
+      await repo.addExpense(day.id, 'Prehorneo', d('1980'));
+      for (var i = 1; i < 12; i++) {
+        await repo.addLoss(day.id, 1, Dec.int(i)); // un informe que no cabe entero
+      }
+      await repo.updateShift(day.id, cash: d('43930'));
+      await repo.addExpense(night.id, 'Frank', d('500'));
+      await repo.updateShift(night.id, cash: d('17020'));
+    });
+    await t.pumpWidget(ControlComercialApp(repo));
+    await settle(t);
+    await t.tap(find.text('Noche').first);
+    await settle(t);
+    String all() => t.widgetList<Text>(find.byType(Text, skipOffstage: false)).map((x) => x.data).join('|');
+    // 17 020 + 500 = 17 520; el día, mañana + noche.
+    for (final x in [r'$17 020', r'$500', r'$17 520', r'$60 950', r'$68 890']) {
+      expect(all(), contains(x));
+    }
+    expect(all().toLowerCase(), isNot(contains('falta')));
+
+    // Cada tarjeta abre lo suyo al primer toque, sin desplazar.
+    await t.tap(find.text('Mañana').first);
+    await settle(t);
+    for (final (card, opens) in [
+      ('Entradas', 'Buscar producto'),
+      ('Bajas', 'Buscar producto'),
+      ('Gastos', 'Concepto del gasto'),
+      ('Reinversión', 'Buscar producto'),
+      ('Cambio de\nprecio', 'Buscar producto'),
+    ]) {
+      await t.tap(find.text('Copiar')); // el aviso de copiado no tapa las tarjetas
+      await settle(t);
+      expect(find.text('Copiado'), findsOneWidget);
+      await t.tap(find.text(card).hitTestable().last, warnIfMissed: true);
+      await settle(t);
+      expect(find.text(opens), findsOneWidget, reason: card);
+      await t.tapAt(const Offset(180, 20));
+      await t.pump(const Duration(seconds: 3));
+      await settle(t);
+      expect(find.text(opens), findsNothing);
+    }
+
+    // «−» quita una venta de más; al llegar a cero el producto queda sin vender.
+    await t.tap(find.text('Ventas'));
+    await settle(t);
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.text('Pizzas'));
+      await settle(t);
+    }
+    expect(find.text('2'), findsOneWidget);
+    await t.tap(find.byTooltip('Quitar uno'));
+    await settle(t);
+    expect(find.text('1'), findsOneWidget);
+    await t.tap(find.byTooltip('Quitar uno'));
+    await settle(t);
+    expect(find.byTooltip('Quitar uno'), findsNothing);
+    expect(t.takeException(), isNull);
+    await t.runAsync(() => repo.db.close());
+  });
+
+  test('apariencia: lo guardado antes pasa a Carbón y conserva la letra', () {
+    expect(Look.decode('oscuro,0,2').encode(), 'carbon,0,2');
+    expect(Look.decode('claro,7,1').encode(), 'carbon,0,1');
+    expect(Look.decode('cafe,3,0').encode(), 'cafe,3,0');
+    expect(Look.decode(null).encode(), 'carbon,0,1');
+    expect(Look.decode('cafe,99,9').encode(), 'cafe,${accents.length - 1},${scales.length - 1}');
   });
 
   testWidgets('inventario final: lo escrito no se pierde al buscar, desplazar, cambiar de zona o de pestaña', (t) async {

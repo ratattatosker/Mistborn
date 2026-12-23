@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/repo.dart';
 import 'common.dart';
+import 'style.dart';
 
 /// Importa un inventario pegado como "precio - producto - cantidad" o un
 /// catálogo como "precio - producto" (D-11). Sin [cycleId], solo catálogo.
@@ -165,7 +166,7 @@ class _ImportScreenState extends State<ImportScreen> {
                 : 'Línea ${l.lineNo}: ${l.raw}'),
             subtitle: Text(
               r.warning ?? (r.productId == null ? 'Producto nuevo' : 'Producto existente'),
-              style: TextStyle(color: r.warning != null ? Colors.orange.shade800 : null),
+              style: TextStyle(color: r.warning != null ? context.pal.gasto : null),
             ),
           );
         },

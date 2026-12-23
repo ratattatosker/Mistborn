@@ -1,7 +1,7 @@
 name: control_comercial
 description: Control Comercial — inventario físico, turnos y ciclos.
 publish_to: 'none'
-version: 0.4.2+6
+version: 0.5.0+7
 
 environment:
   sdk: ^3.14.3
@@ -27,3 +27,16 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - fonts/LICENCIA_BARLOW.txt
+    - fonts/LICENCIA_LUCIDE.txt
+  fonts:
+    - family: Barlow
+      fonts:
+        - {asset: fonts/Barlow-500.ttf, weight: 500}
+        - {asset: fonts/Barlow-600.ttf, weight: 600}
+        - {asset: fonts/Barlow-700.ttf, weight: 700}
+        - {asset: fonts/Barlow-800.ttf, weight: 800}
+    - family: Lucide
+      fonts:
+        - asset: fonts/Lucide.ttf

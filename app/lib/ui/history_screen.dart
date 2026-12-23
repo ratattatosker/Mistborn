@@ -86,7 +86,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 4),
                 Text(v.row.closed ? 'Cerrado' : 'Abierto',
-                    style: TextStyle(fontSize: 12, color: v.row.closed ? context.pal.muted : context.pal.positive)),
+                    style: ts(14, FontWeight.w600, v.row.closed ? context.pal.muted : context.pal.positive)),
                 const SizedBox(height: 8),
                 Wrap(spacing: 20, runSpacing: 4, children: [
                   Figure('Dinero de Venta${complete ? '' : ' (parcial)'}', sum((d) => d.dineroVenta ?? _partial(d)).money()),

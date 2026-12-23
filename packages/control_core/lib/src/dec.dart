@@ -103,8 +103,11 @@ class Dec implements Comparable<Dec> {
     return '${neg ? '-' : ''}$ip${parts.length > 1 ? ',${parts[1]}' : ''}';
   }
 
-  /// Dinero en informes: "$35 770".
-  String money() => '\$${format(group: true)}';
+  /// Dinero: "$35 770", "-$2 180", "$12,50". Los decimales salen solo si no son cero.
+  String money() {
+    final a = isNegative ? -this : this, t = a.format(group: true);
+    return '${isNegative ? '-' : ''}\$${a.isInteger ? t.split(',').first : t}';
+  }
 
   @override
   String toString() => format();

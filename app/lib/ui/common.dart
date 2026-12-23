@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/repo.dart';
+import 'style.dart';
 
 /// Ejecuta [f] y muestra el error al usuario en vez de tragárselo.
 Future<bool> guard(BuildContext context, Future<void> Function() f) async {
@@ -86,10 +87,10 @@ Future<String?> askText(BuildContext context, String title, {String initial = ''
   );
 }
 
-/// Selector de producto con búsqueda. Muestra el precio para distinguir
-/// productos de nombre igual.
+/// Selector de producto: primero los que más se anotan, para elegir casi
+/// siempre sin escribir. Muestra el precio para distinguir nombres iguales.
 Future<ProductRow?> pickProduct(BuildContext context, Repo repo) async {
-  final all = await repo.products(onlyActive: true);
+  final all = await repo.products(onlyActive: true, byUse: true);
   if (!context.mounted) return null;
   return showModalBottomSheet<ProductRow>(
     context: context,
@@ -99,13 +100,13 @@ Future<ProductRow?> pickProduct(BuildContext context, Repo repo) async {
       return StatefulBuilder(builder: (ctx, setState) {
         final k = normalizeKey(q);
         final list = all.where((p) => normalizeKey(p.name).contains(k)).toList();
-        return SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.8,
+        return Container(
+          height: MediaQuery.sizeOf(ctx).height * 0.85,
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom), // el teclado no tapa la lista
           child: Column(children: [
             Padding(
               padding: const EdgeInsets.all(12),
               child: TextField(
-                autofocus: true,
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar producto'),
                 onChanged: (v) => setState(() => q = v),
               ),
@@ -116,10 +117,12 @@ Future<ProductRow?> pickProduct(BuildContext context, Repo repo) async {
                   : ListView.builder(
                       itemCount: list.length,
                       itemBuilder: (_, i) => ListTile(
-                        title: Text(list[i].name),
+                        minTileHeight: 52,
+                        leading: ProductAvatar(list[i].name, size: 36),
+                        title: Text(list[i].name, style: ts(16.5, FontWeight.w600)),
                         trailing: FutureBuilder(
                           future: repo.currentPrice(list[i].id),
-                          builder: (_, s) => Text(s.data?.money() ?? ''),
+                          builder: (_, s) => Text(s.data?.money() ?? '', style: ts(15.5, FontWeight.w600, ctx.pal.muted)),
                         ),
                         onTap: () => Navigator.pop(ctx, list[i]),
                       ),

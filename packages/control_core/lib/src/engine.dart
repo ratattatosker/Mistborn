@@ -20,10 +20,6 @@ class DayTotals {
   const DayTotals(this.date, this.morning, this.night);
 
   bool get complete => morning?.cash != null && night?.cash != null;
-  List<ShiftKind> get missing => [
-        if (morning?.cash == null) ShiftKind.matutino,
-        if (night?.cash == null) ShiftKind.nocturno,
-      ];
 
   /// Solo con ambos turnos; si falta uno, el acumulado es incompleto (10.2).
   Dec? get cash => complete ? morning!.cash! + night!.cash! : null;

@@ -87,7 +87,8 @@ class Line {
   final String type; // entrada | baja | reinversion | precio | gasto | nota
   final String text;
   final bool mirror; // entrada que refleja una reinversión no incluida en otra entrada
-  const Line(this.table, this.id, this.type, this.text, {this.mirror = false});
+  final String label, value; // lo mismo que [text] en dos partes, para alinear la cifra
+  const Line(this.table, this.id, this.type, this.text, {this.mirror = false, String? label, this.value = ''}) : label = label ?? text;
 }
 
 class ShiftView {
@@ -141,9 +142,12 @@ class Repo {
 
   // ---------- Catálogo ----------
 
-  Future<List<ProductRow>> products({bool onlyActive = false}) async {
+  /// Con [byUse], primero los que más se anotan en los turnos.
+  Future<List<ProductRow>> products({bool onlyActive = false, bool byUse = false}) async {
     final rows = await db.query('products',
-        where: onlyActive ? 'active = 1' : null, orderBy: 'sort, name COLLATE NOCASE, id');
+        where: onlyActive ? 'active = 1' : null,
+        orderBy: '${byUse ? '(SELECT COUNT(*) FROM movements m WHERE m.product_id = products.id) DESC, ' : ''}'
+            'sort, name COLLATE NOCASE, id');
     return [
       for (final r in rows)
         ProductRow(r['id'] as int, r['name'] as String, Dec.parse(r['initial_price'] as String),
@@ -310,7 +314,8 @@ class Repo {
             // Mercancía que entró: también figura en Entradas (D-13).
             if (cov == null) lines.add(Line('movements', mid, 'entrada', '${qty.format()} $name', mirror: true));
             lines.add(Line('movements', mid, 'reinversion',
-                '${amount.money()} en ${qty.format()} $name${cov != null ? ' (incluida en una entrada)' : ''}'));
+                '${amount.money()} en ${qty.format()} $name${cov != null ? ' (incluida en una entrada)' : ''}',
+                label: '${qty.format()} $name', value: amount.money()));
           case 'precio':
             final o = _dec(m['old_price'])!, n = _dec(m['new_price'])!;
             prices.add(PriceChange(pid, o, n,
@@ -318,20 +323,23 @@ class Repo {
                 countSnapshot: qty,
                 snapshotMeaning: m['snapshot_confirmed'] == 1 ? SnapshotMeaning.confirmed : SnapshotMeaning.unconfirmed));
             lines.add(Line('movements', mid, 'precio',
-                '$name: de ${o.money()} a ${n.money()}${qty != null ? ' (había ${qty.format()})' : ''}'));
+                '$name: de ${o.money()} a ${n.money()}${qty != null ? ' (había ${qty.format()})' : ''}',
+                label: name, value: '${o.money()} a ${n.money()}'));
         }
       }
       final exps = <Expense>[];
       for (final e in expenses.where((e) => e['shift_id'] == sid)) {
         final a = Dec.parse(e['amount'] as String);
         exps.add(Expense(e['concept'] as String, a));
-        lines.add(Line('expenses', e['id'] as int, 'gasto', '${e['concept']}: ${a.money()}'));
+        lines.add(Line('expenses', e['id'] as int, 'gasto', '${e['concept']}: ${a.money()}',
+            label: e['concept'] as String, value: a.money()));
       }
       final raws = <RawField>[];
       for (final n in notes.where((n) => n['shift_id'] == sid)) {
         raws.add(RawField(n['label'] as String, n['value'] as String, concept: n['concept'] as String?));
         lines.add(Line('notes', n['id'] as int, 'nota',
-            '${n['concept'] ?? n['label']}: ${n['value']}${n['concept'] == null ? ' (sin clasificar)' : ''}'));
+            '${n['concept'] ?? n['label']}: ${n['value']}${n['concept'] == null ? ' (sin clasificar)' : ''}',
+            label: '${n['concept'] ?? n['label']}', value: '${n['value']}'));
       }
       final reported = <ReportedFigure>[];
       for (final f in figures.where((f) => f['shift_id'] == sid)) {
@@ -339,7 +347,8 @@ class Repo {
         reported.add(ReportedFigure(
             f['concept'] as String, FigureScope.values.byName(f['scope'] as String), v));
         lines.add(Line('reported_figures', f['id'] as int, 'cifra',
-            '${_conceptLabel[f['concept']]} ${_scopeLabel[f['scope']]}: ${v.money()}'));
+            '${_conceptLabel[f['concept']]} ${_scopeLabel[f['scope']]}: ${v.money()}',
+            label: '${_conceptLabel[f['concept']]} ${_scopeLabel[f['scope']]}', value: v.money()));
       }
       final shift = Shift(parseDate(s['date'] as String), ShiftKind.values[s['kind'] as int],
           worker: s['worker'] as String?,

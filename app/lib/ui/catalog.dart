@@ -142,12 +142,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         itemBuilder: (_, i) {
                           final (p, price) = list[i];
                           return ListTile(
-                            title: Text(p.name, style: TextStyle(color: p.active ? null : context.pal.muted)),
+                            minTileHeight: 52,
+                            leading: ProductAvatar(p.name, size: 36),
+                            title: Text(p.name, style: ts(16.5, FontWeight.w600, p.active ? null : context.pal.muted)),
                             subtitle: p.active && p.step == null
                                 ? null
                                 : Text([if (!p.active) 'oculto', if (p.step != null) 'toque = ${p.unit.format()}'].join(' · ')),
-                            trailing: Text(price.money(),
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
+                            trailing: Text(price.money(), style: ts(16, FontWeight.w700)),
                             onTap: () => _edit(p, price),
                           );
                         },

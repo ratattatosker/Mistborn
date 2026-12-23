@@ -35,8 +35,7 @@ class Reports {
     return '${a.ddmmyyyy}-${b.ddmmyyyy}';
   }
 
-  String _moneyOr(Dec? v, DayTotals d) =>
-      v?.money() ?? 'pendiente (falta ${d.missing.map((k) => k.label).join(' y ')})';
+  String _money(Dec? v) => v?.money() ?? 'pendiente';
 
   /// Cierre de ciclo con el orden obligatorio de secciones (10.3).
   String cycleClose(Cycle c, {bool includeZeroFinals = true}) {
@@ -44,32 +43,31 @@ class Reports {
     final days = Engine.days(c);
     String dayLabel(int i) => 'Día ${i + 1} — ${c.days[i].ddmmyyyy}';
     Dec? total(Iterable<Dec?> xs) => xs.any((x) => x == null) ? null : xs.fold<Dec>(Dec.zero, (a, b) => a + b!);
-    String tot(Dec? v) => v?.money() ?? 'pendiente (acumulado incompleto)';
 
     out.add('CIERRE DE CICLO — ${_range(c.days)}');
 
     out.add('DINERO RECOGIDO');
     for (var i = 0; i < days.length; i++) {
-      out.add('- Día ${i + 1}: ${_moneyOr(days[i].cash, days[i])}');
+      out.add('- Día ${i + 1}: ${_money(days[i].cash)}');
     }
-    out.add('TOTAL: ${tot(total(days.map((d) => d.cash)))}');
+    out.add('TOTAL: ${_money(total(days.map((d) => d.cash)))}');
 
     out.add('DINERO DE VENTA TOTAL');
     for (var i = 0; i < days.length; i++) {
-      out.add('- Día ${i + 1}: ${_moneyOr(days[i].dineroVenta, days[i])}');
+      out.add('- Día ${i + 1}: ${_money(days[i].dineroVenta)}');
     }
-    out.add('TOTAL: ${tot(total(days.map((d) => d.dineroVenta)))}');
+    out.add('TOTAL: ${_money(total(days.map((d) => d.dineroVenta)))}');
 
     for (final kind in ShiftKind.values) {
       out.add('DINERO ${kind.label.toUpperCase()}');
       final ts = [for (final d in days) kind == ShiftKind.matutino ? d.morning : d.night];
       for (var i = 0; i < ts.length; i++) {
         final t = ts[i];
-        out.add('${dayLabel(i)}: Efectivo ${t?.cash?.money() ?? 'pendiente'}; '
-            'Total ${t?.dineroVenta?.money() ?? 'pendiente'}');
+        out.add('${dayLabel(i)}: Efectivo ${_money(t?.cash)}; '
+            'Total ${_money(t?.dineroVenta)}');
       }
-      out.add('TOTAL EFECTIVO: ${tot(total(ts.map((t) => t?.cash)))}');
-      out.add('TOTAL: ${tot(total(ts.map((t) => t?.dineroVenta)))}');
+      out.add('TOTAL EFECTIVO: ${_money(total(ts.map((t) => t?.cash)))}');
+      out.add('TOTAL: ${_money(total(ts.map((t) => t?.dineroVenta)))}');
     }
 
     out.add('GASTOS');
