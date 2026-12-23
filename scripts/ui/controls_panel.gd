@@ -19,6 +19,11 @@ const BASICS := {"Shift": "Correr", "Espacio": "Saltar", "Q · E": "Empujar · t
 	"Clic der.": "Apuntar", "C": "Agacharse", "Tab": "Rueda · metales y frascos"}
 ## Seconds a row stays bright after it appears or changes.
 const FRESH_SECONDS := 4.0
+## A row you have had before your eyes this long is learned and no longer drawn (director
+## 2026-12-22: an almost invisible interface). Keys that offer something here and now stay.
+const LEARN_SECONDS := 12.0
+const OFFERS: Array[String] = ["F", "G", "R"]
+var _learned := {}
 
 var _draw: Control
 var _player: Node
@@ -49,6 +54,7 @@ func _process(delta: float) -> void:
 		var prev: Array = _seen.get(key, ["", 0.0])
 		_seen[key] = [String(row[1]), 0.0 if prev[0] != String(row[1]) else float(prev[1]) + 0.1]
 		shown[key] = true
+		_learned[row[1]] = float(_learned.get(row[1], 0.0)) + 0.1
 	for key in _seen.keys().duplicate():
 		if not shown.has(key):
 			_seen.erase(key)
@@ -66,7 +72,7 @@ func get_rows() -> Array:
 func get_shown_rows() -> Array:
 	var out: Array = []
 	for row in _rows:
-		if bool(row[2]) and BASICS.get(String(row[4]), "") != String(row[1]):
+		if bool(row[2]) and BASICS.get(String(row[4]), "") != String(row[1]) and (row[4] in OFFERS or float(_learned.get(row[1], 0.0)) < LEARN_SECONDS):
 			out.append(row)
 	return out
 
@@ -122,6 +128,8 @@ func refresh() -> void:
 		_add("Q · E", "Empujar · tirar del metal", false)
 	elif aiming and not mind:
 		_add("Q · E", "Empujar · tirar de la pieza", true)
+	elif on_floor and hostile:
+		_add("Q · E", "Despedirlo y saltar al siguiente · quitarle la porra", true)
 	else:
 		_add("Q · E", "Empujar · tirar del metal" if on_floor else "Rebotar (al cerrarse el aro) · caer hacia el metal", true)
 	# Right click.
@@ -143,9 +151,7 @@ func refresh() -> void:
 	# F, the body key: what it would do now.
 	var f_text := ""
 	if f_prompt != "":
-		f_text = f_prompt.replace("F · ", "").capitalize()
-		if f_text == "Derribar" and not on_floor:
-			f_text = "Derribo aéreo"
+		f_text = MistbornMetalHUD.sentence_case(f_prompt.replace("F · ", ""))
 	_add("F", f_text if f_text != "" else "—", f_text != "")
 	# G, a guard's uniform.
 	var g_text := String(p.get_node("Disguise").call("get_prompt"))

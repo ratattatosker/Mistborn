@@ -14,7 +14,7 @@ extends Node
 ## - Keys 1 / 2 (not aiming, F3 closed): fists or glass daggers. Daggers are quick and
 ##   short, and kill through his guard (director: "letales siempre"); silent.
 ## - Mid-combo: Q Pushes his breastplate: he is thrown back (a wall behind him finishes him)
-##   and you the other way, where WASD points, onto the next man there if there is one. E Pulls
+##   and WASD takes you off him, onto the next man that way if there is one. E Pulls
 ##   his cudgel away (6 Steel / Iron). A blow that arrives at SLAM_SPEED (run on Pewter, fly)
 ##   throws him too. A short tap of right click throws a quick coin at a farther
 ##   hostile guard without breaking the combo.
@@ -190,8 +190,7 @@ func _show_dagger(on: bool) -> void:
 		_dagger.visible = on
 
 ## Allomancy on the guard you are fighting (Q: helmet, E: cudgel).
-func try_allomantic_blow(metal: StringName) -> bool:
-	var guard := pick_target()
+func try_allomantic_blow(metal: StringName, guard: Node3D = pick_target()) -> bool:
 	if guard == null or guard.global_position.distance_to(_player.global_position) > punch_range + 0.5:
 		return false
 	var metals := _player.get_node_or_null("Metals")
@@ -224,20 +223,23 @@ var _leap_left := 0.0
 func push_off() -> bool:
 	if _is_aiming() or not (_combo_live() or _face_to_face()):
 		return false
-	var guard := pick_target()
-	if guard == null or not try_allomantic_blow(&"steel"):
+	var guard := nearest_hostile(punch_range + 0.5)
+	if not try_allomantic_blow(&"steel", guard):
 		return false
+	_lunge_guard = null  # the blow on its way is this push
 	var you := _player as MistbornPlayerController
 	var heading := you.get_move_heading()
 	if heading == Vector3.ZERO:
-		heading = ((_player.global_position - guard.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	_lunge_guard = null  # the blow on its way is this push
+		return true
 	_leap_guard = _next_that_way(heading, guard)
-	_player.velocity = Vector3.ZERO
 	if _leap_guard == null:
-		you.apply_bounce(heading, PUSH_OFF_CLIMB, PUSH_OFF_SHARE)
+		# With nobody there you leap clear; towards the man himself, only he flies.
+		if heading.dot(((guard.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()) < 0.5:
+			_player.velocity = Vector3.ZERO
+			you.apply_bounce(heading, PUSH_OFF_CLIMB, PUSH_OFF_SHARE)
 		return true
 	leaps += 1
+	_player.velocity = Vector3.ZERO
 	var to := _leap_guard.global_position - _player.global_position
 	var time := maxf(Vector2(to.x, to.z).length() / LEAP_SPEED, 0.2)
 	var throw := Vector3(to.x / time, to.y / time + you.gravity * time * 0.5, to.z / time)
