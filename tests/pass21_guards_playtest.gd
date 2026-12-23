@@ -7,6 +7,7 @@ extends Node
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
 const GUARD := preload("res://scripts/ai/guard.gd")
+const PARTS := preload("res://tests/test_parts.gd")
 const MIST := preload("res://scripts/atmosphere/mist_volume.gd")
 
 var _main: Node3D
@@ -47,34 +48,15 @@ func _run() -> void:
 	_box(BASE + Vector3.DOWN * 0.5, Vector3(140, 1, 140))
 	await _wait(0.2)
 
-	await _test_sees_player_ahead()
-	await _test_blind_behind()
-	await _test_walls_block_sight()
-	await _test_crouch_and_distance()
-	await _test_night_mist_limits_sight()
-	await _test_noise_investigation()
-	await _test_coin_distraction()
-	await _test_coin_pickup_and_seen_throw()
-	await _test_civilian_flees_and_screams()
-	await _test_alarm_brings_others()
-	await _test_strike_hits()
-	await _test_strike_can_be_dodged()
-	await _test_pewter_softens_strike()
-	await _test_rooftop_out_of_reach()
-	await _test_lose_sight_search_return()
-	await _test_coin_hit_stuns()
-	await _test_death_resets_guards()
-	await _test_guard_kinds()
-	await _test_skeleton_hit_zones()
-	await _test_indicator_hud()
-	await _test_listening_and_tin()
-	await _test_disable_setting()
-	await _test_patrol_moves_and_obstacles()
-	await _test_emotions()
-	await _test_dread()
-	await _test_disguise()
-	await _test_coin_fan()
-	await _test_bronze_copper()
+	await PARTS.run(self, [
+		"_test_sees_player_ahead", "_test_blind_behind", "_test_walls_block_sight", "_test_crouch_and_distance",
+		"_test_night_mist_limits_sight", "_test_noise_investigation", "_test_coin_distraction",
+		"_test_coin_pickup_and_seen_throw", "_test_civilian_flees_and_screams", "_test_alarm_brings_others",
+		"_test_strike_hits", "_test_strike_can_be_dodged", "_test_pewter_softens_strike", "_test_rooftop_out_of_reach",
+		"_test_lose_sight_search_return", "_test_coin_hit_stuns", "_test_death_resets_guards", "_test_guard_kinds",
+		"_test_skeleton_hit_zones", "_test_indicator_hud", "_test_listening_and_tin", "_test_disable_setting",
+		"_test_patrol_moves_and_obstacles", "_test_emotions", "_test_dread", "_test_disguise", "_test_coin_fan",
+		"_test_bronze_copper"])
 	print("PASS21_GUARDS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -539,6 +521,7 @@ func _test_alarm_brings_others() -> void:
 func _test_strike_hits() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -1.3))
 	var g := _guard(BASE)
+	g.defends = false
 	var hp := _vitals.health
 	var t := await _wait_for(func(): return g.strikes_landed > 0, 4.0)
 	_expect(t > 0.0 and hp - _vitals.health > 15.0, "GD11_guard_strikes_after_a_windup", {"seconds": t, "damage": hp - _vitals.health})
@@ -557,6 +540,7 @@ func _test_pewter_softens_strike() -> void:
 	_metals.set_burning(&"pewter", true)
 	await _frames(3)
 	var g := _guard(BASE)
+	g.defends = false
 	var hp := _vitals.health
 	await _wait_for(func(): return g.strikes_landed > 0, 4.0)
 	var dmg := hp - _vitals.health
@@ -640,6 +624,8 @@ func _test_coin_fan() -> void:
 	await _reset(BASE + Vector3(30, 0.1, 30))
 	var tr := _player.get_node("Traversal")
 	var focus := _player.get_node("Focus") as MistbornAllomanticFocusController
+	(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, -15.0)  # at the ground: a shot at the sky is not spent
+	await _frames(2)
 	var before := int(tr.call("get_coin_count"))
 	var thrown0 := int(tr.get("aimed_coins_thrown"))
 	var n := focus.throw_coin_fan()

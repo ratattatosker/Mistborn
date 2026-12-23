@@ -7,6 +7,7 @@ extends Node
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 const INPUT_ACTIONS := preload("res://scripts/input_setup.gd")
 const GUARD := preload("res://scripts/ai/guard.gd")
+const PARTS := preload("res://tests/test_parts.gd")
 
 var _main: Node3D
 var _player: MistbornPlayerController
@@ -20,6 +21,18 @@ func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	await _set_up()
+	await PARTS.run(self, [
+		"_test_armour_is_light_metal", "_test_steel_throws_guard", "_test_iron_drags_guard",
+		"_test_pinned_guard_moves_you", "_test_reticle_aim_without_lock", "_test_aimed_coin_zones", "_test_coin_needs_aim",
+		"_test_punch", "_test_lunge_is_a_dash", "_test_combo_extras", "_test_counter", "_test_takedowns",
+		"_test_carry_body", "_test_bodies_found", "_test_light_weight_wake", "_test_interrogation", "_test_night_memory",
+		"_test_enemy_types", "_test_controls_panel", "_test_body_bin", "_test_search_glances_at_perches",
+		"_test_crush_from_above", "_test_from_the_sky", "_test_who_sees_you_come", "_test_fight_on_the_move"])
+	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+func _set_up() -> void:
 	INPUT_ACTIONS.ensure_defaults()
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings != null:
@@ -39,34 +52,6 @@ func _run() -> void:
 	_targeting = _player.get_node("Targeting") as MistbornTargetingController
 	_box(BASE + Vector3.DOWN * 0.5, Vector3(160, 1, 160))
 	await _wait(0.2)
-
-	await _test_armour_is_light_metal()
-	await _test_steel_throws_guard()
-	await _test_iron_drags_guard()
-	await _test_pinned_guard_moves_you()
-	await _test_reticle_aim_without_lock()
-	await _test_aimed_coin_zones()
-	await _test_coin_needs_aim()
-	await _test_punch()
-	await _test_lunge_is_a_dash()
-	await _test_combo_extras()
-	await _test_counter()
-	await _test_takedowns()
-	await _test_carry_body()
-	await _test_bodies_found()
-	await _test_light_weight_wake()
-	await _test_interrogation()
-	await _test_night_memory()
-	await _test_enemy_types()
-	await _test_controls_panel()
-	await _test_body_bin()
-	await _test_search_glances_at_perches()
-	await _test_crush_from_above()
-	await _test_from_the_sky()
-	await _test_who_sees_you_come()
-	await _test_fight_on_the_move()
-	print("GUARD_METAL_RESULT | passed=%d | failed=%d" % [_passed, _failed])
-	get_tree().quit(1 if _failed > 0 else 0)
 
 # ------------------------------------------------------------------ tests
 
@@ -477,11 +462,12 @@ func _test_combo_extras() -> void:
 	await _clear()
 
 ## S-PE-04: R counters inside the window before the hit (0.20 s; 0.30 s with Pewter).
-## Without Pewter it disarms him; with Pewter it knocks him out. Too early does nothing.
+## Without Pewter a white blow leaves him open and a gold one costs him his club too; with Pewter he
+## is out. Too early does nothing.
 func _test_counter() -> void:
 	var metals := _player.get_node("Metals") as MistbornMetalReserves
 	var results := {}
-	for case in ["early", "no_pewter", "pewter"]:
+	for case in ["early", "no_pewter", "gold", "pewter"]:
 		var guard := await _guard(BASE + Vector3(-90, 0.1, -1.6))
 		await _reset(BASE + Vector3(-90, 0.1, 0))
 		guard.set_physics_process(false)
@@ -489,21 +475,23 @@ func _test_counter() -> void:
 		metals.set_burning(&"pewter", case == "pewter")
 		# Seconds left before his swing lands.
 		var left := 0.45 if case == "early" else 0.15
-		guard.set("_strike_t", 0.7 - left / guard.strike_windup * 0.7)
+		guard.blow = MistbornGuard.Blow.GOLD if case == "gold" else MistbornGuard.Blow.WHITE
+		guard.set("_strike_t", 0.7 - left / float(guard.call("_windup")) * 0.7)
 		# The HUD paints the key of the counter while this says when the blow lands.
 		var icon_on := is_finite(guard.strike_time_to_hit())
 		Input.action_press("counter")
 		await _wait(0.05)
 		Input.action_release("counter")
 		await _wait(0.1)
-		results[case] = {"state": String(guard.get_state()), "disarmed": guard.disarmed, "counters": guard.counters_taken, "icon": icon_on}
+		results[case] = {"state": String(guard.get_state()), "disarmed": guard.disarmed, "counters": guard.counters_taken, "icon": icon_on, "open": guard.is_open()}
 		metals.set_burning(&"pewter", false)
 		await _clear()
 	var early: Dictionary = results["early"]
 	var plain: Dictionary = results["no_pewter"]
 	var pew: Dictionary = results["pewter"]
 	_expect(bool(early["icon"]) and int(early["counters"]) == 0 and not bool(early["disarmed"]), "GM12_icon_shows_and_R_too_early_does_nothing", early)
-	_expect(bool(plain["disarmed"]) and String(plain["state"]) == "combat", "GM13_counter_without_pewter_disarms", plain)
+	var gold: Dictionary = results["gold"]
+	_expect(plain["open"] and not plain["disarmed"] and plain["state"] == "combat" and gold["open"] and gold["disarmed"], "GM13_counter_opens_him_and_a_gold_one_disarms", results)
 	_expect(String(pew["state"]) == "unconscious", "GM14_counter_with_pewter_knocks_out", pew)
 
 ## S-PE-05 (director 2026-12-10): one press of F on a guard who has not detected you, from

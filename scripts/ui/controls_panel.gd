@@ -115,7 +115,7 @@ func refresh() -> void:
 	elif not on_floor:
 		_add("Shift", "Pasar por encima de muros", true)
 	else:
-		_add("Shift", "Correr", true)
+		_add("Shift", "Esquivar (adonde te mueves) · mantén: correr" if hostile else "Correr", true)
 	# Space.
 	if carrying:
 		_add("Espacio", "No se salta con un cuerpo", false)
@@ -146,7 +146,7 @@ func refresh() -> void:
 		_add("V", "Puñado de monedas (5)", true)
 		_add("T", "Lanzar moneda para distraer", true)
 	elif hostile and not carrying:
-		_add("Clic izq.", "Puñalada" if melee.get("mode") == &"daggers" else "Golpe", true)
+		_add("Clic izq.", ("Puñalada" if melee.get("mode") == &"daggers" else "Golpe") + " · mantén: con todo el brazo", true)
 	else:
 		_add("Clic izq.", "—", false)
 	# F, the body key: what it would do now.
@@ -158,7 +158,7 @@ func refresh() -> void:
 	var g_text := String(p.get_node("Disguise").call("get_prompt"))
 	_add("G", g_text, g_text != "")
 	# R.
-	_add("R", "Contraataque" if counter else "Contraataque (con el icono)", counter)
+	_add("R", "¡Parar!" if counter else "Mantén: cubrirte · justo a tiempo: parar", counter or hostile)
 	# C.
 	if carrying:
 		_add("C", "Agacharse", false)

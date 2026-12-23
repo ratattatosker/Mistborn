@@ -73,10 +73,11 @@ extends Node3D
 @export_range(0.0, 2.5, 0.05) var look_ahead_max_distance: float = 0.45
 @export_range(1.0, 14.0, 0.5) var look_ahead_smoothing: float = 3.0
 
-@export_range(0.0, 3.0, 0.1) var fight_distance_bonus: float = 1.3
-@export_range(0.0, 1.5, 0.05) var fight_shoulder: float = 1.3
-## The camera also rises, so the guard in front of you shows above your hood.
-@export_range(0.0, 1.0, 0.05) var fight_height_bonus: float = 0.55
+## A fight is seen from close over the shoulder (director 2026-12-23, God of War Ragnarök); your
+## body stays clear of the man in front (2026-12-22).
+@export_range(-2.0, 3.0, 0.1) var fight_distance_bonus: float = -1.2
+@export_range(0.0, 1.8, 0.05) var fight_shoulder: float = 1.35
+@export_range(0.0, 1.0, 0.05) var fight_height_bonus: float = 0.2
 var _fight_blend := 0.0
 
 @export_category("Biblia S-CAM")
@@ -421,7 +422,6 @@ func _process(delta: float) -> void:
 		if total_speed > 14.0:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
 	var desired_shoulder := lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
-	# Director 2026-12-22: in a melee your own body hid the guard in front of you.
 	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
 	_fight_blend = move_toward(_fight_blend, 1.0 if melee != null and melee.in_fight else 0.0, delta / 0.6)
 	distance_bonus += fight_distance_bonus * _fight_blend
@@ -440,7 +440,7 @@ func _process(delta: float) -> void:
 	# Pull in fast when something blocks the camera; ease back out slowly.
 	var distance_rate := distance_smoothing * (3.0 if desired_distance < _current_distance else 1.0) + snap
 	_current_distance = lerpf(_current_distance, desired_distance, 1.0 - exp(-distance_rate * delta))
-	var shoulder_scale := clampf(_current_distance / maxf(base_distance, 0.01), 0.35, 1.0)
+	var shoulder_scale := clampf(_current_distance / maxf(base_distance + minf(fight_distance_bonus, 0.0) * _fight_blend, 0.01), 0.35, 1.0)
 	if bible and focus_ease > 0.0:
 		shoulder_scale = lerpf(shoulder_scale, 1.0, focus_ease)
 	if aim_ease > 0.0:
@@ -477,7 +477,7 @@ const RECOIL_DECAY := 11.0
 
 func add_recoil(strength: float) -> void:
 	if is_bible_camera():
-		_recoil = clampf(_recoil + strength * speed_effects_scale, 0.0, 1.2)
+		_recoil = clampf(_recoil + strength * speed_effects_scale, -1.0, 1.2)
 
 func _depth_under_crosshair() -> float:
 	var from := _camera.global_position

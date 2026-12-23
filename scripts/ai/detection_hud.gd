@@ -7,7 +7,9 @@ class_name MistbornDetectionHUD
 ## it only suspects, amber as it gets sure, red once it fights you. A guard who fights
 ## you in plain view has his own stroke of health over his head, so the red one is only for
 ## those off screen. Nothing is drawn for guards that have noticed nothing: never a radar.
-## A blow you can counter shows its key over his head, inside a ring that closes with it.
+## A blow on its way shows over his head the key it asks for, inside a ring that closes with it; the
+## colour says which kind it is (guard.gd Blow: white, gold, red, blue). From off screen, an arrow
+## of that colour points at him. A gold line under his bar: he is open, finish him.
 ## Being discovered (no guard fighting you -> one does): a pale pulse at the screen edges (red
 ## there means you are bleeding, hurt_hud.gd), a camera jolt, a low hit and combat drums that
 ## fade out once nobody fights you.
@@ -22,7 +24,9 @@ const ARC_HALF := 0.36     # half its opening (radians)
 const ARC_WIDTH := 13.0
 const PULSE_SECONDS := 0.7
 const MOST_ARCS := 4
-const DANGER_RING := Color(1.0, 0.68, 0.28, 0.8)
+## By MistbornGuard.Blow.
+const ASKS: Array[Color] = [S.INK, S.GOLD, Color(1.0, 0.24, 0.16, 1.0), Color(0.42, 0.72, 1.0, 1.0)]
+const ASK_KEYS: Array[StringName] = [&"counter", &"counter", &"sprint", &"steel_push"]
 const DRUMS_DB := -9.0
 const DRUMS_CALM_SECONDS := 4.0
 
@@ -189,26 +193,62 @@ func _draw_bars() -> void:
 		S.stroke(_draw, p - half, p + half, BAR_H, Color(1.0, 0.86, 0.62, 0.75), 0, chip)
 		S.stroke(_draw, p - half, p + half, BAR_H, COMBAT, 0, frac)
 		bars += 1
-		_draw_counter(g, p - Vector2(0.0, 27.0))
+		var guard := g as MistbornGuard
+		if guard.is_open():
+			var under := Vector2(0.0, 9.0)
+			S.stroke(_draw, p - half + under, p + half + under, BAR_H * 0.7, S.GOLD, 0, clampf(guard._stagger_left / 1.6, 0.0, 1.0))
+		_draw_ask(guard, p - Vector2(0.0, 27.0))
 
-## S-PE-04, the key of the counter: the ring closes on it as the blow comes, and the key
-## lights up gold when it is time to press it.
-func _draw_counter(guard: Node3D, at: Vector2) -> void:
-	var left := float(guard.call("strike_time_to_hit"))
+## What his blow asks of you: the ring closes on the key as it comes, and the key lights up when it
+## is time to press it.
+func _draw_ask(guard: MistbornGuard, at: Vector2) -> void:
+	var left := guard.strike_time_to_hit()
 	if is_inf(left):
 		return
+	var now := left <= _in_time(guard.blow)
+	var col := ASKS[guard.blow]
+	var key := MistbornInputSetup.key_label(ASK_KEYS[guard.blow])
+	var size := 15 if key.length() < 3 else 12
+	S.sign_at(_draw, S.Sign.DAB, at, 62.0 if now else 46.0, col if now else S.UNDER)
+	S.text(_draw, at + Vector2(-S.text_width(key, size) * 0.5, 5.5), key, size, Color(0.06, 0.05, 0.04, 1.0) if now else S.INK)
+	if not now:
+		var wide := 40.0 + 44.0 * clampf(left / 0.9, 0.0, 1.0)
+		S.sign_at(_draw, S.Sign.RING, at, wide, col)
+		if guard.blow != MistbornGuard.Blow.WHITE:
+			S.sign_at(_draw, S.Sign.RING, at, wide * 1.12, Color(col, 0.6), 1.7)
+
+## Seconds before it lands in which the key it asks for works.
+func _in_time(blow: MistbornGuard.Blow) -> float:
 	var player := get_tree().get_first_node_in_group("mistborn_player")
 	var melee := player.get_node_or_null("Melee") as MistbornMeleeController if player != null else null
-	var now := melee != null and left <= melee.get_counter_window()
-	var key := MistbornInputSetup.key_label(&"counter")
-	S.sign_at(_draw, S.Sign.DAB, at, 58.0 if now else 46.0, S.GOLD if now else S.UNDER)
-	S.text(_draw, at + Vector2(-S.text_width(key, 15) * 0.5, 5.5), key, 15, Color(0.06, 0.05, 0.04, 1.0) if now else S.INK)
-	if not now:
-		S.sign_at(_draw, S.Sign.RING, at, 38.0 + 40.0 * clampf(left / 0.8, 0.0, 1.0), DANGER_RING)
+	match blow:
+		MistbornGuard.Blow.RED: return MistbornMeleeController.DODGE_SAFE
+		MistbornGuard.Blow.BLUE: return MistbornMeleeController.RETURN_SECONDS
+	return melee.get_counter_window() if melee != null else 0.0
+
+## Whoever strikes from where you do not look (director 2026-12-23: "no entiendo qué pasa").
+func _draw_threats(center: Vector2, far: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		var left := g.strike_time_to_hit()
+		if is_inf(left):
+			continue
+		var head := g.global_position + Vector3.UP * 1.6
+		if not cam.is_position_behind(head) and get_viewport().get_visible_rect().has_point(cam.unproject_position(head)):
+			continue
+		var local := cam.global_basis.inverse() * (g.global_position - cam.global_position)
+		var turn := atan2(local.x, -local.z) - PI * 0.5
+		var near := 1.0 - clampf(left / 1.0, 0.0, 1.0)
+		var at := center + Vector2(cos(turn), sin(turn)) * (far - 26.0 * near)
+		S.sign_at(_draw, S.Sign.POINT, at, 50.0 + 34.0 * near, S.UNDER, turn)
+		S.sign_at(_draw, S.Sign.POINT, at, 42.0 + 34.0 * near, Color(ASKS[g.blow], lerpf(0.65, 1.0, near)), turn)
 
 func _on_draw() -> void:
 	shown = 0
 	_draw_bars()
+	_draw_threats(_draw.size * 0.5, _draw.size.y * ARC_RADIUS * 1.9)
 	if not _enabled():
 		return
 	var size := _draw.size

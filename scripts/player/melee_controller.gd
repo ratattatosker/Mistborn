@@ -7,9 +7,13 @@ extends Node
 ##   gap. The crosshair picks the zone (head, arm, leg, torso); his helmet and weight
 ##   soften it; he may block or sidestep a blow he sees coming. Blows alternate jab,
 ##   cross and hook.
-## - R = contraataque inside the window before his swing lands (Pewter: knocked out;
-##   without: disarmed). Holding R outside that window = guard: a blow you take costs
-##   30 % (the Pewter thug smashes through).
+## - Open, then finish (director 2026-12-23, God of War Ragnarök): a parry, a coin, his own charge
+##   or enough blows leave him reeling; then the heavy blow (left click held), Q or a coin to the
+##   head ends it.
+## - R = contraataque inside the window before his swing lands: he is left open (Pewter: knocked
+##   out). Holding R outside that window = guard: a blow you take costs 30 %. The ring over his
+##   head says what his blow asks (guard.gd Blow): white R, gold only R in time, red step aside
+##   with Shift, blue throw his coin back with Q.
 ## - With Pewter, a blow to an unconscious man's head finishes him.
 ## - Keys 1 / 2 (not aiming, F3 closed): fists or glass daggers. Daggers are quick and
 ##   short, and kill through his guard (director: "letales siempre"); silent.
@@ -61,6 +65,34 @@ var _last_blow_ms := -100000
 var _guard_up := false
 ## This blow brings your whole speed with it (SLAM_SPEED).
 var _charge := false
+## The whole arm (left click held): slow, and no guard stops it.
+const HEAVY_AFTER := 0.2
+const HEAVY_WINDUP := 0.36
+const HEAVY_REST := 0.4
+var heavies := 0
+var _held := 0.0
+var _heavy := false
+var _heavy_spent := false
+## Shift in a fight: one step the way you push (back, with nothing pushed), and nothing touches you
+## while it lasts. Kept down, you run on.
+const DODGE_SPEED := 11.0
+const DODGE_SECONDS := 0.24
+const DODGE_SAFE := 0.3
+const DODGE_REST := 0.8
+const DODGE_REST_PEWTER := 0.45
+const DODGE_RADIUS := 12.0
+var dodges := 0
+var slips_made := 0
+var _dodge_left := 0.0
+var _dodge_rest := 0.0
+var _safe_left := 0.0
+var _dodge_dir := Vector3.ZERO
+var _dodge_facing := Vector3.ZERO
+## Q pressed this lately: a coin that comes at you goes back.
+const RETURN_SECONDS := 0.3
+const RETURN_COST := 4.0
+var coins_returned := 0
+var _q_left := 0.0
 var _lunge_guard: Node3D
 var _lunge_left := 0.0
 var _windup_left := 0.0
@@ -97,6 +129,9 @@ func _on_struck(_from: Vector3, weight: float) -> void:
 func _physics_process(delta: float) -> void:
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	_lockout_left = maxf(_lockout_left - delta, 0.0)
+	_dodge_rest = maxf(_dodge_rest - delta, 0.0)
+	_safe_left = maxf(_safe_left - delta, 0.0)
+	_q_left = maxf(_q_left - delta, 0.0)
 	if _player == null or _is_fallen():
 		_lunge_guard = null
 		return
@@ -107,6 +142,10 @@ func _physics_process(delta: float) -> void:
 		var body := _player.get_node_or_null("Visual") as MistbornExternalCharacter
 		if body != null:
 			body.fight_stance = "" if not in_fight else ("FIGHT_IDLE" if mode == &"daggers" else "FISTS_IDLE")
+	if Input.is_action_just_pressed(&"sprint"):
+		try_dodge()
+	if _dodge_left > 0.0:
+		_step_dodge(delta)
 	if _leap_guard != null:
 		_step_leap(delta)
 	if _lunge_guard != null:
@@ -130,6 +169,11 @@ func _physics_process(delta: float) -> void:
 	if _press_left > 0.0 and _cooldown_left <= 0.0 and _lunge_guard == null:
 		_press_left = 0.0
 		try_punch()
+	_held = _held + delta if Input.is_action_pressed(punch_action) and not _is_aiming() else 0.0
+	_heavy_spent = _heavy_spent and _held > 0.0
+	if _held >= HEAVY_AFTER and not _heavy_spent and _lunge_guard == null:
+		_heavy_spent = true
+		try_heavy()
 
 func _perf_panel_open() -> bool:
 	var panel := get_tree().get_first_node_in_group("mistborn_perf_panel")
@@ -212,6 +256,11 @@ var _leap_guard: Node3D
 var _leap_left := 0.0
 
 func push_off() -> bool:
+	_q_left = RETURN_SECONDS
+	for c in get_tree().get_nodes_in_group("mistborn_enemy_coin"):
+		var coin := c as MistbornEnemyCoin
+		if not coin.reflected and coin.time_to(_player) <= RETURN_SECONDS and MistbornEnemyCoin._looks_at(_player, coin.global_position):
+			return true  # returns_coin sends it back
 	if _is_aiming() or not (_combo_live() or _face_to_face()):
 		return false
 	var guard := nearest_hostile(punch_range + 0.5)
@@ -272,6 +321,20 @@ func _step_leap(delta: float) -> void:
 	punches += 1
 	last_result = StringName(guard.call("receive_slam", _player.global_position))
 	_feel(last_result, guard.global_position + Vector3.UP * 1.3)
+
+## Q as his coin comes at you, your eyes on it (BLUE): it flies back at him (enemy_coin.gd asks).
+func returns_coin(coin: MistbornEnemyCoin) -> bool:
+	if _q_left <= 0.0 or coin.time_to(_player) > RETURN_SECONDS or not MistbornEnemyCoin._looks_at(_player, coin.global_position):
+		return false
+	var metals := _player.get_node_or_null("Metals")
+	if metals == null or float(metals.call("get_amount", &"steel")) < RETURN_COST:
+		return false
+	metals.call("consume", &"steel", RETURN_COST)
+	_q_left = 0.0
+	coins_returned += 1
+	_animate("SPELL_SHOOT")
+	_feel(&"parry", coin.global_position)
+	return true
 
 ## You come down on a man (Q off his breastplate, or F): the blow, its noise and its feel.
 func sky_blow(guard: Node3D, hard: bool) -> void:
@@ -422,6 +485,25 @@ func try_punch() -> bool:
 	_lunge_guard = guard
 	_lunge_left = 0.45
 	_windup_left = WINDUP
+	_heavy = false
+	return true
+
+## The left button kept down after a blow: your whole arm follows.
+func try_heavy() -> bool:
+	var guard := pick_target()
+	if guard == null or mode == &"daggers" and guard.global_position.distance_to(_player.global_position) > DAGGER_LUNGE:
+		return false
+	var windup := HEAVY_WINDUP * (0.75 if _pewter_on() else 1.0)
+	_cooldown_left = windup + HEAVY_REST
+	_last_blow_ms = Time.get_ticks_msec()
+	combo += 1
+	_charge = false
+	_heavy = true
+	_lunge_guard = guard
+	_lunge_left = 0.5
+	_windup_left = windup
+	_face(guard)
+	_animate("SLAM" if mode == &"daggers" else "THROW", windup)
 	return true
 
 func _strike(guard: Node3D) -> void:
@@ -429,14 +511,17 @@ func _strike(guard: Node3D) -> void:
 	var power := pewter_power if _pewter_on() else 1.0
 	if mode == &"daggers":
 		stabs += 1
-		last_result = StringName(guard.call("receive_stab", _player.global_position, last_zone, power))
+		last_result = StringName(guard.call("receive_stab", _player.global_position, last_zone, power, _heavy))
+	elif _heavy:
+		heavies += 1
+		last_result = StringName(guard.call("receive_heavy", _player.global_position, power))
 	elif _charge:
 		punches += 1
 		last_result = StringName(guard.call("receive_slam", _player.global_position))
 	else:
 		punches += 1
 		last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))
-	_feel(last_result, guard.global_position + Vector3.UP * 1.3)
+	_feel(last_result, guard.global_position + Vector3.UP * 1.3, _heavy)
 	var rig := guard.get("rig") as MistbornHumanoidRig
 	if rig != null and last_result != &"dodged":
 		var push := guard.global_position - _player.global_position
@@ -505,22 +590,31 @@ func _try_finisher() -> bool:
 			return true
 	return false
 
+## What one blow weighs (director 2026-12-23, of the old one: "no pesa"): [seconds everything holds
+## still, camera shake, how far the lens jumps in].
+const WEIGHT := {&"blocked": [0.05, 0.12, 0.0], &"hit": [0.06, 0.22, 0.1], &"staggered": [0.09, 0.34, 0.3], &"kill": [0.10, 0.34, 0.3],
+	&"guard_broken": [0.13, 0.42, 0.5], &"parry": [0.13, 0.40, 0.6], &"ko": [0.15, 0.55, 0.7]}
+const HEAVY_WEIGHT := 1.25
+
 ## Hit-stop, shake and sound for one blow (director 2026-12-18: "pausa de impacto,
-## sacudida y sonido, reacción del cuerpo"). Skipped headless.
-func _feel(result: StringName, at: Vector3) -> void:
+## sacudida y sonido, reacción del cuerpo"). The stop is skipped headless.
+func _feel(result: StringName, at: Vector3, heavy := false) -> void:
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
-	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "punch_block", &"ko": "punch_heavy", &"staggered": "punch_heavy", &"kill": "whoosh"}.get(result, "punch_hit") as String
+	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "heavy_hit", &"ko": "heavy_hit", &"staggered": "heavy_hit" if heavy else "punch_heavy", &"kill": "whoosh", &"parry": "parry"}.get(result, "punch_hit") as String
 	if sfx != null:
-		sfx.call("play_at", sound, at, -2.0)
+		sfx.call("play_at", sound, at, 0.0 if sound in ["heavy_hit", "parry"] else -2.0)
 	if result == &"dodged":
 		return
-	var rig := _player.get_node_or_null("CameraRig")
-	if rig != null and rig.has_method("add_shake"):
-		rig.call("add_shake", {&"blocked": 0.12, &"hit": 0.22, &"staggered": 0.32, &"guard_broken": 0.32, &"ko": 0.45, &"kill": 0.3}.get(result, 0.2))
+	var weight: Array = WEIGHT.get(result, WEIGHT[&"hit"])
+	var more := HEAVY_WEIGHT if heavy else 1.0
+	var rig := _player.get_node_or_null("CameraRig") as MistbornCameraRig
+	if rig != null:
+		rig.add_shake(float(weight[1]) * more)
+		rig.add_recoil(-float(weight[2]) * more)
 	if DisplayServer.get_name() == "headless":
 		return
 	_burst(at, result)
-	get_tree().call_group("mistborn_world_time_controller", "hold", &"hitstop", 0.03, 0.03, 0.09 if result == &"ko" else 0.06)
+	get_tree().call_group("mistborn_world_time_controller", "hold", &"hitstop", 0.03, 0.03, float(weight[0]) * more)
 
 ## A star of ink where it lands; sparks when a guard takes it on his stick.
 func _burst(at: Vector3, result: StringName) -> void:
@@ -528,8 +622,11 @@ func _burst(at: Vector3, result: StringName) -> void:
 	away.y = 0.0
 	away = away.normalized()
 	var spot := at - away * 0.2
-	if result == &"blocked":
-		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, spot, 1.1, Color(1.0, 0.62, 0.24, 1.0), 0.32)
+	if result == &"blocked" or result == &"parry":
+		var parried := result == &"parry"
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, spot, 2.0 if parried else 1.1, Color(1.0, 0.80, 0.42, 1.0) if parried else Color(1.0, 0.62, 0.24, 1.0), 0.4 if parried else 0.32)
+		if parried:
+			MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.WAVE, spot, 1.6, Color(1.0, 0.95, 0.82, 0.7), 0.3)
 		return
 	var strong := result in [&"ko", &"staggered", &"guard_broken", &"kill"]
 	if mode == &"daggers" or result == &"kill":
@@ -564,6 +661,53 @@ func _animate(key: String, contact_in := -1.0) -> void:
 func get_counter_window() -> float:
 	return counter_window_pewter if _pewter_on() else counter_window
 
+## Shift (Mayús) with an enemy near: one step out of his way.
+func try_dodge() -> bool:
+	var you := _player as MistbornPlayerController
+	var foe := nearest_hostile(DODGE_RADIUS)
+	if _dodge_rest > 0.0 or foe == null or you == null or not you.is_on_floor() or you.is_crouching() or bool(you.get_node("Body").call("is_carrying")):
+		return false
+	_dodge_dir = you.get_move_heading()
+	if _dodge_dir == Vector3.ZERO:
+		var cam := _camera()
+		_dodge_dir = ((cam.global_basis.z if cam != null else you.global_basis.z) * Vector3(1.0, 0.0, 1.0)).normalized()
+	dodges += 1
+	_dodge_left = DODGE_SECONDS
+	_safe_left = DODGE_SAFE
+	_dodge_rest = DODGE_REST_PEWTER if _pewter_on() else DODGE_REST
+	_lunge_guard = null
+	_press_left = 0.0
+	# Stepping back you keep your face to him.
+	var to := ((foe.global_position - you.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var back := _dodge_dir.dot(to) < -0.4
+	_dodge_facing = to if back else _dodge_dir
+	var body := you.get_node_or_null("Visual") as MistbornExternalCharacter
+	if body != null:
+		body.play_timed("DASH", DODGE_SECONDS + 0.08, 0.05 if back else 0.28, 0.25 if back else 0.6)
+	get_tree().call_group("mistborn_sfx", "play_at", "whoosh", you.global_position + Vector3.UP, -4.0)
+	if DisplayServer.get_name() != "headless":
+		MistbornBrushFx.play(you, MistbornBrushFx.Drawing.DUST, you.global_position + Vector3.UP * 0.3, 1.1, Color(0.80, 0.77, 0.74, 0.0), 0.5, MistbornBrushFx.Pose.FACE, Vector3.UP, -_dodge_dir * 1.5, 0.4)
+	return true
+
+func _step_dodge(delta: float) -> void:
+	_dodge_left -= delta
+	var speed := DODGE_SPEED * lerpf(0.55, 1.0, clampf(_dodge_left / DODGE_SECONDS, 0.0, 1.0))
+	_player.velocity = Vector3(_dodge_dir.x * speed, _player.velocity.y, _dodge_dir.z * speed)
+	var body := _player.get_node_or_null("Visual") as Node3D
+	if body != null:
+		body.global_rotation.y = atan2(-_dodge_facing.x, -_dodge_facing.z)
+
+## A blow, a coin or a crate reaches you this very moment: true when your step leaves it in the air.
+## The world waits an instant for you, and your arm is free at once.
+func slips() -> bool:
+	if _safe_left <= 0.0:
+		return false
+	slips_made += 1
+	_cooldown_left = 0.0
+	get_tree().call_group("mistborn_sfx", "play", "whoosh", -1.0, 0.7)
+	get_tree().call_group("mistborn_world_time_controller", "hold", &"slip", 0.3, 0.8, 0.3)
+	return true
+
 ## The guard whose swing you can counter right now (icon on), or null.
 func counterable_guard() -> Node3D:
 	var window := get_counter_window()
@@ -571,7 +715,7 @@ func counterable_guard() -> Node3D:
 	var best_t := INF
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		var guard := g as Node3D
-		if guard == null or not guard.has_method("strike_time_to_hit"):
+		if guard == null or not guard.has_method("strike_time_to_hit") or not int(guard.get("blow")) in [MistbornGuard.Blow.WHITE, MistbornGuard.Blow.GOLD]:
 			continue
 		var t := float(guard.call("strike_time_to_hit"))
 		if t <= window and t < best_t:
@@ -590,5 +734,7 @@ func try_counter() -> bool:
 	counters += 1
 	_lockout_left = 0.0 if _pewter_on() else counter_recovery
 	guard.call("receive_counter", _pewter_on())
-	_animate("HEAVY_ATTACK")
+	_face(guard)
+	_animate("HEAVY_ATTACK" if _pewter_on() else "BLOCK")
+	_feel(&"parry", guard.global_position.lerp(_player.global_position, 0.5) + Vector3.UP * 1.3)
 	return true

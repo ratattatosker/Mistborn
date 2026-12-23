@@ -161,6 +161,8 @@ const ANIMATION_MAP := {
 	"CLUB_A": ["Sword_Regular_A"],
 	"CLUB_B": ["Sword_Regular_B"],
 	"CLUB_C": ["Sword_Regular_C"],
+	"SLAM": ["Sword_Heavy_Combo"],
+	"DASH": ["Sword_Dash"],
 	# Standing in a fight: guards with the club low and wide.
 	"FIGHT_IDLE": ["Sword_Idle"],
 	"ROLL": ["Roll"],
@@ -177,7 +179,11 @@ const FIST := Vector3(88.0, 100.0, 68.0)
 const CONTACT := {
 	"LIGHT_ATTACK": 0.20, "HEAVY_ATTACK": 0.28, "HOOK": 0.26,
 	"SWORD_ATTACK": 0.40, "CLUB_A": 0.24, "CLUB_B": 0.26, "CLUB_C": 0.65,
+	"SLAM": 2.62, "DASH": 0.38, "THROW": 0.39,
 }
+## Blows taken from the middle of a longer clip: where they start and end (s), and how much of the
+## way to the contact the arm is held back (the warning).
+const SEGMENT := {"SLAM": [2.02, 3.5, 0.7]}
 
 ## Controlled fallbacks between gameplay keys when a clip is missing. IDLE never
 ## falls back to a jump/land clip; ground states never fall back to air clips.
@@ -197,7 +203,7 @@ const KEY_FALLBACKS := {
 ## Godot imports UAL1 clips (no "_Loop"/"-loop" suffix) as LOOP_NONE.
 const LOOPING_KEYS := ["IDLE", "WALK", "JOG", "SPRINT", "CROUCH_IDLE", "CROUCH_MOVING", "SWIM_IDLE", "SWIM_MOVING", "SPELL_IDLE", "FIGHT_IDLE"]
 ## One-shot keys: play once and hold/return. AIRBORNE is decided by inspection.
-const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "ROLL", "CLIMB", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "KNOCKBACK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C"]
+const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "ROLL", "CLIMB", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "KNOCKBACK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C", "SLAM", "DASH"]
 ## Procedural clips used only when the model has no authored clip for the key.
 const PROCEDURAL_FALLBACKS := {
 	"IDLE": "Idle", "WALK": "Walk", "JOG": "Walk", "SPRINT": "Run",
@@ -861,18 +867,20 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 		&"strike":
 			# Guards swing their club (Sword_Attack); Punch_Cross if the model lacks it.
 			var key := "SWORD_ATTACK" if _clip_length("SWORD_ATTACK") > 0.0 else "HEAVY_ATTACK"
-			var variant := ["", "CLUB_A", "CLUB_B", "CLUB_C", "LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][clampi(npc_strike_variant, 0, 6)] as String
+			var variant := ["", "CLUB_A", "CLUB_B", "CLUB_C", "LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK", "SLAM", "DASH"][clampi(npc_strike_variant, 0, 8)] as String
 			if not variant.is_empty() and _clip_length(variant) > 0.0:
 				key = variant
 			_play_key(key, 0.1)
 			var length := _clip_length(key)
 			if length > 0.0:
 				var contact: float = CONTACT.get(key, length * 0.45)
+				var part: Array = SEGMENT.get(key, [0.0, length, 0.45])
+				var held := lerpf(part[0], contact, part[2])
 				var p := clampf(strike_phase, 0.0, 1.0) / 0.7
 				# He raises the club slowly, holds it there (your warning) and brings it down at once.
-				var t := contact * 0.45 * smoothstep(0.0, 0.7, p) if p < 0.8 else contact * lerpf(0.45, 1.0, (p - 0.8) / 0.2)
+				var t := lerpf(part[0], held, smoothstep(0.0, 0.7, p)) if p < 0.8 else lerpf(held, contact, (p - 0.8) / 0.2)
 				if p >= 1.0:
-					t = lerpf(contact, length, (p - 1.0) / 0.4286)
+					t = lerpf(contact, part[1], (p - 1.0) / 0.4286)
 				# One frame early at normal speed: at speed 0 the blend never ends and he hits from his idle pose.
 				_animation_player.seek(maxf(t - delta, 0.0), false)
 			_set_clip_speed(1.0)
@@ -978,10 +986,12 @@ func play_action(key: String, contact_in := -1.0) -> bool:
 	if contact_in >= 0.0 and CONTACT.has(key):
 		var contact: float = CONTACT[key]
 		skipped = maxf(contact - contact_in, 0.0)
+		var begins := float(SEGMENT[key][0]) if SEGMENT.has(key) else 0.0
+		skipped = maxf(skipped, begins)
 		_animation_player.seek(skipped, true)
-		if contact_in > contact:
-			_set_clip_speed(contact / contact_in)
-	_action_left = _clip_length(key) * 0.85 - skipped
+		if contact_in > contact - begins:
+			_set_clip_speed((contact - begins) / contact_in)
+	_action_left = (float(SEGMENT[key][1]) if SEGMENT.has(key) else _clip_length(key) * 0.85) - skipped
 	return true
 
 ## Goes down and stays down (the player's death).

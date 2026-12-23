@@ -90,12 +90,12 @@ func _sees(player: CharacterBody3D, dist: float) -> bool:
 	return _me.emotion == &"" and dist <= reach and _me._line_of_sight(_me.global_position + Vector3.UP * 1.65, player.global_position + Vector3.UP, player)
 
 func _shoot(player: Node3D) -> void:
-	if _me._spend_coin():
-		_shot = SHOT_SECONDS
-		_me._fire_coin(player)
+	if _me._aim_left < 0.0 and _me._spend_coin():
+		_shot = SHOT_SECONDS + MistbornGuard.AIM_SECONDS
+		_me.aim_coin()
 
 func is_open() -> bool:
-	return _me._leaping or _shot > SHOT_SECONDS - OPEN_SECONDS
+	return _me._leaping or _me._aim_left < 0.0 and _shot > SHOT_SECONDS - OPEN_SECONDS
 
 ## You dive at him with his next coin ready: he is gone before you land.
 func slip_away(player: CharacterBody3D) -> bool:
