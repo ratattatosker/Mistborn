@@ -72,6 +72,7 @@ func _run() -> void:
 	await _test_patrol_moves_and_obstacles()
 	await _test_emotions()
 	await _test_dread()
+	await _test_disguise()
 	await _test_coin_fan()
 	await _test_bronze_copper()
 	print("PASS21_GUARDS_RESULT | passed=%d | failed=%d" % [_passed, _failed])
@@ -385,6 +386,75 @@ func _test_dread() -> void:
 	f.dread.scare(0.6)
 	_expect(f.nerve() < steady - 0.2, "DR06_dread_eats_his_nerve", {"before": steady, "after": f.nerve()})
 
+## A guard's uniform (director 2026-12-22, disguise.gd).
+func _press_g() -> void:
+	Input.action_press("rest")
+	await _frames(2)
+	Input.action_release("rest")
+
+func _test_disguise() -> void:
+	var cover := _player.get_node("Disguise") as MistbornDisguise
+	# G beside an unconscious man: you wear it, he is left in his shirt with no metal on him.
+	await _reset(BASE + Vector3(0, 0.1, 1.0))
+	var man := _guard(BASE)
+	await _frames(3)
+	man.call("_knock_out")
+	await _wait(0.2)
+	var prompt := cover.get_prompt()
+	await _press_g()
+	var t := await _wait_for(func() -> bool: return cover.is_worn(), 3.0)
+	_expect(prompt == "Ponerte su uniforme" and t > 0.8 and cover.house == man.house and man.stripped and not man.has_metal(), "DS01_g_beside_an_unconscious_man_puts_on_his_uniform", {"prompt": prompt, "seconds": t, "house": String(cover.house)})
+	# In plain sight 9 m away: with your own clothes he notices; in uniform he does not.
+	man.global_position = BASE + Vector3(0, 0, 60)
+	man.set_meta("found", true)
+	_player.global_position = BASE + Vector3(0, 0.1, 9.0)
+	var g := _guard(BASE, PI)
+	await _wait(3.0)
+	var in_uniform := g.awareness
+	var seen := g.sees_player
+	cover.take_off()
+	await _wait(1.0)
+	var plain := g.awareness
+	_expect(in_uniform < 0.05 and not seen and plain > 0.3, "DS02_from_afar_you_are_one_of_them", {"uniform": in_uniform, "own_clothes": plain})
+	# Close, he sees through it; a man of another House from further away.
+	var worn := func(house: StringName) -> void:
+		cover.house = house
+		cover.bare_head = false
+	await _reset(BASE + Vector3(0, 0.1, 2.0))
+	worn.call(&"guarnicion")
+	g = _guard(BASE, PI)
+	var close := await _wait_for(func() -> bool: return g.awareness > 0.4, 6.0)
+	await _reset(BASE + Vector3(0, 0.1, 7.0))
+	worn.call(&"venture")
+	g = _guard(BASE, PI)
+	await _wait(2.0)
+	_expect(close > 0.4 and close < 4.0 and g.awareness > 0.2, "DS03_too_close_or_the_wrong_house_gives_you_away", {"seconds_at_2m": close, "wrong_house_at_7m": g.awareness})
+	# Crouching at 9 m is not what a guard does. The shout tears it off.
+	await _reset(BASE + Vector3(0, 0.1, 9.0))
+	worn.call(&"guarnicion")
+	g = _guard(BASE, PI)
+	Input.action_press("crouch")
+	await _wait(2.0)
+	Input.action_release("crouch")
+	var odd := g.awareness
+	g.call("_enter_combat", _player)
+	_expect(odd > 0.2 and not cover.is_worn() and cover.times_blown >= 1, "DS04_odd_deeds_betray_you_and_a_shout_ends_it", {"crouched": odd})
+	# The man found in his shirt: they look twice at every uniform. A dead man's does not serve.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	man = _guard(BASE)
+	g = _guard(BASE + Vector3(3, 0, 0))
+	worn.call(&"guarnicion")
+	var before := cover.seen_through(g)
+	await _frames(3)
+	man.call("_knock_out")
+	man.give_uniform()
+	g.call("_on_body_found", man)
+	var after := cover.seen_through(g)
+	man.call("_die")
+	man.stripped = false
+	_expect(is_equal_approx(after, before * 2.0) and not man.uniform_serves(), "DS05_the_man_in_his_shirt_is_found_and_the_dead_do_not_serve", {"before": before, "after": after})
+	cover.take_off()
+
 func _test_noise_investigation() -> void:
 	# The player is far away and hidden; only its noise reaches the guard (the
 	# bus attributes it to the player), so the guard can hear but never see.
@@ -675,6 +745,7 @@ func _test_indicator_hud() -> void:
 	var g := _guard(cam.global_position + cam.global_transform.basis.x * 12.0 - cam.global_transform.basis.z * 2.0 - Vector3.UP * cam.global_position.y + Vector3.UP * BASE.y, 0.0)
 	g.rotation.y = atan2(-cam.global_transform.basis.x.x, -cam.global_transform.basis.x.z)  # his back to you
 	await _frames(4)
+	g.awareness = 0.0  # he may have heard you land
 	var calm := hud.collect().size()
 	g.awareness = 0.5
 	await _frames(1)

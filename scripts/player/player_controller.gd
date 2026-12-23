@@ -15,6 +15,7 @@ const BRONZE = preload("res://scripts/metals/bronze_controller.gd")
 const LISTENING = preload("res://scripts/perception/listening_controller.gd")
 const MELEE = preload("res://scripts/player/melee_controller.gd")
 const BODY = preload("res://scripts/player/body_controller.gd")
+const DISGUISE = preload("res://scripts/player/disguise.gd")
 
 signal movement_state_changed(state: String)
 @export_category("Ground Movement")
@@ -198,6 +199,7 @@ var _iron: MistbornIronController
 var _traversal: MistbornTraversalController
 var _focus: MistbornAllomanticFocusController
 var _body: MistbornBodyController
+var _disguise: MistbornDisguise
 var _collision_shape: CollisionShape3D
 var _visual: Node3D
 
@@ -298,6 +300,7 @@ func _build_body_systems() -> void:
 	_listening = _ensure_child("Listening", LISTENING) as MistbornListeningController
 	_ensure_child("Melee", MELEE)
 	_body = _ensure_child("Body", BODY) as MistbornBodyController
+	_disguise = _ensure_child("Disguise", DISGUISE) as MistbornDisguise
 
 func _ensure_child(child_name: String, script: GDScript) -> Node:
 	var node := get_node_or_null(child_name)
@@ -333,6 +336,8 @@ func get_body_movement_multiplier() -> float:
 		m *= _listening.get_movement_multiplier()
 	if _body != null:
 		m *= _body.get_movement_multiplier()
+	if _disguise != null:
+		m *= _disguise.get_movement_multiplier()
 	if _emotions != null:
 		m *= _emotions.get_movement_multiplier()
 	return m

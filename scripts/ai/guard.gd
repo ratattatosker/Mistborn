@@ -132,7 +132,7 @@ func _profile() -> Dictionary:
 
 ## True if he carries metal you can push or pull (S-AC-12 families).
 func has_metal() -> bool:
-	return bool(_profile()["metal"]) and not metal_stripped
+	return bool(_profile()["metal"]) and not metal_stripped and not stripped
 
 ## Director 2026-12-18 (night memory): once the keep knows an Allomancer is about, its
 ## soldiers take their metal off: no helmet, nothing for Steel or Iron to grab.
@@ -281,8 +281,26 @@ func _choose_clothes() -> void:
 func _shine() -> float:
 	return 1.0 if has_metal() and _turn % 2 == 1 else 0.0
 
+## Left in his shirt: you are wearing his uniform (scripts/player/disguise.gd).
+var stripped := false
+
+## Stained with blood it would fool nobody; a noble's face is known; a Mistkiller goes alone.
+func uniform_serves() -> bool:
+	return is_down() and not is_dead() and not stripped and String(_uniform).begins_with(String(house))
+
+func give_uniform() -> void:
+	stripped = true
+	helmet_on = false
+	_refresh_uniform()
+	if armour != null:
+		armour.selectable = false
+		armour.show_in_allomantic_sight = false
+
 ## The uniform as he is now: with or without helmet, with or without steel on him.
 func _refresh_uniform() -> void:
+	if stripped:
+		rig.wear(&"skaa_h2")
+		return
 	var bare: bool = _profile()["helmet"] and not helmet_on
 	rig.steel = _shine()
 	rig.wear(StringName(String(_uniform) + "_sin") if bare else _uniform)
@@ -558,6 +576,7 @@ func reset_to_post() -> void:
 		_club.visible = true
 	health = _max_health
 	metal_stripped = false
+	stripped = false
 	if armour != null:
 		armour.selectable = true
 		armour.show_in_allomantic_sight = true
@@ -641,6 +660,8 @@ func on_sound_perceived(perception: Dictionary) -> void:
 			_begin_investigate(estimate, true)
 		return  # Civilians' other noises are part of the night.
 	var from_player := src != null and src == _get_player()
+	if from_player and kind == &"footstep" and _cover != null and _cover.is_worn() and _cover.is_natural():
+		return  # one more pair of boots on the round
 	if not from_player and kind != &"impact" and kind != &"object" and kind != &"coin":
 		return
 	if dread.step >= MistbornDread.Step.HUDDLED and state in [&"patrol", &"pause", &"suspicious", &"panic"]:
@@ -2461,6 +2482,7 @@ func _sense(dt: float) -> void:
 		if kz != null and kz.contains(global_position):
 			_told_zone = true
 			kz.learn_mancer(global_position)
+	_nod_cool -= dt
 	_altered_cool -= dt
 	if _altered_cool <= 0.0 and not altered.is_empty() and state in [&"patrol", &"pause", &"rummage", &"suspicious"]:
 		_altered_cool = 0.5
@@ -2508,6 +2530,11 @@ func _sense(dt: float) -> void:
 				gain *= [1.0, 1.25, 1.5][zone.level]
 			if not seen_spots.is_empty() and _nearest_spot(SPOT_RANGE) != Vector3.INF:
 				gain *= SPOT_GAIN
+			if _cover != null and _cover.is_worn():
+				gain = _cover.doubt(self, dist, gain)
+				if gain <= 0.0:
+					sees_player = false  # one of his own
+					_nod(dist)
 			if not _may_challenge(player):
 				gain = 0.0  # canon: outside the zone a Mistborn is left alone unless he makes trouble
 	if sees_player:
@@ -2518,7 +2545,7 @@ func _sense(dt: float) -> void:
 		if before < 0.5 and awareness >= 0.5:
 			_report_zone(1)
 			if state != &"combat":
-				say("¿Quién anda ahí?")
+				say("¿De qué cuadra eres tú?" if _cover != null and _cover.is_worn() else "¿Quién anda ahí?")
 		if awareness >= 1.0 and state == &"flee":
 			_flee_from = player.global_position  # not you, not now
 			_flee_run = maxf(_flee_run, 3.0)
@@ -2556,9 +2583,23 @@ func _look_for_bodies(night: bool) -> void:
 		_on_body_found(body)
 		return
 
+const GREETINGS: Array[String] = ["Buenas noches.", "Noche tranquila.", "Qué frío, ¿eh?", "¿Otra ronda?", "No te duermas."]
+var _nod_cool := 0.0
+## What you pass for (disguise.gd); looked up with the player.
+var _cover: MistbornDisguise
+
+## A word to the comrade he takes you for.
+func _nod(dist: float) -> void:
+	if dist > 9.0 or _nod_cool > 0.0 or awareness > 0.1 or dread.step != MistbornDread.Step.CALM or not state in [&"patrol", &"pause"] or _mate_talks():
+		return
+	_nod_cool = 30.0
+	say(GREETINGS.pick_random())
+
 func _on_body_found(body: Node3D) -> void:
 	bodies_found += 1
 	body.set_meta("found", true)
+	if bool(body.get("stripped")) and _cover != null:
+		_cover.raise_doubt()
 	if dread.step >= MistbornDread.Step.HUDDLED:
 		# He does not dare go near: one more, and he does not leave his comrade.
 		dread.scare(0.15)
@@ -2575,7 +2616,7 @@ func _on_body_found(body: Node3D) -> void:
 		awareness = maxf(awareness, 0.6)
 		_begin_investigate(body.global_position, true)
 		_emit(global_position + Vector3.UP * 1.5, 10.0, &"murmur")
-		say("¡Eh! ¡Despierta!")
+		say("¡Está en camisa! ¡Uno lleva su uniforme!" if bool(body.get("stripped")) else "¡Eh! ¡Despierta!")
 		dread.scare(0.2)
 
 func _begin_body_search(center: Vector3) -> void:
@@ -2803,6 +2844,8 @@ func _begin_search(center: Vector3) -> void:
 	_set_state(&"search")
 
 func _enter_combat(player: CharacterBody3D) -> void:
+	if _cover != null:
+		_cover.blow()
 	last_known = player.global_position
 	remember_spot(player.global_position)
 	_unseen_for = 0.0
@@ -2824,6 +2867,7 @@ func _enter_combat(player: CharacterBody3D) -> void:
 func _get_player() -> CharacterBody3D:
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
+		_cover = _player.get_node_or_null("Disguise") as MistbornDisguise if _player != null else null
 	return _player
 
 func _is_player_down(player: Node) -> bool:

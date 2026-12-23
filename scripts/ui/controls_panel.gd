@@ -145,6 +145,9 @@ func refresh() -> void:
 		if f_text == "Derribar" and not on_floor:
 			f_text = "Derribo aéreo"
 	_add("F", f_text if f_text != "" else "—", f_text != "")
+	# G, a guard's uniform.
+	var g_text := String(p.get_node("Disguise").call("get_prompt"))
+	_add("G", g_text, g_text != "")
 	# R.
 	_add("R", "Contraataque" if counter else "Contraataque (con el icono)", counter)
 	# C.
@@ -164,7 +167,7 @@ func refresh() -> void:
 
 ## S-UI-08: the panel shows the key bound now, not the default.
 const KEY_ACTIONS := {"Shift": "sprint", "Espacio": "jump", "Clic der.": "combat_aim", "Clic izq.": "coin_throw",
-	"F": "body", "R": "counter", "C": "crouch", "Ctrl": "allomantic_focus", "Tab": "metal_wheel"}
+	"F": "body", "G": "rest", "R": "counter", "C": "crouch", "Ctrl": "allomantic_focus", "Tab": "metal_wheel"}
 
 func _add(key: String, action: String, active: bool, changed: bool = false) -> void:
 	var default_key := key

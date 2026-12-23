@@ -81,6 +81,11 @@ func _ready() -> void:
 	_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
 	process_priority = 100  # after the animation has posed the skeleton
 
+## Hung from the shoulders, or put away under a guard's uniform (disguise.gd).
+func hang(on: bool) -> void:
+	visible = on
+	_last_root = Vector3.INF
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
