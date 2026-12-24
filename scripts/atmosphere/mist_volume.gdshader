@@ -121,7 +121,7 @@ vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
 	// thick wisps catch more light, so they read as volumes, not as a flat veil.
 	vec3 light = color_in(mist_color.rgb) * mist_brightness * mix(0.6, sea_light, smoothstep(1.0, 16.0, p.y)) * mix(0.6, 1.4, wisp);
 	// Every lamp warms the mist around it: one read of the lamp map (see city_painted).
-	vec4 lamp = textureLod(lamp_map, p.xz / 1120.0 + 0.5, 0.0);
+	vec4 lamp = textureLod(lamp_map, (p.xz - vec2(-358.0, -98.0)) / 1704.0 + 0.5, 0.0);
 	float dy = lamp.a * 64.0 - p.y;
 	lamp.r *= 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(p.xz, paint_wave.xy));
 	// Whitened: the mist stays mist, not orange smoke.

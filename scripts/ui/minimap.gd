@@ -164,26 +164,13 @@ func _draw_sheet(pen: Node2D) -> void:
 		for rect: Rect2 in z.get("rects"):
 			_draw_forbidden(pen, rect, line)
 
-func _draw_canal_and_walls(pen: Node2D, line: float) -> void:
-	var canal := Rect2(_sheet.position.x, LuthadelDistrict.CANAL_Z0, _sheet.size.x, LuthadelDistrict.CANAL_Z1 - LuthadelDistrict.CANAL_Z0)
-	pen.draw_rect(canal, Color(0.0, 0.0, 0.45))
-	var waves := PackedVector2Array()
-	var row := 0
-	var z := canal.position.y + 3.0
-	while z < canal.end.y:
-		var x := canal.position.x + 7.0 * (row % 3)
-		while x < canal.end.x:
-			waves.append_array([Vector2(x, z), Vector2(x + 11.0, z)])
-			x += 19.0
-		z += 4.4
-		row += 1
-	pen.draw_multiline(waves, Color(0.0, 0.0, 1.0), line * 1.4, true)
-	var w := LuthadelDistrict.WALL_THICK
-	var south := LuthadelDistrict.WALL_SOUTH_Z
-	var west := LuthadelDistrict.WALL_WEST_X
-	for wall: Rect2 in [Rect2(west - w, _sheet.position.y, w, south + w - _sheet.position.y),
-			Rect2(west, south, -9.0 - west, w), Rect2(9.0, south, _sheet.end.x - 9.0, w)]:
-		pen.draw_rect(wall, Color(0.7, 0.0, 0.0))
+func _draw_canal_and_walls(pen: Node2D, _line: float) -> void:
+	var plan := LuthadelPlan.get_plan()
+	for body in plan.water:
+		pen.draw_colored_polygon(body, Color(0.0, 0.0, 0.45))
+	var wall := plan.wall.duplicate()
+	wall.append(wall[0])
+	pen.draw_polyline(wall, Color(0.7, 0.0, 0.0), LuthadelDistrict.WALL_THICK, true)
 
 ## Forbidden ground: a border and a hatch of slanted strokes.
 func _draw_forbidden(pen: Node2D, r: Rect2, line: float) -> void:

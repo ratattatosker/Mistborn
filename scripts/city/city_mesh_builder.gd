@@ -121,6 +121,23 @@ func flat_rect(center: Vector3, half_x: float, half_z: float, color: Color, kind
 		center + Vector3(half_x, 0, half_z), center + Vector3(-half_x, 0, half_z),
 		Vector3.UP, c, c, half_x if edges else 0.0, half_z if edges else 0.0)
 
+## Any outline without holes, flat on the ground at height `y` (`shape`: x and z). No edges are painted.
+func floor_shape(shape: PackedVector2Array, y: float, color: Color, kind: float = KIND_PAINT) -> void:
+	var k := verts.size()
+	var c := _col(color, kind)
+	for p in shape:
+		verts.append(Vector3(p.x, y, p.y))
+		normals.append(Vector3.UP)
+		colors.append(c)
+		uvs.append(Vector2.ZERO)
+	var triangles := Geometry2D.triangulate_polygon(shape)
+	for i in range(0, triangles.size(), 3):
+		var a := shape[triangles[i]]
+		var flip := 1 if (shape[triangles[i + 1]] - a).cross(shape[triangles[i + 2]] - a) < 0.0 else 0
+		indices.append(k + triangles[i])
+		indices.append(k + triangles[i + 1 + flip])
+		indices.append(k + triangles[i + 2 - flip])
+
 ## Box with painted ambient occlusion: the bottom of every side face is darkened
 ## by `ao` (walls darken towards the street, like a painter would do it).
 func box(center: Vector3, size: Vector3, color: Color, kind: float = KIND_PAINT, yaw: float = 0.0, ao: float = 0.82, skip_bottom: bool = true) -> void:

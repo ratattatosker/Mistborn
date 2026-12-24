@@ -2,7 +2,8 @@
 // in the same two tones with a brushed border as city_painted.gdshader.
 #include "res://scripts/atmosphere/paint_space.gdshaderinc"
 
-const float LAMP_SPAN = 1120.0;
+const vec2 LAMP_CENTER = vec2(-358.0, -98.0);
+const float LAMP_SPAN = 1704.0;
 const float LAMP_REACH = 10.0;
 
 global uniform vec3 paint_sun_dir;
@@ -18,7 +19,7 @@ global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 
 // Vertex shader: xyz = way to the lamps around, w = how much of their light arrives.
 vec4 lamps_at(vec3 pos) {
-	vec4 lm = textureLod(lamp_map, pos.xz / LAMP_SPAN + 0.5, 0.0);
+	vec4 lm = textureLod(lamp_map, (pos.xz - LAMP_CENTER) / LAMP_SPAN + 0.5, 0.0);
 	vec3 way = vec3((lm.gb * 2.0 - 1.0) * LAMP_REACH, lm.a * 64.0 - pos.y).xzy;
 	float awake = 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(pos.xz, paint_wave.xy));
 	return vec4(way, lm.r * 1.5 * exp(-way.y * way.y * 0.02) * awake);

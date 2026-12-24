@@ -48,7 +48,8 @@ uniform float metal_glint_strength = 0.55;
 uniform float detail_end = 40.0;
 uniform float timber = 0.0;          // 1: inside a noble house, boards instead of stone; no ash
 
-const float LAMP_SPAN = 1120.0;
+const vec2 LAMP_CENTER = vec2(-358.0, -98.0);
+const float LAMP_SPAN = 1704.0;
 const float LAMP_REACH = 10.0;
 
 varying vec3 world_pos;
@@ -97,7 +98,7 @@ void fragment() {
 	float edge = max(line.x * 0.75, line.y * max(step(0.0, face.y), deck)) * (0.45 + b.b * 0.8);
 
 	// ---- lamps
-	vec4 lm = texture(lamp_map, world_pos.xz / LAMP_SPAN + 0.5);
+	vec4 lm = texture(lamp_map, (world_pos.xz - LAMP_CENTER) / LAMP_SPAN + 0.5);
 	vec3 to_lamp = vec3((lm.gb * 2.0 - 1.0) * LAMP_REACH, lm.a * 64.0 - world_pos.y).xzy;
 	float awake = 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(world_pos.xz, paint_wave.xy));
 	float reach = lm.r * 1.5 * exp(-to_lamp.y * to_lamp.y * 0.02) * awake;

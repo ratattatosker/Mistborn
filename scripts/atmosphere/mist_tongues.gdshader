@@ -57,7 +57,7 @@ void vertex() {
 	strength *= smoothstep(0.08, 0.45, abs(dot(normalize(to_eye), vec2(-along.y, along.x))));
 	vec3 indoors = step(paint_room_from, world) * step(world, paint_room_to);
 	strength *= 1.0 - indoors.x * indoors.y * indoors.z;
-	vec4 lamp = textureLod(lamp_map, ground / 1120.0 + 0.5, 0.0);
+	vec4 lamp = textureLod(lamp_map, (ground - vec2(-358.0, -98.0)) / 1704.0 + 0.5, 0.0);
 	float dy = lamp.a * 64.0 - height;
 	lamp.r *= 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(ground, paint_wave.xy));
 	light = color * mix(1.0, 2.2, smoothstep(1.0, 12.0, height)) + mix(vec3(dot(paint_lamp, vec3(0.333))), paint_lamp, 0.45) * lamp.r * exp(-dy * dy * 0.02) * 0.30;
