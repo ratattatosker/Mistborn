@@ -106,7 +106,9 @@ func _paint(shader: Shader) -> ShaderMaterial:
 
 ## Everything you can push or pull that does not move: the more metal, the bigger its light.
 func _light_metals() -> void:
-	var metals := _city.get_metals()
+	# The spires of the palace are drawn alight themselves (map_houses.gdshader).
+	var metals := _city.get_metals().filter(func(metal: MistbornTargetable) -> bool:
+		return Vector2(metal.global_position.x, metal.global_position.z).distance_to(plan.palace) > plan.palace_reach * 0.8)
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
@@ -117,7 +119,7 @@ func _light_metals() -> void:
 	for i in metals.size():
 		var much := 1.0 if metals[i].carries >= MistbornTargetable.MOST_CARRIES else 0.25
 		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, metals[i].global_position + Vector3.UP * metals[i].tall))
-		many.set_instance_custom_data(i, Color(lerpf(0.62, 3.0, much), lerpf(0.34, 1.0, much), 0.0, 0.0))
+		many.set_instance_custom_data(i, Color(lerpf(0.42, 3.0, much), lerpf(0.26, 1.0, much), 0.0, 0.0))
 	_lights = MultiMeshInstance3D.new()
 	_lights.multimesh = many
 	_lights.material_override = _metal

@@ -783,10 +783,7 @@ func _test_light_weight_wake() -> void:
 		await _wait(0.5)
 		await _clear()
 	_expect(absf(float(speeds[70.0]) - 1.5) < 0.01 and float(speeds[95.0]) < 1.0, "GM23_heavier_bodies_drag_slower", {"70kg": speeds[70.0], "95kg": speeds[95.0]})
-	# The canal: a body put there sinks and is never found.
-	var district := load("res://scripts/city/luthadel_district.gd")
-	var canal_ok := bool(district.canal_contains_local(Vector3(0, -1.0, 200))) and not bool(district.canal_contains_local(Vector3(0, 0.0, 150))) and not bool(district.canal_contains_local(Vector3(0, 0.5, 200)))
-	_expect(canal_ok, "GM24_canal_water_is_a_hiding_place", {})
+	# (GM24, the water hides a body: in luthadel_playtest, where there is a river.)
 	# Woken guard: shouts, and guards around stay watchful for 2 min.
 	await _reset(BASE + Vector3(10, 0.1, 30))
 	var sleeper := await _guard(BASE + Vector3(10, 0.1, -4))

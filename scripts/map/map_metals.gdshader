@@ -13,7 +13,7 @@ void vertex() {
 	vec3 c = relief > 0.5 ? foot : lift(foot);
 	float far = distance(c, INV_VIEW_MATRIX[3].xyz);
 	float reach = relief > 0.5 ? INSTANCE_CUSTOM.x * px * 1.5 : INSTANCE_CUSTOM.x * (0.55 + far * 0.0052);
-	k = INSTANCE_CUSTOM.y * glow * (relief > 0.5 ? 1.0 : (0.30 + 0.70 * exp(-max(far - 160.0, 0.0) / 330.0)) * steel_at(foot.xz));
+	k = INSTANCE_CUSTOM.y * glow * (relief > 0.5 ? 1.0 : (0.16 + 0.84 * exp(-max(far - 200.0, 0.0) / 360.0)) * steel_at(foot.xz));
 	VERTEX = (VIEW_MATRIX * vec4(c, 1.0)).xyz + vec3(VERTEX.xy * reach, 0.0);
 }
 

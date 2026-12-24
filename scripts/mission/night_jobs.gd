@@ -14,32 +14,32 @@ const GUARD := preload("res://scripts/ai/guard.gd")
 const PERSON := preload("res://scripts/perception/test_person.gd")
 ## `how` names the keys in {braces}: they follow the player's own bindings.
 const JOBS: Array[Dictionary] = [
-	{"id": &"correo", "title": "Recoge la carta",
+	{"id": &"correo", "sign": MistbornHudStyle.Sign.STEEL, "title": "Recoge la carta",
 		"voice": "«Un amigo dejó una carta en un tejado. No me fío de nadie más para traerla.»",
 		"how": "En el tejado marcado. Cae sobre un farol y empuja al final, con {steel_push}: cada rebote te da más velocidad.",
 		"twist": "¡Es una trampa!", "then": "Entrega la carta",
 		"then_how": "En el otro tejado, y sin nadie detrás: túmbalo o piérdelo en la bruma antes de llegar."},
-	{"id": &"faroles", "title": "Apaga los faroles",
+	{"id": &"faroles", "sign": MistbornHudStyle.Sign.COIN, "title": "Apaga los faroles",
 		"voice": "«Esta noche pasa gente por esa calle. Que nadie les vea la cara.»",
 		"how": "Los cuatro a la vez. Apunta con el botón derecho y lanza una moneda con el izquierdo. El guardia vuelve a encender los que encuentre.",
 		"twist": "Ya salen, y viene otra ronda", "then": "Que pasen sin que los vean",
 		"then_how": "Avanzan a oscuras y se paran donde haya luz. Lo que un guardia tenga delante, lo ve: distráelo, cálmalo o quítalo de en medio."},
-	{"id": &"nomina", "title": "Llévate la nómina",
+	{"id": &"nomina", "sign": MistbornHudStyle.Sign.IRON, "title": "Llévate la nómina",
 		"voice": "«El sueldo de toda una patrulla, en una caja de hierro. ¡De hierro!»",
 		"how": "Desde un tejado, mira la caja y tira de ella con {iron_pull}. Cuando la tengas, aléjate.",
 		"twist": "La caja está cerrada", "then": "Quítale la llave al capitán",
 		"then_how": "Ha ido a buscar su caja. La llave le cuelga del cuello y es de hierro: mírala desde lejos y tira con {iron_pull}. O túmbalo y cógela."},
-	{"id": &"soplon", "title": "Haz que hable",
+	{"id": &"soplon", "sign": MistbornHudStyle.Sign.BRASS, "title": "Haz que hable",
 		"voice": "«Ese guardia sabe cosas. No le pegues: que se sienta a gusto.»",
 		"how": "Con la rueda del ratón elige Latón. Apúntale y pulsa {mind_1} para calmarlo. Luego acércate andando y quédate a su lado.",
 		"twist": "¡Es un lanzamonedas!", "then": "Que no se te escape",
 		"then_how": "Huye por los tejados y gasta una moneda en cada salto. Cáele al lado en cuanto se pose, o síguelo hasta que se le acaben."},
-	{"id": &"susto", "title": "Que te teman",
+	{"id": &"susto", "sign": MistbornHudStyle.Sign.ZINC, "title": "Que te teman",
 		"voice": "«Quiero que mañana lo cuente toda la guarnición.»",
 		"how": "Haz que uno huya. Derriba a otro desde la bruma y desaparece, o empuja su miedo: Cinc con la rueda y {mind_3}. A golpes, deja a uno en pie.",
 		"twist": "Llega el capitán con dos más", "then": "Tumba al capitán",
 		"then_how": "Delante de los suyos. Es un bruto: ábrelo primero con un barril, un golpe cargado o cayéndole encima, y remátalo."},
-	{"id": &"duelo", "title": "Te han encontrado",
+	{"id": &"duelo", "sign": MistbornHudStyle.Sign.PEWTER, "title": "Te han encontrado",
 		"voice": "«Cuidado arriba. Te sigue un lanzamonedas.»",
 		"how": "Túmbalo. Justo después de que dispare, cáele encima con {body} desde el aire; o mira la moneda que te lanza y devuélvesela con {steel_push}.",
 		"twist": "¡Eran dos!", "then": "Que no dé la voz",
@@ -51,6 +51,16 @@ const GOSSIP: Array[Array] = [
 	["¿Sabes lo que me pagan por esto?", "El lanzamonedas cobra por diez de nosotros. Y se le acaban las monedas, como a todos."],
 	["Hace frío, ¿eh?", "Si los faroles se apagan, tengo orden de encenderlos. Aunque esté oscuro. Aunque esté solo."],
 ]
+## Where each one waits on the map (city_map.gd): the next time, in the next of its quarters.
+const QUARTERS: Dictionary[StringName, Array] = {
+	&"correo": ["Los Recovecos", "Nidos de Ceniza", "Altos de la Fuente"],
+	&"faroles": ["Barrio Comercial", "Puerta Vieja", "Nidos de Hollín"],
+	&"nomina": ["Barrio Industrial", "Barrio de los Bloques", "Hilera de Álamos"],
+	&"soplon": ["Barrio de los Hoteles", "Puente del Sur", "Barrio Noble"],
+	&"susto": ["Las Grietas", "Puerta del Latón", "Nidos de Ceniza"],
+	&"duelo": ["Altos de la Fuente", "Barrio Noble", "Barrio Comercial"]}
+## This near the place, the job begins.
+const THERE := 60.0
 const NEEDS_GUARDS: Array[StringName] = [&"soplon", &"susto", &"duelo"]
 const FIRST_WAIT := 3.0
 const NEXT_WAIT := 3.5
@@ -69,12 +79,14 @@ const TALK_RANGE := 4.0
 const TALK_SECONDS := 5.0
 const ZONE := 26.0
 
-enum Stage { OFF, WAITING, ON }
+enum Stage { OFF, WAITING, GOING, ON }
 var stage := Stage.OFF
 var job := {}
 ## Jobs done since you last failed one, and tonight in all.
 var run := 0
 var done := 0
+## How many times each has been done.
+var times: Dictionary[StringName, int] = {}
 var _next := 0
 var _wait := 0.0
 ## 0: what you were told. 1: what it turned out to be.
@@ -119,6 +131,38 @@ func start(wait := FIRST_WAIT, from := &"") -> void:
 	_wait = wait
 	_city.mission.hold(true)
 
+## You chose it on the map: it begins when you get there.
+func go_to(id: StringName) -> void:
+	start(0.0, id)
+	_clear()
+	stage = Stage.GOING
+	job = JOBS[_next]
+	_wait = 0.0
+	_mark(self, site_of(id) + Vector3.UP * 14.0)
+	_tell(job["title"], "En %s. En tu mapa está el camino." % place_of(id))
+
+func is_on(id: StringName) -> bool:
+	return stage != Stage.OFF and JOBS[_next]["id"] == id
+
+func place_of(id: StringName) -> String:
+	var quarters := QUARTERS[id]
+	return quarters[times.get(id, 0) % quarters.size()]
+
+## A street in the heart of its quarter; once it has begun, the place itself.
+func site_of(id: StringName) -> Vector3:
+	if stage == Stage.ON and job["id"] == id and not _marks.is_empty() and is_instance_valid(_marks[0]):
+		return _marks[0].global_position
+	# A little north of the middle, where the map writes its name.
+	var heart := LuthadelPlan.on_ground(_city.plan.quarters[place_of(id)] + Vector2(0.0, -42.0))
+	var best := heart
+	var best_d := INF
+	for lamp in _city.get_lamp_positions():
+		var d := lamp.distance_squared_to(heart)
+		if d < best_d:
+			best_d = d
+			best = lamp
+	return Vector3(best.x, 0.0, best.z)
+
 func stop() -> void:
 	_clear()
 	stage = Stage.OFF
@@ -138,6 +182,13 @@ func _physics_process(delta: float) -> void:
 	if _deaths >= 0 and deaths != _deaths:
 		_fail("Has caído.")
 	_deaths = deaths
+	if stage == Stage.GOING:
+		var there := site_of(job["id"])
+		if Vector2(there.x - _player.global_position.x, there.z - _player.global_position.z).length() < THERE:
+			_wait -= delta
+			if _wait <= 0.0:
+				_open()
+		return
 	if stage == Stage.WAITING:
 		_wait -= delta
 		if _wait <= 0.0 and not _city.mission.showing:
@@ -153,11 +204,18 @@ func _open() -> void:
 	_clear()
 	job = JOBS[_next]
 	if not _set_up():
+		if stage == Stage.GOING:
+			var there := site_of(job["id"])
+			_clear()
+			_mark(self, there + Vector3.UP * 14.0)
+			_wait = 0.5  # not from here: a few steps more
+			return
 		_clear()
 		_next = (_next + 1) % JOBS.size()  # nowhere around here for this one
 		_wait = 0.5
 		return
 	stage = Stage.ON
+	_city.wayfinder.clear()
 	_half = 0
 	_seconds = 0.0
 	_say(job["voice"], 4.0)
@@ -435,6 +493,7 @@ func _gossip(line: int) -> void:
 func _finish() -> void:
 	run += 1
 	done += 1
+	times[job["id"]] = times.get(job["id"], 0) + 1
 	_next = (_next + 1) % JOBS.size()
 	if job["id"] == &"susto":
 		for man in _people:  # the strongest of them fell: the rest go home to tell it

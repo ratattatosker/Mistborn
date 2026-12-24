@@ -82,9 +82,11 @@ func _run() -> void:
 	var space := _player.get_world_3d().direct_space_state
 	var hits := 0
 	var probes := 0
-	for p in [Vector3(0, 120, -370), Vector3(-295, 120, -5), Vector3(150, 120, 425), Vector3(0, 120, 555)]:
+	var tall: Array = _city.plan.data["fuertes"].map(func(keep: Array) -> Vector2: return LuthadelPlan.at(keep, 1))
+	tall.append(_city.plan.palace)
+	for at: Vector2 in tall:
 		probes += 1
-		var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 130.0)
+		var q := PhysicsRayQueryParameters3D.create(LuthadelPlan.on_ground(at, 240.0), LuthadelPlan.on_ground(at, -5.0))
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty() and (hit["position"] as Vector3).y > 10.0:
 			hits += 1

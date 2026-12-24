@@ -1,4 +1,5 @@
-# Luthadel (director, 2026-12-24): vadear el Channerel. Un paso en el agua (dos variantes) y la caída al río.
+# Luthadel (director, 2026-12-24): vadear el Channerel (un paso en el agua, dos variantes, y la caída al río) y el mapa
+# (el pliego que se abre, la pluma que lo dibuja y el punto que se marca).
 # Síntesis propia, sin muestras. Uso: python tools/gen_sfx_ciudad.py assets/audio
 import os, sys, wave
 import numpy as np
@@ -36,3 +37,37 @@ def splash(seconds, body, drops, low):
 save("splash_a", splash(0.42, 1.0, 14, 420))
 save("splash_b", splash(0.48, 0.9, 18, 360))
 save("splash_big", splash(1.5, 1.4, 70, 240))
+
+def paper(seconds):
+    """Un pliego que se abre: roce y chasquidos de los dobleces."""
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    noise = rng.uniform(-1, 1, n)
+    swell = np.sin(np.pi * np.clip(t / seconds, 0, 1)) ** 0.7 * (0.45 + 0.55 * soft(rng.uniform(0, 1, n), 900) * 2.0 - 0.5)
+    x = 0.35 * (soft(noise, 3) - soft(noise, 14)) * swell
+    for at in (0.07, 0.19, 0.24, 0.41, 0.47):
+        i = int(at / 0.6 * n)
+        k = np.arange(min(n - i, 900)) / SR
+        x[i : i + len(k)] += rng.uniform(0.5, 1.0) * rng.uniform(-1, 1, len(k)) * np.exp(-k / rng.uniform(0.003, 0.009))
+    return x
+
+def pen(seconds, strokes):
+    """La plumilla rascando el papel: trazos cortos, cada uno con su apoyo."""
+    n = int(SR * seconds)
+    x = np.zeros(n)
+    at = 0.0
+    for _ in range(strokes):
+        long = rng.uniform(0.05, 0.16)
+        i, m = int(at * SR), int(long * SR)
+        if i + m >= n:
+            break
+        k = np.linspace(0, 1, m)
+        noise = rng.uniform(-1, 1, m)
+        grain = 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * rng.uniform(90, 150) * k * long))
+        x[i : i + m] += rng.uniform(0.5, 1.0) * (soft(noise, 2) - soft(noise, 7)) * grain * np.sin(np.pi * k) ** 0.5
+        at += long + rng.uniform(0.02, 0.07)
+    return x
+
+save("paper", paper(0.6))
+save("pen", pen(2.4, 22))
+save("pen_dot", pen(0.24, 2))

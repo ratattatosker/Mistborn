@@ -66,6 +66,8 @@ static func ensure_defaults() -> void:
 	_replace_key_action("combat_mode_fists", KEY_1)
 	_replace_key_action("combat_mode_daggers", KEY_2)
 	_add_key_action("feel_report", KEY_5)
+	# Director 2026-12-24: the big map (ui/city_map.gd).
+	_add_key_action("city_map", KEY_M)
 	# Aiming with Brass and Zinc in hand, 1-4 push a feeling into the guard (emotion_controller.gd).
 	for i: int in 4:
 		_replace_key_action("mind_%d" % (i + 1), KEY_1 + i as Key)

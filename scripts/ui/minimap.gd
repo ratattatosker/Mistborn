@@ -122,11 +122,30 @@ func _edge_alpha(at: Vector2) -> float:
 func _draw() -> void:
 	if _player == null or _model == null or not is_instance_valid(_player):
 		return
+	_draw_way()
 	_draw_guards()
 	_draw_heard()
 	_draw_objectives()
 	_draw_player()
 	_draw_compass()
+
+## The way to the place marked on the big map (wayfinder.gd).
+func _draw_way() -> void:
+	var guide := _model.get_parent().get("wayfinder") as MistbornWayfinder
+	if guide == null or guide.path.is_empty():
+		return
+	for i in guide.path.size() - 1:
+		if _model.is_behind(guide.path[i]) or _model.is_behind(guide.path[i + 1]):
+			continue
+		var a := _on_map(guide.path[i])
+		var b := _on_map(guide.path[i + 1])
+		var k := minf(_edge_alpha(a), _edge_alpha(b))
+		if k > 0.0:
+			draw_line(a, b, Color(0.0, 0.0, 0.0, 0.6 * k), 3.6, true)
+			draw_line(a, b, Color(S.METAL, 0.9 * k), 1.7, true)
+	if not _model.is_behind(guide.goal):
+		var at := _on_map(guide.goal)
+		S.sign_at(self, S.Sign.RING, at, 15.0, Color(S.METAL, _edge_alpha(at)))
 
 func _draw_compass() -> void:
 	for i in ROSE.size():

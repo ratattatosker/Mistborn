@@ -21,6 +21,10 @@ func _frames(n: int) -> void:
 	for i in range(n):
 		await get_tree().physics_frame
 
+func _in_house(p: Vector3, house: Dictionary) -> bool:
+	var off := (p - (house["c"] as Vector3)).rotated(Vector3.UP, -float(house["yaw"]))
+	return absf(off.x) < float(house["w"]) * 0.5 and absf(off.z) < float(house["d"]) * 0.5
+
 func _physics_ms(frames: int) -> float:
 	var total := 0.0
 	for i in range(frames):
@@ -169,7 +173,8 @@ func _run() -> void:
 		g.set_physics_process(true)
 		g.call("reset_to_post")
 	await _frames(3)
-	_check("twenty_five_guards_in_city", guards.size() == 25 and _city.guards.size() == 25, guards.size())
+	var rounds := guards.filter(func(g: MistbornGuard) -> bool: return String(g.name).begins_with("Guard_Ronda_"))
+	_check("venture_men_and_street_watch", guards.size() == _city.guards.size() and rounds.size() >= 8 and guards.size() - rounds.size() >= 13, [guards.size(), rounds.size()])
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
 	var covers := _city.manhole_positions
 	var near_lamp := 0
@@ -182,20 +187,13 @@ func _run() -> void:
 	var covered := 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
+	var houses := _city.building_footprints
 	for i in range(1500):
-		var q := Vector3(rng.randf_range(-520.0, 520.0), 0.0, rng.randf_range(-520.0, 520.0))
-		if q.z > LuthadelDistrict.CANAL_Z0 - 3.0 and q.z < LuthadelDistrict.CANAL_Z1 + 3.0:
-			continue
-		var on_street := q.x > LuthadelDistrict.WALL_WEST_X + 14.0 and q.z < LuthadelDistrict.WALL_SOUTH_Z - 14.0
-		for kp in [[Vector2(0, -370), 95.0], [Vector2(-225, -465), 70.0], [Vector2(230, -252), 75.0]]:
-			if Vector2(q.x, q.z).distance_to(kp[0]) < float(kp[1]):
-				on_street = false
-		for f in _city.building_footprints:
-			if _city._in_footprint(q, [f], 0.0):
-				on_street = false
-				break
-		if not on_street:
-			continue
+		var q := Vector3(rng.randf_range(-1176.0, 410.0), 0.0, rng.randf_range(-544.0, 480.0))
+		var flat := Vector2(q.x, q.z)
+		var place := _city.plan.place_at(flat)
+		if place == "Fuera de la muralla" or not _city.plan.quarters.has(place) or houses.any(func(house: Dictionary) -> bool: return _in_house(q, house)):
+			continue  # the plain, the river, a keep, a square or somebody's house
 		street += 1
 		for c in covers:
 			if Vector2(c.x - q.x, c.z - q.z).length() <= 30.0:
@@ -278,7 +276,7 @@ func _run() -> void:
 			aware.append([g.name, String(g.call("get_state")), snappedf(float(g.call("get_awareness")), 0.01), g.last_line])
 	_check("spawn_and_plaza_refuge_not_watched", spawn_calm, [_player.global_position, aware])
 	# Director 2026-12-18 (canon): street guards leave a Mistborn alone outside the keep...
-	var boulevard := _city.find_child("Guard_Boulevard", true, false) as MistbornGuard
+	var boulevard := _city.find_child("Guard_Ronda_00", true, false) as MistbornGuard
 	var fwd := -boulevard.global_transform.basis.z
 	_player.global_position = boulevard.global_position + fwd * 6.0 + Vector3.UP * 0.2
 	_player.velocity = Vector3.ZERO
@@ -341,7 +339,7 @@ func _run() -> void:
 		{"soldier": soldier.name if soldier != null else "", "stripped": stripped, "hunter": hunter_ok})
 	# Cost: time spent inside the guards' own physics step, measured directly
 	# (whole-frame physics time in this sandbox varies by ±1 ms between runs).
-	_player.global_position = Vector3(0, 0.25, 46)
+	_player.global_position = _city.SPAWN
 	await _frames(120)
 	MistbornGuard.cost_us = 0
 	await _frames(300)
@@ -376,7 +374,8 @@ func _run() -> void:
 			break
 	var dark := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
 	_check("coin_breaks_a_lamp_and_light_drops", broke and dark < lit - 0.1, [lit, dark])
-	_player.global_position = Vector3(0, 0.25, 46)
+	_player.global_position = under + Vector3(60.0, 80.0, 0.0)  # out of the way, and near enough for him to stay
+	_player.set_physics_process(false)
 	boulevard.call("_begin_investigate", under, true)
 	var relit := false
 	for i in range(60 * 40):
@@ -384,6 +383,7 @@ func _run() -> void:
 		if _city.lamps_relit > 0:
 			relit = true
 			break
+	_player.set_physics_process(true)
 	var after := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
 	_check("guard_relights_the_lamp_dimmer", relit and is_equal_approx(_city.get_lamp_scale(lamp), 0.6), [dark, after, lit, String(boulevard.get_state()), boulevard.global_position, boulevard.focus_point, under, boulevard.get("_wake_target")])
 	# Player death: the night starts again, lamps included.

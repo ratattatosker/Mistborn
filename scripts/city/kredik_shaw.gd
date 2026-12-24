@@ -18,8 +18,8 @@ const BLACK := Color(0.115, 0.115, 0.135)
 const STEEL := Color(0.155, 0.165, 0.195)
 
 ## Metres from the middle: where his Soothing begins to be felt, and where it is felt whole.
-const FAINT := 230.0
-const WHOLE := 100.0
+const FAINT := 150.0
+const WHOLE := 88.0
 
 var _player: Node3D
 var _emotions: MistbornEmotionController

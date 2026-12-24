@@ -54,6 +54,10 @@ func is_available() -> bool:
 func set_tin_glint(factor: float) -> void:
 	_glint = factor
 
+func take_away() -> void:
+	_taken = true
+	_mesh.visible = false
+
 func on_rest_reset() -> void:
 	if kind == "charge":
 		_taken = false
@@ -75,8 +79,7 @@ func _on_body_entered(body: Node) -> void:
 		flask.upgrade()
 	elif not flask.add_charge(flask_kind):
 		return
-	_taken = true
-	_mesh.visible = false
+	take_away()
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	if sfx != null:
 		sfx.call("play", "pickup")

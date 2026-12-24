@@ -25,6 +25,7 @@ SCENE_SUITES=(
 	tests/pass20_city_playtest
 	tests/pass21_guards_playtest
 	tests/pass21_city_guards
+	tests/luthadel_playtest
 	tests/guard_metal_playtest
 	tests/combat_playtest
 	tests/jobs_playtest

@@ -36,6 +36,9 @@ func _input(event: InputEvent) -> void:
 	if _open and _capture_input(event):
 		get_viewport().set_input_as_handled()
 		return
+	var map := get_tree().get_first_node_in_group("mistborn_city_map") as MistbornCityMap
+	if map != null and map.is_open():
+		return  # Esc folds the map.
 	if event is InputEventKey:
 		var key := event as InputEventKey
 		var router := get_tree().get_first_node_in_group("mistborn_allomancy_router")

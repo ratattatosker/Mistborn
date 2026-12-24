@@ -59,6 +59,10 @@ func is_water(p: Vector2) -> bool:
 			return true
 	return false
 
+## A place by its name on the plan.
+func site(place: String) -> Vector2:
+	return at(data["sitios"][place])
+
 func is_inside_wall(p: Vector2) -> bool:
 	return Geometry2D.is_point_in_polygon(p, wall)
 

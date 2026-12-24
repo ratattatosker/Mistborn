@@ -126,6 +126,15 @@ func _restart() -> void:
 	_base = _guard_totals()
 	checkpoint = Vector3.INF
 
+## Taking up a saved night (progress.gd).
+func take_up(stolen: bool, rumors: int) -> void:
+	rumors_heard = clampi(rumors, 0, RUMORS.size())
+	if stolen:
+		state = &"done"
+		_ledger.visible = false
+	_mark(rumors_heard > 0)
+	_tell_objective()
+
 func _calm_zones() -> void:
 	for z in get_tree().get_nodes_in_group("mistborn_zone"):
 		z.call("reset")

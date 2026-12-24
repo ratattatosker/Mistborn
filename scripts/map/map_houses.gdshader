@@ -138,8 +138,10 @@ void fragment() {
 	C = mix(C, mist * (0.72 + 0.75 * (b.r - 0.3)), exp(-max(at.y, 0.0) / 5.0) * 0.72 * (metal ? 0.3 : 1.0));
 	C = mix(C, mist, (1.0 - exp(-max(far - 200.0, 0.0) / 700.0)) * (metal ? 0.6 : 0.92));
 	if (palace && !ground) {
-		float rim = pow(1.0 - abs(dot(nn, VIEW * mat3(VIEW_MATRIX))), 3.0);
-		C = mix(mist, vec3(0.030, 0.055, 0.100) + vec3(0.25, 0.5, 0.75) * rim * 0.75 * step(half_face.x, 1.0), smoothstep(8.0, 120.0, at.y) * 0.92);
+		// Its spires are steel from foot to tip: the brightest thing there is.
+		float side = dot(nn, normalize(vec3(-0.70, 0.30, 0.45))) * 0.5 + 0.5;
+		C = mix(vec3(0.050, 0.125, 0.220), vec3(0.60, 0.86, 1.0), side * side * 0.85) * mix(0.8, 1.05, b.r);
+		C = mix(mist, C, mix(0.30, 0.95, smoothstep(4.0, 60.0, at.y)));
 	}
 	float front = 4.0 * lit_up * (1.0 - lit_up);
 	vec3 col = mix(A, C, smoothstep(0.35, 0.65, lit_up));

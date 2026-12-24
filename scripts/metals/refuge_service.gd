@@ -36,6 +36,13 @@ func set_default_refuge(refuge: MistbornRefuge) -> void:
 		_last_refuge = refuge
 		refuge.set_lit(true)
 
+## Taking up a saved night (progress.gd): this is where you were.
+func come_back_to(refuge: MistbornRefuge) -> void:
+	if _last_refuge != null:
+		_last_refuge.set_lit(false)
+	_last_refuge = refuge
+	refuge.set_lit(true)
+
 func try_rest(player: Node3D) -> bool:
 	if player == null:
 		return false

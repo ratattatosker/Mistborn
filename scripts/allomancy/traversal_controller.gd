@@ -265,6 +265,10 @@ func add_coins(n: int) -> void:
 	_coin_count += n
 	coin_inventory_changed.emit(_coin_count)
 
+func set_coin_count(n: int) -> void:
+	_coin_count = maxi(n, 0)
+	coin_inventory_changed.emit(_coin_count)
+
 func get_coin_count() -> int:
 	return 999999 if infinite_test_coins else _coin_count
 

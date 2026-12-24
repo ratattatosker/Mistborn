@@ -44,7 +44,14 @@ const REFUGES := [
 	["Plaza del Comercio", Vector3(-561.0, 0.0, 100.0), 3.927],
 	["Los Hoteles", Vector3(-979.3, 0.0, -158.7), 0.0],
 	["Plaza del Latón", Vector3(127.9, 0.0, 130.1), 3.927],
+	["Librería de Bilmes", Vector3(-621.5, 0.0, -428.4), 0.0],
 ]
+## Ore carts that only Pewter moves, on 22 m of rail along Z.
+const CARTS := [Vector3(251.9, 0.05, 39.4), Vector3(-13.0, 0.05, 308.0)]
+## Flask upgrades: rewards for reaching high places (Venture's parapet, the towers of Hasting and Tekiel).
+const UPGRADES := [Vector3(12.0, 29.3, -352.0), Vector3(-515.0, 83.2, -71.0), Vector3(182.0, 59.3, -168.0)]
+## One stack of boxes in this many is loose: Pewter breaks it.
+const LOOSE_BOXES := 16
 const MISSION_LEDGER := MistbornOakChamber.LEDGER
 const COBBLES := Color(0.27, 0.25, 0.24)
 const ASH_PLAIN := Color(0.33, 0.31, 0.30)
@@ -88,6 +95,9 @@ var test_people: Array[Node] = []
 var guards: Array[Node] = []
 ## The highest perch of each quarter: {quarter, name, top}. Standing there draws it on the map.
 var beacons: Array[Dictionary] = []
+var progress := MistbornProgress.new(self)
+var wayfinder := MistbornWayfinder.new(self)
+var map := MistbornCityMap.new(self)
 
 # ============================================================================ setup
 
@@ -106,15 +116,21 @@ func _ready() -> void:
 	print("LUTHADEL_P18 | build_ms=%.0f | buildings=%d | anchors=%d | lamps=%d | mass_meshes=%d | detail_meshes=%d | prop_meshes=%d | tris=%d" % [
 		_build_ms, _building_count, _anchor_count, _lamp_positions.size(), _mass_instances.size(),
 		_detail_instances.size(), _prop_instances.size(), get_triangle_count()])
+	add_child(progress)
+	add_child(wayfinder)
+	add_child(map)
+	progress.watch()
 	if _player != null:
-		_player.global_position = START
+		var came_back := progress.restore()
+		var service := get_tree().get_first_node_in_group("mistborn_refuge_service") as MistbornRefugeService
+		_player.global_position = service.get_last_refuge().get_respawn_point() if came_back and service != null else START
 		_player.velocity = Vector3.ZERO
 		_player.global_rotation.y = 0.0
 		var rig := _player.get_node_or_null("CameraRig")
 		if rig != null and rig.has_method("reset_for_playtest"):
 			rig.call("reset_for_playtest", rad_to_deg(START_YAW))
 		# The game opens at dusk (not the tutorial, nor headless runs).
-		if DisplayServer.get_name() != "headless" and bool(_main.get("play_intro")):
+		if DisplayServer.get_name() != "headless" and bool(_main.get("play_intro")) and not came_back:
 			(_main.get_node("LuthadelAtmosphere") as LuthadelAtmosphere).start_nightfall()
 	var settings := get_node_or_null("/root/GameSettings")
 	# First start: offer the tutorial once (never in headless test runs).
@@ -358,8 +374,31 @@ func _build_houses() -> void:
 func _build_yards() -> void:
 	for q: Array in plan.data["pozos"]:
 		_courtyard_well(Vector3(q[0], 0.0, q[1]))
-	for q: Array in plan.data["cajas"]:
-		_crates(Vector3(q[0], 0.0, q[1]))
+	var stacks: Array = plan.data["cajas"]
+	for i in stacks.size():
+		var at := LuthadelPlan.on_ground(LuthadelPlan.at(stacks[i]))
+		if i % LOOSE_BOXES > 0:
+			_crates(at)
+			continue
+		for k in 2:
+			var box := BREAKABLE.new()
+			box.name = "Breakable_%02d" % (i / LOOSE_BOXES * 2 + k)
+			box.kind = "barrel" if k == 1 else "crate"
+			box.position = at + Vector3(1.3 * float(k), 0.0, 0.0)
+			add_child(box)
+	for at: Vector3 in CARTS:
+		var cart := CART.new()
+		cart.position = at
+		add_child(cart)
+		for side: float in [-0.85, 0.85]:
+			_props_at(at).box(Vector3(at.x + side, 0.06, at.z), Vector3(0.12, 0.12, 22.0), IRON, KIND_PAINT)
+	for i in UPGRADES.size():
+		var vial := VIAL.new()
+		vial.name = "Mejora_%d" % (i + 1)
+		vial.kind = "upgrade"
+		vial.position = UPGRADES[i]
+		vial.add_to_group("mistborn_upgrade")
+		add_child(vial)
 	for q: Array in plan.data["arcones"]:
 		_body_bin(Vector3(q[0], 0.0, q[1]))
 	for q: Array in plan.data["chimeneas"]:
@@ -583,9 +622,21 @@ func get_benchmark_path() -> Array[Vector3]:
 		Vector3(110, 34, 160), Vector3(260, 40, 60), Vector3(360, 34, -200), Vector3(180, 40, -330),
 	]
 
+## Director 2026-12-24: the map draws itself from the towers.
+func _look_from_the_top() -> void:
+	var me := _player.global_position
+	for beacon in beacons:
+		var top: Vector3 = beacon["top"]
+		if me.y > top.y - 2.0 and Vector2(me.x - top.x, me.z - top.z).length() < 7.0 and _player.is_on_floor() \
+				and progress.draw_quarter(beacon["quarter"]):
+			get_tree().call_group("mistborn_metal_hud", "show_place", beacon["quarter"])
+			get_tree().call_group("mistborn_metal_hud", "show_message", "Ya está en tu mapa · %s" % MistbornInputSetup.key_label(&"city_map"), 3.5)
+			get_tree().call_group("mistborn_sfx", "play", "pen")
+
 func _update_region_toast() -> void:
 	if _player == null:
 		return
+	_look_from_the_top()
 	var region := region_name_at(_player.global_position)
 	if region == _current_region:
 		return

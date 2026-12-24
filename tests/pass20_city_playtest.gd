@@ -39,7 +39,7 @@ func _run() -> void:
 	var atmosphere := get_tree().get_root().find_child("LuthadelAtmosphere", true, false) as LuthadelAtmosphere
 	var mist := atmosphere.get_mist() as MistbornMistVolume
 
-	_check("refuges_built_default_is_plaza", _city.refuges.size() == 6 and service.get_last_refuge() == _city.refuges[0], _city.refuges.size())
+	_check("refuges_built_default_is_plaza", _city.refuges.size() == LuthadelDistrict.REFUGES.size() and service.get_last_refuge() == _city.refuges[0], _city.refuges.size())
 	# Rest at the plaza refuge.
 	var flask := _player.get_flask()
 	var metals := _player.get_metals()
@@ -133,19 +133,17 @@ func _run() -> void:
 	var counting_house: AABB = _city.get_room_at(Vector3(-37.0, 1.5, -368.0))
 	_check("mist_stays_out_of_rooms", counting_house.has_volume() and not _city.get_room_at(Vector3(-37.0, 8.5, -368.0)).has_volume() and not _city.get_room_at(Vector3(-46.0, 1.5, -370.0)).has_volume(), counting_house)
 
-	# Test people: present, moving, two inside closed courtyards.
+	# Neighbours: present around you and going somewhere.
 	var people := get_tree().get_nodes_in_group("mistborn_test_person")
-	var courtyard := 0
-	for p in people:
-		if String(p.name).contains("Courtyard"):
-			courtyard += 1
-	var p0 := people[0] as MistbornTestPerson
-	var start := p0.global_position
+	var starts := people.map(func(p: Node3D) -> Vector3: return p.global_position)
 	await _wait(2.0)
-	_check("test_people_patrol", people.size() >= 12 and courtyard == 2 and p0.global_position.distance_to(start) > 0.5, [people.size(), courtyard])
+	var walking := range(people.size()).filter(func(i: int) -> bool: return (people[i] as Node3D).global_position.distance_to(starts[i]) > 0.5)
+	_check("neighbours_walk", people.size() >= 12 and walking.size() > people.size() / 2, [people.size(), walking.size()])
 
 	# Tin in the city reveals the bodies near the player only.
-	_player.global_position = Vector3(-15, 0.2, -20)
+	people.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_to(_player.global_position) < b.global_position.distance_to(_player.global_position))
+	var close_by := people[0] as MistbornTestPerson
+	_player.global_position = close_by.global_position + Vector3(3.0, 0.2, 0.0)
 	await _frames(3)
 	metals.set_burning(&"tin", true)
 	var ticks0 := int(_player.get_node("Focus").get("_physics_ticks"))
@@ -167,22 +165,21 @@ func _run() -> void:
 	await _wait(0.3)
 	_check("tin_reveals_only_people_in_range", near_ok and far_ok and tin.revealed_count == 0, tin.revealed_count)
 
-	# Listening in the plaza hears nearby people, not the docks.
+	# Listening hears the one beside you, not those two streets away.
 	var listening := _player.get_listening()
 	Input.action_press("listen")
-	var heard_plaza := false
-	var heard_docks := false
+	var heard_near := false
+	var heard_far := false
 	var end_ms := Time.get_ticks_msec() + 5000
 	while Time.get_ticks_msec() < end_ms:
 		await get_tree().physics_frame
 		for p in people:
 			if listening.has_trace_for(p):
-				if String(p.name).begins_with("TestPerson_Plaza"):
-					heard_plaza = true
-				if String(p.name).begins_with("TestPerson_Quay"):
-					heard_docks = true
+				var away := (p as Node3D).global_position.distance_to(_player.global_position)
+				heard_near = heard_near or away < 20.0
+				heard_far = heard_far or away > 90.0
 	Input.action_release("listen")
-	_check("listening_hears_near_not_far", heard_plaza and not heard_docks, [heard_plaza, heard_docks])
+	_check("listening_hears_near_not_far", heard_near and not heard_far, [heard_near, heard_far])
 
 	# CPU cost with everything on (headless: rendering excluded).
 	var proc := 0.0
