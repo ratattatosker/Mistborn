@@ -159,4 +159,13 @@ func is_soothed() -> bool:
 	return _soothed_left > 0.0
 
 func get_movement_multiplier() -> float:
-	return SOOTHED_SPEED if _soothed_left > 0.0 else 1.0
+	return (SOOTHED_SPEED if _soothed_left > 0.0 else 1.0) * lerpf(1.0, DESPAIR_SPEED, despair)
+
+## The Lord Ruler's Soothing, felt near Kredik Shaw (kredik_shaw.gd): 0 nothing .. 1 whole. Colour and
+## sound go out and the legs grow heavy, but little (director 2026-12-24). Copper lifts it.
+const DESPAIR_SPEED := 0.9
+var despair := 0.0
+
+func feel_despair(weight: float, delta: float) -> void:
+	var safe := _metals != null and _metals.is_burning(&"copper")
+	despair = move_toward(despair, 0.0 if safe else weight, delta * (1.6 if safe else 0.4))

@@ -152,6 +152,7 @@ func build() -> void:
 	_build_counting_house()
 	_build_venture_walls()
 	_build_beacons()
+	_build_palace()
 	_build_walls()
 	for l: Array in plan.data["faroles"]:
 		_lamp(Vector3(l[0], 0.0, l[1]), Vector3(l[2], 0.0, l[3]))
@@ -261,12 +262,22 @@ func _outskirts() -> Rect2:
 
 func _build_river() -> void:
 	var stone := Color(0.40, 0.37, 0.34)
-	var surface := BUILDER.new()
 	var edge := _outskirts().grow(-0.5)
 	for body in plan.water:
 		var box := LuthadelPlan.box_of(body)
 		_col_box(LuthadelPlan.on_ground(box.get_center(), RIVER_BED - 0.5), Vector3(box.size.x, 1.0, box.size.y))
-		surface.floor_shape(body, WATER_Y, Color.WHITE)
+		# In the same squares as the city, so that it is not seen beyond it.
+		var low := Vector2i((box.position / MASS_CELL).floor())
+		var high := Vector2i((box.end / MASS_CELL).floor())
+		for i in range(low.x, high.x + 1):
+			for j in range(low.y, high.y + 1):
+				var cell := Rect2(Vector2(i, j) * MASS_CELL, Vector2.ONE * MASS_CELL)
+				for piece in Geometry2D.intersect_polygons(body, PackedVector2Array([cell.position, Vector2(cell.end.x, cell.position.y), cell.end, Vector2(cell.position.x, cell.end.y)])):
+					var surface := BUILDER.new()
+					surface.floor_shape(piece, WATER_Y, Color.WHITE)
+					var water := _instance(self, "Channerel", Vector2i(i, j), MASS_CELL, surface)
+					water.material_override = _water_material
+					_mass_instances.append(water)
 		# The plan's outlines run with the land to the right: quay wall and kerb of each stretch.
 		for i in body.size():
 			var a := body[i]
@@ -280,11 +291,6 @@ func _build_river() -> void:
 			var yaw := atan2(-along.y, along.x)
 			_mass_at(c).box(c + LuthadelPlan.on_ground(land * 0.4, RIVER_BED * 0.5), Vector3(a.distance_to(b) + 0.3, -RIVER_BED, 0.8), stone, KIND_PAINT, yaw, 0.6)
 			_mass_at(c).box(c + LuthadelPlan.on_ground(land * 0.6, 0.08), Vector3(a.distance_to(b) + 0.3, 0.16, 1.2), Color(0.52, 0.49, 0.45), KIND_PAINT, yaw)
-	var water := MeshInstance3D.new()
-	water.name = "Channerel"
-	water.mesh = surface.commit(_water_material)
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
 	for q: Array in plan.data["puentes"]:
 		_bridge(LuthadelPlan.at(q), LuthadelPlan.at(q, 2), float(q[4]))
 	for q: Array in plan.data["barcazas"]:
@@ -404,6 +410,17 @@ func _build_beacons() -> void:
 			"deposito":
 				top = _water_tank(c, yaw, title)
 		beacons.append({"quarter": q[0], "name": title, "top": top})
+
+func _build_palace() -> void:
+	var palace := KredikShaw.new()
+	palace.name = "KredikShaw"
+	palace.position = LuthadelPlan.on_ground(plan.palace)
+	add_child(palace)
+	var gates: Array[float] = []
+	for metal: String in plan.data["puertas"]:
+		var way := LuthadelPlan.at(plan.data["puertas"][metal]) - plan.palace
+		gates.append(atan2(-way.y, way.x))
+	beacons.append({"quarter": "Kredik Shaw", "name": "Kredik Shaw", "top": palace.raise(self, gates)})
 
 func _build_walls() -> void:
 	for q: Array in plan.data["lienzos"]:

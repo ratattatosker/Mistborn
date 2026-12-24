@@ -338,6 +338,9 @@ func _update_hurt_saturation() -> void:
 	var vitals := _player_ref.get_node_or_null("Vitals") if _player_ref != null else null
 	var frac := float(vitals.call("get_health_fraction")) if vitals != null else 1.0
 	var k := 1.0 - 0.65 * clampf((0.6 - frac) / 0.6, 0.0, 1.0)
+	var emotions := _player_ref.get_node_or_null("Emotions") if _player_ref != null else null
+	if emotions != null:
+		k *= 1.0 - 0.8 * float(emotions.get("despair"))  # near Kredik Shaw
 	if is_equal_approx(k, hurt_saturation):
 		return
 	hurt_saturation = k
