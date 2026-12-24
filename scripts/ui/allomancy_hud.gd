@@ -118,8 +118,8 @@ func _build_help() -> void:
 	_help_panel.offset_left = -340.0
 	_help_panel.offset_right = 340.0
 	_help_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_help_panel.offset_top = -310.0
-	_help_panel.offset_bottom = 200.0
+	_help_panel.offset_top = -255.0
+	_help_panel.offset_bottom = 255.0
 	# Grows from the centre: a longer card stays on screen instead of running off the bottom.
 	_help_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_help_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,14 +131,18 @@ func _build_help() -> void:
 		"Q  ACERO: te lanza hacia donde vas. Cayendo, púlsala al cerrarse el aro: cuanto más caes y más cerca está el metal, más fuerte sales",
 		"Q mantenida  rebota sola en cada farol; donde no hay metal gasta una moneda. Suéltala para aterrizar",
 		"E  HIERRO: tira del metal que marca la retícula. También para caer más deprisa y rebotar más",
-		"Clic der. mantenido  apuntar · apuntando, clic izq.  moneda (a la cabeza mata) · E  te la trae, hiriendo a quien pille",
-		"Clic izq. sin apuntar  golpe (guardia que te ha visto, cerca) · R con el icono  contraataque",
-		"Peleando, Q  despide al que tienes pegado; con una dirección, además saltas sobre el siguiente",
 		"F  derribar por detrás · en el aire, caer sobre el guardia que miras · coger y soltar un cuerpo",
 		"Espacio×2  salto con moneda · cayendo: rebotas en ella · justo al tocar suelo: sin daño",
 		"Tab mantenido  rueda: marca un metal y suelta para quemarlo o apagarlo (Acero/Hierro = Visión)",
 		"G  descansar en un refugio y pedir encargos (8) · ponerte el uniforme de un guardia sin sentido",
 		"Ctrl  Foco (en el aire) · con Estaño en el suelo: escuchar",
+		"",
+		"PELEAR",
+		"Clic izq.  golpe · mantenido  golpe fuerte: rompe la guardia y remata al que se tambalea · Shift  esquivar",
+		"Sobre la cabeza, qué golpe viene:  blanco  R · dorado  solo R en el último momento, y lo abre · rojo  Shift · azul  Q devuelve la moneda",
+		"Clic der. mantenido  apuntar · clic izq.  moneda (a la cabeza mata) · E  te la trae, hiriendo a quien pille",
+		"E  trae el cubo, la tapa o el barril que miras · clic izq.  lo lanza · E  lo devuelve por la espalda",
+		"Q  despide al que tienes pegado; con una dirección, además saltas sobre el siguiente. La segunda vez se planta y sales tú",
 		"",
 		"AVANZADO",
 		"Q mantenida entre varios metales, sin WASD  flotar · Espacio sube · C baja",
@@ -156,6 +160,7 @@ func _build_help() -> void:
 		"Desarrollo: F3 rendimiento · F4 flotación · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])
 	_style_label(label, 14, COL_INK)
+	label.add_theme_constant_override("line_spacing", 1)  # the whole card fits in 720 px
 	var card := VBoxContainer.new()
 	card.add_theme_constant_override("separation", 10)
 	var title := Label.new()
@@ -277,7 +282,7 @@ func _draw_overlay(canvas: Control) -> void:
 
 	_draw_blocked_reticle_metal(canvas, size, entries, dt)
 	_draw_reticle(canvas, center, any_on_screen)
-	if _aims_at_metal():
+	if not _draw_in_hand(canvas, center, dt) and _aims_at_metal():
 		_draw_aim_label(canvas, center, dt)
 	_draw_shot_mark(canvas, center, dt)
 	_draw_coins_out(canvas, center, dt)
@@ -432,6 +437,7 @@ func _draw_shot_mark(canvas: Control, center: Vector2, dt: float) -> void:
 ## The coins E would bring back to your hand now (melee_controller.gd), while you aim or fight.
 var _coins_out := 0
 var _coins_out_left := 0.0
+var _thing_out := false
 func _draw_coins_out(canvas: Control, center: Vector2, dt: float) -> void:
 	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
 	if melee == null or not (_aims_at_metal() or melee.in_fight):
@@ -442,12 +448,39 @@ func _draw_coins_out(canvas: Control, center: Vector2, dt: float) -> void:
 	if _coins_out_left <= 0.0:
 		_coins_out_left = 0.2
 		_coins_out = mini(melee.coins_in_reach().size(), 6)
-	if _coins_out == 0:
+		_thing_out = melee.thing_to_call() != null
+	if _coins_out == 0 and not _thing_out:
 		return
 	var from := center + Vector2(-6.0 * (_coins_out + 1), 52.0)
 	S.text(canvas, from + Vector2(-8.0, 5.0), "E", 14, COL_INK)
 	for i in range(_coins_out):
 		S.sign_at(canvas, S.Sign.COIN, from + Vector2(14.0 + 13.0 * i, 0.0), 16.0, Color(COL_BLUE, 0.9))
+	if _thing_out:
+		S.sign_at(canvas, S.Sign.RING, from + Vector2(18.0 + 13.0 * _coins_out, 0.0), 22.0, Color(COL_BLUE, 0.9))
+
+## What you hold (melee_controller.gd in_hand): where a click sends it, and what it will do to that man.
+var _object_left := 0.0
+var _object_at := Vector3.INF
+var _object_does := &""
+func _draw_in_hand(canvas: Control, center: Vector2, dt: float) -> bool:
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
+	if melee == null or not is_instance_valid(melee.in_hand) or not melee.in_hand.is_held():
+		_object_left = 0.0
+		return false
+	_object_left -= dt
+	if _object_left <= 0.0:
+		_object_left = 0.1
+		_object_at = melee.object_aim()
+		_object_does = &"" if melee.object_prey == null else melee.object_prey.object_outcome(melee.in_hand, _object_at.y - melee.object_prey.global_position.y > 1.45)
+	var waits := _object_does in [&"dodged", &"pushed"]
+	if _camera != null and not _camera.is_position_behind(_object_at):
+		var p := _camera.unproject_position(_object_at)
+		S.sign_at(canvas, S.Sign.RING, p, 24.0, Color(S.UNDER, 0.5))
+		S.sign_at(canvas, S.Sign.RING, p, 20.0, S.GOLD if _object_does in [&"ko", &"guard_broken"] else Color(COL_INK, 0.4 if waits else 0.85))
+		if waits:
+			S.sign_at(canvas, S.Sign.CROSS, p, 14.0, Color(COL_INK, 0.6))
+	S.text(canvas, center + Vector2(16.0, 24.0), MistbornMetalHUD.sentence_case(String(MistbornGuard.OBJECT_LABELS.get(_object_does, "CLIC LO LANZA"))), 13, Color(COL_INK, 0.5 if waits else 0.9))
+	return true
 
 ## E-3: what the coin will do before you let it go ("CABEZA · LETAL"). Ray at 10 Hz.
 func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
@@ -474,7 +507,7 @@ func _draw_aim_label(canvas: Control, center: Vector2, dt: float) -> void:
 		col = S.COMBAT
 	elif _aim_label.contains("DESARMA") or _aim_label.contains("CAE") or _aim_label.contains("COJEA"):
 		col = S.DANGER
-	elif _aim_label.contains("REBOTA") or _aim_label.contains("PARA") or _aim_label.contains("FALLO"):
+	elif _aim_label.contains("REBOTA") or _aim_label.contains("PARA") or _aim_label.contains("FALLO") or _aim_label.contains("DEVUELVE"):
 		col = Color(COL_INK, 0.5)
 	S.text(canvas, center + Vector2(16.0, 24.0), MistbornMetalHUD.sentence_case(_aim_label), 13, col)
 

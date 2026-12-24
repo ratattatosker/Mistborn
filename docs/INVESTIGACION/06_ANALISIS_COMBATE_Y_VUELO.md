@@ -24,6 +24,33 @@ de rendimiento.
 Conclusión: una sola respuesta sirve para todo, la moneda apuntada no compensa el riesgo de pararse y desde un tejado no
 hay pelea. De ahí «siempre hago lo mismo».
 
+### Después del cambio (2026-12-24)
+
+El mismo robot, con más despistes cuando el golpe viene de fuera de la cámara. Vida: la que le queda al acabar.
+
+| Forma de pelear | Rival | Antes | Ahora |
+|---|---|---|---|
+| Mezclar todo | 3 soldados | sin medir | 7 de 7 en 5 s, vida 93 |
+| Mezclar todo | 3 soldados y 1 Lanzamonedas | sin medir | 6 de 6 en 9 s, vida 72 |
+| Mezclar todo | 2 Matabrumas y 1 Bruto | sin medir | 3 de 4 en 12 s, vida 40 |
+| Solo Q | 3 soldados | 15 de 15 | 0 de 3 |
+| Solo Q | 2 Matabrumas y 1 Bruto | 0 de 9 | 0 de 13 |
+| Solo monedas a la cabeza | 3 soldados | 9 de 9, vida 100 | 5 de 7, vida 34 |
+| Solo monedas a la cabeza | 2 Matabrumas y 1 Bruto | 9 de 9, vida 75 | 5 de 5, vida 40 |
+| Solo monedas a la cabeza | 3 soldados y 1 Lanzamonedas | 8 de 8, vida 86 | 7 de 7, vida 64 |
+| Saltar y caer con F | 3 soldados | siempre gana | 1 de 3 |
+| Saltar y caer con F | 2 Matabrumas y 1 Bruto | siempre gana | 2 de 3 |
+| Desde un tejado | 3 soldados | nadie le toca | 0 de 2: se cubren y gasta 44 monedas |
+| Solo objetos de la calle | 3 soldados | no existía | 6 de 6, vida 89 |
+| Solo objetos de la calle | 2 Matabrumas y 1 Bruto | no existía | 1 de 3 |
+| A puños, sin metal | 1 soldado | 8 de 8 | 17 de 17 |
+| A puños, sin metal | 2 soldados | 2 de 6 | 5 de 6, vida 34; con el doble de despistes, 3 de 6 |
+
+Mezclar gana más y con más vida que cualquier truco repetido. Son pocas peleas por fila: sirven para ver la tendencia, no
+el decimal. Contra dos sin metal, alguien hábil gana casi siempre y alguien torpe la mitad de las veces; no es imposible,
+como se pidió, pero sí caro. Las monedas a la cabeza siguen siendo la forma más segura, porque el director quiere que maten
+siempre.
+
 ## Misiones: con Acero y una moneda sobraba todo lo demás
 
 - **El robo:** 45 segundos y ni un rasguño. Saltó la muralla con una moneda, entró por la claraboya y cogió el libro. El

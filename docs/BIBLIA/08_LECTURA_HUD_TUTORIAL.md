@@ -70,7 +70,11 @@ Pilares: P06, P10. Problemas: V11–V14.
     mientras se lee su objetivo.
   - **Sobre quién caes (2026-12-23):** un signo sobre el guardia al que F te lanzaría: rombo dorado, no se levantará; rombo
     pálido, te ve y solo caerá un momento; aspa, sabe defenderse.
-  - **Contraataque:** la tecla sobre el guardia, en un aro que se cierra con el golpe; dorada = ahora.
+  - **Avisos de color (2026-12-23, S-CO-02):** la tecla sobre el guardia, en un aro que se cierra con el golpe. Blanco: R;
+    dorado: solo R en el último momento; rojo: Mayús; azul: Q. Flecha en el borde si el que ataca está fuera de la cámara.
+  - **Al lanzar:** la marca en la mira dice qué hizo la moneda (roja, muerto; tinta, herido; tenue, rebotó). Bajo la mira, «E»
+    con una moneda por cada una que volvería a tu mano y un aro por el objeto que lanzaste.
+  - **Con un objeto a tu lado:** aro sobre quien lo recibiría y qué le haría («Lo abre», «Lo tumba», «Se apartará»…).
   - **Minimapa:** plano a tinta de 180 px y 160 m de lado, visto desde arriba, que gira con la cámara. Más tinta cuanto más
     alto el edificio; el canal con olas, la muralla, las fortalezas y la zona prohibida rayada en rojo. Encima, guardias con
     su cono, ruidos oídos con Estaño y objetivos en dorado, clavados al borde con su distancia. `scripts/ui/minimap.gd`

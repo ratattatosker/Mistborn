@@ -878,3 +878,18 @@ El director pidió jugar como una persona, con Acero y Hierro siempre a mano. Me
 - Bajo cada Fortaleza hay gárgolas de hierro: sin ellas la cornisa tapaba la aguja al subir a la cima.
 - Q sin metal debajo gasta una moneda que te **lleva**; Espacio dos veces gasta una que te **sube**.
 - La racha de los encargos queda solo por dentro, para subir la dificultad; no se enseña.
+
+**Combate (hecho, 2026-12-24).** Reglas en la biblia: `12_COMBATE.md` (S-CO). Medidas de antes y después:
+`06_ANALISIS_COMBATE_Y_VUELO.md`. El bucle es uno: **primero lo abres, luego lo rematas**, y ningún truco repetido gana solo.
+
+**Decidido por el agente al probar:**
+
+- Cuatro colores de aviso (blanco, dorado, rojo y azul) y uno por respuesta: R, R justa, Mayús y Q.
+- Mayús en pelea esquiva; mantenida, corre. Clic mantenido es el golpe fuerte.
+- Como la moneda a la cabeza mata siempre, el freno está en ellos: quien te ve apuntarle se mueve, se tapa, embiste o te
+  la devuelve, según su oficio.
+- Un par de brazos: sin Peltre no se paran dos golpes casi a la vez. Así, sin metales, puedes con uno.
+- Quien ha visto un truco lo espera: se plantan ante el segundo Q, se apartan del segundo golpe fuerte y del segundo cubo.
+- Lo que se lanza de la calle: cubos, tapas, barriles, cascos y porras. Los sacos, cajas y mesas no son de metal y no se mueven.
+- Viajando, Q y E prefieren el farol al cubo que tiene al lado. Fuera de una pelea, el objeto solo cuenta a pie y bajo la mira.
+- En un grupo habla uno cada vez: los gritos se pisaban en pantalla.

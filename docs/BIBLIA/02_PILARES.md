@@ -89,8 +89,8 @@ La voz (Kelsier) da contexto, no instrucciones de teclas.
 **Ref.** V11; R07 (Control: obstáculos que el jugador recuerda y vuelve a superar con el poder nuevo).
 
 ## P11 — Moverse y pelear son el mismo idioma
-**Regla.** Los verbos de traversal sirven en combate (moneda bajo los pies = salto; moneda lanzada = disparo; empujar el casco o el arma de un guardia desprevenido
-= casco fuera o desarme; empujar a un guardia más ligero que tú = derribo; a uno más pesado, nada) y viceversa.
+**Regla.** Los verbos de traversal sirven en combate (moneda bajo los pies = salto; moneda lanzada = disparo; Q sobre una coraza = lo lanzas
+o sales tú despedido si se planta; E = te trae la moneda, la porra o el cubo) y viceversa. Detalle: `12_COMBATE.md`.
 **Ref.** R03 (picado = ataque de onda), R05 (Far Reach atrae enemigos), R06.
 
 ## P12 — Mistborn por encima de las referencias

@@ -237,6 +237,7 @@ var _foot_armed := [false, false]
 
 func _ready() -> void:
 	add_to_group("mistborn_player")
+	collision_mask |= MistbornLooseMetal.SOLID
 	_camera_rig = $CameraRig
 	_targeting = get_node_or_null("Targeting") as MistbornTargetingController
 	_steel = get_node_or_null("Steel") as MistbornSteelController

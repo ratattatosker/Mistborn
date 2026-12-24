@@ -152,6 +152,12 @@ func physics_step(delta: float) -> void:
 					sfx.call("play", "metal_off", -8.0, 1.7)
 			_stop()
 			return
+		var loose := initial_target.get_physical_body() as MistbornLooseMetal
+		if loose != null:
+			(_player.get_node("Melee") as MistbornMeleeController).take(loose)
+			_rearm_suppressed = true
+			_stop()
+			return
 		if rearm:
 			_rearm_count += 1
 		if not _secondary and not _targeting.is_iron_action_active():

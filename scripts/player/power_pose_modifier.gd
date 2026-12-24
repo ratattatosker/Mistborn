@@ -17,12 +17,16 @@ const ARM_TOKENS := ["clavicle", "shoulder", "upperarm", "upper_arm", "lowerarm"
 const CLIP_DOWN := ["Pistol_Aim_Down", "Spell_Simple_Idle"]
 const CLIP_LEVEL := ["Pistol_Aim_Neutral", "Spell_Simple_Idle"]
 const CLIP_UP := ["Pistol_Aim_Up", "Spell_Simple_Idle"]
+const CLIP_SHIELD := ["Idle_Shield_Break"]
+## From the clip's shield across the chest to one before the face: arm in, forearm up (degrees).
+const SHIELD_UP := {"upperarm_l": Vector3(0.0, -25.0, 0.0), "lowerarm_l": Vector3(0.0, 0.0, -80.0)}
 
 @export_range(0.02, 0.6, 0.01) var blend_in_seconds: float = 0.12
 @export_range(0.02, 0.8, 0.01) var blend_out_seconds: float = 0.25
 @export_range(0.0, 1.0, 0.05) var max_influence: float = 0.9
 
-## "arms" (aim clips, by metal direction) or "legs" (knees tucked: Crouch_Idle legs).
+## "arms" (aim clips, by metal direction), "legs" (knees tucked: Crouch_Idle legs) or "shield"
+## (the left arm only, up before his face).
 var bone_group: String = "arms"
 var _player: AnimationPlayer
 ## clip name -> Array of [track_index, bone_index]
@@ -45,6 +49,8 @@ func setup(animation_player: AnimationPlayer) -> void:
 		var options: Array = CLIP_DOWN if slot == "down" else (CLIP_UP if slot == "up" else CLIP_LEVEL)
 		if bone_group == "legs":
 			options = CLIP_LEGS
+		elif bone_group == "shield":
+			options = CLIP_SHIELD
 		for clip in options:
 			var found := _find_clip(String(clip))
 			if found != &"":
@@ -76,6 +82,8 @@ func _find_clip(clip_name: String) -> StringName:
 func _is_arm_bone(bone_name: String) -> bool:
 	var lower := bone_name.to_lower()
 	if lower.contains("spine") or lower.contains("neck") or lower.contains("head"):
+		return false
+	if bone_group == "shield" and not lower.ends_with("_l"):
 		return false
 	if bone_group == "legs":
 		if lower.contains("hip") or lower.contains("pelvis") or lower.contains("root"):
@@ -134,7 +142,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	var animation := _player.get_animation(clip)
 	if animation == null or animation.length <= 0.0:
 		return
-	_time = fmod(_time + delta, animation.length)
+	# The shield clip breaks the pose it starts from: only its first instant is a raised shield.
+	_time = 0.0 if bone_group == "shield" else fmod(_time + delta, animation.length)
 	for entry in _tracks.get(clip, []):
 		var rot: Quaternion = animation.rotation_track_interpolate(int(entry[0]), _time)
 		skeleton.set_bone_pose_rotation(int(entry[1]), rot)
+	if bone_group == "shield":
+		for bone: String in SHIELD_UP:
+			var arm := skeleton.find_bone(bone)
+			var pose := skeleton.get_bone_global_pose(arm)
+			pose.basis = Basis.from_euler(SHIELD_UP[bone] * (PI / 180.0)) * pose.basis
+			skeleton.set_bone_global_pose(arm, pose)

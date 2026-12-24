@@ -162,6 +162,7 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
   El clic derecho deja de ser `iron_pull`.
 
 ## S-AC-07 — Combate con Acero (P11)
+**Manda `12_COMBATE.md` (S-CO, 2026-12-23)** en lo que difiera de esta sección, de S-AC-09, S-AC-10, S-AC-12 y de S-HI-04.
 Monedas con daño por zona (S-AC-10) y empujones a piezas según masa y sorpresa (S-AC-12). Abrir la guardia
 de un escudo y atraer piezas de enemigos es del Hierro de acción (apuntar + E, S-HI-05). El metal que atraviesa un
 cuerpo no responde.
@@ -208,8 +209,8 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 ## S-AC-10 — Moneda lanzada
 - Línea recta a 60 m/s, alcance 35 m (más lejos: «LEJOS», no sale). Imán de 0,03 de pantalla a cabezas y
   cristales. Sale ≤ 0,08 s tras pulsar el clic izq. (acción).
-- Vida del guardia humano 100; daño 40 (≤ 15 m) → 30 (35 m). Cabeza descubierta ×4 = muerte silenciosa
-  (ruido del cuerpo 6 m). Casco: salta, aturdido 2,0 s; otra moneda a la cabeza mata. Torso sin coraza ×1
+- Vida del guardia humano 100; daño 40 (≤ 15 m) → 30 (35 m). La cabeza mata siempre, con casco o sin él
+  (director, 2026-12-23; ruido del cuerpo 6 m). Torso sin coraza ×1
   (trastabilla 0,6 s y grita). Coraza o escudo ×0 (rebota; la coraza hace trastabillar 0,3 s). Brazo ×0,5
   (mano armada: suelta el arma). Pierna ×0,75 y cae 1,5 s.
 - Cadáver: se queda; un guardia que lo ve (≤ 20 m con luz, ≤ 8 m a oscuras) da la alarma (42 m).

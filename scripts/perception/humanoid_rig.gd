@@ -208,6 +208,10 @@ func set_draw_distance(value: float) -> void:
 		p.visibility_range_end = value
 
 ## A blow shakes him against his pose (see external_character.gd).
+func raise_shield(up: bool) -> void:
+	if _model != null:
+		_model.raise_shield(up)
+
 func jolt(push: Vector3) -> void:
 	if _model != null:
 		_model.jolt(push)

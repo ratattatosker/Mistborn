@@ -815,7 +815,7 @@ def _(p):
     b = np.linspace(0, np.pi, 7); return np.minimum(d, tubo(p, np.stack([.060 * np.cos(b), .040 + .050 * np.sin(b), 0 * b], 1), .0090, .01))
 
 
-ACCESORIOS = {'porra': ['porra'], 'baston': ['baston'], 'escudo': ['escudo'], 'farol': ['farol', 'farol_llama'], 'cubo': ['cubo'], 'barril': ['barril'], 'tapa': ['tapa'], 'casco_suelto': ['casco']}
+ACCESORIOS = {'porra': ['porra'], 'baston': ['baston'], 'escudo': ['escudo'], 'farol': ['farol', 'farol_llama'], 'cubo': ['cubo'], 'barril': ['barril'], 'tapa': ['tapa'], 'casco_suelto': ['casco'], 'casco_suelto_v': ['casco_v']}
 
 # ---------------------------------------------------------------- trajes
 GUARNICION = ['gambeson', 'peto', 'cinto', 'escarcelas', 'faldon', 'pantalon', 'botas', 'embozo', 'capa']

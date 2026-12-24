@@ -358,6 +358,15 @@ func physics_step(delta: float) -> void:
 			_last_step_reason = "REARM_SEARCHING" if rearm else "NO_VALID_INITIAL_TARGET"
 			_stop()
 			return
+		# Something loose that would not hold you flies where you send it (director 2026-12-23).
+		var loose := initial_target.get_physical_body() as MistbornLooseMetal
+		var way := _player.get_allomantic_origin().direction_to(initial_target.global_position)
+		if loose != null and not initial_target.would_player_receive_response(&"steel", _player):
+			loose.launch(loose.global_position + Vector3(way.x, maxf(way.y, 0.04), way.z))
+			_rearm_suppressed = true
+			_last_step_reason = "SENT_FLYING"
+			_stop()
+			return
 		# A held Q falls with you and bounces when the metal or the ground is upon you.
 		if rearm and _receives(initial_target) and _held_waits(initial_target):
 			_last_step_reason = "REARM_UNTIL_THE_MOMENT"

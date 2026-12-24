@@ -14,7 +14,9 @@ func _run() -> void:
 	_vitals = _player.get_vitals()
 	await PARTS.run(self, [
 		"_test_white_and_gold", "_test_red", "_test_blue", "_test_step_aside", "_test_heavy",
-		"_test_push_twice", "_test_man_into_man", "_test_fall_opens_the_fight", "_test_cover"])
+		"_test_push_twice", "_test_man_into_man", "_test_fall_opens_the_fight", "_test_cover",
+		"_test_street_throw", "_test_street_against", "_test_club_in_hand", "_test_push_street",
+		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_one_pair_of_arms"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -293,3 +295,247 @@ func _test_cover() -> void:
 	_expect(man.covers >= 1 and mate.covers >= 1 and hidden == [true, true], "CB14_under_fire_from_a_roof_they_take_cover", {"hidden": hidden, "covers": [man.covers, mate.covers], "at": [man.global_position - BASE, mate.global_position - BASE]})
 	roof.queue_free()
 	await _clear()
+
+func _face_camera_to(at: Vector3) -> void:
+	var from := _player.global_position + Vector3.UP * 1.9
+	var to := at - from
+	(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(rad_to_deg(atan2(-to.x, -to.z)), rad_to_deg(asin(to.normalized().y)))
+
+## Puts `what` in your hold: beside you, called with E's own function.
+func _hold_thing(what: StringName) -> MistbornLooseMetal:
+	var thing := MistbornLooseMetal.lay(self, what, _player.global_position + Vector3(-1.6, 0, 1.0))
+	_melee.take(thing)
+	await _wait(0.6)
+	return thing
+
+func _test_street_throw() -> void:
+	var man := await _duel(&"soldado", 5.0)
+	man.defends = false
+	man._strike_cool = 99.0
+	man._turn_wait = 99.0
+	# A bucket behind him: it comes to you through his back.
+	var bucket := MistbornLooseMetal.lay(self, &"cubo", man.global_position + Vector3(0, 0, -4.0))
+	_face_camera_to(bucket.global_position)
+	await _wait(0.1)
+	var took := _melee.take(bucket)
+	man.set_physics_process(false)  # he does not circle out of its way
+	await _wait(0.1)
+	man.global_position = _player.global_position + Vector3(-0.2, 0, -3.0)
+	await _wait(0.9)
+	man.set_physics_process(true)
+	var through := man.objects_taken
+	var held := bucket.is_held()
+	# Thrown without aiming: to the chest of the man you look at.
+	man._stagger_left = 0.0
+	man._duck_left = 0.0  # he has just seen one
+	man.daze = 0.0
+	man.velocity = Vector3.ZERO
+	man.global_position = _player.global_position + Vector3(0.4, 0, -6.0)
+	man._strike_cool = 99.0
+	_face_camera_to(man.global_position + Vector3.UP)
+	await _wait(0.1)
+	await _press("coin_throw")
+	await _wait(0.45)
+	var opened := man.is_open()
+	var daze := man.daze
+	# And E calls it back.
+	await _wait(1.0)
+	var back := _melee.pull_in_fight()
+	await _wait(1.0)
+	_expect(took and through == 1 and held and opened and daze >= 25.0 and _melee.objects_thrown == 1 and back and _melee.in_hand == bucket,
+		"CB15_a_bucket_comes_through_him_is_thrown_and_comes_back", {"took": took, "through": through, "held": held, "opened": opened, "daze": daze, "back": back, "state": bucket.state})
+	bucket.queue_free()
+	await _clear()
+
+func _test_street_against() -> void:
+	# A Mistkiller's shield does not survive a lid.
+	var wood := await _duel(&"matabrumas", 6.0)
+	wood.defends = false
+	wood._strike_cool = 99.0
+	var lid := await _hold_thing(&"tapa")
+	_face_camera_to(wood.global_position + Vector3.UP)
+	await _wait(0.1)
+	_melee.throw_object()
+	await _wait(0.5)
+	var shield := wood._has_shield
+	var open := wood.is_open()
+	lid.queue_free()
+	await _clear()
+	# Who has seen one fly steps aside; on its way back it takes him.
+	var man := await _duel(&"soldado", 6.0)
+	man.defends = false
+	man._strike_cool = 99.0
+	man._duck_left = 9.0
+	var bucket := await _hold_thing(&"cubo")
+	_face_camera_to(man.global_position + Vector3.UP)
+	await _wait(0.1)
+	_melee.throw_object()
+	await _wait(0.6)
+	var dodged := man.dodges
+	var missed := man.objects_taken
+	man.set_physics_process(false)  # on its way back, and he stays there
+	man.global_position = (_player.global_position + Vector3(-0.8, 0, 0) + bucket.global_position) * 0.5 * Vector3(1, 0, 1) + Vector3.UP * man.global_position.y
+	var called := _melee.pull_in_fight()
+	await _wait(1.0)
+	_expect(not shield and open and dodged >= 1 and missed == 0 and man.objects_taken == 1, "CB16_it_breaks_a_shield_and_who_expects_it_takes_it_from_behind",
+		{"shield": shield, "open": open, "dodged": dodged, "missed": missed, "back": man.objects_taken, "called": called, "at": bucket.global_position - _player.global_position, "state": bucket.state})
+	bucket.queue_free()
+	await _clear()
+	# A Coinshot Pushes it aside, unless he is open.
+	var shot := await _duel(&"lanzamonedas", 7.0)
+	shot.defends = false
+	shot._strike_cool = 99.0
+	var barrel := await _hold_thing(&"barril")
+	var says := [shot.object_outcome(barrel, false), &""]
+	_face_camera_to(shot.global_position + Vector3.UP)
+	await _wait(0.1)
+	_melee.throw_object()
+	await _wait(0.7)
+	var taken := shot.objects_taken
+	shot._stagger_left = 2.0
+	says[1] = shot.object_outcome(barrel, false)
+	_expect(says == [&"pushed", &"ko"] and taken == 0, "CB17_a_coinshot_pushes_it_aside_unless_he_is_open", {"says": says, "taken": taken})
+	barrel.queue_free()
+	await _clear()
+
+func _test_club_in_hand() -> void:
+	var man := await _duel(&"soldado", 1.5)
+	man.defends = false
+	man._strike_cool = 99.0
+	_melee.combo = 0
+	await _press("iron_pull")
+	await _wait(0.6)
+	var club := _melee.in_hand
+	var kind := club.kind if club != null else &""
+	man.daze = 0.0
+	man._stagger_left = 0.0
+	_face_camera_to(man.global_position + Vector3.UP)
+	await _wait(0.1)
+	await _press("coin_throw")
+	await _wait(0.4)
+	_expect(kind == &"porra" and man.disarmed and man.objects_taken == 1, "CB18_his_own_club_comes_to_your_hand_and_goes_back_to_him", {"kind": kind, "disarmed": man.disarmed, "taken": man.objects_taken})
+	if club != null:
+		club.queue_free()
+	await _clear()
+
+func _test_push_street() -> void:
+	# Nobody about: Q on a bucket you look at sends it flying, and the street hears it land.
+	_player.global_position = BASE
+	_player.velocity = Vector3.ZERO
+	var bucket := MistbornLooseMetal.lay(self, &"cubo", BASE + Vector3(0, 0, -5.0))
+	var from := bucket.global_position
+	_face_camera_to(from)
+	await _wait(0.3)
+	await _press("steel_push")
+	await _wait(1.6)
+	var far := bucket.global_position.distance_to(from)
+	# E brings it to your side.
+	_face_camera_to(bucket.global_position)
+	await _wait(0.2)
+	await _press("iron_pull")
+	await _wait(1.4)
+	_expect(far > 6.0 and _melee.in_hand == bucket and bucket.is_held(), "CB19_steel_sends_a_loose_bucket_flying_and_iron_brings_it", {"far": far, "state": bucket.state})
+	bucket.queue_free()
+	await _wait(0.1)
+
+## Presses the aim button with the crosshair on his face for `seconds`.
+func _aim_at_head(man: MistbornGuard, seconds: float) -> void:
+	Input.action_press("combat_aim")
+	var left := seconds
+	while left > 0.0:
+		_face_camera_to(man.rig.get_bone_points().get("head", man.global_position + Vector3.UP * 1.6))
+		await get_tree().physics_frame
+		left -= get_physics_process_delta_time()
+
+func _middle_of(thing: MeshInstance3D) -> Vector3:
+	return thing.global_transform * thing.get_aabb().get_center()
+
+func _coin_to_face(man: MistbornGuard) -> StringName:
+	return man.coin_outcome(&"head", (man.global_position - _player.global_position).normalized())
+
+func _test_answers_to_your_aim() -> void:
+	# A coin to the head kills; each kind has his own way of not letting it come (director 2026-12-23).
+	var man := await _duel(&"matabrumas", 7.0)
+	man._strike_cool = 99.0
+	man.sees_player = true
+	var before := _coin_to_face(man)
+	var rest := _middle_of(man._shield).y
+	await _aim_at_head(man, 0.45)
+	var raised := _middle_of(man._shield).y - rest
+	var covered := _coin_to_face(man)
+	man._stagger_left = 1.0
+	var opened := _coin_to_face(man)
+	Input.action_release("combat_aim")
+	_expect(before == &"kill" and covered == &"shield" and opened == &"kill" and raised > 0.2, "CB20_the_mistkiller_raises_his_shield_when_you_aim", {"before": before, "aimed": covered, "open": opened, "raised": raised})
+	await _clear()
+	# The Coinshot sends it back; just after his own shot, or open, he cannot.
+	man = await _duel(&"lanzamonedas", 9.0)
+	man._push_cool = 99.0
+	man._shot_cool = 0.7
+	man.sees_player = true
+	var head: Vector3 = man.rig.get_bone_points().get("head", man.global_position + Vector3.UP * 1.6)
+	man.receive_coin_hit(60.0, (man.global_position - _player.global_position).normalized(), head)
+	var back := {"outcome": man.last_coin_outcome, "alive": not man.is_dead(), "blow": man.blow, "comes_in": man.strike_time_to_hit()}
+	var fired := man.coins_fired
+	await _wait(0.55)
+	back["fired"] = man.coins_fired - fired
+	back["after_his_shot"] = _coin_to_face(man)
+	_expect(back["outcome"] == &"pushed" and back["alive"] and back["blow"] == Blow.BLUE and back["comes_in"] < 1.0 and back["fired"] == 1 and back["after_his_shot"] == &"kill", "CB21_the_coinshot_sends_your_coin_back_but_not_after_his_own", back)
+	await _clear()
+	# A soldier comes at you weaving: his head does not keep to one line.
+	var width := {}
+	for aimed: bool in [false, true]:
+		man = await _duel(&"soldado", 12.0)
+		man._turn_wait = 9.0
+		man.sees_player = true
+		var low := INF
+		var high := -INF
+		for i in range(8):
+			if aimed:
+				await _aim_at_head(man, 0.15)
+			else:
+				await _wait(0.15)
+			low = minf(low, man.global_position.x)
+			high = maxf(high, man.global_position.x)
+		width[aimed] = high - low
+		Input.action_release("combat_aim")
+		await _clear()
+	_expect(width[true] > 0.8 and width[false] < 0.4, "CB22_a_soldier_weaves_when_you_aim_at_him", width)
+
+func _test_same_trick_twice() -> void:
+	# The man who saw his mate thrown has planted his feet.
+	var man := await _duel(&"soldado", 2.0)
+	var mate := await _guard(BASE + Vector3(3.0, 0.1, -4.0), &"soldado")
+	mate.call("_enter_combat", _player)
+	man.receive_allomantic_blow(&"steel", _player.global_position)
+	var second := mate.receive_allomantic_blow(&"steel", _player.global_position)
+	mate._stagger_left = 2.0
+	mate._push_reel = 0.0
+	var opened := mate.receive_allomantic_blow(&"steel", _player.global_position)
+	_expect(second == &"braced" and opened == &"helmet", "CB23_who_saw_a_push_expects_his_unless_he_is_open", {"second": second, "open": opened})
+	await _clear()
+	# The heavy blow again: he steps out of it and answers. Pewter does not give him the time.
+	man = await _duel(&"soldado", 1.6)
+	man.sees_player = true
+	man.receive_heavy(_player.global_position, 1.0)
+	man._stagger_left = 0.0
+	man._strike_cool = 5.0
+	var again := man.receive_heavy(_player.global_position, 1.0)
+	_expect(again == &"dodged" and man._strike_cool <= 0.0, "CB24_he_steps_out_of_the_second_heavy_blow", {"again": again, "cool": man._strike_cool})
+	await _clear()
+
+func _test_one_pair_of_arms() -> void:
+	# Two blows on a held guard, one behind the other: the second gets through, but not with Pewter.
+	var seen := {}
+	for pewter: bool in [false, true]:
+		await _reset(BASE)
+		_player.get_metals().set_burning(&"pewter", pewter)
+		await _wait(0.1)
+		Input.action_press("counter")
+		await _wait(0.05)
+		_melee._arms_left = 0.0
+		var from := _player.global_position + Vector3(0, 0, -1.5)
+		seen[pewter] = [_melee.block_hit(from, false), _melee.block_hit(from, false)]
+		Input.action_release("counter")
+	_player.get_metals().set_burning(&"pewter", false)
+	_expect(seen[false] == [true, false] and seen[true] == [true, true], "CB25_one_pair_of_arms_stops_one_blow", seen)

@@ -19,6 +19,6 @@ godot --headless --path . --import
 
 - **Traje nuevo:** una lista de piezas en `TRAJES`. El juego lo encuentra por su nombre (`MistbornLooks.wear(cuerpo, &"nombre")`).
 - **Color de vértice:** R, tela que se puede teñir; G, acero; B, cuánto cuelga la tela; A, sombra del forro.
-- Los trajes acabados en `_sin` son los mismos sin casco. Los `ACCESORIOS` van sin esqueleto y el juego los cuelga de una mano o del cinto.
+- Los trajes acabados en `_sin` son los mismos sin casco. Los `ACCESORIOS` van sin esqueleto y el juego los cuelga de una mano o del cinto; el cubo, el barril, la tapa y los cascos sueltos son objetos de la calle (`scripts/metals/loose_metal.gd`).
 - Lo que un traje tapa se recorta para no gastar textura ni triángulos.
 - Si cambia el esqueleto de `character.glb`, hay que volver a generar. Mientras tanto el juego muestra el modelo con el filtro de color antiguo.

@@ -54,13 +54,23 @@ static func wear(body: MeshInstance3D, look: StringName) -> bool:
 	body.lod_bias = 0.6  # half the triangles from about 9 m
 	return true
 
-## A painted accessory, ready to be a child of `socket`.
-static func prop(prop_name: StringName, socket: BoneAttachment3D) -> MeshInstance3D:
+static func _painted(prop_name: StringName) -> MeshInstance3D:
 	_read()
-	var skeleton := socket.get_parent() as Skeleton3D
 	var mi := MeshInstance3D.new()
 	mi.name = String(prop_name).capitalize()
 	mi.mesh = _props[prop_name]
 	mi.material_override = material()
+	return mi
+
+## The same thing on its own, centred on its middle (loose_metal.gd).
+static func loose_prop(prop_name: StringName) -> MeshInstance3D:
+	var mi := _painted(prop_name)
+	mi.position = -mi.mesh.get_aabb().get_center()
+	return mi
+
+## A painted accessory, ready to be a child of `socket`.
+static func prop(prop_name: StringName, socket: BoneAttachment3D) -> MeshInstance3D:
+	var skeleton := socket.get_parent() as Skeleton3D
+	var mi := _painted(prop_name)
 	mi.transform = skeleton.get_bone_global_rest(skeleton.find_bone(socket.bone_name)).affine_inverse()
 	return mi

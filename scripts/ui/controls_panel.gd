@@ -124,13 +124,14 @@ func refresh() -> void:
 	else:
 		_add("Espacio", "×2: moneda abajo y empuje", true)
 	# Q / E.
-	var coins_out: bool = melee != null and not (melee as MistbornMeleeController).coins_in_reach().is_empty()
+	var hands := melee as MistbornMeleeController
+	var coins_out: bool = hands != null and (not hands.coins_in_reach().is_empty() or hands.thing_to_call() != null)
 	if carrying:
 		_add("Q · E", "Empujar · tirar del metal", false)
 	elif aiming and not mind:
-		_add("Q · E", "Empujar · traer tus monedas" if coins_out else "Empujar · tirar de la pieza", true)
+		_add("Q · E", "Empujar · traer lo que lanzaste" if coins_out else "Empujar · tirar de la pieza", true)
 	elif on_floor and hostile:
-		_add("Q · E", "Despedirlo y saltar al siguiente · " + ("traer tus monedas a través de él" if coins_out else "quitarle la porra"), true)
+		_add("Q · E", "Despedirlo y saltar al siguiente · " + ("traer lo que lanzaste" if coins_out else "quitarle la porra"), true)
 	else:
 		_add("Q · E", "Empujar · tirar del metal" if on_floor else "Rebotar (al cerrarse el aro) · caer hacia el metal", true)
 	# Right click.
@@ -139,14 +140,16 @@ func refresh() -> void:
 	else:
 		_add("Clic der.", "Apuntar (tiempo lento)" if not on_floor else ("Apuntar para lanzar" if carrying else "Apuntar"), true)
 	# Left click.
-	if mind:
+	if hands != null and hands.in_hand != null:
+		_add("Clic izq.", "Lanzar lo que sostienes", true)
+	elif mind:
 		_add("T", "Lanzar moneda para distraer", true)
 	elif aiming and not carrying:
 		_add("Clic izq.", "Lanzar moneda (a la cabeza mata)", true)
 		_add("V", "Puñado de monedas (5)", true)
 		_add("T", "Lanzar moneda para distraer", true)
 	elif hostile and not carrying:
-		_add("Clic izq.", ("Puñalada" if melee.get("mode") == &"daggers" else "Golpe") + " · mantén: con todo el brazo", true)
+		_add("Clic izq.", ("Puñalada" if melee.get("mode") == &"daggers" else "Golpe") + " · mantén: golpe fuerte", true)
 	else:
 		_add("Clic izq.", "—", false)
 	# F, the body key: what it would do now.

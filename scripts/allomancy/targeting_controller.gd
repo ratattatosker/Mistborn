@@ -971,7 +971,18 @@ func _action_screen_distance(target: MistbornTargetable, action_name: StringName
 		return INF
 	if not _is_allomantic_use_cone_valid(target, action_name):
 		return INF
-	return _screen_normalized(point)
+	var off_centre := _screen_normalized(point)
+	if target.get_physical_body() is MistbornLooseMetal and not _wants_loose(off_centre):
+		return INF
+	return off_centre
+
+## You travel by the lamp, not by the bucket beside it: unless you fight or aim, something loose
+## counts only on foot and right under the crosshair.
+func _wants_loose(off_centre: float) -> bool:
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController
+	if melee != null and melee.in_fight or _is_aiming_a_power():
+		return true
+	return _player.is_on_floor() and off_centre <= magnet_precise_radius
 
 ## Pass 22 (CPU): the reticle magnet without a ray per candidate. Usable metals are
 ## filtered by cheap rules first; line of sight is checked lazily, best first, so a

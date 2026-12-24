@@ -977,6 +977,8 @@ func _courtyard_well(p: Vector3) -> void:
 	props.box(p + Vector3(0, 3.1, 0), Vector3(2.4, 0.14, 0.14), IRON, KIND_METAL)
 	props.cylinder(p + Vector3(0, 2.2, 0), 0.3, 0.3, 0.5, 8, IRON, KIND_METAL)
 	_new_anchor("Pozo", "Armazón del pozo", p + Vector3.UP * 2.4, Vector3(2.6, 1.8, 0.6), Vector3(2.4, 0.3, 0.3))
+	_loose(&"cubo", p + Vector3(0.5, 0.0, 1.65))
+	_loose(&"tapa", p + Vector3(-0.7, 0.0, 1.8))
 
 func _fill_mansion(block: Rect2, style: Dictionary) -> void:
 	var c := Vector3(block.get_center().x, 0.0, block.get_center().y)
@@ -1120,6 +1122,26 @@ func _body_bin(p: Vector3) -> void:
 	_col_box(p + Vector3.UP * 0.49, Vector3(1.66, 0.98, 1.06), Basis.IDENTITY)
 	_bin_spots.append(p)
 
+## A thing Steel and Iron can throw (director 2026-12-23: "lo que haya en la calle").
+func _loose(kind: StringName, p: Vector3) -> void:
+	MistbornLooseMetal.lay(_metal_root, kind, p, float(posmod(hash(p), 628)) * 0.01)
+
+## Against the walls by the guards' posts, so that a fight there has something to throw too.
+const LOOSE_AT_POSTS := {
+	&"barril": [Vector3(-44.4, 0, -374.3), Vector3(-44.4, 0, -373.7), Vector3(-30.0, 0, -325.5), Vector3(30.0, 0, -325.5), Vector3(50.5, 0, -372.7),
+		Vector3(-13.3, 0, -410.5), Vector3(40.0, 0, -410.5), Vector3(-153.3, 0, 547.5), Vector3(121.4, 0, 547.5)],
+	&"cubo": [Vector3(-44.3, 0, -366.6), Vector3(-42.6, 0, -346.4), Vector3(-10.0, 0, -325.4), Vector3(50.5, 0, -389.3), Vector3(13.3, 0, -410.5),
+		Vector3(-200.0, 0, 547.5), Vector3(-106.7, 0, 547.5)],
+	&"tapa": [Vector3(-46.2, 0, -363.0), Vector3(10.5, 0, -326.4), Vector3(-40.0, 0, -410.4), Vector3(-60.0, 0, 547.4)],
+}
+
+## The skaa sweep the ash into buckets and leave them at the lamps: about four lamps in ten have
+## something. By position, not by _rng, so the rest of the city stays as it is.
+func _loose_by_lamp(p: Vector3, arm_dir: Vector3) -> void:
+	var pick := posmod(hash(Vector2i(roundi(p.x), roundi(p.z))), 100)
+	if pick < 38:
+		_loose(&"cubo" if pick < 24 else (&"tapa" if pick < 32 else &"barril"), p + arm_dir.rotated(Vector3.UP, PI * 0.5) * (0.62 if pick % 2 == 0 else -0.62))
+
 func _crates(p: Vector3) -> void:
 	var props := _props_at(p)
 	var yaw := _rng.randf_range(0.0, PI)
@@ -1128,9 +1150,8 @@ func _crates(p: Vector3) -> void:
 	_col_box(p + Vector3.UP * (size * 0.5), Vector3.ONE * size, Basis(Vector3.UP, yaw))
 	if _rng.randf() < 0.5:
 		var q := p + Vector3(size * 0.9, 0, _rng.randf_range(-0.4, 0.4))
-		props.cylinder(q, 0.38, 0.38, 1.0, 8, _vary(Color(0.36, 0.26, 0.18)), KIND_PAINT)
-		props.cylinder(q + Vector3.UP * 0.2, 0.40, 0.40, 0.08, 8, IRON_RUST, KIND_PAINT, false)
-		props.cylinder(q + Vector3.UP * 0.75, 0.40, 0.40, 0.08, 8, IRON_RUST, KIND_PAINT, false)
+		_vary(WOOD)  # the draws of the painted barrel it was: the rest of the city stays as it is
+		_loose(&"barril", q)
 	if _rng.randf() < 0.4:
 		props.box(p + Vector3(0, size + 0.35, 0), Vector3(0.7, 0.7, 0.7), _vary(Color(0.46, 0.36, 0.25)), KIND_PAINT, yaw + 0.4)
 
@@ -1147,6 +1168,7 @@ func _lamp(p: Vector3, arm_dir: Vector3) -> void:
 	detail.pyramid(head + Vector3.UP * 0.02, yaw, 0.75, 0.75, 0.38, IRON, KIND_METAL)
 	_new_anchor("Farola", "Farola", head + Vector3.DOWN * 0.15, Vector3(0.9, 1.0, 0.9), Vector3(0.6, 0.7, 0.6)).post_foot = p + Vector3.UP * 0.3
 	_col_box(p + Vector3.UP * 3.2, Vector3(0.28, 6.4, 0.28))
+	_loose_by_lamp(p, arm_dir)
 	_lamp_positions.append(head + Vector3.DOWN * 0.45)
 
 func _lamps_around(block: Rect2, spacing: float) -> void:
@@ -1284,6 +1306,8 @@ func _stall(p: Vector3, side: float) -> void:
 	props.box(p + Vector3.UP * 0.5 + Vector3(0, 0, -side * 0.6), Vector3(4.0, 1.0, 1.0), _vary(WOOD), KIND_PAINT)
 	_col_box(p + Vector3.UP * 0.5 + Vector3(0, 0, -side * 0.6), Vector3(4.0, 1.0, 1.0))
 	_new_anchor("Puesto", "Armazón del puesto", p + Vector3.UP * 2.6, Vector3(4.8, 0.6, 3.6))
+	_loose(&"barril", p + Vector3(2.75, 0.0, -side * 0.6))
+	_loose(&"cubo", p + Vector3(-1.4, 1.0, -side * 0.6))
 
 func _build_boulevard() -> void:
 	# Bulevar de Kenton: 36 m wide, from the plaza to Fortaleza Venture, with a
@@ -2318,6 +2342,9 @@ func _build_pass20_content() -> void:
 		masker.loop_sound = m[3]
 		root.add_child(masker)
 	root.add_child(MistbornGroundShadows.new())
+	for kind: StringName in LOOSE_AT_POSTS:
+		for p: Vector3 in LOOSE_AT_POSTS[kind]:
+			_loose(kind, p)
 	# Test people (not enemies): patrols on streets, two inside closed courtyards.
 	var people := [
 		["Plaza_A", [Vector3(-25, 0, -30), Vector3(25, 0, -30), Vector3(25, 0, 30), Vector3(-25, 0, 30)], "walk"],

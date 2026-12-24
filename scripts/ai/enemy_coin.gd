@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	if reflected and shooter != null and is_instance_valid(shooter) and _segment_hits(from, to, _heart_of_shooter(), 0.6):
-		shooter.call("receive_coin_hit", 40.0, velocity, _heart_of_shooter())
+		shooter.call("receive_coin_hit", 40.0, velocity, _heart_of_shooter(), true)
 		queue_free()
 		return
 	if not hit.is_empty():

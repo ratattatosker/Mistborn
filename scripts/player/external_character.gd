@@ -937,6 +937,19 @@ func _create_power_pose() -> void:
 	_leg_pose.setup(_animation_player)
 
 ## kind: &"steel", &"iron" or &"" · vertical: y of the unit direction to the metal.
+var _shield_pose: MistbornPowerPoseModifier
+## A shield before his face (guard.gd is_shielding), over whatever the rest of him does.
+func raise_shield(up: bool) -> void:
+	if _shield_pose == null:
+		if not up or _skeleton == null or _animation_player == null:
+			return
+		_shield_pose = MistbornPowerPoseModifier.new()
+		_shield_pose.bone_group = "shield"
+		_shield_pose.max_influence = 1.0
+		_skeleton.add_child(_shield_pose)
+		_shield_pose.setup(_animation_player)
+	_shield_pose.set_power(&"steel" if up else &"", 0.0)
+
 func set_power_pose(kind: StringName, vertical: float) -> void:
 	if _power_pose != null and is_instance_valid(_power_pose):
 		_power_pose.set_power(kind, vertical)

@@ -404,6 +404,9 @@ func would_player_receive_response(action_name: StringName, actor: CharacterBody
 	var reaction := get_allomantic_player_reaction_direction(action_name, actor)
 	if reaction.length_squared() <= 0.0001:
 		return false
+	# Something loose flies off, or comes to you; only right under you does the ground hold it.
+	if _physical_body is MistbornLooseMetal and (action_name == &"iron" or reaction.normalized().y < MistbornLooseMetal.HOLDS_YOU):
+		return false
 	var support_mass: float = _get_blocking_support_mass(-reaction.normalized(), actor)
 	var effective_mass: float = FORCE_MODEL.effective_interaction_mass(get_allomantic_mass(), support_mass)
 	var player_mass: float = FORCE_MODEL.PLAYER_MASS

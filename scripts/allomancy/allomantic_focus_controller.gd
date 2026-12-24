@@ -162,6 +162,8 @@ func throw_aimed_coin() -> bool:
 	var traversal := _player.get_node_or_null("Traversal") if _player != null else null
 	if traversal == null:
 		return false
+	if (_player.get_node("Melee") as MistbornMeleeController).throw_object():
+		return true
 	var hit := get_aim_hit()
 	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
 	var aim_point: Vector3

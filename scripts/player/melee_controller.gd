@@ -124,6 +124,8 @@ func _on_struck(_from: Vector3, weight: float) -> void:
 	_leap_guard = null
 	_press_left = 0.0
 	combo = 0
+	if in_hand != null:
+		in_hand.let_go()  # knocked out of your hold
 	_cooldown_left = maxf(_cooldown_left, 0.45)
 
 func _physics_process(delta: float) -> void:
@@ -131,6 +133,7 @@ func _physics_process(delta: float) -> void:
 	_lockout_left = maxf(_lockout_left - delta, 0.0)
 	_dodge_rest = maxf(_dodge_rest - delta, 0.0)
 	_safe_left = maxf(_safe_left - delta, 0.0)
+	_arms_left = maxf(_arms_left - delta, 0.0)
 	_q_left = maxf(_q_left - delta, 0.0)
 	if _player == null or _is_fallen():
 		_lunge_guard = null
@@ -160,18 +163,25 @@ func _physics_process(delta: float) -> void:
 	if holding and not _guard_up:
 		_animate("BLOCK")
 	_guard_up = holding
+	if in_hand != null and (not is_instance_valid(in_hand) or in_hand.state != MistbornLooseMetal.State.COMING and not in_hand.is_held()):
+		in_hand = null
 	if not _is_aiming() and not _perf_panel_open():
 		if Input.is_action_just_pressed(&"combat_mode_fists"):
 			set_mode(&"fists")
 		elif Input.is_action_just_pressed(&"combat_mode_daggers"):
 			set_mode(&"daggers")
 	_press_left = PRESS_BUFFER if Input.is_action_just_pressed(punch_action) and not _is_aiming() else maxf(_press_left - delta, 0.0)
-	if _press_left > 0.0 and _cooldown_left <= 0.0 and _lunge_guard == null:
+	if _press_left > 0.0 and in_hand != null:
+		if in_hand.is_held():
+			_press_left = 0.0
+			_heavy_spent = true
+			throw_object()
+	elif _press_left > 0.0 and _cooldown_left <= 0.0 and _lunge_guard == null:
 		_press_left = 0.0
 		try_punch()
 	_held = _held + delta if Input.is_action_pressed(punch_action) and not _is_aiming() else 0.0
 	_heavy_spent = _heavy_spent and _held > 0.0
-	if _held >= HEAVY_AFTER and not _heavy_spent and _lunge_guard == null:
+	if _held >= HEAVY_AFTER and not _heavy_spent and _lunge_guard == null and in_hand == null:
 		_heavy_spent = true
 		try_heavy()
 
@@ -241,6 +251,8 @@ func try_allomantic_blow(metal: StringName, guard: Node3D = pick_target()) -> bo
 	_face(guard)
 	_animate("SPELL_SHOOT" if metal == &"steel" else "HEAVY_ATTACK")
 	last_result = result
+	if result == &"disarm":
+		take((guard as MistbornGuard).last_dropped)
 	if result == &"braced":
 		# He is planted: your own Push sends you back.
 		var away := ((_player.global_position - guard.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
@@ -269,6 +281,8 @@ func push_off() -> bool:
 		var coin := c as MistbornEnemyCoin
 		if not coin.reflected and coin.time_to(_player) <= RETURN_SECONDS and MistbornEnemyCoin._looks_at(_player, coin.global_position):
 			return true  # returns_coin sends it back
+	if throw_object():
+		return true
 	if _is_aiming() or not (_combo_live() or _face_to_face()):
 		return false
 	var guard := nearest_hostile(punch_range + 0.5)
@@ -361,9 +375,91 @@ func pull_in_fight() -> bool:
 	var cam := _camera()
 	if not _is_aiming() and (not in_fight and not _combo_live() or cam != null and -cam.global_basis.z.y > LOOKING_UP):
 		return false
-	if call_coins() > 0:
-		return true
-	return not _is_aiming() and (_combo_live() or _face_to_face()) and try_allomantic_blow(&"iron")
+	var called := call_coins() > 0
+	if thing_to_call() != null:
+		called = take(_yours) or called
+	return called or not _is_aiming() and (_combo_live() or _face_to_face()) and try_allomantic_blow(&"iron")
+
+## What lies about the street (loose_metal.gd; director 2026-12-23: "lo que haya en la calle").
+## Iron brings the thing you look at to your side, or a man's club out of his hand; the click or Q
+## throws it, and E calls the last one back.
+const THROW_COST := 3.0
+const AIMED_FOR_YOU := 0.32  # rad off the crosshair within which an unaimed throw finds a man
+const THROW_REACH := 24.0
+const YOURS_RANGE := 45.0
+## Without Steel it only flies as far as an arm sends it.
+const BY_HAND := 0.5
+var in_hand: MistbornLooseMetal
+var objects_thrown := 0
+## The man object_aim() last chose, or null.
+var object_prey: MistbornGuard
+var _yours: MistbornLooseMetal
+
+## The last thing you threw, if E can bring it back from here; else null (also for the HUD).
+func thing_to_call() -> MistbornLooseMetal:
+	if is_instance_valid(_yours) and in_hand == null and _yours.global_position.distance_to(_player.global_position) <= YOURS_RANGE and _yours.can_come(_player as MistbornPlayerController):
+		return _yours
+	return null
+
+func take(thing: MistbornLooseMetal) -> bool:
+	var metals := _player.get_node("Metals")
+	if thing == null or thing == in_hand or float(metals.call("get_amount", &"iron")) < CALL_COST:
+		return false
+	metals.call("consume", &"iron", CALL_COST)
+	if in_hand != null:
+		in_hand.let_go()
+	in_hand = thing
+	thing.come(_player as MistbornPlayerController)
+	_animate("SPELL_ENTER")
+	get_tree().call_group("mistborn_sfx", "play", "coin_back", -5.0, 0.7)
+	return true
+
+## True when Q or the click was spent on what you hold.
+func throw_object() -> bool:
+	if in_hand == null or not in_hand.is_held():
+		return false
+	var metals := _player.get_node("Metals")
+	var pushed := float(metals.call("get_amount", &"steel")) >= THROW_COST
+	if pushed:
+		metals.call("consume", &"steel", THROW_COST)
+	objects_thrown += 1
+	_yours = in_hand
+	in_hand = null
+	var at := object_aim()
+	_yours.launch(at, 1.0 if pushed else BY_HAND)
+	var visual := _player.get_node_or_null("Visual") as Node3D
+	if visual != null:
+		visual.global_rotation.y = atan2(_player.global_position.x - at.x, _player.global_position.z - at.z)
+	_animate("SPELL_SHOOT" if pushed else "THROW")
+	get_tree().call_group("mistborn_sfx", "play", "launch" if pushed else "whoosh", -4.0, 1.15)
+	(_player.get_node("CameraRig") as MistbornCameraRig).add_recoil(1.0)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.PUSH, _yours.global_position, 1.3, Color(0.55, 0.84, 1.0, 1.0), 0.22, MistbornBrushFx.Pose.ALONG, at - _yours.global_position)
+	return true
+
+## Where it would go: under the crosshair, or, unaimed, to the chest of the man nearest to it.
+func object_aim() -> Vector3:
+	var cam := _camera()
+	var hit: Dictionary = (_player.get_node("Focus") as MistbornAllomanticFocusController).get_aim_hit()
+	var ahead := cam.global_position - cam.global_basis.z * MistbornLooseMetal.THROW_RANGE
+	object_prey = hit.get("collider") as MistbornGuard
+	if _is_aiming() or hit.has("outcome"):
+		return hit.get("position", ahead)
+	var best := AIMED_FOR_YOU
+	var at: Vector3 = hit.get("position", ahead)
+	for g in get_tree().get_nodes_in_group("mistborn_guard"):
+		var man := g as MistbornGuard
+		var chest := man.global_position + Vector3.UP * 1.15
+		var off := (-cam.global_basis.z).angle_to(chest - cam.global_position)
+		if off < best and not man.is_down() and man.is_hostile() and man.global_position.distance_to(_player.global_position) <= THROW_REACH:
+			best = off
+			at = chest
+			object_prey = man
+	return at
+
+## What it did to a man, felt in your arm (loose_metal.gd).
+func object_struck(result: StringName, at: Vector3) -> void:
+	last_result = result
+	_feel(&"blocked" if result == &"pushed" else result, at, true)
 
 ## The coins of yours that E would bring back now: at rest, near and with a clear way.
 func coins_in_reach() -> Array[MistbornCoin]:
@@ -643,6 +739,15 @@ func _burst(at: Vector3, result: StringName) -> void:
 	if strong:
 		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.DUST, at, 0.9, Color(0.80, 0.77, 0.74, 0.0), 0.6, MistbornBrushFx.Pose.FACE, Vector3.UP, away * 2.5, 0.4)
 
+## One pair of arms: a second blow this soon after the one you stopped gets through. Step out of
+## it (sprint), or send him away with Q; Pewter turns both.
+const ARMS_BUSY := 0.6
+var _arms_left := 0.0
+
+## Your arm is drawn back for the heavy blow: only a step aside gets you out of it.
+func is_committed() -> bool:
+	return _heavy and _lunge_guard != null and not _pewter_on()
+
 ## Called by a guard whose blow lands on you: true if your guard (R held) takes it.
 func block_hit(from: Vector3, heavy: bool) -> bool:
 	if _player == null or not Input.is_action_pressed(counter_action):
@@ -652,9 +757,10 @@ func block_hit(from: Vector3, heavy: bool) -> bool:
 	var visual := _player.get_node_or_null("Visual") as Node3D
 	if visual != null and to.length() > 0.01:
 		visual.global_rotation.y = atan2(-to.x, -to.z)
-	if heavy:
+	if heavy or _arms_left > 0.0 or is_committed():
 		_animate("KNOCKBACK")
 		return false
+	_arms_left = 0.0 if _pewter_on() else ARMS_BUSY
 	blocked_hits += 1
 	_animate("BLOCK")
 	_feel(&"blocked", from + Vector3.UP * 1.3)
@@ -732,7 +838,7 @@ func counterable_guard() -> Node3D:
 	return best
 
 func try_counter() -> bool:
-	if _lockout_left > 0.0:
+	if _lockout_left > 0.0 or is_committed():
 		return false
 	var guard := counterable_guard()
 	if guard == null:
@@ -741,6 +847,7 @@ func try_counter() -> bool:
 		return false
 	counters += 1
 	_lockout_left = 0.0 if _pewter_on() else counter_recovery
+	_arms_left = 0.0 if _pewter_on() else ARMS_BUSY
 	guard.call("receive_counter", _pewter_on())
 	_face(guard)
 	_animate("HEAVY_ATTACK" if _pewter_on() else "BLOCK")

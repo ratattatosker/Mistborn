@@ -79,6 +79,10 @@ func _clear() -> void:
 		if is_instance_valid(f):
 			f.queue_free()
 	_fixtures.clear()
+	# A club dropped in an earlier test would fly at the next man with the first Q.
+	for thing in get_tree().get_nodes_in_group("mistborn_loose_metal"):
+		if (thing as Node3D).global_position.distance_to(BASE) < 80.0:
+			thing.queue_free()
 	_box(BASE + Vector3.DOWN * 0.5, Vector3(140, 1, 140))
 
 func _reset(pos: Vector3) -> void:
