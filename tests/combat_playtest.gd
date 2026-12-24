@@ -426,6 +426,10 @@ func _test_push_street() -> void:
 	var from := bucket.global_position
 	_face_camera_to(from)
 	await _wait(0.3)
+	for i in 3:  # the crosshair right on it, from where the camera is
+		var to := from - _targeting.get_camera().global_position
+		(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(rad_to_deg(atan2(-to.x, -to.z)), rad_to_deg(asin(to.normalized().y)))
+		await _wait(0.06)
 	await _press("steel_push")
 	await _wait(1.6)
 	var far := bucket.global_position.distance_to(from)
@@ -517,7 +521,9 @@ func _test_same_trick_twice() -> void:
 	# The heavy blow again: he steps out of it and answers. Pewter does not give him the time.
 	man = await _duel(&"soldado", 1.6)
 	man.sees_player = true
+	man.defends = false  # the first one lands
 	man.receive_heavy(_player.global_position, 1.0)
+	man.defends = true
 	man._stagger_left = 0.0
 	man._strike_cool = 5.0
 	var again := man.receive_heavy(_player.global_position, 1.0)

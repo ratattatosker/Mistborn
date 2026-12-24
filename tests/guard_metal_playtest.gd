@@ -905,6 +905,9 @@ func _clear() -> void:
 		if is_instance_valid(f):
 			f.queue_free()
 	_fixtures.clear()
+	# What they dropped, or E and Q of the next test would find it first.
+	for thing in get_tree().get_nodes_in_group("mistborn_loose_metal"):
+		thing.queue_free()
 	await _wait(0.1)
 	_targeting.call("_refresh_nearby_cache")
 
