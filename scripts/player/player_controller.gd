@@ -336,6 +336,8 @@ func get_body_movement_multiplier() -> float:
 		m *= _disguise.get_movement_multiplier()
 	if _emotions != null:
 		m *= _emotions.get_movement_multiplier()
+	if (get_node("Melee") as MistbornMeleeController).is_planted():
+		m = 0.0
 	return m
 
 func _body_blocks_sprint_and_jump() -> bool:
@@ -565,17 +567,22 @@ func _step_up() -> void:
 	var flat := Vector3(_pre_move_velocity.x, 0.0, _pre_move_velocity.z)
 	if not is_on_floor() or not is_on_wall() or flat.length() < 0.5 or get_wall_normal().dot(flat.normalized()) > -0.35:
 		return
-	var reach := flat.normalized() * 0.25
+	if step_over(flat.normalized()):
+		velocity = flat
+
+## Climbs what stands in the way of `way` if it is no higher than a step.
+func step_over(way: Vector3) -> bool:
+	var reach := way * 0.25
 	var raised := global_transform.translated(Vector3.UP * STEP_HEIGHT)
 	if test_move(global_transform, Vector3.UP * STEP_HEIGHT) or test_move(raised, reach):
-		return
+		return false
 	raised = raised.translated(reach)
 	var top := KinematicCollision3D.new()
 	if not test_move(raised, Vector3.DOWN * STEP_HEIGHT, top) or top.get_normal().y < 0.7:
-		return
+		return false
 	_step_lag -= STEP_HEIGHT + top.get_travel().y
 	global_position = raised.origin + top.get_travel()
-	velocity = flat
+	return true
 
 ## How far the body still is under where it stands (negative), for the camera.
 func get_step_lag() -> float:

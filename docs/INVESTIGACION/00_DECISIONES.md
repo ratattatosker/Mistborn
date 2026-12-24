@@ -932,4 +932,14 @@ El director, tras jugar la entrega anterior: «cuando termino un combate, el per
 
 **Hecho el mismo día:** la cámara lenta (la pausa se suelta por reloj, con prueba MW24) y la rueda.
 
+**La pelea (hecho).** El director no pudo ver el vídeo y pidió medir God of War Ragnarök. Medido en clips oficiales, con pocas muestras: el enemigo cambia de postura en 0,02 s y la mantiene unos 0,2 s; el arma se frena como mucho 0,04 s; Kratos ocupa el 55 % del alto de la pantalla. El vídeo no llegaba (pausas largas, cámara demasiado cerca, protagonista erguido) y se corrigió con esas cifras. Con ellas respondió «Sí, mételo». Reglas en la biblia: `12_COMBATE.md` (S-CO-04, S-CO-09 y S-CO-10).
+
+**Decidido por el agente al programarla:**
+
+- Los golpes parten de grabaciones de personas (Carnegie Mellon) y las reacciones están hechas a mano. No hay remates por parejas.
+- La respuesta de un guardia que ya te leyó el ritmo no la corta un puño: hay que pararla. Con Peltre se cubre y no responde.
+- Traerlo con E y pegarle hace el daño de un golpe fuerte, pero no lo deja sin sentido por sí solo. Q, E y golpe, sí.
+- El compás lo aprenden todos los que pelean contigo. Sin eso, cambiar de uno a otro bastaba para ganar a dos machacando.
+- Donde acaba la semejanza con Ragnarök: variedad de animaciones, caras, músculos y tela.
+
 **Riesgo:** los símbolos son de los libros de Brandon Sanderson, redibujados. Vale para uso personal; publicar el juego exigiría permiso. El repositorio es público.

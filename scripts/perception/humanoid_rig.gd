@@ -216,6 +216,13 @@ func jolt(push: Vector3) -> void:
 	if _model != null:
 		_model.jolt(push)
 
+## Shows `next` this very frame, from its start even if he was already at it.
+func react(next: StringName) -> void:
+	gait = next
+	if _model != null:
+		_model.restart_gait()
+	advance(0.0)
+
 func advance(delta: float) -> void:
 	if flinch > 0.0 or rotation.x != 0.0:
 		flinch = move_toward(flinch, 0.0, delta * 4.0)

@@ -24,12 +24,24 @@ Una flecha en el borde señala a quien ataca fuera de la cámara.
 ## S-CO-03 — Un par de brazos
 - Tras parar o aguantar un golpe, otro que llegue en 0,6 s pasa. Solo el Peltre atiende a dos.
 - Mientras pegas a uno, su compañero cercano (≤ 3,6 m) te ataca.
+- Los que pelean contigo aprenden tu compás juntos: da igual a cuál le pegues.
 - Con el golpe fuerte cargado no puedes parar: solo apartarte.
 - Por eso, **sin metales puedes con uno**. Con dos te juegas la vida.
 
 ## S-CO-04 — Golpes
-- Clic: golpe rápido. Clic mantenido: golpe fuerte (0,36 s de carga), que rompe la guardia y remata al abierto.
+- Clic: golpe rápido, a 0,2 s. Encadena directo, cruzado, gancho de izquierda y gancho de derecha, a la cara o al cuerpo
+  según dónde mires. Si está a más de un paso, corres hasta él: nunca te deslizas.
+- **El puño toca.** El último paso y el brazo se ajustan a su altura y a su distancia, también en un bordillo. Mientras
+  pegas, tus pies no se mueven.
+- **El golpe corta lo que él hacía.** Le gira la cara, le saca el costado o lo dobla, según dónde le des, y da un paso
+  atrás. El Bruto no cede ante tus puños: solo ante el golpe fuerte, la parada o un metal que
+  le lances.
+- **Machacar no basta.** Al cuarto golpe con el mismo ritmo se cubre y te responde, y esa respuesta no la corta un puño:
+  se para con R. Con Peltre se cubre igual, pero no responde.
+- Clic mantenido: golpe fuerte (0,42 s de carga), que rompe la guardia y remata al abierto. El que cae sale volando.
 - Un segundo golpe fuerte seguido no lo pilla: se aparta y responde. Con Peltre no le da tiempo.
+- **El peso.** Los dos os frenáis de 0,03 a 0,05 s al tocar, y hasta 0,10 s en los fuertes. Él cambia de postura en
+  0,02 s y la aguanta de 0,2 a 0,4 s. Son los tiempos medidos en Ragnarök.
 
 ## S-CO-05 — Monedas, como el hacha de Kratos
 - Clic derecho apunta, clic izquierdo lanza, E las trae de vuelta. La que vuelve hiere por la espalda y abre.
@@ -65,8 +77,30 @@ Cubos, tapas, barriles con aros, cascos y porras: todo metal suelto es un arma.
 F desde el aire es un **golpe de entrada**. Tumba al que no te ve venir. Si ya te vieron, el soldado se tambalea o se
 aparta, y el Matabrumas levanta el escudo: abre la pelea, no la gana.
 
+## S-CO-09 — Q y E con el golpe
+Pulsar Q o E **justo cuando el golpe acierta** (desde 0,10 s antes hasta 0,15 s después) da el aro dorado y toda la fuerza.
+- Q: sale volando a 16 m/s, derriba a quien tenga detrás y los dos tardan 2,4 s en volver a estar en pie.
+- E: lo trae contra tu siguiente golpe, que lo recibe con el brazo entero. También trae al que acabas de lanzar, hasta a
+  12 m. Q, E y golpe acaban con un soldado; E y golpe, por sí solos, no.
+- Fuera del instante es el empujón o el tirón de siempre. Si se cubrió, también.
+- Solo sirve con quien lleva metal encima. Matabrumas, Brutos y Lanzamonedas no llevan: contra ellos, las manos, lo que
+  lances y el Peltre.
+
+## S-CO-10 — Cámara y capa
+En pelea la cámara va a 2,9 m, al hombro, y tú ocupas algo más de la mitad del alto, como en Ragnarök. Con el ratón quieto
+gira un poco si el que golpeas queda tapado; moverlo la suelta. La capa se abre por delante mientras peleas.
+
 ## Medido con un robot de reflejos humanos
 Reacciona a 0,24 s, apunta con 1,2° de error y se despista en uno de cada siete golpes (dos de cada cinco si vienen de
 fuera de la cámara). `docs/INVESTIGACION/06_ANALISIS_COMBATE_Y_VUELO.md` tiene la tabla de antes y después.
 
-Pruebas: `tests/combat_playtest.gd` (CB01–CB25).
+Tras los golpes nuevos (2026-12-24):
+
+| Cómo pelea | Contra | Gana | Vida al acabar (mediana) |
+|---|---|---|---|
+| Machacar un botón, sin metales | un soldado | 21 de 21 | 78 |
+| Machacar un botón, sin metales | dos | 2 de 15 | 0 |
+| Parar y golpear, sin metales | dos | 17 de 17 (de 3 a 100 de vida) | 56 |
+| Acero, Hierro y lo que haya en la calle | tres | 16 de 16 | 56 |
+
+Pruebas: `tests/combat_playtest.gd` (CB01–CB31).

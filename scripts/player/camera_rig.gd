@@ -74,11 +74,19 @@ extends Node3D
 @export_range(1.0, 14.0, 0.5) var look_ahead_smoothing: float = 3.0
 
 ## A fight is seen from close over the shoulder (director 2026-12-23, God of War Ragnarök); your
-## body stays clear of the man in front (2026-12-22).
-@export_range(-2.0, 3.0, 0.1) var fight_distance_bonus: float = -1.2
-@export_range(0.0, 1.8, 0.05) var fight_shoulder: float = 1.35
-@export_range(0.0, 1.0, 0.05) var fight_height_bonus: float = 0.2
+## body stays clear of the man in front (2026-12-22). Framed as Ragnarök frames Kratos (measured
+## 2026-12-24): a little over half the height of the picture, his head just above its middle, a
+## third in from the left.
+@export_range(-2.0, 3.0, 0.05) var fight_distance_bonus: float = -1.6
+@export_range(0.0, 1.8, 0.05) var fight_shoulder: float = 0.85
+@export_range(-0.5, 1.0, 0.05) var fight_height_bonus: float = -0.1
+@export_range(40.0, 60.0, 1.0) var fight_fov: float = 50.0
 var _fight_blend := 0.0
+## With the mouse still, the view turns until the man you hit is seen beside you and not behind your
+## back (rad to your right; s without moving the mouse; rad/s).
+const FIGHT_BESIDE := 0.42
+const FIGHT_TURN_DELAY := 0.35
+const FIGHT_TURN_RATE := 0.8
 
 @export_category("Biblia S-CAM")
 ## -1: follow Player.bible_controls · 0: classic Pass 15 camera · 1: bible camera.
@@ -346,6 +354,13 @@ func _process(delta: float) -> void:
 		_pitch = clampf(lerpf(_pitch, wanted_pitch, k), deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 
 	# ---- Field of view ----------------------------------------------------------------
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
+	var man := melee.get_struck() if melee != null else null
+	if man != null and _mouse_idle_time >= FIGHT_TURN_DELAY and not _is_look_locked_for_playtest():
+		var side := wrapf(rotation.y - atan2(_player.global_position.x - man.global_position.x, _player.global_position.z - man.global_position.z), -PI, PI)
+		if absf(side) < FIGHT_BESIDE:
+			_yaw += minf(FIGHT_TURN_RATE * delta, FIGHT_BESIDE - side)
+
 	var target_fov := base_fov
 	if motion_framing_active and speed_ratio > 0.0:
 		var fov_progress := pow(speed_ratio, maxf(speed_fov_curve_power, 0.01))
@@ -369,6 +384,7 @@ func _process(delta: float) -> void:
 	var snap := AIM_RATE if aiming or _aim_blend > 0.0 else 0.0
 	_recoil *= exp(-RECOIL_DECAY * delta)
 	var aim_ease := _aim_blend * _aim_blend * (3.0 - 2.0 * _aim_blend)
+	target_fov = lerpf(target_fov, fight_fov, smoothstep(0.0, 1.0, _fight_blend))
 	target_fov = lerpf(target_fov, aim_fov, aim_ease) + 2.5 * _recoil
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-(fov_smoothing + 9.0 * _launch + snap) * delta))
 
@@ -422,7 +438,6 @@ func _process(delta: float) -> void:
 		if total_speed > 14.0:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
 	var desired_shoulder := lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
-	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
 	_fight_blend = move_toward(_fight_blend, 1.0 if melee != null and melee.in_fight else 0.0, delta / 0.6)
 	distance_bonus += fight_distance_bonus * _fight_blend
 	desired_shoulder = lerpf(desired_shoulder, fight_shoulder, _fight_blend)

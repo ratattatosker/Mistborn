@@ -247,11 +247,31 @@ func _test_punch() -> void:
 		g3.set("_defend_left", 0.0)
 		g3.set("_stagger_left", 0.0)
 		g3.set("_strike_t", -1.0)
+		g3.set("_flinch_left", 0.0)
+		g3.set("_blow_times", [] as Array[int])  # no beat to read: only what he does by himself
 		g3.poise = 100.0
 		g3.daze = 0.0
 		var r := String(g3.receive_punch(_player.global_position, &"chest", 1.0 if i % 2 == 0 else 1.6))
 		into[r] = int(into.get(r, 0)) + 1
-	_expect(int(tally.get("blocked", 0)) >= 28 and int(tally.get("dodged", 0)) >= 1 and int(strong_tally.get("hit", 0)) + int(strong_tally.get("staggered", 0)) >= 10 and g3.ripostes >= 5, "GM10c_he_stops_bare_fists_and_answers_but_not_pewter", {"bare": tally, "pewter": strong_tally, "ripostes": g3.ripostes})
+	# Four blows at one beat (director 2026-12-24): he reads the fourth and answers; Pewter goes on.
+	var read := {}
+	for power: float in [1.0, 1.6]:
+		var before := g3.ripostes
+		var stopped := 0
+		for turn in range(10):
+			g3.sees_player = true
+			g3.set("_defend_left", 0.0)
+			g3.set("_stagger_left", 0.0)
+			g3.set("_flinch_left", 0.0)
+			g3.set("_strike_t", -1.0)
+			g3.set("_blocked_in_a_row", 0)
+			g3.poise = 100.0
+			g3.daze = 0.0
+			var now := Time.get_ticks_msec()
+			g3.set("_blow_times", [now - 1200, now - 800, now - 400] as Array[int])
+			stopped += 1 if g3.receive_punch(_player.global_position, &"chest", power) == &"blocked" else 0
+		read[power] = [stopped, g3.ripostes - before]
+	_expect(int(tally.get("blocked", 0)) in range(10, 27) and int(tally.get("dodged", 0)) >= 1 and int(tally.get("hit", 0)) + int(tally.get("staggered", 0)) >= 8 and int(strong_tally.get("hit", 0)) + int(strong_tally.get("staggered", 0)) >= 10 and read == {1.0: [10, 10], 1.6: [10, 0]}, "GM10c_he_stops_bare_fists_and_answers_but_not_pewter", {"bare": tally, "pewter": strong_tally, "same_beat": read})
 	await _clear()
 	# Arkham turns: four guards on you, never more than two swinging; the rest circle.
 	var crowd: Array[MistbornGuard] = []

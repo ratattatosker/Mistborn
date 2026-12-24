@@ -65,10 +65,6 @@ t = span(0.9)
 ring = sum(g * tone(t, f, d) for f, g, d in ((1187, 0.5, 0.30), (1741, 0.45, 0.24), (2593, 0.36, 0.18), (3449, 0.26, 0.12), (4871, 0.18, 0.08), (6133, 0.12, 0.05)))
 save("parry", ring + 0.9 * noise(t, 0.006) + 0.9 * tone(t, 48 + 80 * np.exp(-t / 0.02), 0.07))
 
-# Un golpe que hunde: puño fuerte, cuerpo contra pared, barril en la cara.
-t = span(0.6)
-save("heavy_hit", 1.0 * tone(t, 34 + 85 * np.exp(-t / 0.035), 0.15) + 0.8 * noise(t, 0.02, 9) + 0.35 * noise(t, 0.09, 25))
-
 # Avisos: el dorado (rompe tu guardia) y el rojo (apártate).
 t = span(0.42)
 swell = np.minimum(1.0, t / 0.05)

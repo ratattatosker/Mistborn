@@ -150,6 +150,8 @@ func refresh() -> void:
 		_add("T", "Lanzar moneda para distraer", true)
 	elif hostile and not carrying:
 		_add("Clic izq.", ("Puñalada" if melee.get("mode") == &"daggers" else "Golpe") + " · mantén: golpe fuerte", true)
+		if on_floor:
+			_add("Golpe + Q · E", "En el mismo instante: lanzarlo · traerlo", true)
 	else:
 		_add("Clic izq.", "—", false)
 	# F, the body key: what it would do now.
@@ -185,8 +187,8 @@ const KEY_ACTIONS := {"Shift": "sprint", "Espacio": "jump", "Clic der.": "combat
 
 func _add(key: String, action: String, active: bool, changed: bool = false) -> void:
 	var default_key := key
-	if key == "Q · E":
-		key = "%s · %s" % [MistbornInputSetup.key_label(&"steel_push"), MistbornInputSetup.key_label(&"iron_pull")]
+	if key.ends_with("Q · E"):
+		key = key.replace("Q · E", "%s · %s" % [MistbornInputSetup.key_label(&"steel_push"), MistbornInputSetup.key_label(&"iron_pull")])
 	elif KEY_ACTIONS.has(key):
 		key = MistbornInputSetup.key_label(StringName(KEY_ACTIONS[key]))
 	_rows.append([key, action, active, changed, default_key])

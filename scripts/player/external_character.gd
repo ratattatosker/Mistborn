@@ -87,8 +87,12 @@ var npc_strike_variant := 0
 ## A guard in combat stands in guard, and steps back with his walk reversed.
 var npc_fighting := false
 var npc_backwards := false
-## What the player stands in while a fight is on ("FISTS_IDLE", "FIGHT_IDLE" or "").
+## What the player stands in while a fight is on ("Fists", "FIGHT_IDLE" or "").
 var fight_stance := ""
+## Running at the man you are about to hit (melee_controller.gd): the legs sprint at that speed.
+var rushing := false
+var _drag_left := 0.0
+var _fist_reach: MistbornFistReach
 var _jolt: Tween
 var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
@@ -109,6 +113,7 @@ const SEARCH_PATHS := [
 	"res://assets/characters/character.fbx"
 ]
 const FALLBACK_LIBRARY := &"MistbornFallback"
+const BLOWS := &"blows"
 
 ## Universal Animation Library 1 Standard — the 43 clip names, exactly as authored.
 const UAL1_STANDARD_CLIPS: Array[String] = [
@@ -153,7 +158,6 @@ const ANIMATION_MAP := {
 	# UAL2 combat set (assets/characters/ual2_combat.res).
 	"HOOK": ["Melee_Hook"],
 	"BLOCK": ["Sword_Block"],
-	"KNOCKBACK": ["Hit_Knockback"],
 	"GETUP": ["LayToIdle"],
 	"THROW": ["OverhandThrow"],
 	"DRINK": ["Consume"],
@@ -181,6 +185,9 @@ const CONTACT := {
 	"SWORD_ATTACK": 0.40, "CLUB_A": 0.24, "CLUB_B": 0.26, "CLUB_C": 0.65,
 	"SLAM": 2.62, "DASH": 0.38, "THROW": 0.39,
 }
+func _contact_of(key: String) -> float:
+	return CONTACT.get(key, MistbornBlows.about(key, &"contact", -1.0))
+
 ## Blows taken from the middle of a longer clip: where they start and end (s), and how much of the
 ## way to the contact the arm is held back (the warning).
 const SEGMENT := {"SLAM": [2.02, 3.5, 0.7]}
@@ -203,7 +210,7 @@ const KEY_FALLBACKS := {
 ## Godot imports UAL1 clips (no "_Loop"/"-loop" suffix) as LOOP_NONE.
 const LOOPING_KEYS := ["IDLE", "WALK", "JOG", "SPRINT", "CROUCH_IDLE", "CROUCH_MOVING", "SWIM_IDLE", "SWIM_MOVING", "SPELL_IDLE", "FIGHT_IDLE"]
 ## One-shot keys: play once and hold/return. AIRBORNE is decided by inspection.
-const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "ROLL", "CLIMB", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "KNOCKBACK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C", "SLAM", "DASH"]
+const ONE_SHOT_KEYS := ["JUMP_START", "LAND", "ROLL", "CLIMB", "LIGHT_ATTACK", "HEAVY_ATTACK", "SWORD_ATTACK", "HIT_CHEST", "HIT_HEAD", "DEATH", "INTERACT", "PICK_UP", "SPELL_ENTER", "SPELL_EXIT", "SPELL_SHOOT", "HOOK", "BLOCK", "GETUP", "THROW", "DRINK", "GUARD_BREAK", "CLUB_A", "CLUB_B", "CLUB_C", "SLAM", "DASH"]
 ## Procedural clips used only when the model has no authored clip for the key.
 const PROCEDURAL_FALLBACKS := {
 	"IDLE": "Idle", "WALK": "Walk", "JOG": "Walk", "SPRINT": "Run",
@@ -443,29 +450,11 @@ func _resolve_animation_map() -> void:
 			_resolved_clips[key] = clip
 	for key in _resolved_clips.keys():
 		_configure_clip_loop(String(key), _resolved_clips[key])
+	# Blows and what they do to a man go by their own names (blows.gd).
+	for clip in MistbornBlows.LIBRARY.get_animation_list():
+		_resolved_clips[String(clip)] = StringName("%s/%s" % [BLOWS, clip])
 	if not npc_mode:
-		_build_fists_idle()
 		_build_flight_poses()
-
-## Fists up and breathing: legs and chest of Sword_Idle, arms of the first frame of the jab.
-func _build_fists_idle() -> void:
-	if not _resolved_clips.has("FIGHT_IDLE") or not _resolved_clips.has("LIGHT_ATTACK"):
-		return
-	var stance := _animation_player.get_animation(_resolved_clips["FIGHT_IDLE"]).duplicate(true) as Animation
-	var jab := _animation_player.get_animation(_resolved_clips["LIGHT_ATTACK"])
-	for i in range(stance.get_track_count()):
-		var path := stance.track_get_path(i)
-		var bone := String(path).get_slice(":", 1).to_lower()
-		if not (FINGERS + ["clavicle", "upperarm", "lowerarm", "hand"]).any(func(part: String) -> bool: return bone.begins_with(part)):
-			continue
-		var j := jab.find_track(path, stance.track_get_type(i))
-		if j < 0 or jab.track_get_key_count(j) == 0 or stance.track_get_key_count(i) == 0:
-			continue
-		while stance.track_get_key_count(i) > 1:
-			stance.track_remove_key(i, stance.track_get_key_count(i) - 1)
-		stance.track_set_key_value(i, 0, jab.track_get_key_value(j, 0))
-	_animation_player.get_animation_library(FALLBACK_LIBRARY).add_animation(&"Fists_Idle", stance)
-	_resolved_clips["FISTS_IDLE"] = StringName("%s/Fists_Idle" % String(FALLBACK_LIBRARY))
 
 func _build_flight_poses() -> void:
 	if not _resolved_clips.has("AIRBORNE") or _skeleton.find_bone("spine_01") < 0:
@@ -719,6 +708,8 @@ func _select_locomotion_key(state: String, horizontal_speed: float) -> String:
 	var moving := h > (0.15 if was_moving else 0.15 + speed_hysteresis)
 	if crouched:
 		return "CROUCH_MOVING" if moving else "CROUCH_IDLE"
+	if rushing:
+		return "SPRINT"
 	if not moving:
 		return fight_stance if _resolved_clips.has(fight_stance) else "IDLE"
 	var jog_threshold := _ref_walk_speed * jog_speed_ratio
@@ -773,8 +764,14 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 		_air_time = 0.0
 	if not grounded:
 		_air_time += step
+	if _drag_left > 0.0:
+		_drag_left -= step
+		var pace := MistbornBlows.drag_rate(_drag_left)
+		_animation_player.speed_scale = _clip_speed_base * _time_scale * pace
+		_action_left += step * (1.0 - pace)
 	if _action_left > 0.0:
 		_action_left -= step  # a combat one-shot (play_action) plays out before locomotion resumes
+		_loco_hold_left = 0.0  # and what the legs did before it is forgotten
 		return
 
 	if not grounded and flight_pose != "" and _resolved_clips.has(flight_pose):
@@ -867,13 +864,15 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 		&"strike":
 			# Guards swing their club (Sword_Attack); Punch_Cross if the model lacks it.
 			var key := "SWORD_ATTACK" if _clip_length("SWORD_ATTACK") > 0.0 else "HEAVY_ATTACK"
-			var variant := ["", "CLUB_A", "CLUB_B", "CLUB_C", "LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK", "SLAM", "DASH"][clampi(npc_strike_variant, 0, 8)] as String
+			var variant := ["", "CLUB_A", "CLUB_B", "CLUB_C", "Jab_Head", "Cross_Body", "Hook_L_Head", "SLAM", "DASH"][clampi(npc_strike_variant, 0, 8)] as String
 			if not variant.is_empty() and _clip_length(variant) > 0.0:
 				key = variant
 			_play_key(key, 0.1)
 			var length := _clip_length(key)
 			if length > 0.0:
-				var contact: float = CONTACT.get(key, length * 0.45)
+				var contact := _contact_of(key)
+				if contact < 0.0:
+					contact = length * 0.45
 				var part: Array = SEGMENT.get(key, [0.0, length, 0.45])
 				var held := lerpf(part[0], contact, part[2])
 				var p := clampf(strike_phase, 0.0, 1.0) / 0.7
@@ -890,7 +889,7 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			_set_clip_speed(1.0)
 		&"stagger":
 			if entering:
-				_play_key("HIT_CHEST", 0.08, true)
+				_play_key("Hit_Reel", 0.0, true)
 			_set_clip_speed(1.0)
 		&"throw", &"leap":
 			# Director 2026-12-18: the thug's throw (OverhandThrow) and the jump of a thug or
@@ -898,18 +897,27 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			if entering:
 				_play_key("THROW" if gait == &"throw" else "JUMP_START", 0.08, true)
 			_set_clip_speed(1.0)
-		&"hit_head", &"knockback", &"block", &"guard_break", &"getup":
+		&"block", &"guard_break", &"getup":
 			# One-shot reactions (UAL2): play once on entering, hold the last frame.
 			if entering:
-				var reaction := {&"hit_head": "HIT_HEAD", &"knockback": "KNOCKBACK", &"block": "BLOCK", &"guard_break": "GUARD_BREAK", &"getup": "GETUP"}[gait] as String
+				var reaction := {&"block": "BLOCK", &"guard_break": "GUARD_BREAK", &"getup": "GETUP"}[gait] as String
 				if not _play_key(reaction, 0.06, true):
 					_play_key("HIT_CHEST", 0.06, true)
+			_set_clip_speed(1.0)
+		_ when MistbornBlows.LIBRARY.has_animation(gait):
+			# What a blow does to him shows whole in the very frame it lands (measured on Ragnarök).
+			if entering:
+				_play_key(String(gait), 0.0, true)
 			_set_clip_speed(1.0)
 		_:
 			# idle, look, alert.
 			_play_key("FIGHT_IDLE" if npc_fighting else "IDLE", 0.25)
 			_set_clip_speed(1.0)
 	_animation_player.advance(delta)
+
+## The same gait again is a new blow: it starts over.
+func restart_gait() -> void:
+	_npc_gait = &""
 
 ## Gait cycle position in radians (two foot contacts per TAU), for footstep sounds.
 func get_npc_cycle_phase() -> float:
@@ -935,6 +943,10 @@ func _create_power_pose() -> void:
 	_leg_pose.bone_group = "legs"
 	_skeleton.add_child(_leg_pose)
 	_leg_pose.setup(_animation_player)
+	_fist_reach = MistbornFistReach.new()
+	_fist_reach.name = "FistReach"
+	_skeleton.add_child(_fist_reach)
+	_fist_reach.setup(_animation_player)
 
 ## kind: &"steel", &"iron" or &"" · vertical: y of the unit direction to the metal.
 var _shield_pose: MistbornPowerPoseModifier
@@ -977,6 +989,7 @@ func get_body_up() -> Vector3:
 func play_timed(key: String, seconds: float, from := 0.0, to := -1.0) -> void:
 	if not _play_key(key, 0.08, true):
 		return
+	_drag_left = 0.0
 	if from > 0.0:
 		_animation_player.seek(from, true)
 	_set_clip_speed(((to if to > 0.0 else _clip_length(key)) - from) / maxf(seconds, 0.05))
@@ -992,20 +1005,56 @@ func get_power_pose_weight() -> float:
 ## Play a mapped one-shot (e.g. "HIT_HEAD"). With `contact_in`, a blow is timed so that the
 ## fist arrives that many seconds from now, when the blow counts.
 func play_action(key: String, contact_in := -1.0) -> bool:
-	if not ANIMATION_MAP.has(key) or not _play_key(key, 0.1 if contact_in < 0.0 else 0.06, true):
+	if not _play_key(key, 0.1 if contact_in < 0.0 else 0.06, true):
 		return false
+	_drag_left = 0.0
 	_set_clip_speed(1.0)
 	var skipped := 0.0
-	if contact_in >= 0.0 and CONTACT.has(key):
-		var contact: float = CONTACT[key]
+	var contact := _contact_of(key)
+	if contact_in >= 0.0 and contact >= 0.0:
 		skipped = maxf(contact - contact_in, 0.0)
 		var begins := float(SEGMENT[key][0]) if SEGMENT.has(key) else 0.0
 		skipped = maxf(skipped, begins)
 		_animation_player.seek(skipped, true)
 		if contact_in > contact - begins:
 			_set_clip_speed((contact - begins) / contact_in)
-	_action_left = (float(SEGMENT[key][1]) if SEGMENT.has(key) else _clip_length(key) * 0.85) - skipped
+	_action_left = (float(SEGMENT[key][1]) if SEGMENT.has(key) else _clip_length(key) * (1.0 if MistbornBlows.LIBRARY.has_animation(key) else 0.85)) - skipped
 	return true
+
+## The blow `key` lands `off` metres away from where its fist would go: the arm makes it up.
+func reach_for(key: String, off: Vector3) -> void:
+	if _fist_reach != null:
+		_fist_reach.aim(StringName(key), off)
+
+## It lands now: the pose of the contact, to the frame, and `seconds` of weight.
+func land_blow(key: String, seconds: float) -> void:
+	if _current_key == key and _action_left > 0.0 and _contact_of(key) >= 0.0:
+		_animation_player.seek(_contact_of(key), true)
+	drag(seconds)
+
+## The body almost stops for `seconds` and picks up its pace again (MistbornBlows.drag_rate).
+func drag(seconds: float) -> void:
+	_drag_left = maxf(_drag_left, seconds + MistbornBlows.DRAG_OUT)
+
+## You walk on: what is left of a blow, or of a blow taken, is over.
+func cut_blow() -> void:
+	if _action_left > 0.0 and MistbornBlows.LIBRARY.has_animation(_current_key):
+		_action_left = 0.0
+
+## A blow from `from` reaches this body (the player's): by the side it comes from and its weight.
+func take_blow(from: Vector3, strong: bool) -> void:
+	var to := global_basis.inverse() * (from - global_position)
+	var side := atan2(to.x, -to.z)
+	var clip := "Hit_Reel" if strong else ("Hit_Gut" if randf() < 0.4 else "Hit_Face")
+	if absf(side) > 2.1:
+		clip = "Hit_Back"
+		global_rotation.y += angle_difference(side, PI)
+	elif absf(side) > 1.05:
+		clip = "Hit_Left" if side > 0.0 else "Hit_Right"
+	else:
+		global_rotation.y -= side
+	play_action(clip)
+	_animation_player.advance(0.0)
 
 ## Goes down and stays down (the player's death).
 func fall(seconds: float) -> void:
@@ -1097,6 +1146,7 @@ func _attach_external_animation_library() -> void:
 	if result != OK:
 		push_warning("Could not attach external AnimationLibrary '%s' (error %d). Check import type and humanoid retargeting." % [String(library_name), result])
 		return
+	_animation_player.add_animation_library(BLOWS, MistbornBlows.LIBRARY)
 	print("ANIMATION_LIBRARY_ATTACHED | name=%s | clips=%d | root=%s" % [String(library_name), external_animation_library.get_animation_list().size(), str(model_root_path)])
 
 func _cache_animation_names() -> void:

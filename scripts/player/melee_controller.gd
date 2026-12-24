@@ -23,16 +23,17 @@ extends Node
 ## - E while you aim or fight (director 2026-12-23, as Kratos calls his axe): every coin you
 ##   have out flies back to your hand through whoever stands in the way; with none out, it
 ##   takes the cudgel of the man in front.
-## - Every blow lands with a hit-stop, camera shake and its own sound.
+## - A blow (director 2026-12-24, measured on God of War Ragnarök): you run at him if he is far, your
+##   feet are planted, the fist touches him and what he was doing is cut short (guard.gd _flinch).
+##   Q with that instant sends him flying into the man behind; E brings him, or a man you sent
+##   flying, back to your next blow.
 @export var punch_action: StringName = &"coin_throw"
 @export var counter_action: StringName = &"counter"
 @export var punch_range: float = 2.5
 ## Arkham reach: a blow aimed at a guard up to this far away carries you to him.
 @export var lunge_range: float = 4.5
-## The lunge is a real dash (m/s), never a jump cut (director 2026-12-22).
-@export var lunge_speed: float = 13.0
 @export var pewter_power: float = 1.6
-@export var punch_cooldown: float = 0.32
+@export var punch_cooldown: float = 0.38
 ## A pause longer than this ends the combo (the jab-cross-hook order starts again).
 @export var combo_seconds: float = 1.2
 @export var counter_window: float = 0.35
@@ -57,7 +58,7 @@ var mode := &"fists"
 var stabs := 0
 var allomantic_blows := 0
 const ALLOMANTIC_BLOW_COST := 6.0
-const DAGGER_COOLDOWN := 0.22
+const DAGGER_COOLDOWN := 0.26
 const DAGGER_COMBO_SECONDS := 0.9
 const DAGGER_LUNGE := 4.0
 var _dagger: MeshInstance3D
@@ -67,7 +68,7 @@ var _guard_up := false
 var _charge := false
 ## The whole arm (left click held): slow, and no guard stops it.
 const HEAVY_AFTER := 0.2
-const HEAVY_WINDUP := 0.36
+const HEAVY_WINDUP := 0.42
 const HEAVY_REST := 0.4
 var heavies := 0
 var _held := 0.0
@@ -93,15 +94,34 @@ const RETURN_SECONDS := 0.3
 const RETURN_COST := 4.0
 var coins_returned := 0
 var _q_left := 0.0
-var _lunge_guard: Node3D
-var _lunge_left := 0.0
-var _windup_left := 0.0
+## The man your blow is for, the blow (a key of external_character.gd; "" while you still run at him)
+## and the seconds until it lands.
+var _lunge_guard: MistbornGuard
+var _struck: MistbornGuard
+var _blow := ""
+var _contact_in := 0.0
+var _windup := 0.0
+var _announced := false
+var _rush_left := 0.0
+var _planted_left := 0.0
 var _press_left := 0.0
 var _fight_check := 0.0
 ## A hostile guard is close: the camera opens up (camera_rig.gd).
 var in_fight := false
 ## Seconds from the click to the fist arriving; the blow counts then, not before.
-const WINDUP := 0.11
+const WINDUP := 0.2
+const DAGGER_WINDUP := 0.14
+## Farther than this past the reach of the blow, you run at him first (m, m/s, s).
+const STEP_IN := 0.42
+const CHARGE_IN := 1.6  # already at full speed, you throw it as you arrive
+const RUSH_SPEED := 8.5
+const RUSH_SECONDS := 0.5
+## Metres the arm cannot make up: the blow meets air.
+const TOO_FAR := 0.45
+const REACH := 1.1  # of the blows that do not say theirs (blows.gd)
+## Your feet stay planted this long after it lands.
+const PLANTED := 0.18
+const PLANTED_HEAVY := 0.3
 const PRESS_BUFFER := 0.25
 const FIGHT_RADIUS := 7.0
 
@@ -122,6 +142,8 @@ func _on_struck(_from: Vector3, weight: float) -> void:
 		return
 	_lunge_guard = null
 	_leap_guard = null
+	_linked = &""
+	_planted_left = 0.0
 	_press_left = 0.0
 	combo = 0
 	if in_hand != null:
@@ -135,6 +157,8 @@ func _physics_process(delta: float) -> void:
 	_safe_left = maxf(_safe_left - delta, 0.0)
 	_arms_left = maxf(_arms_left - delta, 0.0)
 	_q_left = maxf(_q_left - delta, 0.0)
+	_link_left = maxf(_link_left - delta, 0.0)
+	_planted_left = maxf(_planted_left - delta, 0.0)
 	if _player == null or _is_fallen():
 		_lunge_guard = null
 		return
@@ -142,9 +166,8 @@ func _physics_process(delta: float) -> void:
 	if _fight_check <= 0.0:
 		_fight_check = 0.2
 		in_fight = nearest_hostile(FIGHT_RADIUS) != null
-		var body := _player.get_node_or_null("Visual") as MistbornExternalCharacter
-		if body != null:
-			body.fight_stance = "" if not in_fight else ("FIGHT_IDLE" if mode == &"daggers" else "FISTS_IDLE")
+		if _body() != null:
+			_body().fight_stance = "" if not in_fight else ("FIGHT_IDLE" if mode == &"daggers" else "Fists")
 	if Input.is_action_just_pressed(&"sprint"):
 		try_dodge()
 	if _dodge_left > 0.0:
@@ -153,6 +176,11 @@ func _physics_process(delta: float) -> void:
 		_step_leap(delta)
 	if _lunge_guard != null:
 		_step_lunge(delta)
+	if _body() != null:
+		_body().rushing = _lunge_guard != null and _blow == ""
+		# You walk on: the rest of the blow is over.
+		if _lunge_guard == null and _planted_left <= 0.0 and not (_player.get_node("Vitals") as MistbornPlayerVitals).is_stumbling() and (_player as MistbornPlayerController).get_move_heading() != Vector3.ZERO:
+			_body().cut_blow()
 	var router := _player.get_node_or_null("Allomancy")
 	var wheel_open := router != null and bool(router.call("is_wheel_open"))
 	if wheel_open:
@@ -181,9 +209,20 @@ func _physics_process(delta: float) -> void:
 		try_punch()
 	_held = _held + delta if Input.is_action_pressed(punch_action) and not _is_aiming() else 0.0
 	_heavy_spent = _heavy_spent and _held > 0.0
-	if _held >= HEAVY_AFTER and not _heavy_spent and _lunge_guard == null and in_hand == null:
+	if _held >= HEAVY_AFTER and not _heavy_spent and _lunge_guard == null and _planted_left <= PLANTED - 0.12 and in_hand == null:
 		_heavy_spent = true
 		try_heavy()
+
+func _body() -> MistbornExternalCharacter:
+	return _player.get_node_or_null("Visual") as MistbornExternalCharacter
+
+## The man your blow is for, until your feet are free again.
+func get_struck() -> MistbornGuard:
+	return _struck if (_lunge_guard != null or _planted_left > 0.0) and is_instance_valid(_struck) else null
+
+## Your feet do not move while you throw a blow (player_controller.gd asks).
+func is_planted() -> bool:
+	return _planted_left > 0.0 or _lunge_guard != null and _blow != ""
 
 func _perf_panel_open() -> bool:
 	var panel := get_tree().get_first_node_in_group("mistborn_perf_panel")
@@ -234,23 +273,79 @@ func _show_dagger(on: bool) -> void:
 	if _dagger != null:
 		_dagger.visible = on
 
-## Allomancy on the guard you are fighting (Q: helmet, E: cudgel).
-func try_allomantic_blow(metal: StringName, guard: Node3D = pick_target()) -> bool:
-	if guard == null or guard.global_position.distance_to(_player.global_position) > punch_range + 0.5:
+## Q or E with the instant your fist lands on a man with metal on him (director 2026-12-24, "en el
+## momento justo"): a little early it is kept for the contact. E also takes a man you sent flying.
+const LINK_EARLY := 0.1
+const LINK_LATE := 0.15
+const LINK_REACH := 12.0
+const GOLD := Color(1.0, 0.80, 0.34, 1.0)
+const BLUE := Color(0.55, 0.84, 1.0, 1.0)
+const BONE := Color(1.0, 0.92, 0.82, 0.75)
+const DUST := Color(0.80, 0.77, 0.74, 0.0)
+var links := 0
+var _linked := &""
+var _link_left := 0.0
+var _link_man: MistbornGuard
+var _sent: MistbornGuard
+
+func _link(metal: StringName) -> bool:
+	if _lunge_guard != null and _blow != "" and _contact_in <= LINK_EARLY:
+		_linked = metal
+		return true
+	var man: MistbornGuard = _link_man if _link_left > 0.0 and is_instance_valid(_link_man) else null
+	if man == null and metal == &"iron" and is_instance_valid(_sent) and _sent.is_floored() and _sent.global_position.distance_to(_player.global_position) <= LINK_REACH:
+		man = _sent
+	return man != null and try_allomantic_blow(metal, man, true)
+
+func _show_link(metal: StringName, man: MistbornGuard) -> void:
+	var from := _player.global_position + Vector3.UP * 1.3
+	var to := man.global_position + Vector3.UP * 1.2
+	var d := ((to - from) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var at := from + d * 0.7
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	var pushed := metal == &"steel"
+	if sfx != null:
+		sfx.call("play", "bounce_note", -8.0, 1.0 if pushed else 1.33)
+		sfx.call("play_at", "shove" if pushed else "iron_anchor", to, -2.0)
+	(_player.get_node("CameraRig") as MistbornCameraRig).add_shake(0.75 if pushed else 0.4)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.WAVE, at, 1.15 if pushed else 0.95, GOLD, 0.3, MistbornBrushFx.Pose.FLAT, d, d * 0.2, 0.8, not pushed)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, at + d * (0.5 if pushed else 0.0), 1.0, GOLD, 0.34, MistbornBrushFx.Pose.FACE, Vector3.UP, d * (2.5 if pushed else 0.0), 0.3)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.PUSH, at + d * 0.45 if pushed else to, 1.35 if pushed else 1.05, BLUE, 0.26, MistbornBrushFx.Pose.FLAT, d, d * (1.6 if pushed else -2.0), 0.7 if pushed else 0.3, not pushed)
+	for k in 3:
+		var along := at + d * (0.45 + 0.42 * k) if pushed else at.lerp(to, 0.25 + 0.25 * k)
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.STREAK, along, 0.9 + 0.5 * k, BLUE, 0.16, MistbornBrushFx.Pose.ALONG, d, d * (3.0 if pushed else -2.5), 0.2, not pushed, 0.14)
+	if pushed:
+		for k in 4:
+			MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.DUST if k % 2 == 0 else MistbornBrushFx.Drawing.DUST_B, man.global_position + d * (0.4 + 0.75 * k) + Vector3.UP * 0.15, 1.0, DUST, 0.8, MistbornBrushFx.Pose.FACE, Vector3.UP, d * 2.0 + Vector3.UP * 0.3, 0.8)
+
+## Allomancy on the guard you are fighting (Q: helmet, E: cudgel; `timed`: _link).
+func try_allomantic_blow(metal: StringName, guard: Node3D = pick_target(), timed := false) -> bool:
+	if guard == null or not timed and guard.global_position.distance_to(_player.global_position) > punch_range + 0.5:
 		return false
 	var metals := _player.get_node_or_null("Metals")
 	if metals == null or float(metals.call("get_amount", metal)) < ALLOMANTIC_BLOW_COST:
 		return false
-	var result := StringName(guard.call("receive_allomantic_blow", metal, _player.global_position))
+	var result := StringName(guard.call("receive_allomantic_blow", metal, _player.global_position, timed))
 	if result == &"none":
 		return false
 	metals.call("consume", metal, ALLOMANTIC_BLOW_COST)
 	allomantic_blows += 1
 	_last_blow_ms = Time.get_ticks_msec()
 	combo += 1
-	_face(guard)
-	_animate("SPELL_SHOOT" if metal == &"steel" else "HEAVY_ATTACK")
 	last_result = result
+	if timed:
+		# Your arm is already on him: the metal goes through it.
+		links += 1
+		_link_left = 0.0
+		_sent = guard as MistbornGuard if metal == &"steel" else null
+		if guard != _link_man:
+			_face(guard)
+			_animate("SPELL_ENTER")
+		(guard as MistbornGuard).drag(0.05)
+		_show_link(metal, guard as MistbornGuard)
+		return true
+	_face(guard)
+	_animate("SPELL_SHOOT" if metal == &"steel" else "SPELL_ENTER")
 	if result == &"disarm":
 		take((guard as MistbornGuard).last_dropped)
 	if result == &"braced":
@@ -284,7 +379,7 @@ func push_off() -> bool:
 	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
 		if g._shove_left >= 0.0 and g._shove_left <= RETURN_SECONDS:
 			return true  # returns_shove throws him
-	if throw_object():
+	if throw_object() or not _is_aiming() and _link(&"steel"):
 		return true
 	if _is_aiming() or not (_combo_live() or _face_to_face()):
 		return false
@@ -311,7 +406,7 @@ func push_off() -> bool:
 	you.apply_allomantic_kick(throw, throw.length())
 	_leap_left = time + 0.3
 	_face(_leap_guard)
-	_animate("HEAVY_ATTACK", time)
+	_animate("Cross_Head", time)
 	return true
 
 ## The hostile man you would fly onto that way, other than the one you push off.
@@ -336,7 +431,7 @@ func _step_leap(delta: float) -> void:
 	var guard := _leap_guard
 	var gap := _face(guard)
 	var to := ((guard.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	if gap > 1.6:
+	if gap > 1.2:
 		_player.velocity = Vector3(to.x * LEAP_SPEED, _player.velocity.y, to.z * LEAP_SPEED)
 		return
 	_leap_guard = null
@@ -393,6 +488,8 @@ func pull_in_fight() -> bool:
 	var cam := _camera()
 	if not _is_aiming() and (not in_fight and not _combo_live() or cam != null and -cam.global_basis.z.y > LOOKING_UP):
 		return false
+	if not _is_aiming() and _link(&"iron"):
+		return true
 	var called := call_coins() > 0
 	if thing_to_call() != null:
 		called = take(_yours) or called
@@ -578,13 +675,13 @@ func _wish_direction() -> Vector3:
 func _camera() -> Camera3D:
 	return _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
 
-## The zone the crosshair is on, on `guard`; chest when it is off him.
+## The zone the crosshair is on, on `guard`; &"" when it is off him.
 func _aimed_zone(guard: Node3D) -> StringName:
 	var cam := _camera()
 	if cam == null or not cam.is_inside_tree() or not guard.has_method("hit_zone_on_ray"):
-		return &"chest"
+		return &""
 	var zone := StringName(guard.call("hit_zone_on_ray", cam.global_position, -cam.global_basis.z))
-	return &"chest" if zone == &"" or zone == &"miss" else zone
+	return &"" if zone == &"miss" else zone
 
 func try_punch() -> bool:
 	if _cooldown_left > 0.0:
@@ -599,15 +696,7 @@ func try_punch() -> bool:
 	combo = combo + 1 if now - _last_blow_ms <= int(_combo_window() * 1000.0) else 1
 	_last_blow_ms = now
 	_charge = Vector2(_player.velocity.x, _player.velocity.z).length() >= SLAM_SPEED
-	var arrival := maxf(WINDUP, (_face(guard) - 1.1) / lunge_speed)
-	if mode == &"daggers":
-		_animate(["CLUB_A", "CLUB_B"][(combo - 1) % 2], arrival)
-	else:
-		_animate(["LIGHT_ATTACK", "HEAVY_ATTACK", "HOOK"][(combo - 1) % 3], arrival)
-	_lunge_guard = guard
-	_lunge_left = 0.45
-	_windup_left = WINDUP
-	_heavy = false
+	_go_for(guard, false)
 	return true
 
 ## The left button kept down after a blow: your whole arm follows.
@@ -615,62 +704,125 @@ func try_heavy() -> bool:
 	var guard := pick_target()
 	if guard == null or mode == &"daggers" and guard.global_position.distance_to(_player.global_position) > DAGGER_LUNGE:
 		return false
-	var windup := HEAVY_WINDUP * (0.75 if _pewter_on() else 1.0)
-	_cooldown_left = windup + HEAVY_REST
 	_last_blow_ms = Time.get_ticks_msec()
 	combo += 1
 	_charge = false
-	_heavy = true
-	_lunge_guard = guard
-	_lunge_left = 0.5
-	_windup_left = windup
-	_face(guard)
-	_animate("SLAM" if mode == &"daggers" else "THROW", windup)
+	_go_for(guard, true)
 	return true
 
-func _strike(guard: Node3D) -> void:
-	last_zone = _aimed_zone(guard)
+func _go_for(guard: Node3D, heavy: bool) -> void:
+	_lunge_guard = guard as MistbornGuard
+	_struck = _lunge_guard
+	_heavy = heavy
+	_blow = ""
+	_linked = &""
+	_rush_left = RUSH_SECONDS
+	_step_lunge(0.0)
+
+const CHAIN: Array[String] = ["Jab", "Cross", "Hook_L", "Hook_R"]
+## How much ink and noise each blow raises.
+const FORCE := {"Jab": 0.55, "Cross": 0.7, "Hook": 0.9}
+
+## The blow that suits him now. The crosshair says head or body; off him, the cross goes to the body
+## and the others to the head.
+func _pick_blow(man: MistbornGuard) -> String:
+	if man.is_floored() or man.is_coming():
+		_heavy = true
+		return "SLAM" if man.is_floored() or mode == &"daggers" else "Catch"
+	if mode == &"daggers":
+		return "SLAM" if _heavy else ["CLUB_A", "CLUB_B"][(combo - 1) % 2]
+	if _heavy:
+		return "Heavy"
+	if _charge:
+		return "Cross_Head"
+	var turn := (combo - 1) % CHAIN.size()
+	var zone := MistbornGuard.base_zone(_aimed_zone(man))
+	var head := turn != 1 if zone == &"" else zone in [&"head", &"neck"]
+	return CHAIN[turn] + ("_Head" if head else "_Body")
+
+func _strike(man: MistbornGuard) -> void:
+	last_zone = _aimed_zone(man)
+	if last_zone == &"":
+		last_zone = &"chest" if mode == &"daggers" else (&"head" if _blow.ends_with("_Head") else &"belly")
 	var power := pewter_power if _pewter_on() else 1.0
 	if mode == &"daggers":
 		stabs += 1
-		last_result = StringName(guard.call("receive_stab", _player.global_position, last_zone, power, _heavy))
+		last_result = man.receive_stab(_player.global_position, last_zone, power, _heavy)
 	elif _heavy:
 		heavies += 1
-		last_result = StringName(guard.call("receive_heavy", _player.global_position, power))
+		last_result = man.receive_heavy(_player.global_position, power, _blow != "Catch")
 	elif _charge:
 		punches += 1
-		last_result = StringName(guard.call("receive_slam", _player.global_position))
+		last_result = man.receive_slam(_player.global_position)
 	else:
 		punches += 1
-		last_result = StringName(guard.call("receive_punch", _player.global_position, last_zone, power))
-	_feel(last_result, guard.global_position + Vector3.UP * 1.3, _heavy)
-	var rig := guard.get("rig") as MistbornHumanoidRig
-	if rig != null and last_result != &"dodged":
-		var push := guard.global_position - _player.global_position
-		push.y = 0.0
-		rig.jolt(push.normalized() * (0.07 if last_result == &"blocked" else 0.16))
+		last_result = man.receive_punch(_player.global_position, last_zone, power, MistbornBlows.about(_blow, &"against", &""))
+	_feel(last_result, _spot_on(man), _heavy, man)
+	if last_result == &"blocked":
+		man.rig.jolt(((man.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * 0.07)
 	if last_result in [&"blocked", &"dodged"]:
 		combo = 0  # he read you: the chain is broken
+	_link_man = man if man.has_metal() and last_result in [&"hit", &"staggered", &"guard_broken"] else null
+	_link_left = LINK_LATE
+	if _linked != &"":
+		var metal := _linked
+		_linked = &""
+		var _done := _link_man != null and try_allomantic_blow(metal, man, true) or last_result == &"blocked" and try_allomantic_blow(metal, man)
 
-## Arkham lunge: dash to arm's length of the guard; the blow lands on arrival.
+## Where on him the fist lands (blows.gd `spot`).
+func _spot_on(man: MistbornGuard) -> Vector3:
+	var spot: Vector3 = MistbornBlows.about(_blow, &"spot", Vector3(0.0, 1.3, 0.1))
+	var to_you := ((_player.global_position - man.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+	return man.global_position + Vector3.UP.cross(to_you) * spot.x + Vector3.UP * spot.y + to_you * spot.z
+
+## You run at him if he is out of reach; then your body carries the blow and stops where the fist
+## lands on him.
 func _step_lunge(delta: float) -> void:
-	var guard := _lunge_guard
-	if not is_instance_valid(guard) or not bool(guard.call("is_hostile")):
+	var man := _lunge_guard
+	if not is_instance_valid(man) or not man.is_hostile():
 		_lunge_guard = null
 		return
-	_lunge_left -= delta
-	_windup_left -= delta
-	var gap := _face(guard) - 1.1
-	if gap > 0.05 and _lunge_left > 0.0:
-		var to := guard.global_position - _player.global_position
-		to.y = 0.0
-		_player.move_and_collide(to.normalized() * minf(gap, lunge_speed * delta))
-		return
-	if _windup_left > 0.0:
+	if not man.is_sidestepping():
+		_face(man)
+	var to := (man.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)
+	var way := to.normalized()
+	if _blow == "":
+		var next := _pick_blow(man)
+		if to.length() > float(MistbornBlows.about(next, &"far", REACH)) + (CHARGE_IN if _charge else STEP_IN) and _rush_left > 0.0:
+			_rush_left -= delta
+			way *= maxf(RUSH_SPEED, Vector2(_player.velocity.x, _player.velocity.z).length()) if _charge else RUSH_SPEED
+			_player.velocity = Vector3(way.x, _player.velocity.y, way.z)
+			return
+		_blow = next
+		_windup = HEAVY_WINDUP * (0.75 if _pewter_on() else 1.0) if _heavy and next != "Catch" else (DAGGER_WINDUP if mode == &"daggers" else WINDUP)
+		_contact_in = _windup
+		_announced = false
+		_cooldown_left = _windup + HEAVY_REST if _heavy else maxf(_cooldown_left, DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown)
+		if _player.is_on_floor():
+			_player.velocity = Vector3(0.0, _player.velocity.y, 0.0)
+		_animate(next, _windup)
+		get_tree().call_group("mistborn_sfx", "play_at", "whoosh", _player.global_position + Vector3.UP * 1.3, -7.0 if _heavy else -13.0)
+	if not _announced and _contact_in <= MistbornGuard.SEES_IT:
+		_announced = true
+		man.see_it_coming(_player.global_position, pewter_power if _pewter_on() else 1.0, _heavy)
+	var before := smoothstep(0.0, 0.9, 1.0 - _contact_in / _windup)
+	_contact_in -= delta
+	var after := smoothstep(0.0, 0.9, 1.0 - _contact_in / _windup)
+	var far: float = MistbornBlows.about(_blow, &"far", REACH)
+	var share := 1.0 if after >= 1.0 else (after - before) / (1.0 - before)
+	if not man.is_sidestepping():
+		var kerb := _player.move_and_collide(way * clampf((to.length() - far) * share, -4.0 * delta, 14.0 * delta))
+		if kerb != null and kerb.get_normal().dot(way) < -0.35:
+			_player.call("step_over", way)
+	var off := man.global_position - _player.global_position - way * far
+	if _body() != null:
+		_body().reach_for(_blow, Vector3.ZERO if man.is_sidestepping() else (off if _contact_in <= 0.0001 else off * Vector3.UP))
+	if _contact_in > 0.0001:
 		return
 	_lunge_guard = null
-	if gap <= 0.8:
-		_strike(guard)
+	_planted_left = PLANTED_HEAVY if _heavy else PLANTED
+	if (off * Vector3(1.0, 0.0, 1.0)).length() <= TOO_FAR or man.is_sidestepping():
+		_strike(man)
 	else:
 		combo = 0  # something stood in the way: the blow meets air
 
@@ -707,7 +859,7 @@ func _try_finisher() -> bool:
 			_cooldown_left = punch_cooldown * 2.0
 			finishers += 1
 			guard.call("finish_on_ground")
-			_animate("HEAVY_ATTACK")
+			_animate("SLAM", 0.0)
 			_feel(&"ko", guard.global_position + Vector3.UP * 0.3)
 			return true
 	return false
@@ -716,17 +868,26 @@ func _try_finisher() -> bool:
 ## still, camera shake, how far the lens jumps in].
 const WEIGHT := {&"blocked": [0.05, 0.12, 0.0], &"hit": [0.06, 0.22, 0.1], &"staggered": [0.09, 0.34, 0.3], &"kill": [0.10, 0.34, 0.3],
 	&"guard_broken": [0.13, 0.42, 0.5], &"parry": [0.13, 0.40, 0.6], &"ko": [0.15, 0.55, 0.7]}
-const HEAVY_WEIGHT := 1.25
+const HEAVY_WEIGHT := 1.6
+## Your fist on a man stops only the two of you, and this long (s; measured on Ragnarök).
+const DRAG := {&"blocked": 0.03, &"hit": 0.035, &"staggered": 0.05, &"guard_broken": 0.06, &"kill": 0.05, &"ko": 0.07}
+const HEAVY_DRAG := 1.4
 
 ## Hit-stop, shake and sound for one blow (director 2026-12-18: "pausa de impacto,
-## sacudida y sonido, reacción del cuerpo"). The stop is skipped headless.
-func _feel(result: StringName, at: Vector3, heavy := false) -> void:
+## sacudida y sonido, reacción del cuerpo"). `man`: your own arm is on him, and it weighs on the two
+## of you; else the whole world holds still for it, which is skipped headless.
+func _feel(result: StringName, at: Vector3, heavy := false, man: MistbornGuard = null) -> void:
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "heavy_hit", &"ko": "heavy_hit", &"staggered": "heavy_hit" if heavy else "punch_heavy", &"kill": "whoosh", &"parry": "parry"}.get(result, "punch_hit") as String
 	if sfx != null:
 		sfx.call("play_at", sound, at, 0.0 if sound in ["heavy_hit", "parry"] else -2.0)
 	if result == &"dodged":
 		return
+	if man != null:
+		var seconds: float = DRAG.get(result, 0.035) * (HEAVY_DRAG if heavy else 1.0)
+		man.drag(seconds)
+		if _body() != null:
+			_body().land_blow(_blow, seconds)
 	var weight: Array = WEIGHT.get(result, WEIGHT[&"hit"])
 	var more := HEAVY_WEIGHT if heavy else 1.0
 	var rig := _player.get_node_or_null("CameraRig") as MistbornCameraRig
@@ -735,8 +896,24 @@ func _feel(result: StringName, at: Vector3, heavy := false) -> void:
 		rig.add_recoil(-float(weight[2]) * more)
 	if DisplayServer.get_name() == "headless":
 		return
+	if man != null and mode == &"fists" and result != &"blocked":
+		_strokes(at)
+		return
 	_burst(at, result)
-	get_tree().call_group("mistborn_world_time_controller", "hold", &"hitstop", 0.03, 0.03, float(weight[0]) * more)
+	if man == null:
+		get_tree().call_group("mistborn_world_time_controller", "hold", &"hitstop", 0.03, 0.03, float(weight[0]) * more)
+
+## Three strokes of a dry brush that go on the way of the fist, and dust, all behind the man: nothing
+## covers the fist.
+func _strokes(at: Vector3) -> void:
+	var d := ((at - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var force: float = FORCE.get(_blow.get_slice("_", 0), 1.4)
+	var across := Vector3(-d.z, 0.0, d.x) * (1.0 if _blow.begins_with("Hook_L") else -1.0)
+	var way := (d * 0.45 + across * 0.9).normalized() if _blow.begins_with("Hook") else d
+	for q: float in [-0.5, 0.1, 0.55]:
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.STREAK, at + way * (0.5 + 0.12 * q) + d * 0.3 + Vector3.UP * q * 0.16 + across * q * 0.1, 0.45 + 0.45 * force, BONE, 0.16,
+			MistbornBrushFx.Pose.ALONG, way + Vector3.UP * q * 0.35, way * (3.5 + q), 0.6, false, 0.1)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.DUST, at + d * 0.42 + Vector3.UP * 0.04, 0.24 + 0.18 * force, DUST, 0.3, MistbornBrushFx.Pose.FACE, Vector3.UP, d * 0.8 + Vector3.UP * 0.3, 0.9)
 
 ## A star of ink where it lands; sparks when a guard takes it on his stick.
 func _burst(at: Vector3, result: StringName) -> void:
@@ -776,7 +953,6 @@ func block_hit(from: Vector3, heavy: bool) -> bool:
 	if visual != null and to.length() > 0.01:
 		visual.global_rotation.y = atan2(-to.x, -to.z)
 	if heavy or _arms_left > 0.0 or is_committed():
-		_animate("KNOCKBACK")
 		return false
 	_arms_left = 0.0 if _pewter_on() else ARMS_BUSY
 	blocked_hits += 1
@@ -868,6 +1044,9 @@ func try_counter() -> bool:
 	_arms_left = 0.0 if _pewter_on() else ARMS_BUSY
 	guard.call("receive_counter", _pewter_on())
 	_face(guard)
-	_animate("HEAVY_ATTACK" if _pewter_on() else "BLOCK")
+	if _pewter_on():
+		_animate("Cross_Head", 0.0)
+	else:
+		_animate("BLOCK")
 	_feel(&"parry", guard.global_position.lerp(_player.global_position, 0.5) + Vector3.UP * 1.3)
 	return true

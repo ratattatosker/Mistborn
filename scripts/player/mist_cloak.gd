@@ -60,13 +60,7 @@ func _ready() -> void:
 	_chest = _skeleton.find_bone("spine_03")
 	for c in CAPSULES:
 		_bones.append(Vector2i(_skeleton.find_bone(c[0]), _skeleton.find_bone(c[1])))
-	for g in GUIDES:
-		var a := lerpf(-HALF_OPENING, HALF_OPENING, float(g) / float(GUIDES - 1))
-		var out := Vector3(sin(a), 0.0, -cos(a))
-		_rest.append(Vector3(out.x * 0.13, 1.495, out.z * 0.13 - 0.02))  # under the skirt of the hood
-		_rest.append(Vector3(out.x * 0.27, 1.44 + 0.02 * absf(out.x), out.z * 0.19 - 0.02))
-		for n in range(PINNED, NODES):
-			_rest.append(Vector3(out.x * (0.26 + 0.02 * n), 1.43 - SEGMENT * (n - 1), out.z * (0.19 + 0.02 * n) - 0.02))
+	_drape()
 	_pos.resize(GUIDES * NODES)
 	_prev.resize(GUIDES * NODES)
 	mesh = _strips()
@@ -80,6 +74,24 @@ func _ready() -> void:
 	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
 	process_priority = 100  # after the animation has posed the skeleton
+
+## In a fight you throw it back off your arms, the more on the side the camera looks from, and it does
+## not hide the blow (director 2026-12-24).
+const OPENS_IN := 0.3
+const OPEN_RIGHT := 0.35
+const OPEN_LEFT := 0.5
+var _open := 0.0
+
+func _drape() -> void:
+	_rest.resize(GUIDES * NODES)
+	for g in GUIDES:
+		var a := lerpf(-HALF_OPENING, HALF_OPENING, float(g) / float(GUIDES - 1))
+		a *= lerpf(1.0, OPEN_RIGHT if a < 0.0 else OPEN_LEFT, smoothstep(0.0, 1.0, _open))
+		var out := Vector3(sin(a), 0.0, -cos(a))
+		_rest[g * NODES] = Vector3(out.x * 0.13, 1.495, out.z * 0.13 - 0.02)  # under the skirt of the hood
+		_rest[g * NODES + 1] = Vector3(out.x * 0.27, 1.44 + 0.02 * absf(out.x), out.z * 0.19 - 0.02)
+		for n in range(PINNED, NODES):
+			_rest[g * NODES + n] = Vector3(out.x * (0.26 + 0.02 * n), 1.43 - SEGMENT * (n - 1), out.z * (0.19 + 0.02 * n) - 0.02)
 
 ## Hung from the shoulders, or put away under a guard's uniform (disguise.gd).
 func hang(on: bool) -> void:
@@ -98,6 +110,11 @@ func _process(delta: float) -> void:
 		return
 	var dt := clampf(now - _clock, 0.0, 0.04)
 	_clock = now
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
+	var wide := 1.0 if melee != null and melee.in_fight else 0.0
+	if _open != wide:
+		_open = move_toward(_open, wide, dt / OPENS_IN)
+		_drape()
 	step(dt)
 
 ## Where the rest pose of the chest has gone, in the world.
