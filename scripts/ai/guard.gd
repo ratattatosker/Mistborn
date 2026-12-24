@@ -515,14 +515,25 @@ func _panic_blow() -> void:
 ## Puts the guard back at its post, calm (used on player death and by tests).
 var _resetting := false
 func reset_to_post() -> void:
+	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
+	if trail != null:
+		trail.clear()
+	_restore()
+	forget_night(get_tree())
+
+## Another beat for him, as new (street_life.gd). Fewer than two points: a post to keep.
+func take_post(at: Vector3, yaw: float, beat: Array[Vector3]) -> void:
+	patrol = beat
+	_home_position = at
+	_home_rotation = yaw
+	_restore()
+
+func _restore() -> void:
 	emotion = &""
 	dread.reset()
 	deserted = false
 	_bleeding = false
 	_followed_blood.clear()
-	var trail := get_tree().get_first_node_in_group("mistborn_blood") as MistbornBloodTrail
-	if trail != null:
-		trail.clear()
 	_resetting = true
 	surrendered = false
 	leg_hits = 0
@@ -595,7 +606,6 @@ func reset_to_post() -> void:
 	_spot_look = 0.0
 	_spot_cool = 0.0
 	_told_zone = false
-	forget_night(get_tree())
 	_set_state(&"patrol")
 	_resetting = false
 
@@ -3332,7 +3342,7 @@ static func flash_at(tree: SceneTree, at: Vector3) -> void:
 func _tin_noise(perception: Dictionary) -> void:
 	if kind != &"ojo_estano" or not has_power() or state == &"stunned":
 		return
-	var sharp: bool = perception["kind"] in [&"impact", &"coin", &"glass", &"alarm"]
+	var sharp: bool = perception["kind"] in [&"impact", &"plunge", &"coin", &"glass", &"alarm"]
 	if sharp and float(perception.get("loudness", 0.0)) >= 14.0 and float(perception.get("distance", 99.0)) <= 6.0:
 		tin_stuns += 1
 		_cancel_swing()
@@ -3676,7 +3686,20 @@ func _look_behind(delta: float) -> bool:
 		_face(_behind_at, delta, 4.0)
 	return _behind_left > 0.0
 
+## He goes round with this one, at his side, while both are calm.
+var leader: MistbornGuard
+
 func _guard_patrol_step(delta: float) -> Vector3:
+	if leader != null and patrol.size() > 1 and leader.state in [&"patrol", &"pause"]:
+		var side := leader.global_position + leader.global_basis * Vector3(1.0, 0.0, 0.4)
+		var lag := _flat_distance(side)
+		if lag > 12.0:
+			leader = null  # each on his own from now on
+		elif lag > 0.3:
+			return _steer(side, delta) * clampf(lag, 0.35, 1.25)
+		else:
+			rotation.y = lerp_angle(rotation.y, leader.rotation.y, minf(delta * 3.0, 1.0))
+			return Vector3.ZERO
 	if patrol.size() < 2:
 		# Fixed sentry: hold the post, face its original direction.
 		if _flat_distance(_home_position) > 0.8:

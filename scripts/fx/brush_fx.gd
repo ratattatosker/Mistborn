@@ -75,6 +75,15 @@ static func play(from: Node, drawing: Drawing, at: Vector3, size: float, tint: C
 	fx._until = maxf(fx._until, fx._clock + seconds)
 	fx.visible = true
 
+## Something falls in the water: a ring on it and the spray it throws up.
+static func splash(from: Node, at: Vector3, strength: float) -> void:
+	var foam := Color(0.62, 0.66, 0.70, 0.1)
+	play(from, Drawing.WAVE, at + Vector3.UP * 0.05, 1.5 * strength, foam, 0.6, Pose.FLAT)
+	for i in range(3 if strength > 1.0 else 1):
+		var away := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		play(from, Drawing.DUST if i % 2 == 0 else Drawing.DUST_B, at + away * 0.3 + Vector3.UP * 0.25, 0.5 * strength, foam, 0.45,
+			Pose.FACE, Vector3.UP, away * 1.2 * strength + Vector3.UP * 2.2 * strength, 0.6)
+
 ## A hard landing: a wave on the ground and five puffs rolling away from the feet.
 static func land(from: Node, at: Vector3, strength: float) -> void:
 	var dust := Color(0.80, 0.77, 0.74, 0.0)

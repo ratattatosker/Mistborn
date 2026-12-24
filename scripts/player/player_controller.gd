@@ -336,9 +336,27 @@ func get_body_movement_multiplier() -> float:
 		m *= _disguise.get_movement_multiplier()
 	if _emotions != null:
 		m *= _emotions.get_movement_multiplier()
+	if wading:
+		m *= WADING_SPEED
 	if (get_node("Melee") as MistbornMeleeController).is_planted():
 		m = 0.0
 	return m
+
+## In the Channerel, up to the thighs: it breaks a fall, but it holds you back and every step in it is
+## heard. There is little metal over it: cross it flying, or by a bridge.
+const WADING_SPEED := 0.55
+const WATER_BREAKS_FALL := 0.45
+const WADING_NOISE := 16.0
+var wading := false
+var _river: Node
+
+func _update_wading() -> void:
+	wading = false
+	if global_position.y > 0.0:
+		return
+	if _river == null:
+		_river = get_tree().get_first_node_in_group("mistborn_lamp_provider")
+	wading = _river != null and _river.has_method("is_in_canal") and bool(_river.call("is_in_canal", global_position))
 
 func _body_blocks_sprint_and_jump() -> bool:
 	return (_vitals != null and _vitals.is_stumbling()) or (_flask != null and _flask.is_drinking()) or (_body != null and _body.blocks_sprint_and_jump())
@@ -376,7 +394,9 @@ func _emit_footsteps(delta: float) -> void:
 		loudness = 18.0 if horizontal < 11.0 else 24.0
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
-		bus.call("emit_sound", global_position + Vector3.UP * 0.1, loudness, &"footstep", self)
+		bus.call("emit_sound", global_position + Vector3.UP * 0.1, maxf(loudness, WADING_NOISE) if wading else loudness, &"splash" if wading else &"footstep", self)
+	if wading:
+		MistbornBrushFx.splash(self, Vector3(global_position.x, LuthadelDistrict.WATER_Y, global_position.z), 0.6)
 
 ## A step sounds when a foot of the animation reaches the ground (ball bone under 5 cm,
 ## re-armed once it lifts over 9 cm), so sound and picture match at any speed (director
@@ -913,6 +933,8 @@ func get_move_heading() -> Vector3:
 ## The heavier fall of a flight arc is for the eye and the hands, not for the bones: a landing
 ## hurts by the height it came from.
 func felt_impact(speed: float) -> float:
+	if wading:
+		speed *= WATER_BREAKS_FALL
 	if rolls_on_landing():
 		speed *= roll_impact_share
 	return speed / sqrt(FORCE_MODEL.FLIGHT_ARC[3]) if _flight_since_takeoff and _is_flight_fast_fall_enabled() else speed
@@ -1382,6 +1404,7 @@ func _lie(delta: float) -> void:
 
 func _update_post_move_state() -> void:
 	_last_horizontal_speed = Vector3(velocity.x, 0.0, velocity.z).length()
+	_update_wading()
 	var just_landed := is_on_floor() and not _was_on_floor
 	if just_landed:
 		_landing_brake_pending = true
@@ -1403,7 +1426,9 @@ func _update_post_move_state() -> void:
 	if just_landed and -_pre_move_velocity_y > 4.0:
 		var land_bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 		if land_bus != null:
-			land_bus.call("emit_sound", global_position, clampf(-_pre_move_velocity_y * 1.4, 4.0, 40.0), &"impact", self)
+			land_bus.call("emit_sound", global_position, clampf(-_pre_move_velocity_y * 1.4, 4.0, 40.0), &"plunge" if wading else &"impact", self)
+		if wading:
+			MistbornBrushFx.splash(self, Vector3(global_position.x, LuthadelDistrict.WATER_Y, global_position.z), 1.6)
 	var state := "IDLE"
 	if _is_crouching:
 		state = "CROUCH"

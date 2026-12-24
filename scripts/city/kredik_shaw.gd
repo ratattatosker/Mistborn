@@ -94,6 +94,7 @@ func _wing(city: CityLandmarks, mass: CityMeshBuilder, yaw: float) -> void:
 	city._new_anchor("Porton", "Puerta de acero de Kredik Shaw", tower + out * 6.0 + Vector3.UP * 3.6, Vector3(0.8, 7.2, 5.0), Vector3(0.4, 7.2, 4.6), false, yaw).carries = MistbornTargetable.MOST_CARRIES
 	mass.box(tower + out * 6.0 + Vector3.UP * 3.6, Vector3(0.5, 7.2, 4.6), STEEL, CityMeshBuilder.KIND_METAL, yaw)
 	mass.pyramid(tower + out * 6.0 + Vector3.UP * 7.2, yaw, 0.6, 5.0, 4.0, STEEL, CityMeshBuilder.KIND_METAL)
+	city._guard_post(tower + out * 6.4, yaw + PI * 0.5, 3.0, 2.0)
 
 ## A spire: a shaft, a collar to stand on and a needle. Returns where you stand.
 func _spire(city: CityLandmarks, mass: CityMeshBuilder, foot: Vector3, thick: float, tall: float, bright: bool) -> Vector3:

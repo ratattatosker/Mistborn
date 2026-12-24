@@ -133,8 +133,19 @@ func _bridge(from: Vector2, to: Vector2, width: float) -> void:
 	for end: float in [-1.0, 1.0]:
 		for side: float in [-1.0, 1.0]:
 			_lamp(c + b.x * (end * (length * 0.5 + 1.0)) + b.z * (side * (width * 0.5 + 1.2)), b.z * side)
+	_guard_post(c + b.x * (length * 0.5), yaw + PI * 0.5, width * 0.5 - 1.6, 1.0)
 
 # ===================================================================== keeps and halls
+
+## Places for a pair of guards, looking along local +Z: {spots, yaw}. The street life (street_life.gd)
+## mans the ones near you. What stands about there can be thrown.
+var guard_posts: Array[Dictionary] = []
+
+func _guard_post(p: Vector3, yaw: float, apart: float, out: float) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	guard_posts.append({"spots": [p + b * Vector3(-apart, 0.1, out), p + b * Vector3(apart, 0.1, out)], "yaw": yaw + PI})
+	_loose(&"barril", p + b * Vector3(apart + 1.3, 0.0, out - 0.4))
+	_loose(&"cubo", p + b * Vector3(-apart - 1.1, 0.0, out - 0.3))
 
 ## A noble keep: walled forecourt, square main block, central tower and four corner towers with iron
 ## spires, stained-glass windows, iron gate. Its front looks to local +Z.
@@ -253,6 +264,8 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 		detail.box(fc + Vector3.UP * 4.0, Vector3(15.6, 8.0, 0.4), IRON, KIND_METAL, yaw)
 	for k in range(15):
 		detail.box(fc + b.x * (-7.0 + float(k)) + Vector3.UP * 8.4, Vector3(0.12, 0.9, 0.12), IRON, KIND_METAL, yaw)
+	if not wicket:  # House Venture has its own men (LuthadelDistrict)
+		_guard_post(fc, yaw, 6.0, 3.0)
 	_new_anchor("Porton", "Portón de hierro (%s)" % keep_name, fc + Vector3.UP * 4.0, Vector3(15.8, 8.0, 0.8), Vector3.ZERO if wicket else Vector3(15.6, 8.0, 0.4), false, yaw)
 	# Lamps flanking the gate.
 	for side: float in [-1.0, 1.0]:
@@ -334,6 +347,7 @@ func _iron_balcony(p: Vector3, yaw: float, keep_name: String) -> void:
 
 ## A gate of iron bars between two stone jambs; `yaw`: the way out (local +Z).
 func _iron_gate(p: Vector3, yaw: float, width: float, stone: Color, keep_name: String) -> void:
+	_guard_post(p, yaw, width * 0.5 - 1.2, 3.4)
 	var b := Basis(Vector3.UP, yaw)
 	var detail := _detail_at(p)
 	for side: float in [-1.0, 1.0]:
@@ -400,6 +414,7 @@ func _canton(c: Vector3, yaw: float, title: String) -> void:
 		_roof_metal(hall + b.x * (-13.0 + 13.0 * float(i)) + Vector3.UP * 25.0, yaw, "finial", detail)
 	var t := c - b.x * 19.0
 	_bell_tower(t, yaw, 9.0, 40.0, stone, slate, title)
+	_guard_post(hall + b.z * 13.6, yaw, 3.0, 2.0)
 
 ## A square tower with an open belfry, and a flat deck over it where you can stand.
 func _bell_tower(t: Vector3, yaw: float, side: float, height: float, stone: Color, slate: Color, title: String) -> Vector3:
@@ -647,6 +662,7 @@ func _city_gate(metal: String, p: Vector3, yaw: float) -> void:
 		detail.box(grille + b.x * (-5.4 + 1.35 * float(k)), Vector3(0.22, 3.6, 0.22), IRON, KIND_METAL, yaw)
 	for y: float in [-1.0, 1.0]:
 		detail.box(grille + Vector3.UP * y, Vector3(11.8, 0.3, 0.3), IRON, KIND_METAL, yaw)
+	_guard_post(p, yaw + PI, 4.6, WALL_THICK * 0.5 + 9.0)  # looking into the city: the danger comes from there
 	_new_anchor("Rastrillo", "Rastrillo de la puerta", grille, Vector3(11.8, 3.8, 0.9), Vector3(11.8, 3.4, 0.3), false, yaw).carries = MistbornTargetable.MOST_CARRIES
 
 ## Where the river goes through the wall: the walk passes over it on piers, and iron closes the arches.

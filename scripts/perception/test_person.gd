@@ -286,6 +286,14 @@ func _sees(player: CharacterBody3D) -> bool:
 	q.exclude = [get_rid(), player.get_rid()]
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+## Another walk for them (street_life.gd).
+func take_walk(walk: Array[Vector3]) -> void:
+	patrol = walk
+	global_position = walk[0]
+	velocity = Vector3.ZERO
+	_target_index = 1 % walk.size()
+	state = &"patrol"
+
 func _patrol_step() -> Vector3:
 	if patrol.size() < 2:
 		return Vector3.ZERO

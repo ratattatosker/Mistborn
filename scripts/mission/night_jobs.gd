@@ -466,7 +466,7 @@ func _spots(near: float, far: float) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for lamp in _city.get_lamp_positions():
 		var d := Vector2(lamp.x - me.x, lamp.z - me.z).length()
-		if d > near and d < far and lamp.y > 4.0 and maxf(absf(lamp.x), absf(lamp.z)) < 500.0 and not _is_keep(lamp):
+		if d > near and d < far and lamp.y > 4.0 and _city.plan.is_inside_wall(Vector2(lamp.x, lamp.z)) and not _is_keep(lamp):
 			out.append(lamp)
 	for i in range(out.size() - 1, 0, -1):
 		var j := _rng.randi_range(0, i)
@@ -538,7 +538,7 @@ func _roof(near: float, far: float, hidden := false) -> Vector3:
 	var spare := Vector3.INF
 	for i in 300:
 		var at := _player.global_position + Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(near, far + i * 0.6)
-		if maxf(absf(at.x), absf(at.z)) > 500.0 or _is_keep(at):
+		if not _city.plan.is_inside_wall(Vector2(at.x, at.z)) or _is_keep(at):
 			continue
 		var top := _ray(Vector3(at.x, 80.0, at.z), Vector3(at.x, 8.0, at.z))
 		if not top.is_empty() and (top["normal"] as Vector3).y > 0.75 and (top["position"] as Vector3).y < 32.0:

@@ -27,9 +27,24 @@ const HEIST := preload("res://scripts/mission/heist_mission.gd")
 
 const WATER_Y := -0.55
 
-const SPAWN := Vector3(94.9, 0.25, -392.0)
-const START := Vector3(94.9, 30.0, -392.0)
-const START_YAW := 0.0
+const SPAWN := Vector3(104.7, 0.25, -414.8)  # Ahlstrom square, by its fire
+## A flat roof of the noble quarter: House Venture ahead, the other keeps on both sides and Kredik Shaw behind.
+const START := Vector3(-72.6, 17.3, -261.8)
+const START_YAW := -0.591
+## Fires where you rest: no street is much further than 250 m from one. The first is where you wake up.
+const REFUGES := [
+	["Plaza Ahlstrom", Vector3(103.4, 0.0, -416.1), 0.785],
+	["Paseo de Venture", Vector3(7.4, 0.0, -283.6), 0.0],
+	["Taller de Clubs", Vector3(-599.6, 0.0, -218.9), 0.0],
+	["Guarida de Camon", Vector3(-840.3, 0.0, -335.5), 4.712],
+	["Mercado skaa", Vector3(-432.8, 0.0, 474.2), 0.0],
+	["Los Muelles", Vector3(-52.0, 0.0, 319.0), 2.356],
+	["Puerta Vieja", Vector3(-746.4, 0.0, -112.9), 4.712],
+	["Las Fundiciones", Vector3(263.2, 0.0, 22.8), 5.498],
+	["Plaza del Comercio", Vector3(-561.0, 0.0, 100.0), 3.927],
+	["Los Hoteles", Vector3(-979.3, 0.0, -158.7), 0.0],
+	["Plaza del Latón", Vector3(127.9, 0.0, 130.1), 3.927],
+]
 const MISSION_LEDGER := MistbornOakChamber.LEDGER
 const COBBLES := Color(0.27, 0.25, 0.24)
 const ASH_PLAIN := Color(0.33, 0.31, 0.30)
@@ -827,4 +842,89 @@ func get_nearest_lamps(pos: Vector3, count: int) -> Array[Vector3]:
 # ===================================================================== who and what lives here
 
 func _build_people() -> void:
-	pass
+	var root := Node3D.new()
+	root.name = "People"
+	add_child(root)
+	for spot in _bin_spots:
+		var bin := MistbornBodyContainer.new()
+		bin.position = spot
+		root.add_child(bin)
+	for q: Array in REFUGES:
+		var refuge := REFUGE.new()
+		refuge.refuge_name = q[0]
+		refuge.position = q[1]
+		refuge.rotation.y = q[2]
+		root.add_child(refuge)
+		refuges.append(refuge)
+	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
+	if service != null:
+		service.call("set_default_refuge", refuges[0])
+	# Noise that covers yours: the water at the bridges and the foundries.
+	var noises: Array[Array] = [[Vector3(266.0, 4.0, 20.0), 55.0, 0.5, "foundry_loop"], [Vector3(230.0, 4.0, -80.0), 55.0, 0.5, "foundry_loop"]]
+	for q: Array in plan.data["puentes"]:
+		noises.append([LuthadelPlan.on_ground((LuthadelPlan.at(q) + LuthadelPlan.at(q, 2)) * 0.5), 40.0, 0.35, "canal_loop"])
+	for q in noises:
+		var masker := MASKER.new()
+		masker.position = q[0]
+		masker.radius = q[1]
+		masker.mask = q[2]
+		masker.loop_sound = q[3]
+		root.add_child(masker)
+	root.add_child(MistbornGroundShadows.new())
+	for kind: StringName in VENTURE_YARD:
+		for p: Vector3 in VENTURE_YARD[kind]:
+			_loose(kind, p)
+	for q in _venture_men():
+		var guard := GUARD.new()
+		guard.name = "Guard_Keep_" + String(q[0])
+		guard.kind = q[3] if q.size() > 3 else &"soldado"
+		guard.house = &"venture"
+		var beat: Array[Vector3] = []
+		beat.assign(q[1])
+		guard.sentry = beat.size() == 1
+		guard.patrol = beat
+		guard.position = beat[0] + Vector3.UP * 0.1
+		guard.rotation.y = q[2]
+		guard.call("set_draw_distance", get_people_draw_distance())
+		root.add_child(guard)
+		guards.append(guard)
+	for watch in sky_watches:
+		watch.man = root.get_node("Guard_Keep_" + String(watch.name)) as MistbornGuard
+	var streets := MistbornStreetLife.new()
+	streets.name = "StreetLife"
+	streets.city = self
+	add_child(streets)
+
+const VENTURE_YARD := {
+	&"barril": [Vector3(-32.4, 0, -376.8), Vector3(-44.4, 0, -374.3), Vector3(-44.4, 0, -373.7), Vector3(-30.0, 0, -325.5), Vector3(30.0, 0, -325.5), Vector3(50.5, 0, -372.7),
+		Vector3(-13.3, 0, -410.5), Vector3(40.0, 0, -410.5)],
+	&"cubo": [Vector3(-44.3, 0, -366.6), Vector3(-42.6, 0, -346.4), Vector3(-10.0, 0, -325.4), Vector3(50.5, 0, -389.3), Vector3(13.3, 0, -410.5)],
+	&"tapa": [Vector3(-46.2, 0, -363.0), Vector3(10.5, 0, -326.4), Vector3(-40.0, 0, -410.4)],
+}
+
+## House Venture's men: [name, beat, yaw, kind].
+func _venture_men() -> Array[Array]:
+	var men: Array[Array] = [
+		# Two sentries at the door of the counting house (they talk: the rumours), a patrol in the drain.
+		["Door_A", [Vector3(-46.0, 0, -368.8)], PI * 0.5],
+		["Door_B", [Vector3(-46.0, 0, -371.2)], PI * 0.5],
+		["Drain", [Vector3(-42.0, 0, -348.0), Vector3(-42.0, 0, -362.5)], 0.0],
+		# Director 2026-12-17: a noble Soother strolls the yard (Brass on you; Copper resists).
+		["Noble", [Vector3(-30, 0, -330), Vector3(30, 0, -330)], 0.0, &"aplacador"],
+		# 2026-12-18: inside the curtain wall. A patrol in each side yard (the east one a Coinshot),
+		# one along the rear wall by the postern. Two sentries before the gate, in plain view from the
+		# street: Brass or Zinc reach them from there (2026-12-23).
+		["Gate_A", [Vector3(-3.4, 0, -321.6)], PI],
+		["Gate_B", [Vector3(3.4, 0, -321.6)], PI],
+		["Yard", [Vector3(-47.8, 0, -356), Vector3(-47.8, 0, -406)], 0.0],
+		["Coinshot", [Vector3(46, 0, -356), Vector3(46, 0, -406)], 0.0, &"lanzamonedas"],
+		["Rear", [Vector3(-40, 0, -408), Vector3(40, 0, -408)], 0.0],
+	]
+	for watch in sky_watches:
+		var behind := Vector3(sin(watch.outward), 0.0, cos(watch.outward)) * (WATCH_ARM - 1.1) + Vector3.DOWN * WATCH_LAMP
+		men.append([watch.name, [watch.position + behind], watch.outward, &"ojo_estano"])
+	for q: Array in MistbornOakChamber.MEN:
+		var man := q.duplicate()
+		man[0] = String(q[0]).trim_prefix("Keep_")
+		men.append(man)
+	return men

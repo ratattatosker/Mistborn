@@ -24,6 +24,8 @@ class_name MistbornSoundBus
 const MATERIAL_TRANSMISSION := {"stone": 0.35, "metal": 0.5, "wood": 0.6, "cloth": 0.8}
 const KIND_SOUNDS := {
 	&"footstep": ["step_a", "step_b", "step_c"],
+	&"splash": ["splash_a", "splash_b"],
+	&"plunge": ["splash_big"],
 	&"breath": ["breath"],
 	&"voice": ["cough"],
 	&"object": ["rummage"],
