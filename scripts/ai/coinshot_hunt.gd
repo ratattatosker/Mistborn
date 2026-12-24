@@ -67,10 +67,12 @@ func step(player: CharacterBody3D, delta: float) -> StringName:
 		_give_up()
 		return &"look"
 	_me._push_cool -= delta
-	if sees and _me._push_cool <= 0.0 and to.length() <= MistbornGuard.COINSHOT_PUSH_RANGE * 0.5:
-		_me._push_cool = MistbornGuard.COINSHOT_PUSH_INTERVAL
-		_me._push_player(player)
-	elif sees and _shot <= 0.0:
+	if _me._shove_left >= 0.0:
+		return &"throw"
+	if sees and _me.can_shove(player):
+		_me.start_shove()
+		return &"throw"
+	if sees and _shot <= 0.0:
 		_shoot(player)
 	_wait -= delta
 	if _wait > 0.0 or _me.emotion != &"" or not _me.is_on_floor():
@@ -88,6 +90,9 @@ func step(player: CharacterBody3D, delta: float) -> StringName:
 func _sees(player: CharacterBody3D, dist: float) -> bool:
 	var reach := SIGHT if player.global_position.y > MistbornMistVolume.SEA_LEVEL else SIGHT_IN_MIST
 	return _me.emotion == &"" and dist <= reach and _me._line_of_sight(_me.global_position + Vector3.UP * 1.65, player.global_position + Vector3.UP, player)
+
+func sees_him() -> bool:
+	return _unseen <= 0.0
 
 func _shoot(player: Node3D) -> void:
 	if _me._aim_left < 0.0 and _me._spend_coin():

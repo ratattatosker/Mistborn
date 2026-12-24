@@ -21,7 +21,7 @@ Cada token cuenta; la potencia se conserva con lecturas precisas, no con lectura
 - Motor: **4.8** (director, 2026-12-23). Si `godot --version` dice otra cosa, instala el binario oficial de GitHub y comprueba su SHA-512 (está en `.github/workflows/regression.yml`).
 - Importar tras crear un script con `class_name`: `timeout 900 godot --headless --path . --import` (si sale «Could not parse global class», repetir).
 - Una suite: `tools/t.sh <suite>` (la busca en `tests/` o `scenes/`, pone el tiempo de espera y deja solo fallos y resultado; el log va a `$LOG`).
-- Regresión (21 suites): `R=<scratchpad>/reglogNN; mkdir -p $R; LOG_DIR=$R timeout 1700 tools/run_regression.sh > $R/out.txt 2>&1`; última línea `REGRESSION failed=0 of 21`.
+- Regresión (22 suites): `R=<scratchpad>/reglogNN; mkdir -p $R; LOG_DIR=$R timeout 1700 tools/run_regression.sh > $R/out.txt 2>&1`; última línea `REGRESSION failed=0 of 22`.
 - Capturas y fps: `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . -s sonda.gd` (Forward+ necesita `apt-get install -y mesa-vulkan-drivers`; Compatibility: añade `--rendering-driver opengl3`). Las cifras son de render por software: sirven para comparar, no para la HD 620.
 - Partida a ciegas con capturas: `tools/arnes/` (`LEEME.md`); guiones y capturas al scratchpad. Hojas de capturas con `tools/arnes/hoja.py` (máx. 1280 px).
 - **Sondas** (`extends SceneTree`, tipos explícitos: los warnings son errores) viven en el scratchpad, nunca en el repo.

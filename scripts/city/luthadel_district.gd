@@ -54,7 +54,8 @@ const SPAWN := Vector3(0.0, 0.25, 46.0)
 ## Director 2026-12-22: closer, facing the lit keep, with the boulevard's lamps as the way in.
 const START := Vector3(39.0, 21.5, -191.0)
 ## Demo mission: the ledger sits in the yard of Fortaleza Venture.
-const MISSION_LEDGER := Vector3(-33.0, 0.95, -372.0)  # on the desk of the counting house
+const MISSION_LEDGER := MistbornOakChamber.LEDGER
+const DESK := Vector3(-33.0, 0.95, -372.0)  # of the counting house
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
 var mission: MistbornHeistMission
 ## Short jobs around the city once the heist is over, or from a refuge (night_jobs.gd).
@@ -116,6 +117,8 @@ var _nearest_cache_pos := Vector3(INF, INF, INF)
 const RELIT_SCALE := 0.6
 var _lamp_scale := {}
 var _lamp_base := {}  # small lamps: less than a street lantern from the start
+var _fallen_lamps := {}
+var oak_chamber: MistbornOakChamber
 var _lamp_covers := {}
 var lamps_broken := 0
 var lamps_relit := 0
@@ -123,6 +126,7 @@ var _lamp_boost := 1.0
 var refuges: Array[Node] = []
 var test_people: Array[Node] = []
 var guards: Array[Node] = []
+var sky_watches: Array[MistbornSkyWatch] = []
 ## Director 2026-12-18: the only restricted zone for now, House Venture's walled grounds.
 var venture_zone: MistbornRestrictedZone
 ## Director 2026-12-08: with every metal spent you can still cross a block by small
@@ -1340,8 +1344,11 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 	var bw := 56.0 * s
 	var bh := 28.0 * s
 	# Main block.
-	mass.box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), stone, KIND_PAINT, yaw, 0.72)
-	_col_box(c + Vector3.UP * (bh * 0.5 + 0.6), Vector3(bw, bh + 1.2, bw), b)  # up to the top of the parapet slab
+	if wicket:
+		_hollow_block(mass, detail, stone)
+	else:
+		mass.box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), stone, KIND_PAINT, yaw, 0.72)
+		_col_box(c + Vector3.UP * (bh * 0.5 + 0.6), Vector3(bw, bh + 1.2, bw), b)  # up to the top of the parapet slab
 	_landmark(c, yaw, bw, bw, bh)
 	_landmark(c, yaw, 22.0 * s, 22.0 * s, 74.0 * s)
 	mass.box(c + Vector3.UP * (bh + 0.6), Vector3(bw + 1.2, 1.2, bw + 1.2), stone_dark, KIND_PAINT, yaw)
@@ -1360,9 +1367,10 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 			var off := -bw * 0.32 + bw * 0.16 * float(i)
 			var col: Color = [Color(0.95, 0.45, 0.25), Color(0.40, 0.55, 0.95), Color(0.95, 0.80, 0.35), Color(0.70, 0.35, 0.80)][(i + side) % 4]
 			var wc := face + right * off + Vector3.UP * (bh * 0.55) + n * 0.06
-			detail.wall_rect(wc, right, 1.7, 5.6 * s, n, Color(0.80, 0.76, 0.68))
-			# Far range: the lit glass is the landmark you steer by from the roofs.
-			mass.wall_rect(wc + n * 0.04, right, 1.3, 5.2 * s, n, col, KIND_GLOW)
+			if not wicket or n.x > -0.5 or not i in [1, 2, 3]:  # those three are real (oak_chamber.gd)
+				detail.wall_rect(wc, right, 1.7, 5.6 * s, n, Color(0.80, 0.76, 0.68))
+				# Far range: the lit glass is the landmark you steer by from the roofs.
+				mass.wall_rect(wc + n * 0.04, right, 1.3, 5.2 * s, n, col, KIND_GLOW)
 			detail.pyramid(wc + Vector3.UP * (5.2 * s), atan2(n.x, n.z), 2.6, 0.2, 1.2, Color(0.80, 0.76, 0.68))
 	# Central tower.
 	var tw := 22.0 * s
@@ -1417,6 +1425,8 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 			var dir := (corner - c).normalized()
 			var wc := corner + dir * (cr * 0.96) + Vector3.UP * (ch * (0.35 + 0.22 * float(level)))
 			detail.wall_rect(wc, dir.cross(Vector3.UP), 0.7, 1.6, dir, Color(1.0, 0.7, 0.4) if level == 1 else Color(0.12, 0.12, 0.14), KIND_GLOW if level == 1 else KIND_PAINT)
+		if wicket:
+			_watch_post(corner, cr, b.x * (1.0 if i % 2 == 0 else -1.0), stone_dark)
 	# Forecourt wall with the iron gate facing the boulevard (local -Z).
 	var front := b.z
 	var fc := c + front * (bw * 0.5 + 18.0 * s)
@@ -1451,6 +1461,56 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 	for side: float in [-1.0, 1.0]:
 		_lamp(fc + b.x * (side * 10.5) + front * 3.0, front)
 
+## House Venture's keep is not solid: the Oak Chamber (oak_chamber.gd) takes up its west wing. Three
+## whole faces, a pierced one, and its stone around the room.
+func _hollow_block(mass: CityMeshBuilder, detail: CityMeshBuilder, stone: Color) -> void:
+	var room := MistbornOakChamber.ROOM
+	var top := MistbornOakChamber.KEEP_TOP
+	var z := MistbornOakChamber.KEEP_Z
+	mass.quad(Vector3(-28, 0, z.x), Vector3(28, 0, z.x), Vector3(28, top, z.x), Vector3(-28, top, z.x), Vector3.FORWARD, stone, KIND_PAINT, 0.72)
+	mass.quad(Vector3(-28, 0, z.y), Vector3(28, 0, z.y), Vector3(28, top, z.y), Vector3(-28, top, z.y), Vector3.BACK, stone, KIND_PAINT, 0.72)
+	mass.quad(Vector3(28, 0, z.x), Vector3(28, 0, z.y), Vector3(28, top, z.y), Vector3(28, top, z.x), Vector3.RIGHT, stone, KIND_PAINT, 0.72)
+	MistbornOakChamber.build_face(mass, detail, stone)
+	var roof := top + 1.2  # up to the top of the parapet slab
+	for part: AABB in [AABB(Vector3(room.end.x, 0, z.x), Vector3(28.0 - room.end.x, roof, z.y - z.x)),
+			AABB(Vector3(-28, 0, z.x), Vector3(28.0 + room.end.x, roof, room.position.z - z.x)),
+			AABB(Vector3(-28, 0, room.end.z), Vector3(28.0 + room.end.x, roof, z.y - room.end.z)),
+			AABB(Vector3(-28, room.end.y, room.position.z), Vector3(28.0 + room.end.x, roof - room.end.y, room.size.z))]:
+		_col_box(part.get_center(), part.size)
+	oak_chamber = MistbornOakChamber.new()
+	_metal_root.add_child(oak_chamber)
+	for c: Array in oak_chamber.candles():
+		_lamp_positions.append(c[0])
+		_lamp_base[c[0]] = c[1]
+	_lamp_scale = _lamp_base.duplicate()
+
+## A ring of stone round a corner tower, over the roofs, with the lamp of a Tineye (sky_watch.gd)
+## on the side that looks away from the keep.
+const WATCH_HEIGHT := 34.0
+const WATCH_ARM := 2.7
+const WATCH_LAMP := 1.55
+func _watch_post(tower: Vector3, radius: float, dir: Vector3, stone: Color) -> void:
+	var mass := _mass_at(tower)
+	var detail := _detail_at(tower)
+	var deck := tower + Vector3.UP * WATCH_HEIGHT
+	mass.cylinder(deck + Vector3.DOWN * 1.5, radius - 0.2, radius + 1.8, 1.0, 12, stone.darkened(0.15), KIND_PAINT, false)
+	mass.cylinder(deck + Vector3.DOWN * 0.5, radius + 1.8, radius + 1.8, 0.5, 12, stone, KIND_PAINT)
+	_col_cylinder(deck + Vector3.DOWN * 1.2, radius + 1.8, 1.2)
+	for k in 12:
+		var out := dir.rotated(Vector3.UP, TAU * (float(k) + 0.5) / 12.0)
+		detail.box(deck + out * (radius + 1.6) + Vector3.UP * 0.4, Vector3(1.3, 0.8, 0.35), stone, KIND_PAINT, atan2(out.x, out.z))
+	detail.wall_rect(deck + dir.cross(Vector3.UP) * (radius * 0.96) + Vector3.UP * 1.05, dir, 0.5, 1.05, dir.cross(Vector3.UP), Color(0.12, 0.11, 0.10))
+	var watch := MistbornSkyWatch.new()
+	watch.name = "Vigia_%d" % sky_watches.size()
+	# On an iron arm out over the drop, so that its light clears the ring under it.
+	watch.position = deck + dir * (radius + WATCH_ARM) + Vector3.UP * WATCH_LAMP
+	detail.box(deck + dir * (radius + 1.7) + Vector3.UP * (WATCH_LAMP - 0.9), Vector3(0.2, 0.2, 2.4), IRON, KIND_METAL, atan2(dir.x, dir.z), 0.82, false)
+	detail.box(deck + dir * (radius + 0.7) + Vector3.UP * (WATCH_LAMP - 0.9) * 0.5, Vector3(0.24, WATCH_LAMP - 0.9, 0.24), IRON, KIND_METAL)
+	watch.outward = atan2(-dir.x, -dir.z)
+	watch.phase = float(sky_watches.size()) * 1.7
+	_metal_root.add_child(watch)
+	sky_watches.append(watch)
+
 ## A grille hung over a way in, out of sight until it falls. `inward`: which side the room is on.
 func _portcullis(id: String, foot: Vector3, size: Vector2, inward: Vector3) -> void:
 	var p := MistbornPortcullis.new()
@@ -1471,13 +1531,17 @@ func _portcullis(id: String, foot: Vector3, size: Vector2, inward: Vector3) -> v
 const ROOMS: Array[AABB] = [
 	AABB(Vector3(-43.5, -0.2, -375.5), Vector3(13.0, 6.7, 11.0)),   # counting house
 	AABB(Vector3(-43.1, -0.2, -364.5), Vector3(2.1, 2.6, 18.5)),    # drain
+	AABB(Vector3(-30.7, -0.2, -367.4), Vector3(3.6, 3.4, 3.2)),     # from the counting house to
+	AABB(Vector3(-28.0, -0.2, -383.5), Vector3(16.5, 21.8, 27.0)),  # the Oak Chamber
 ]
 
-## The room around a point, or an empty box out of doors.
+## The room around a point, or an empty box out of doors. From the counting house you see into the
+## Oak Chamber through its arch, and back: for the mist they are one.
 func get_room_at(point: Vector3) -> AABB:
 	var local := to_local(point)
-	for room in ROOMS:
-		if room.has_point(local):
+	for i in ROOMS.size():
+		if ROOMS[i].has_point(local):
+			var room := ROOMS[i] if i == 1 else ROOMS[0].merge(ROOMS[3])
 			return AABB(to_global(room.position), room.size)
 	return AABB()
 
@@ -1495,7 +1559,10 @@ func _build_counting_house() -> void:
 		[Vector3(-43.7, h * 0.5, -373.5), Vector3(0.6, h, 5.0), stone],
 		[Vector3(-43.7, h * 0.5, -366.5), Vector3(0.6, h, 5.0), stone],
 		[Vector3(-43.7, 2.6 + (h - 2.6) * 0.5, -370.0), Vector3(0.6, h - 2.6, 2.0), stone],
-		[Vector3(-30.3, h * 0.5, -370.0), Vector3(0.6, h, 12.0), stone],
+		# East wall with the arch to the Oak Chamber (z -366.9..-364.7, 3 m high).
+		[Vector3(-30.3, h * 0.5, -371.45), Vector3(0.6, h, 9.1), stone],
+		[Vector3(-30.3, h * 0.5, -364.35), Vector3(0.6, h, 0.7), stone],
+		[Vector3(-30.3, 3.0 + (h - 3.0) * 0.5, -365.8), Vector3(0.6, h - 3.0, 2.2), stone],
 		# North wall with the service door (x -35..-33.5, 2.5 m high).
 		[Vector3(-39.5, h * 0.5, -375.7), Vector3(9.0, h, 0.6), stone],
 		[Vector3(-31.75, h * 0.5, -375.7), Vector3(3.5, h, 0.6), stone],
@@ -1523,8 +1590,8 @@ func _build_counting_house() -> void:
 		mass.box(w[0], w[1], w[2], KIND_PAINT, 0.0, 0.82, false)  # with ceilings: you walk inside
 		_col_box(w[0], w[1])
 	# Shelves of ledgers along the east wall.
-	detail.box(Vector3(-31.2, 1.2, -370.0), Vector3(1.0, 2.4, 8.0), Color(0.28, 0.20, 0.13), KIND_PAINT)
-	_col_box(Vector3(-31.2, 1.2, -370.0), Vector3(1.0, 2.4, 8.0))
+	detail.box(Vector3(-31.2, 1.2, -371.5), Vector3(1.0, 2.4, 7.0), Color(0.28, 0.20, 0.13), KIND_PAINT)
+	_col_box(Vector3(-31.2, 1.2, -371.5), Vector3(1.0, 2.4, 7.0))
 	# Skylight: a wooden kerb, and over it the hoist that let the safe down. Its iron pulley is
 	# the anchor, high enough for a Pull to bring you out above the roof (nothing here collides).
 	for k in range(4):
@@ -1562,8 +1629,10 @@ func _build_counting_house() -> void:
 		detail.box(safe + Vector3(0.2, 0.0, 0.6), bar, Color(0.60, 0.54, 0.38), KIND_METAL)
 	_new_anchor("CajaFuerte", "Caja fuerte de hierro", safe, Vector3(1.4, 1.0, 1.1), Vector3(1.3, 0.9, 1.0))
 	_vial(Vector3(-39.5, 0.0, -367.0), &"steel_iron")
-	# One oil lamp, on the ledger's desk: the only light in here besides the skylight.
-	var lamp := MISSION_LEDGER + Vector3(0.32, 0.12, -0.1)
+	# The clerk's desk and its oil lamp: the only light in here besides the skylight.
+	detail.box(DESK + Vector3.DOWN * 0.47, Vector3(0.9, 0.86, 1.5), Color(0.28, 0.20, 0.13), KIND_PAINT)
+	_col_box(DESK + Vector3.DOWN * 0.47, Vector3(0.9, 0.86, 1.5))
+	var lamp := DESK + Vector3(0.0, 0.12, -0.4)
 	detail.box(lamp, Vector3(0.14, 0.2, 0.14), LANTERN, KIND_GLOW)
 	detail.box(lamp + Vector3.UP * 0.13, Vector3(0.2, 0.05, 0.2), IRON, KIND_METAL)
 	_lamp_positions.append(lamp + Vector3.UP * 0.25)
@@ -2072,12 +2141,17 @@ func get_lamp_scale(lamp: Vector3) -> float:
 	return float(_lamp_scale.get(lamp, 1.0))
 
 ## S-AC-11: a coin breaks the glass of the lamp at <= max_d. Returns the lamp, or Vector3.INF.
-func break_lamp_near(point: Vector3, max_d: float) -> Vector3:
+## `for_good`: it is on the floor (chandelier.gd), so nobody lights it again tonight.
+func break_lamp_near(point: Vector3, max_d: float, for_good := false) -> Vector3:
 	var lamp := _lamp_near(point, max_d, false)
 	if lamp == Vector3.INF:
 		return lamp
 	_lamp_scale[lamp] = 0.0
 	lamps_broken += 1
+	if for_good:
+		_fallen_lamps[lamp] = true
+		_lamps_changed([lamp])
+		return lamp
 	var cover := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.62, 0.68, 0.62)
@@ -2111,7 +2185,7 @@ func _lamp_near(point: Vector3, max_d: float, broken: bool) -> Vector3:
 	var best := Vector3.INF
 	var best_d := max_d * max_d
 	for p in _lamp_positions:
-		if (_lamp_scale.get(p, 1.0) == 0.0) != broken:
+		if (_lamp_scale.get(p, 1.0) == 0.0) != broken or broken and _fallen_lamps.has(p):
 			continue
 		var d := Vector2(p.x - point.x, p.z - point.z).length_squared() if broken else p.distance_squared_to(point)
 		if d <= best_d:
@@ -2133,8 +2207,14 @@ func _check_player_death() -> void:
 		_lamp_covers.clear()
 		var restored := _lamp_scale.keys()
 		_lamp_scale = _lamp_base.duplicate()
+		_fallen_lamps.clear()
 		_lamps_changed(restored)
 	_deaths_seen = deaths
+
+func raise_lamp(lamp: Vector3) -> void:
+	if _fallen_lamps.erase(lamp):
+		_lamp_scale[lamp] = _lamp_base.get(lamp, 1.0)
+		_lamps_changed([lamp])
 
 func _lamps_changed(lamps: Array) -> void:
 	_nearest_cache_pos = Vector3(INF, INF, INF)
@@ -2399,7 +2479,6 @@ func _build_pass20_content() -> void:
 		# talk: the rumours), a Tineye on its roof, a patrol in the drain.
 		["Keep_Door_A", [Vector3(-46.0, 0, -368.8)], PI * 0.5],
 		["Keep_Door_B", [Vector3(-46.0, 0, -371.2)], PI * 0.5],
-		["Keep_Roof", [Vector3(-42.5, 6.9, -374.6), Vector3(-31.5, 6.9, -374.6)], 0.0, &"ojo_estano"],
 		["Keep_Drain", [Vector3(-42.0, 0, -348.0), Vector3(-42.0, 0, -362.5)], 0.0],
 		# Director 2026-12-17: a noble Soother strolls the yard (Brass on you; Copper resists).
 		["Keep_Noble", [Vector3(-30, 0, -330), Vector3(30, 0, -330)], 0.0, &"aplacador"],
@@ -2412,6 +2491,10 @@ func _build_pass20_content() -> void:
 		["Keep_Coinshot", [Vector3(46, 0, -356), Vector3(46, 0, -406)], 0.0, &"lanzamonedas"],
 		["Keep_Rear", [Vector3(-40, 0, -408), Vector3(40, 0, -408)], 0.0],
 	]
+	for watch in sky_watches:
+		var behind := Vector3(sin(watch.outward), 0.0, cos(watch.outward)) * (WATCH_ARM - 1.1) + Vector3.DOWN * WATCH_LAMP
+		posts.append(["Keep_" + String(watch.name), [watch.position + behind], watch.outward, &"ojo_estano"])
+	posts.append_array(MistbornOakChamber.MEN)
 	for d in posts:
 		var guard := GUARD.new()
 		guard.name = "Guard_" + String(d[0])
@@ -2429,6 +2512,8 @@ func _build_pass20_content() -> void:
 		guard.call("set_draw_distance", get_people_draw_distance())
 		root.add_child(guard)
 		guards.append(guard)
+	for watch in sky_watches:
+		watch.man = root.get_node("Guard_Keep_" + String(watch.name)) as MistbornGuard
 
 func _courtyards_nearest(to: Vector2) -> Rect2:
 	var best := _courtyards[0]

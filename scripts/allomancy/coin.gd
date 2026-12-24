@@ -528,6 +528,8 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 				sound_at = thrower.global_position
 				sound_source = thrower
 		bus.call("emit_sound", sound_at, noise_radius(impact_speed), &"coin", sound_source)
+		if _aimed:
+			MistbornBreakableProp.strike(get_tree(), global_position)
 		# S-AC-11: a thrown coin breaks the glass of a lamp (heard at 15 m).
 		var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
 		if _aimed and city != null and city.has_method("break_lamp_near"):

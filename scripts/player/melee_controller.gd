@@ -281,6 +281,9 @@ func push_off() -> bool:
 		var coin := c as MistbornEnemyCoin
 		if not coin.reflected and coin.time_to(_player) <= RETURN_SECONDS and MistbornEnemyCoin._looks_at(_player, coin.global_position):
 			return true  # returns_coin sends it back
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g._shove_left >= 0.0 and g._shove_left <= RETURN_SECONDS:
+			return true  # returns_shove throws him
 	if throw_object():
 		return true
 	if _is_aiming() or not (_combo_live() or _face_to_face()):
@@ -356,6 +359,21 @@ func returns_coin(coin: MistbornEnemyCoin) -> bool:
 	coins_returned += 1
 	_animate("SPELL_SHOOT")
 	_feel(&"parry", coin.global_position)
+	return true
+
+## Q as his Push reaches you, wherever you look: Push against Push. He is thrown and you take his
+## strength with you: on your way, faster than you came.
+var shoves_returned := 0
+func returns_shove(man: MistbornGuard) -> bool:
+	var metals := _player.get_node("Metals")
+	if _q_left <= 0.0 or man._shove_left > RETURN_SECONDS or float(metals.call("get_amount", &"steel")) < RETURN_COST:
+		return false
+	metals.call("consume", &"steel", RETURN_COST)
+	_q_left = 0.0
+	shoves_returned += 1
+	(_player as MistbornPlayerController).ride_shove(man.global_position)
+	_animate("SPELL_SHOOT")
+	_feel(&"parry", _player.global_position + Vector3.UP * 1.2 + (man.global_position - _player.global_position).normalized() * 0.8)
 	return true
 
 ## You come down on a man (Q off his breastplate, or F): the blow, its noise and its feel.

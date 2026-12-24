@@ -28,6 +28,7 @@ SCENE_SUITES=(
 	tests/guard_metal_playtest
 	tests/combat_playtest
 	tests/jobs_playtest
+	tests/keep_playtest
 	tests/gravity_numbers_playtest
 )
 # SceneTree scripts, run with -s.

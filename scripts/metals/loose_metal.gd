@@ -261,6 +261,7 @@ func _strike(man: MistbornGuard, at: Vector3, returning: bool) -> StringName:
 ## Iron on stone, or on a man: the whole street hears it.
 func _crash(at: Vector3, bounce: Vector3) -> void:
 	get_tree().call_group("mistborn_sfx", "play_at", "impact", at, 0.0)
+	MistbornBreakableProp.strike(get_tree(), at)
 	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.DUST, at, 1.2, Color(0.80, 0.77, 0.74, 0.0), 0.5)
 	var far := _from.distance_to(at)
 	if far > 0.5:

@@ -713,7 +713,7 @@ func _test_enemy_types() -> void:
 	var pusher := await _guard(T, &"lanzamonedas")
 	pusher.look_at(T + Vector3(0, 0, -8), Vector3.UP)
 	pusher.call("_enter_combat", _player)
-	await _wait(3.2)
+	await _wait(4.2)
 	var pushed := pusher.pushes_on_player
 	await _clear()
 	_expect(thrown >= 1 and pushed >= 1, "GM43_thug_throws_coinshot_pushes_you", {"throws": thrown, "pushes": pushed})

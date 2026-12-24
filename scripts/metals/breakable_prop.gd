@@ -97,6 +97,10 @@ func _ready() -> void:
 	_shape.position = Vector3.UP * tall * 0.5
 	add_child(_shape)
 
+## A coin or a thing somebody threw landed at `at`: what is fragile there feels it.
+static func strike(tree: SceneTree, at: Vector3) -> void:
+	tree.call_group("mistborn_fragile", "feel_blow", at)
+
 func is_too_heavy() -> bool:
 	return kind == "door" or kind == "grate"
 

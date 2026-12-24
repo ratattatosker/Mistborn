@@ -108,6 +108,12 @@ func wall_rect(center: Vector3, right: Vector3, half_w: float, half_h: float, n:
 	var c := _col(color, kind)
 	_rect(center - r - u, center + r - u, center + r + u, center - r + u, n, c, c, half_w, half_h)
 
+## A piece of a larger wall: no edges, and the shade that wall has at its foot and at its top.
+func wall_piece(center: Vector3, right: Vector3, half_w: float, half_h: float, n: Vector3, color: Color, low: float, up: float) -> void:
+	var r := right * half_w
+	var u := Vector3.UP * half_h
+	_rect(center - r - u, center + r - u, center + r + u, center - r + u, n, _col(color, KIND_PAINT, low), _col(color, KIND_PAINT, up), 0.0, 0.0)
+
 ## `edges` false: the piece continues in its neighbour (streets), so no edge is painted.
 func flat_rect(center: Vector3, half_x: float, half_z: float, color: Color, kind: float = KIND_PAINT, edges: bool = true) -> void:
 	var c := _col(color, kind)

@@ -532,6 +532,8 @@ func reset_to_post() -> void:
 	_max_poise = float(_profile().get("poise", 100.0))
 	_leaping = false
 	hunt = null
+	hunter = false
+	_falls_from = -INF
 	fall_pull = 9.8
 	_leap_cool = 0.0
 	_throw_t = -1.0
@@ -1355,7 +1357,7 @@ func is_open() -> bool:
 ## What his blow asks of you, told by the colour of the ring over his head (director 2026-12-23,
 ## God of War Ragnarök: "parar y leer los avisos").
 ## WHITE: R, held or at the last moment. GOLD: it goes through a held guard; R at the last moment.
-## RED: R does nothing; step aside (sprint). BLUE: a coin; Q sends it back.
+## RED: R does nothing; step aside (sprint). BLUE: a Push, of a coin or of you; Q sends it back.
 enum Blow { WHITE, GOLD, RED, BLUE }
 const GOLD_WINDUP := 1.1
 const GOLD_SHARE := 1.4
@@ -1400,6 +1402,8 @@ func strike_time_to_hit() -> float:
 				return INF  # he has run past you
 			return maxf(0.7 - _strike_t, 0.0) / 0.7 * CHARGE_WINDUP + maxf(far - CHARGE_REACH, 0.0) / CHARGE_SPEED
 		return (0.7 - _strike_t) / 0.7 * _windup() if _strike_t < 0.7 else INF
+	if _shove_left >= 0.0:
+		return _shove_left
 	if _throw_t >= 0.0:
 		return THROW_WINDUP - _throw_t + MistbornThrownCrate.flight_time(far)
 	if _aim_left >= 0.0:
@@ -2168,6 +2172,7 @@ func _exit_tree() -> void:
 	super._exit_tree()
 
 func _cancel_swing() -> void:
+	_drop_shove()
 	_strike_t = -1.0
 	_aim_left = -1.0
 	_throw_t = -1.0
@@ -2655,6 +2660,10 @@ func _combat_step(delta: float) -> StringName:
 		_combat_time += delta  # a man reeling, or who lost his will, calls nobody
 	if kind in ALLOMANCER_KINDS:
 		_burn_metal(delta)
+	_end_of_fall()
+	if is_down():
+		return &"alert"
+	_shove_step(player, delta)
 	if _aim_left >= 0.0:
 		_aim_left -= delta
 		if _aim_left < 0.0:
@@ -2759,11 +2768,10 @@ func _combat_step(delta: float) -> StringName:
 		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
 		_shot_cool -= delta
 		_push_cool -= delta
-		if _aim_left >= 0.0 or _shot_cool > COINSHOT_INTERVAL - 0.35:
+		if _aim_left >= 0.0 or _shove_left >= 0.0 or _shot_cool > COINSHOT_INTERVAL - 0.35:
 			return &"throw"
-		if _push_cool <= 0.0 and to.length() <= COINSHOT_PUSH_RANGE:
-			_push_cool = COINSHOT_PUSH_INTERVAL
-			_push_player(player)
+		if can_shove(player):
+			start_shove()
 		elif _shot_cool <= 0.0 and _spend_coin():
 			_shot_cool = COINSHOT_INTERVAL + AIM_SECONDS
 			aim_coin()
@@ -2965,22 +2973,104 @@ func _charge_on(player: CharacterBody3D, delta: float) -> StringName:
 		_stagger_gait = &"guard_break"
 	return &"strike"
 
-## Coinshot: pushes on the coins in your purse and throws you back (canon).
+## Coinshot: he Pushes on the coins in your purse (canon). On the ground, near him, it throws you
+## back; in the air, from anywhere he can see you, it knocks you out of the sky (director 2026-12-23:
+## "Lanzamonedas que te derriban", "todos pueden ser repelidos"). A blue thread grows from his chest
+## to yours while the ring closes: Q in its last moment (MistbornMeleeController.RETURN_SECONDS)
+## Pushes against his Push, and the one who gives way is he.
 const COINSHOT_PUSH_RANGE := 12.0
+const SHOVE_RANGE := 45.0
+const SHOVE_SECONDS := 0.95
 const COINSHOT_PUSH_INTERVAL := 6.0
 const COINSHOT_PUSH_SPEED := 11.0
+const SHOVE_DAMAGE := 6.0
+## Off a roof, a man who falls this far does not get up for a while.
+const LONG_FALL := 5.0
 var pushes_on_player := 0
+var shoves_returned := 0
 var _push_cool := 2.5
+var _shove_left := -1.0
+var _shove_thread: MultiMeshInstance3D
+var _falls_from := -INF
 
-func _push_player(player: Node3D) -> void:
-	if not player.has_method("apply_allomantic_kick"):
+func can_shove(player: CharacterBody3D) -> bool:
+	return _push_cool <= 0.0 and _shove_left < 0.0 and _aim_left < 0.0 \
+		and global_position.distance_to(player.global_position) <= (COINSHOT_PUSH_RANGE if player.is_on_floor() else SHOVE_RANGE)
+
+func start_shove() -> void:
+	_push_cool = COINSHOT_PUSH_INTERVAL
+	_shove_left = SHOVE_SECONDS
+	blow = Blow.BLUE
+	get_tree().call_group("mistborn_sfx", "play", "shove", -6.0)
+
+func _shove_step(player: CharacterBody3D, delta: float) -> void:
+	if _shove_left < 0.0:
 		return
-	var dir := player.global_position - global_position
-	dir.y = 0.0
-	dir = dir.normalized() + Vector3.UP * 0.35
-	player.call("apply_allomantic_kick", dir, COINSHOT_PUSH_SPEED)
+	var seen := sees_player if hunt == null else hunt.sees_him()
+	if not seen or _stagger_left > 0.0 or not has_power():
+		_drop_shove()
+		return
+	_shove_left -= delta
+	_face(player.global_position, delta, 8.0)
+	var melee := player.get_node_or_null("Melee") as MistbornMeleeController
+	if melee != null and melee.returns_shove(self):
+		_lose_the_push(player)
+	elif _shove_left < 0.0:
+		_drop_shove()
+		_push_player(player)
+	else:
+		_draw_shove(player)
+
+func _drop_shove() -> void:
+	_shove_left = -1.0
+	if _shove_thread != null:
+		_shove_thread.visible = false
+
+func _draw_shove(player: CharacterBody3D) -> void:
+	if _shove_thread == null:
+		_shove_thread = MultiMeshInstance3D.new()
+		add_child(_shove_thread)
+		MistbornMetalThreads.string_on(_shove_thread, 1)
+	var from := global_position + Vector3.UP * 1.3
+	var grown := 1.0 - _shove_left / SHOVE_SECONDS
+	_shove_thread.multimesh.set_instance_transform(0, Transform3D(Basis(player.global_position + Vector3.UP * 1.1 - from,
+		Vector3(lerpf(0.04, 0.32, grown * grown), lerpf(0.5, 1.0, grown), 1.0), Vector3(float(get_instance_id() % 97), 0.0, 0.0)), from))
+	_shove_thread.material_override.set_shader_parameter("clock", grown * 3.0)
+	_shove_thread.visible = true
+
+func _push_player(player: CharacterBody3D) -> void:
 	pushes_on_player += 1
+	(player as MistbornPlayerController).take_shove(global_position, COINSHOT_PUSH_SPEED)
+	(player.get_node("Vitals") as MistbornPlayerVitals).take_blow(SHOVE_DAMAGE, global_position, 1.3, "El empujón de un lanzamonedas")
+	get_tree().call_group("mistborn_sfx", "play", "heavy_hit", -2.0)
+	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.PUSH, player.global_position + Vector3.UP, 2.2, Color(0.45, 0.74, 1.0, 1.0), 0.4)
 	_emit(player.global_position + Vector3.UP, 10.0, &"coin")
+
+## Push against Push: he had nothing behind him.
+func _lose_the_push(player: CharacterBody3D) -> void:
+	shoves_returned += 1
+	last_hit_ms = Time.get_ticks_msec()
+	_cancel_swing()
+	_shock += 0.2
+	daze += 40.0
+	_stagger_left = 2.4
+	_stagger_gait = &"knockback"
+	_leaping = false
+	_falls_from = global_position.y
+	_throw_back(player.global_position, OPEN_THROW)
+	velocity.y = 4.0
+	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.PUSH, global_position + Vector3.UP * 1.3, 2.6, Color(0.45, 0.74, 1.0, 1.0), 0.45)
+	_emit(global_position + Vector3.UP * 1.5, 16.0, &"impact")
+
+## Thrown off a roof he lands badly.
+func _end_of_fall() -> void:
+	if _falls_from == -INF or not is_on_floor() or velocity.y > 0.0:
+		return
+	var fell := _falls_from - global_position.y
+	_falls_from = -INF
+	if fell >= LONG_FALL:
+		MistbornBrushFx.land(self, global_position, 2.0)
+		_knock_out()
 
 ## Matabrumas (canon: hazekillers fight in numbers): alone, he keeps his shield up and
 ## circles, shouting for others, until another guard is fighting beside him.
@@ -3306,7 +3396,8 @@ static func player_visibility(player: CharacterBody3D) -> float:
 	if mist != null and mist.has_method("is_enabled") and bool(mist.call("is_enabled")):
 		night = true
 	# Detailed light (MistbornLightExposure): lamps with walls in the way, guard lanterns.
-	var light := LIGHT.at(tree, player.get_world_3d(), player.global_position + Vector3.UP, [player.get_rid()]) if night else 1.0
+	var light := LIGHT.at(tree, player.get_world_3d(), player.global_position + Vector3.UP, [player.get_rid()]) \
+		if night and not MistbornSkyWatch.lights_player() else 1.0
 	var v := light
 	if player.has_method("is_crouching") and bool(player.call("is_crouching")):
 		v *= 0.55
@@ -3474,6 +3565,8 @@ func _set_state(s: StringName) -> void:
 	if not s in [&"combat", &"stunned", &"held"]:
 		hunt = null
 		fall_pull = 9.8
+	if s != &"combat":
+		_drop_shove()
 	_stuck_timer = 0.0
 	_detour_left = 0.0
 	if s != &"combat" and _strike_t >= 0.0:

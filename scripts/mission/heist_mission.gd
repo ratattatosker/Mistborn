@@ -1,16 +1,20 @@
 class_name MistbornHeistMission
 extends Node3D
-## Demo mission (director 2026-12-11, 2026-12-17, 2026-12-23 "entras a pie, sales volando"): steal
-## House Venture's ledger from the counting house against the keep's west face, then get away.
+## Demo mission (director 2026-12-11, 2026-12-17, 2026-12-23 "entras a pie, sales volando", "volar
+## tiene un precio"): steal House Venture's ledger from the Oak Chamber (oak_chamber.gd), past the
+## counting house against the keep's west face, then get away.
 ## Steps: steal -> escape (>= ESCAPE_DISTANCE from the ledger with nobody after you) -> done.
+## - Flying in is allowed and the whole keep knows it: lamps over the mist (sky_watch.gd), a bell,
+##   Coinshots, and the men in the chamber awake. On foot it is slower and nobody has to know.
+## - The book is strapped to its stand: STRAPS seconds beside it, less with Pewter, none while
+##   somebody is hitting you. What you cut stays cut.
 ## - Rumours: listening (Tin, standing still) near the door sentries plays their talk, one line
 ##   every RUMOR_GAP s. The first says where the ledger is (the gold mark moves from the keep's
 ##   gate to the ledger); the others give away one way in each.
 ## - The bell (a sentry who sees you, a long fight, the ledger gone) drops the portcullises: the
-##   ways in on foot are shut until the keep calms down. The skylight never is.
+##   ways in on foot are shut until the keep calms down. The skylight and the windows never are.
 ## - Taking the ledger keeps them down, and a Coinshot waits for you on the keep's roof: he
-##   comes after you as soon as you leave the counting house (coinshot_hunt.gd).
-## - Summary: time, way in, rumours heard and four optional challenges.
+##   comes after you as soon as you are out (coinshot_hunt.gd).
 ## Dying before the end puts the ledger back; the rumours stay heard.
 
 const ESCAPE_DISTANCE := 120.0
@@ -27,12 +31,17 @@ const HUNTER_POST := Vector3(-28.2, 29.3, -370.0)  # the keep's parapet, right a
 const HOUSE_MIN := Vector3(-43.4, -1.0, -375.4)
 const HOUSE_MAX := Vector3(-30.6, 6.5, -364.6)
 const RUMORS := [
-	"«Desde que sacaron el libro del patio, el amo lo guarda en la contaduría, pegada al ala oeste.»",
+	"«El libro ya no está en la contaduría. El amo lo ha pasado a la Cámara de Roble, al otro lado del arco.»",
+	"«En la Cámara de Roble no hay ni un clavo, y los tres de dentro llevan escudo y porra de madera. Que venga un alomántico, que venga.»",
+	"«Los de las torres barren el cielo con los focos. Pero al que se agacha en un tejado bajo lo tapa la bruma, y no hay foco que valga.»",
 	"«¿El desagüe del sur? Le han vuelto a poner reja, pero está comida de óxido: con un buen tirón saldría entera. Dox hace la ronda ahí abajo, a oscuras.»",
-	"«Arriba, junto a la claraboya, está Fenn, con sus ojos de estaño. Oye caer una moneda a cincuenta pasos.»",
-	"«La puerta de servicio, la del norte, está podrida, pero la atrancamos por dentro con una viga. Para echarla abajo haría falta un bruto.»",
+	"«La puerta de servicio, la del norte, está podrida, pero la atrancamos por dentro con una viga. Para echarla abajo haría falta un bruto, o tirarle encima un barril.»",
 	"«Por el postigo del portón pasa cualquiera que lleve el uniforme: ni lo miramos. Eso sí, si suena la campana caen los rastrillos y de aquí no sale nadie.»",
+	"«Las vidrieras son más viejas que la Casa. El día que se rompa una, se entera media ciudad.»",
 ]
+const STRAPS := 3
+const STRAP_SECONDS := 1.0
+const PEWTER_CUTS := 3.0
 
 signal finished(summary: Dictionary)
 
@@ -44,6 +53,8 @@ var entry := &""
 var _last_zone := &""
 var _rumor_wait := 0.0
 var _ledger: Node3D
+var _straps: Array[MeshInstance3D] = []
+var _cut := 0.0  # straps cut, and how far the next one is
 var _hint: Node3D
 var _player: Node3D
 var _deaths_seen := -1
@@ -81,15 +92,14 @@ func _ready() -> void:
 	book.mesh = box
 	_ledger.add_child(book)
 	add_child(_ledger)
-	var table := MeshInstance3D.new()
-	var top := BoxMesh.new()
-	top.size = Vector3(0.9, 0.9, 0.55)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.22, 0.15, 0.1)
-	top.material = wood
-	table.mesh = top
-	table.position = Vector3(0, -0.5, 0)
-	add_child(table)
+	for i in STRAPS:
+		var b := CityMeshBuilder.new()
+		b.box(Vector3((i - 1) * 0.11, 0.0, 0.0), Vector3(0.035, 0.09, 0.40), Color(0.34, 0.20, 0.11))
+		b.box(Vector3((i - 1) * 0.11, 0.05, 0.02), Vector3(0.055, 0.02, 0.055), Color(0.62, 0.10, 0.08))
+		var strap := MeshInstance3D.new()
+		strap.mesh = b.commit(CityMeshBuilder.painted_material())
+		_ledger.add_child(strap)
+		_straps.append(strap)
 	# Until someone says where the ledger is, the gold mark points at the keep's gate.
 	_hint = Node3D.new()
 	_hint.top_level = true  # the mission node is placed after _ready
@@ -102,6 +112,9 @@ func _ready() -> void:
 func _restart() -> void:
 	state = &"steal"
 	_ledger.visible = true
+	_cut = 0.0
+	for strap in _straps:
+		strap.visible = true
 	_mark(rumors_heard > 0)
 	detections = 0
 	alarm_raised = false
@@ -179,8 +192,7 @@ func _process(delta: float) -> void:
 		if not _gate_told and p.y < 3.0 and p.distance_to(GATE_POINT) < 30.0:
 			_gate_told = true  # Brass is taught where it is first of use
 			_say("Dos centinelas en el postigo. La rueda del ratón te da Latón y Cinc: apunta a uno y pulsa %s para calmarlo." % MistbornInputSetup.key_label(&"mind_1"), 8.0)
-		if p.distance_to(_ledger.global_position) <= PICKUP_RADIUS:
-			_steal()
+		_work_straps(delta, p.distance_to(_ledger.global_position) <= PICKUP_RADIUS)
 	elif state == &"escape":
 		if not _out and not _is_inside(p):
 			_out = true
@@ -189,6 +201,23 @@ func _process(delta: float) -> void:
 				_hunter.hunt_down(_player as CharacterBody3D)
 		if not any_combat and p.distance_to(_ledger.global_position) >= ESCAPE_DISTANCE:
 			_finish()
+
+## Staying by the book you cut its straps one after another; a blow or a step away only loses the
+## one you were at.
+func _work_straps(delta: float, beside: bool) -> void:
+	var done := int(_cut)
+	if not beside or (_player.get_node("Vitals") as MistbornPlayerVitals).seconds_since_damage() < 0.4:
+		_cut = float(done)
+		return
+	if _cut == 0.0:
+		_say("El libro está atado a su atril: no te apartes.", 2.5)
+	var pewter := _player.get_node_or_null("Pewter")
+	_cut += delta / STRAP_SECONDS * (PEWTER_CUTS if pewter != null and pewter.is_burning() else 1.0)
+	if int(_cut) > done:
+		_straps[done].visible = false
+		get_tree().call_group("mistborn_sfx", "play_at", "strap", _ledger.global_position, -2.0)
+	if _cut >= STRAPS:
+		_steal()
 
 ## The keep's portcullises: down while its bell rings, and from the theft to the end.
 func _work_portcullises() -> void:
@@ -252,9 +281,9 @@ func hear_next_rumor() -> void:
 		if _player != null and checkpoint == Vector3.INF:
 			_set_checkpoint(_player.global_position)
 
-## Which way in: the last zone you crossed before first standing inside the counting house.
+## Which way in: the last zone you crossed before first standing inside.
 func _is_inside(p: Vector3) -> bool:
-	return AABB(HOUSE_MIN, HOUSE_MAX - HOUSE_MIN).has_point(p)
+	return AABB(HOUSE_MIN, HOUSE_MAX - HOUSE_MIN).has_point(p) or MistbornOakChamber.is_inside(p)
 
 func _track_entry(p: Vector3) -> void:
 	if _is_inside(p):
@@ -264,7 +293,9 @@ func _track_entry(p: Vector3) -> void:
 			if rumors_heard == 0:
 				_mark(true)
 		return
-	if p.y > 5.0 and p.x > -45.0 and p.x < -29.0 and p.z > -377.0 and p.z < -363.0:
+	if p.y > 9.0 and p.x > -33.0 and p.x < -27.0 and p.z > -383.0 and p.z < -357.0:
+		_last_zone = &"vidriera"
+	elif p.y > 5.0 and p.x > -45.0 and p.x < -29.0 and p.z > -377.0 and p.z < -363.0:
 		_last_zone = &"arriba"
 	elif p.x > -43.6 and p.x < -38.6 and p.z > -364.5 and p.z < -345.0 and p.y < 2.5:
 		_last_zone = &"abajo"
@@ -282,7 +313,7 @@ func _steal() -> void:
 	_set_checkpoint(_player.global_position)
 	_raise_alarm()
 	_post_hunter()
-	_say("¡La campana! Los rastrillos caen: solo queda salir por arriba.", 4.0)
+	_say("¡La campana! Caen los rastrillos: solo queda salir por arriba.", 4.0)
 	_tell_objective()
 
 func _raise_alarm() -> void:
@@ -339,12 +370,12 @@ func _tell_objective() -> void:
 	var how := ""
 	if state == &"steal":
 		title = "Roba el libro de la Casa Venture"
-		how = "Está en la contaduría, pegada al ala oeste de la Fortaleza." if rumors_heard > 0 \
+		how = "Está en la Cámara de Roble, en el ala oeste: se entra por el arco de la contaduría. Dentro no hay más metal que el tuyo." if rumors_heard > 0 \
 			else "Ya no está en el patio. Escucha a los guardias de la Fortaleza (quieto, con Estaño) para saber dónde lo guardan."
 	elif state == &"escape":
-		title = "Huye con el libro" if _out else "Sal por la claraboya"
+		title = "Huye con el libro" if _out else "Sal volando"
 		how = "Un lanzamonedas te sigue por los tejados. Aléjate %d m y piérdelo: abajo, la bruma te esconde." % int(ESCAPE_DISTANCE) if _out \
-			else "Súbete a la caja fuerte, salta y mantén Espacio: la empujas y sales disparado. O tira con Hierro de la polea de arriba."
+			else "Una moneda bajo los pies te sube a las vigas, y corriendo por una de ellas atraviesas la vidriera. O vuelve a la contaduría: su caja fuerte te lanza por la claraboya."
 	get_tree().call_group("mistborn_metal_hud", "show_objective", title, how)
 
 func _say(text: String, seconds: float) -> void:
@@ -356,13 +387,13 @@ func _say(text: String, seconds: float) -> void:
 ## notas y puntuaciones").
 static func told(s: Dictionary) -> String:
 	if s["kills"] == 0 and s["detections"] == 0:
-		return "«Dicen que el libro salió solo de la caja fuerte. Nadie vio nada.»"
+		return "«Dicen que el libro salió solo de la Cámara de Roble. Nadie vio nada.»"
 	if s["deserters"] > 1:
 		return "«Los guardias de Venture juran que la bruma los perseguía. Algunos no han vuelto.»"
 	if s["kills"] > 0:
-		return "«Guardias muertos y una claraboya abierta. Las Casas ya miran al cielo con miedo.»"
+		return "«Guardias muertos y la Cámara de Roble abierta. Las Casas ya miran al cielo con miedo.»"
 	if s["knockouts"] > 0:
-		return "«Despertaron con dolor de cabeza y la contaduría vacía.»"
+		return "«Despertaron con dolor de cabeza y el atril vacío.»"
 	return "«Toda la Fortaleza vio la sombra salir volando. Nadie pudo alcanzarla.»"
 
 ## The ending, once you stand on something; it leaves when you do.

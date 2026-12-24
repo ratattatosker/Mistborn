@@ -46,6 +46,7 @@ uniform vec4 metal_glint : source_color = vec4(0.72, 0.82, 0.95, 1.0);
 uniform float metal_glint_strength = 0.55;
 // The painted detail of streets, walls and tiles ends here (m); 0 = none (quality).
 uniform float detail_end = 40.0;
+uniform float timber = 0.0;          // 1: inside a noble house, boards instead of stone; no ash
 
 const float LAMP_SPAN = 1120.0;
 const float LAMP_REACH = 10.0;
@@ -112,7 +113,16 @@ void fragment() {
 		float drift = big * 0.6 + b.a * 0.4 + tone * 0.10;
 		float ash = 0.0;
 		base *= mix(vec3(1.0), mix(color_in(patch_cool), color_in(patch_warm), clamp(0.5 + (b.g - 0.5) * 1.6 + (big - 0.5) * 1.8, 0.0, 1.0)), hue_strength);
-		if (deck < 0.5) {
+		if (timber > 0.5) {
+			// Boards along the longer side of each face, every one with its tone and its grain.
+			vec2 q = half_size.x > half_size.y ? face.yx : face.xy;
+			float board = q.x / 0.24;
+			float id = hash(vec2(floor(board), floor(plane * 3.0)));
+			vec2 grain_at = vec2(q.x * 1.3, q.y * 0.11) + id * 7.0;
+			float grain = texture(brush, grain_at).r - 0.5;
+			float gap = smoothstep(0.44, 0.5, abs(fract(board) - 0.5)) * step(0.3, min(half_size.x, half_size.y));
+			base *= (0.84 + id * 0.30 + grain * 0.45) * (1.0 - gap * 0.55 * near);
+		} else if (deck < 0.5) {
 			// Soot runs down from the ledges; ash and damp darken the foot of the walls.
 			float streak = texture(brush, vec2(run * 0.23, world_pos.y * 0.02)).b;
 			float under = exp(-max(half_size.y - face.y, 0.0) * 0.3);

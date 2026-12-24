@@ -20,21 +20,26 @@ var _clock := 0.0
 
 func _ready() -> void:
 	name = "MetalThreads"
-	top_level = true
+	string_on(self, MAX)
+
+## Makes `node` a set of `count` threads. A Coinshot has one of his own, from his chest to yours
+## (guard.gd): each instance is Basis(to - from, (width, opacity, flow), (seed, 0, 0)) at `from`.
+static func string_on(node: MultiMeshInstance3D, count: int) -> void:
+	node.top_level = true
 	var ribbon := QuadMesh.new()
 	ribbon.subdivide_width = 15
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = ribbon
-	multimesh.instance_count = MAX
+	node.multimesh = MultiMesh.new()
+	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	node.multimesh.mesh = ribbon
+	node.multimesh.instance_count = count
 	var paint := ShaderMaterial.new()
 	paint.shader = SHADER
 	paint.set_shader_parameter("strokes", STROKES)
 	paint.render_priority = 5
-	material_override = paint
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3.ONE * -100000.0, Vector3.ONE * 200000.0)
-	visible = false
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3.ONE * -100000.0, Vector3.ONE * 200000.0)
+	node.visible = false
 
 func count() -> int:
 	return _threads.size()

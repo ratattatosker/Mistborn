@@ -854,6 +854,32 @@ func _launch(v: Vector3) -> void:
 	_coin_jump_arc = false
 	kick_count += 1
 
+## A Coinshot's Push (guard.gd). In the air it stops whatever you were flying on and drops you;
+## on the ground it throws you back.
+const SHOVE_DROP := 14.0
+func take_shove(from: Vector3, speed: float) -> void:
+	var away := ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
+	if is_on_floor():
+		apply_allomantic_kick(away + Vector3.UP * 0.35, speed)
+		return
+	for metal: String in ["Steel", "Iron"]:
+		get_node(metal).call("interrupt_for_mantle")
+	_launch(away * speed * 0.7 + Vector3.DOWN * SHOVE_DROP)
+
+## ...and his Push turned to your use: where you were going, faster, and up.
+const RIDE_GAIN := 7.0
+const RIDE_LEAST := 15.0
+const RIDE_CLIMB := 9.0
+func ride_shove(from: Vector3) -> void:
+	if is_on_floor():
+		return
+	var heading := get_move_heading()
+	var flat := velocity * Vector3(1.0, 0.0, 1.0)
+	if heading == Vector3.ZERO:
+		heading = flat.normalized() if flat.length() > 2.0 else ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var speed := maxf(flat.length() + RIDE_GAIN, RIDE_LEAST)
+	_launch((heading * speed + Vector3.UP * maxf(velocity.y, RIDE_CLIMB)).limit_length(FORCE_MODEL.MAX_TRAVERSAL_SPEED))
+
 ## Crouch in the air: you fold and drop. The faster you fall, the harder you bounce.
 func is_diving() -> bool:
 	return _flight_since_takeoff and not is_on_floor() and (Input.is_action_pressed("crouch") or (_body != null and _body.is_falling_on_guard()))

@@ -82,8 +82,13 @@ func _run() -> void:
 	_check("bell_drops_the_portcullises", grilles.size() == 4 and open_before and shut and lifted, [grilles.size(), open_before, shut, lifted])
 	for g in guards:
 		g.call("reset_to_post")
-	_player.global_position = mission.call("get_ledger_position") + Vector3(0, 0.2, -0.8)
-	await _frames(3)
+	_player.global_position = mission.call("get_ledger_position") + Vector3(0, -0.8, -0.8)
+	# Three straps, a second each, and nobody to hit you meanwhile.
+	for g in guards:
+		g.set_physics_process(false)
+	await _frames(int(MistbornHeistMission.STRAPS * MistbornHeistMission.STRAP_SECONDS * 60.0) + 12)
+	for g in guards:
+		g.set_physics_process(true)
 	var stolen := String(mission.get("state")) == "escape" and get_tree().get_nodes_in_group("mistborn_objective").is_empty()
 	var searching := 0
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
@@ -164,7 +169,7 @@ func _run() -> void:
 		g.set_physics_process(true)
 		g.call("reset_to_post")
 	await _frames(3)
-	_check("nineteen_guards_in_city", guards.size() == 19 and _city.guards.size() == 19, guards.size())
+	_check("twenty_five_guards_in_city", guards.size() == 25 and _city.guards.size() == 25, guards.size())
 	# S-AC-13: manhole covers, >= 10 m from lamps, a cover within 30 m of most of the street.
 	var covers := _city.manhole_positions
 	var near_lamp := 0
@@ -246,19 +251,19 @@ func _run() -> void:
 	var stuck: Array = []
 	for g in guards:
 		var p := (g as Node3D).global_position
-		var floor_y := 6.9 if String(g.name).ends_with("_Roof") else 0.0  # the counting-house Tineye walks its roof
+		var floor_y := 34.0 if String(g.name).contains("_Vigia_") else 0.0  # the Tineyes stand on the keep's towers
 		if p.y < floor_y - 0.6 or p.y > floor_y + 1.2:
 			grounded = false
 			bad.append([g.name, p])
 		if (g.get("patrol") as Array).size() >= 2:
 			patrollers += 1
-			# A short route (drain, roof) can bring its guard back near the start in 20 s.
+			# A short route (drain) can bring its guard back near the start in 20 s.
 			if p.distance_to(start[g]) > 2.0 or turned.has(g):
 				moved += 1
 			# 20 s at walking pace ≈ 30 m minus pauses: at least 12 m along the route.
-			# A route under 15 m (roof, drain) can do a full lap in 20 s and end where it began.
+			# A route of up to 16 m (drain, oak nave) can do a full lap in 20 s and end where it began.
 			var pts: Array = g.get("patrol")
-			var short_route := (pts[0] as Vector3).distance_to(pts[1]) < 15.0
+			var short_route := (pts[0] as Vector3).distance_to(pts[1]) < 16.5
 			if p.distance_to(start[g]) > 12.0 or int(g.get("_target_index")) != int(start_idx[g]) or (short_route and turned.has(g)):
 				advanced += 1
 			else:

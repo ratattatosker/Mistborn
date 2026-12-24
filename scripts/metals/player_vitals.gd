@@ -335,6 +335,9 @@ func take_blow(amount: float, from: Vector3, weight: float, by: String) -> void:
 	if is_fallen() and visual != null and not behind and away.length() > 0.01:
 		visual.global_rotation.y = atan2(away.x, away.z)  # he goes down facing whoever did it
 
+func seconds_since_damage() -> float:
+	return _since_damage
+
 func apply_damage(amount: float) -> void:
 	if amount <= 0.0 or is_collapsed():
 		return

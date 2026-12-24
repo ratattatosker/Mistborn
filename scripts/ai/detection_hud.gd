@@ -143,6 +143,10 @@ func collect() -> Array:
 		if combat and on_screen and far <= _bar_range(g):
 			continue  # his health over his head says it
 		out.append({"angle": atan2(local.x, -local.z), "fill": 1.0 if combat else a, "combat": combat, "rank": (2.0 if combat else a) - far * 0.001})
+	for w: MistbornSkyWatch in get_tree().get_nodes_in_group("mistborn_sky_watch"):
+		if w.sure >= 0.12:  # a lamp has stopped on you
+			var to := cam.global_basis.inverse() * (w.global_position - cam.global_position)
+			out.append({"angle": atan2(to.x, -to.z), "fill": w.sure, "combat": false, "rank": w.sure})
 	out.sort_custom(func(one: Dictionary, two: Dictionary) -> bool: return one["rank"] > two["rank"])
 	var few: Array = []
 	for item: Dictionary in out:
@@ -152,7 +156,7 @@ func collect() -> Array:
 
 ## The Coinshot who hunts you over the roofs shows his from as far as he follows you.
 func _bar_range(guard: Node) -> float:
-	return BAR_RANGE if guard.get("hunt") == null else MistbornCoinshotHunt.GIVES_UP
+	return MistbornCoinshotHunt.GIVES_UP if guard.get("hunt") != null or guard.get("kind") == &"lanzamonedas" else BAR_RANGE
 
 ## Keeps one chip value per guard that should show a bar; true when any does.
 func _update_bars(delta: float) -> bool:
