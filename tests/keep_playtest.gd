@@ -85,7 +85,7 @@ func _run() -> void:
 	await _frames(90)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	_zone = _city.venture_zone
-	await PARTS.run(self, [&"_test_lamps", &"_test_price", &"_test_past_the_lamps", &"_test_shove", &"_test_on_foot", &"_test_no_metal", &"_test_glass", &"_test_book"])
+	await PARTS.run(self, ["_test_lamps", "_test_price", "_test_past_the_lamps", "_test_shove", "_test_on_foot", "_test_no_metal", "_test_glass", "_test_book", "_test_ram"])
 	print("KEEP_RESULT passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -205,6 +205,28 @@ func _test_no_metal() -> void:
 	_check("there_is_no_metal_in_the_oak_chamber", found.is_empty(), found.slice(0, 4))
 
 ## The windows: a walk does not break them, a run does, and it hardly slows you; so does a coin.
+## The back door opens to a body full of Pewter, or to the barrel somebody left beside it.
+func _test_ram() -> void:
+	var door := _city.find_child("Contaduria_PuertaServicio", true, false) as MistbornBreakableProp
+	door.on_rest_reset()
+	var barrel: MistbornLooseMetal = null
+	for thing: MistbornLooseMetal in get_tree().get_nodes_in_group("mistborn_loose_metal"):
+		if thing.kind == &"barril" and thing.global_position.distance_to(door.global_position) < 5.0:
+			barrel = thing
+	if barrel == null:
+		_check("a_barrel_takes_the_back_door_down", false, "no hay barril")
+		return
+	var lid := MistbornLooseMetal.lay(_city, &"cubo", door.global_position + Vector3(0.0, 0.0, -4.0))
+	var whole := not door.broken
+	for thing: MistbornLooseMetal in [lid, barrel]:
+		thing.global_position = door.global_position + Vector3(0.0, 0.3, -4.0)
+		thing.launch(door.global_position)
+		await _frames(30)
+		if thing == lid:
+			whole = whole and not door.broken
+	_check("a_barrel_takes_the_back_door_down", whole and door.broken, [whole, door.broken])
+	door.on_rest_reset()
+
 func _test_glass() -> void:
 	var glass := _city.oak_chamber.windows
 	await _put(Vector3(-24.0, 10.3, -370.0), false)

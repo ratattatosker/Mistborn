@@ -390,7 +390,7 @@ func physics_step(delta: float) -> void:
 		# cancelled, you leave at the kick speed), then the held force below.
 		_kick_player(initial_target, steel_kick_speed, timed)
 
-	var target: MistbornTargetable = _last_target
+	var target: MistbornTargetable = _last_target if is_instance_valid(_last_target) else null  # (picked up or used up while you held it)
 	if not _is_valid_target(target, true):
 		var invalid_reason := "OBJETIVO_INVALIDO"
 		if target != null and is_instance_valid(target) and target.felt_distance(_get_target_action_distance(target)) > FORCE_MODEL.HOLD_RANGE:
@@ -585,7 +585,7 @@ func _drop_unusable_extra_lines(primary: MistbornTargetable) -> void:
 	var primary_reaction := _primary_reaction(primary) if _extra_mode == "HAZ" else Vector3.ZERO
 	var origin: Vector3 = _player.get_allomantic_origin()
 	for i in range(_extra_lines.size() - 1, -1, -1):
-		var t := _extra_lines[i]
+		var t: MistbornTargetable = _extra_lines[i] if is_instance_valid(_extra_lines[i]) else null
 		var drop := not _is_valid_target(t, true) or t == primary
 		if not drop and _extra_mode == "HAZ":
 			var point := t.get_allomantic_action_point(&"steel", _player.global_position, false)
@@ -1075,7 +1075,7 @@ func _process_push_below(delta: float) -> void:
 		return
 	if delta <= 0.0:
 		return
-	var target := _below_target
+	var target: MistbornTargetable = _below_target if is_instance_valid(_below_target) else null
 	if (
 		not _jump_held()
 		or _player.is_on_floor()

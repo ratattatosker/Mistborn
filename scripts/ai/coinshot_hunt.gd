@@ -120,6 +120,11 @@ func _perch(player: CharacterBody3D) -> Vector3:
 	var lead := _me.last_known + Vector3(player.velocity.x, 0.0, player.velocity.z) * (0.9 if _unseen <= 0.0 else 0.0)
 	var back := Vector3(me.x - lead.x, 0.0, me.z - lead.z)
 	var ideal := lead + back.normalized() * KEEP_AWAY
+	return _landing(ideal, lead.y)
+
+## The best place to land around `ideal`, the closer to the height `level` the better.
+func _landing(ideal: Vector3, level: float) -> Vector3:
+	var me := _me.global_position
 	var way := Vector3(ideal.x - me.x, 0.0, ideal.z - me.z)
 	if way.length() > LEAP_RANGE:
 		ideal = me + way.normalized() * LEAP_RANGE
@@ -128,11 +133,11 @@ func _perch(player: CharacterBody3D) -> Vector3:
 	var best_score := INF
 	for k in PERCHES:
 		var at := ideal + k
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, maxf(me.y, lead.y) + 12.0, at.z), Vector3(at.x, -1.0, at.z), 1))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, maxf(me.y, level) + 12.0, at.z), Vector3(at.x, -1.0, at.z), 1))
 		if hit.is_empty() or (hit["normal"] as Vector3).y < 0.75:
 			continue
 		var p: Vector3 = hit["position"]
-		var score := Vector2(p.x - ideal.x, p.z - ideal.z).length() + absf(p.y - lead.y) * 0.5
+		var score := Vector2(p.x - ideal.x, p.z - ideal.z).length() + absf(p.y - level) * 0.5
 		if p.y - me.y < RISE and score < best_score and Vector2(p.x - me.x, p.z - me.z).length() > 3.0 and _clear(space, me, p):
 			best_score = score
 			best = p

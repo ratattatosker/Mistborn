@@ -66,7 +66,7 @@ Pilares: P06, P10. Problemas: V11–V14.
     casi seguro, rojo te ataca desde fuera de la pantalla. Quien te ataca a la vista lleva solo su trazo de vida. Como mucho cuatro
     arcos, primero el más peligroso; los vecinos se funden en uno (2026-12-23).
   - **Adónde ir (2026-12-23):** los encargos (S-JU-01) marcan su meta con un rombo dorado y los metros, sobre el propio
-    sitio; fuera de la vista es una punta en el borde. Con contrarreloj, los segundos debajo. La marca del robo solo se ve
+    sitio; fuera de la vista es una punta en el borde. La marca del robo solo se ve
     mientras se lee su objetivo.
   - **Sobre quién caes (2026-12-23):** un signo sobre el guardia al que F te lanzaría: rombo dorado, no se levantará; rombo
     pálido, te ve y solo caerá un momento; aspa, sabe defenderse.

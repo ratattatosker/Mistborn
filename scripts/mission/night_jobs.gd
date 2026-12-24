@@ -1,35 +1,49 @@
 class_name MistbornNightJobs
 extends Node3D
 
-## Short jobs, one after another (director 2026-12-23: "falta un porqué"). The crew's contact
-## gives them once the ledger is out, or at any refuge (G, then 8). Nothing is hand-placed: each
-## is set on the city's own roofs and lamps a few seconds from where you stand, and asks for a
-## different metal. A job done refills your metals and lengthens the run; dying, being late or
-## botching it ends the run, never the jobs.
+## Jobs for the night, one after another (director 2026-12-23: "falta un porqué"). The crew's
+## contact gives them once the ledger is out, or at any refuge (G, then 8). Nothing is hand-placed:
+## each is set on the city's own roofs and lamps a few seconds from where you stand. Each has two
+## halves, a minute or three in all: once the first is done, something turns out not to be as you
+## were told. No clock and no marks (director: "odio las notas"). A job done refills your metals;
+## dying or botching it ends the run, never the jobs.
 
 signal job_done(id: StringName, seconds: float)
 
 const GUARD := preload("res://scripts/ai/guard.gd")
+const PERSON := preload("res://scripts/perception/test_person.gd")
 ## `how` names the keys in {braces}: they follow the player's own bindings.
 const JOBS: Array[Dictionary] = [
-	{"id": &"correo", "title": "Lleva el mensaje",
-		"voice": "«Los tejados son más rápidos que las calles. Demuéstralo.»",
-		"how": "Al tejado marcado, antes de que se acabe el tiempo. Cae sobre un farol y empuja al final, con {steel_push}: cada rebote te da más velocidad."},
+	{"id": &"correo", "title": "Recoge la carta",
+		"voice": "«Un amigo dejó una carta en un tejado. No me fío de nadie más para traerla.»",
+		"how": "En el tejado marcado. Cae sobre un farol y empuja al final, con {steel_push}: cada rebote te da más velocidad.",
+		"twist": "¡Es una trampa!", "then": "Entrega la carta",
+		"then_how": "En el otro tejado, y sin nadie detrás: túmbalo o piérdelo en la bruma antes de llegar."},
 	{"id": &"faroles", "title": "Apaga los faroles",
 		"voice": "«Esta noche pasa gente por esa calle. Que nadie les vea la cara.»",
-		"how": "Los cuatro a la vez. Apunta con el botón derecho y lanza una moneda con el izquierdo. El guardia vuelve a encender los que encuentre."},
+		"how": "Los cuatro a la vez. Apunta con el botón derecho y lanza una moneda con el izquierdo. El guardia vuelve a encender los que encuentre.",
+		"twist": "Ya salen, y viene otra ronda", "then": "Que pasen sin que los vean",
+		"then_how": "Avanzan a oscuras y se paran donde haya luz. Lo que un guardia tenga delante, lo ve: distráelo, cálmalo o quítalo de en medio."},
 	{"id": &"nomina", "title": "Llévate la nómina",
 		"voice": "«El sueldo de toda una patrulla, en una caja de hierro. ¡De hierro!»",
-		"how": "Desde un tejado, mira la caja y tira de ella con {iron_pull}. Cuando la tengas, aléjate."},
+		"how": "Desde un tejado, mira la caja y tira de ella con {iron_pull}. Cuando la tengas, aléjate.",
+		"twist": "La caja está cerrada", "then": "Quítale la llave al capitán",
+		"then_how": "Ha ido a buscar su caja. La llave le cuelga del cuello y es de hierro: mírala desde lejos y tira con {iron_pull}. O túmbalo y cógela."},
 	{"id": &"soplon", "title": "Haz que hable",
 		"voice": "«Ese guardia sabe cosas. No le pegues: que se sienta a gusto.»",
-		"how": "Con la rueda del ratón elige Latón. Apúntale y pulsa {mind_1} para calmarlo. Luego acércate andando y quédate a su lado."},
+		"how": "Con la rueda del ratón elige Latón. Apúntale y pulsa {mind_1} para calmarlo. Luego acércate andando y quédate a su lado.",
+		"twist": "¡Es un lanzamonedas!", "then": "Que no se te escape",
+		"then_how": "Huye por los tejados y gasta una moneda en cada salto. Cáele al lado en cuanto se pose, o síguelo hasta que se le acaben."},
 	{"id": &"susto", "title": "Que te teman",
 		"voice": "«Quiero que mañana lo cuente toda la guarnición.»",
-		"how": "Haz que uno huya. Derriba a otro desde la bruma y desaparece, o empuja su miedo: Cinc con la rueda y {mind_3}."},
+		"how": "Haz que uno huya. Derriba a otro desde la bruma y desaparece, o empuja su miedo: Cinc con la rueda y {mind_3}. A golpes, deja a uno en pie.",
+		"twist": "Llega el capitán con dos más", "then": "Tumba al capitán",
+		"then_how": "Delante de los suyos. Es un bruto: ábrelo primero con un barril, un golpe cargado o cayéndole encima, y remátalo."},
 	{"id": &"duelo", "title": "Te han encontrado",
 		"voice": "«Cuidado arriba. Te sigue un lanzamonedas.»",
-		"how": "Túmbalo. Justo después de que dispare, cáele encima con {body} desde el aire; o mira la moneda que te lanza y devuélvesela con {steel_push}."},
+		"how": "Túmbalo. Justo después de que dispare, cáele encima con {body} desde el aire; o mira la moneda que te lanza y devuélvesela con {steel_push}.",
+		"twist": "¡Eran dos!", "then": "Que no dé la voz",
+		"then_how": "El otro corre a avisar, de tejado en tejado. En el aire no puede defenderse: empújalo, dispárale o cáele encima."},
 ]
 const GOSSIP: Array[Array] = [
 	["Esta noche me ha tocado la peor ronda...", "La nómina duerme en la calle, ¿te lo puedes creer? Dos hombres y una caja."],
@@ -40,11 +54,17 @@ const GOSSIP: Array[Array] = [
 const NEEDS_GUARDS: Array[StringName] = [&"soplon", &"susto", &"duelo"]
 const FIRST_WAIT := 3.0
 const NEXT_WAIT := 3.5
-## A courier must average this over the straight line (m/s), plus a breath to look around.
-## Running gives 7.4 and Pewter 11.1 with streets in the way; bouncing badly 14, well 20.
-const PACE := 10.0
-const PACE_BREATH := 5.0
 const LEAVE := 60.0
+## The people who pass: how many metres of street, how near a lit lamp stops them, and what a man
+## of the watch sees of them in the light and in the dark (m), for how long before he shouts (s).
+const PASSING := 34.0
+const THEIR_LIGHT := 11.0
+const SEEN_LIT := 14.0
+const SEEN_DARK := 4.0
+const SEEN_SECONDS := 1.4
+## Whoever gets away from you: a coin a leap.
+const COINS_TO_RUN := 10
+const GETS_AWAY := 120.0
 const TALK_RANGE := 4.0
 const TALK_SECONDS := 5.0
 const ZONE := 26.0
@@ -57,17 +77,24 @@ var run := 0
 var done := 0
 var _next := 0
 var _wait := 0.0
-var _clock := -1.0
+## 0: what you were told. 1: what it turned out to be.
+var _half := 0
 var _seconds := 0.0
 var _at := Vector3.ZERO
-var _from := Vector3.ZERO
 var _lamps: Array[Vector3] = []
 var _marks: Array[Node3D] = []
 var _people: Array[MistbornGuard] = []
-## Guards of jobs already over: gone once you are far from them.
-var _leaving: Array[MistbornGuard] = []
+## People of jobs already over: gone once you are far from them.
+var _leaving: Array[CharacterBody3D] = []
 var _box: RigidBody3D
 var _taken := false
+## Who wears the key round his neck.
+var _bearer: MistbornGuard
+var _letter: MeshInstance3D
+var _people_passing: Array[MistbornTestPerson] = []
+var _way_out := Vector3.ZERO
+var _seen_for := 0.0
+var _warned := false
 var _talk := 0.0
 var _zone: MistbornRestrictedZone
 var _deaths := -1
@@ -117,13 +144,7 @@ func _physics_process(delta: float) -> void:
 			_open()
 		return
 	_seconds += delta
-	if _clock >= 0.0 and (_seconds > 8.0 or _player.global_position.distance_to(_from) > 6.0):  # time to read it
-		_clock -= delta
-		_marks[0].set_meta(&"clock", maxf(_clock, 0.0))
-		if _clock <= 0.0:
-			_fail("Tarde: ya no hay nadie esperando.")
-			return
-	if _step(delta):
+	if (_step(delta) if _half == 0 else _step_then(delta)) and not (_half == 0 and _turn()):
 		_finish()
 
 # ------------------------------------------------------------------ the six jobs
@@ -137,8 +158,8 @@ func _open() -> void:
 		_wait = 0.5
 		return
 	stage = Stage.ON
+	_half = 0
 	_seconds = 0.0
-	_from = _player.global_position
 	_say(job["voice"], 4.0)
 	_tell(job["title"], job["how"])
 
@@ -152,22 +173,25 @@ func _set_up() -> bool:
 		return false
 	match job["id"]:
 		&"correo":
-			_at = _roof(190.0, 270.0)
+			_at = _roof(130.0, 200.0)
 			if not _at.is_finite():
 				return false
 			_mark(self, _at + Vector3.UP * 1.5)
-			_clock = PACE_BREATH + _at.distance_to(_player.global_position) / (PACE * (1.0 + 0.15 * _round()))
-			_marks[0].set_meta(&"clock", _clock)
+			_letter = _paper(_at)
 		&"faroles":
-			var spot := _street(10.0, 4)
+			var spot := _street(PASSING, 4)
 			if spot.is_empty():
 				return false
-			_lamps = _lamps_near(_at, 4, 60.0)
+			_lamps = _lamps_near(spot[0].lerp(spot[1], 0.5), 4, 60.0)
 			for lamp in _lamps:
 				_mark(self, lamp)
-			_post(&"soldado", [spot[0], spot[1]])
+			# They wait at the darker end; the watch walks the rest of the street.
+			if _lamps_near(spot[0], 1, 60.0)[0].distance_to(spot[0]) < _lamps_near(spot[1], 1, 60.0)[0].distance_to(spot[1]):
+				spot.reverse()
+			_pass(spot[0], spot[1])
+			_post(&"soldado", [spot[0].lerp(spot[1], 0.55), spot[1]])
 			for i in _round():
-				_post(&"soldado", [spot[1], spot[0]])
+				_post(&"soldado", [spot[1], spot[0].lerp(spot[1], 0.55)])
 		&"nomina":
 			var spot := _street(8.0)
 			if spot.is_empty():
@@ -184,7 +208,7 @@ func _set_up() -> bool:
 			var spot := _street(6.0)
 			if spot.is_empty():
 				return false
-			_post(&"soldado", [spot[0]], spot[1] - spot[0])
+			_post(&"lanzamonedas", [spot[0]], spot[1] - spot[0])
 			_mark(_people[0], spot[0] + Vector3.UP * 2.3)
 			_talk = 0.0
 			for i in _round():
@@ -209,19 +233,14 @@ func _set_up() -> bool:
 			_people[0].hunt_down(_player)
 	return true
 
-## True when the job is done. A job that can no longer be done fails here.
+## True when this half is done. A job that can no longer be done fails here.
 func _step(delta: float) -> bool:
 	var me := _player.global_position
 	match job["id"]:
 		&"correo":
-			return me.distance_to(_at) < 5.0
+			return me.distance_to(_at) < 4.0
 		&"faroles":
-			var lit := 0
-			for i in _lamps.size():
-				var on := _city.get_lamp_scale(_lamps[i]) > 0.0
-				_show_mark(_marks[i], on)
-				lit += int(on)
-			return lit == 0
+			return _count_lamps() == 0
 		&"nomina":
 			if not _taken and _box.global_position.distance_to(me + Vector3.UP) < 2.2:
 				_take_box()
@@ -230,21 +249,176 @@ func _step(delta: float) -> bool:
 			var man := _people[0]
 			if man.is_down():
 				_fail("Así no habla nadie.")
-			elif man.global_position.distance_to(me) < TALK_RANGE and (man.surrendered or (man.emotion == &"calm" and man.state in [&"patrol", &"pause"])):
+			elif man.is_in_combat():
+				return true  # he knows who you are: he does not wait to be asked
+			elif man.global_position.distance_to(me) < TALK_RANGE and man.emotion == &"calm" and man.state in [&"patrol", &"pause"]:
 				if _talk <= 0.0:
 					_gossip(0)
-				elif _talk < TALK_SECONDS * 0.5 and _talk + delta >= TALK_SECONDS * 0.5:
-					_gossip(1)
 				_talk += delta
-				return _talk >= TALK_SECONDS
+				return _talk >= TALK_SECONDS * 0.6
 		&"susto":
 			if _people.any(func(g: MistbornGuard) -> bool: return g.deserted):
 				return true
-			if _people.all(func(g: MistbornGuard) -> bool: return g.is_down() or g.surrendered):
+			var standing := _people.filter(func(g: MistbornGuard) -> bool: return not g.is_down() and not g.surrendered)
+			if standing.is_empty():
 				_fail("No ha quedado nadie para contarlo.")
+			elif standing.size() == 1:
+				(standing[0] as MistbornGuard).desert(true)
 		&"duelo":
 			return _people[0].is_down() or _people[0].surrendered
 	return false
+
+## It was not as you were told. False when there is no room for it around here: then it is done.
+func _turn() -> bool:
+	var spot: Array[Vector3] = []
+	match job["id"]:
+		&"correo", &"duelo":
+			spot = [_roof(22.0, 50.0, true), _roof(190.0, 270.0)]
+			if not spot[0].is_finite() or not spot[1].is_finite():
+				return false
+		&"faroles", &"susto", &"nomina":
+			spot = _way_in()
+			if spot.is_empty():
+				return false
+	_half = 1
+	if job["id"] != &"faroles":
+		_clear_marks()
+	match job["id"]:
+		&"correo":
+			_letter.queue_free()
+			_letter = null
+			_at = spot[1]
+			_mark(self, _at + Vector3.UP * 1.5)
+			for i in mini(1 + _round(), 2):
+				_post(&"lanzamonedas", [spot[0] + Vector3.RIGHT * 1.5 * i])
+				_people[-1].hunt_down(_player)
+		&"faroles":
+			_mark(_people_passing[0], _people_passing[0].global_position + Vector3.UP * 2.3)
+			_post(&"soldado", [spot[0], spot[1]])
+			_post(&"soldado", [spot[0] + Vector3.RIGHT * 1.2, spot[1] + Vector3.RIGHT * 1.2])
+		&"nomina":
+			_zone.reset()
+			_post(&"bruto", [spot[1], spot[0]])
+			_bearer = _people[-1]
+			_box = _iron("LlaveDelCapitan", "Llave del capitán", Vector3(0.10, 0.22, 0.06), 1.5, _neck())
+			_box.freeze = true
+			_box.collision_layer = 0  # on his chest: it neither shoves him nor stops a coin
+			_mark(_box, _neck() + Vector3.UP * 0.9)
+		&"soplon":
+			_talk = 0.0
+			_people[0].fly_away(_player, COINS_TO_RUN)
+			_people[0].say("¡Tú! ¡Tú eres el de la Fortaleza!")
+			_mark(_people[0], _people[0].global_position + Vector3.UP * 2.3)
+		&"susto":
+			_post(&"bruto", [spot[0], spot[1]])
+			_mark(_people[-1], spot[0] + Vector3.UP * 2.5)
+			for side: float in [1.4, -1.4]:
+				_post(&"soldado", [spot[0] + Vector3.RIGHT * side, spot[1] + Vector3.RIGHT * side])
+			_people[-3].say("¡Volved a vuestros puestos, cobardes! ¡Aquí no hay fantasmas!")
+			for man in _people.slice(-3):  # they come looking for you
+				man.raise_alarm(Vector3(_player.global_position.x, man.position.y, _player.global_position.z))
+		&"duelo":
+			_post(&"lanzamonedas", [spot[0]])
+			_people[-1].fly_away(_player, MistbornCoinshotHunt.COINS, spot[1])
+			_people[-1].say("¡Lo ha tumbado! ¡Hay que avisar al cuartel!")
+			_mark(_people[-1], spot[0] + Vector3.UP * 2.3)
+	_sfx("combat_drums" if job["id"] in [&"correo", &"susto", &"duelo"] else "discovered")
+	_say(job["twist"], 3.0)
+	_tell(job["then"], job["then_how"])
+	return true
+
+func _step_then(delta: float) -> bool:
+	var me := _player.global_position
+	match job["id"]:
+		&"correo":
+			if me.distance_to(_at) > 6.0:
+				_warned = false
+			elif _people.all(func(g: MistbornGuard) -> bool: return g.hunt == null or g.is_down()):
+				return true
+			elif not _warned:
+				_warned = true
+				_say("Te siguen: aquí no puedes dejarla.", 3.0)
+		&"faroles":
+			return _walk_them(delta)
+		&"nomina":
+			return _follow_the_key(me)
+		&"soplon":
+			var man := _people[0]
+			if man.is_down():
+				return man.global_position.distance_to(me) < 2.5  # out cold: he had it written down
+			if man.surrendered:
+				_talk += delta
+				return _talk >= TALK_SECONDS * 0.6
+			if man.leaps > 0 and man.is_on_floor() and man.global_position.distance_to(me) < TALK_RANGE:
+				man.call("_yield")
+				_gossip(1)
+			elif man.global_position.distance_to(me) > GETS_AWAY:
+				_fail("Se te ha escapado.")
+		&"susto":
+			var captain := _people[-3]
+			return captain.is_down() or captain.surrendered or captain.deserted
+		&"duelo":
+			var other := _people[-1]
+			if other.is_down() or other.surrendered:
+				return true
+			var flight := other.hunt as MistbornCoinshotFlight
+			if flight == null and not other.is_in_combat() or flight != null and flight.arrived:
+				_fail("Ha dado la voz.")
+	return false
+
+## Lamps still lit, each with its mark.
+func _count_lamps() -> int:
+	var lit := 0
+	for i in _lamps.size():
+		var on := _city.get_lamp_scale(_lamps[i]) > 0.0
+		_show_mark(_marks[i], on)
+		lit += int(on)
+	return lit
+
+## They go from dark to dark; a man of the watch who has them in front long enough shouts.
+func _walk_them(delta: float) -> bool:
+	_count_lamps()
+	var first := _people_passing[0]
+	var lit := _lit_near(first.global_position)
+	for person in _people_passing:
+		if person.state != &"flee":  # (a fight in front of them sends them running)
+			person.state = &"pause" if lit else &"patrol"
+			person.set("_state_left", 1.0)
+	var seen := false
+	for man in _people:
+		if man.is_down() or man.surrendered or man.emotion != &"" or man.is_in_combat():
+			continue
+		for person in _people_passing:
+			var to := person.global_position - man.global_position
+			if to.length() < (SEEN_LIT if lit else SEEN_DARK) and (-man.global_basis.z).dot(to.normalized()) > 0.4 \
+					and _ray(man.global_position + Vector3.UP * 1.6, person.global_position + Vector3.UP * 1.3).is_empty():
+				seen = true
+				if _seen_for <= 0.0:
+					man.say("¿Quién va? ¡Las manos donde las vea!")
+	_seen_for = maxf(_seen_for + (delta if seen else -delta), 0.0)
+	if _seen_for > SEEN_SECONDS:
+		_fail("Los han visto.")
+	return Vector2(first.global_position.x - _way_out.x, first.global_position.z - _way_out.z).length() < 1.5
+
+func _lit_near(p: Vector3) -> bool:
+	return _lamps.any(func(l: Vector3) -> bool: return Vector2(l.x - p.x, l.z - p.z).length() < THEIR_LIGHT and _city.get_lamp_scale(l) > 0.0)
+
+func _neck() -> Vector3:
+	return _bearer.global_position + Vector3.UP * 1.35 - _bearer.global_basis.z * 0.32
+
+## On his chest till you Pull it off him or he falls; then it is a piece of iron like any other.
+func _follow_the_key(me: Vector3) -> bool:
+	if _box.freeze:
+		_box.global_position = _neck()
+		var sight := _player.get_node("Targeting") as MistbornTargetingController
+		var pulled := sight.is_iron_action_active() and sight.get_action_target() != null and _box.is_ancestor_of(sight.get_action_target())
+		if pulled or _bearer.is_down():
+			_box.freeze = false
+			if pulled:
+				_bearer.dread.scare(0.3)
+				_bearer.say("¡La llave! ¡Me ha quitado la llave!")
+				_bearer.raise_alarm(me)
+	return _box.global_position.distance_to(me + Vector3.UP) < 2.2
 
 func _take_box() -> void:
 	_taken = true
@@ -262,6 +436,9 @@ func _finish() -> void:
 	run += 1
 	done += 1
 	_next = (_next + 1) % JOBS.size()
+	if job["id"] == &"susto":
+		for man in _people:  # the strongest of them fell: the rest go home to tell it
+			man.dread.scare(1.0)
 	_player.get_metals().refill_all()
 	_player.get_vitals().heal_fraction(0.25)
 	_sfx("discovered")
@@ -301,6 +478,24 @@ func _spots(near: float, far: float) -> Array[Vector3]:
 func _is_keep(p: Vector3) -> bool:
 	return Vector2(p.x, p.z).distance_to(Vector2(0.0, -370.0)) < 95.0
 
+## Where new men come in: a point you do not see and a clear walk from it to `_at` (or near it).
+func _way_in() -> Array[Vector3]:
+	var best: Array[Vector3] = []
+	for away: float in [42.0, 34.0, 26.0, 18.0]:
+		for k in 12:
+			var from := _floor(_at + Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 12.0) * away + Vector3.UP * 3.0)
+			if not from.is_finite() or not _walkable(_at, from):
+				continue
+			if not _in_view(from + Vector3.UP):
+				return [from, _at]
+			if best.is_empty():
+				best = [from, _at]
+	return best
+
+func _in_view(p: Vector3) -> bool:
+	var eye := get_viewport().get_camera_3d()
+	return eye != null and eye.is_position_in_frustum(p) and _ray(eye.global_position, p).is_empty()
+
 ## Two points of open street under a lamp, `long` metres apart, with a clear walk between
 ## them, with `lamps` more within 60 m; `_at` is the lamp's own spot. Empty = nowhere around here.
 func _street(long: float, lamps := 0) -> Array[Vector3]:
@@ -331,19 +526,26 @@ func _walkable(a: Vector3, b: Vector3) -> bool:
 		for s: Vector3 in [-side, Vector3.ZERO, side]:
 			if not _ray(a + s + Vector3.UP * h, b + s + Vector3.UP * h).is_empty():
 				return false
-	return _floor(a.lerp(b, 0.5) + Vector3.UP * 2.0).is_finite()
+	var steps := ceili(a.distance_to(b) / 8.0)
+	for i in range(1, steps):
+		if not _floor(a.lerp(b, float(i) / steps) + Vector3.UP * 2.0).is_finite():
+			return false
+	return true
 
 ## A roof you can stand on between `near` and `far` metres of you (further the longer it takes to
-## find one: the market square has none near).
-func _roof(near: float, far: float) -> Vector3:
+## find one: the market square has none near). `hidden`: where you are not looking, if there is one.
+func _roof(near: float, far: float, hidden := false) -> Vector3:
+	var spare := Vector3.INF
 	for i in 300:
-		var at := _player.global_position + Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(near, far + i * 0.25)
+		var at := _player.global_position + Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(near, far + i * 0.6)
 		if maxf(absf(at.x), absf(at.z)) > 500.0 or _is_keep(at):
 			continue
 		var top := _ray(Vector3(at.x, 80.0, at.z), Vector3(at.x, 8.0, at.z))
 		if not top.is_empty() and (top["normal"] as Vector3).y > 0.75 and (top["position"] as Vector3).y < 32.0:
-			return top["position"]
-	return Vector3.INF
+			if not hidden or not _in_view(top["position"] + Vector3.UP):
+				return top["position"]
+			spare = top["position"]
+	return spare
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
@@ -379,15 +581,18 @@ func _forbid(zone_name: String) -> void:
 
 func _strongbox(at: Vector3) -> void:
 	_taken = false
-	_box = RigidBody3D.new()
-	_box.name = "CajaDeLaNomina"
-	_box.mass = 6.0
-	_box.continuous_cd = true
-	var size := Vector3(0.7, 0.45, 0.45)
+	_box = _iron("CajaDeLaNomina", "Caja de la nómina", Vector3(0.7, 0.45, 0.45), 6.0, at + Vector3.UP * 0.4)
+
+## A piece of iron you can Pull to you.
+func _iron(id: String, label: String, size: Vector3, kilos: float, at: Vector3) -> RigidBody3D:
+	var body := RigidBody3D.new()
+	body.name = id
+	body.mass = kilos
+	body.continuous_cd = true
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
 	(shape.shape as BoxShape3D).size = size
-	_box.add_child(shape)
+	body.add_child(shape)
 	var look := MeshInstance3D.new()
 	look.mesh = BoxMesh.new()
 	(look.mesh as BoxMesh).size = size
@@ -396,10 +601,10 @@ func _strongbox(at: Vector3) -> void:
 	iron.metallic = 0.6
 	iron.roughness = 0.45
 	look.material_override = iron
-	_box.add_child(look)
+	body.add_child(look)
 	var target := MistbornTargetable.new()
-	target.target_id = "CajaDeLaNomina"
-	target.display_name = "Caja de la nómina"
+	target.target_id = id
+	target.display_name = label
 	target.target_type = "METAL_OBJECT"
 	target.allomantic_profile = "SMALL_OBJECT"
 	target.allomantic_visual_mass = 6.0
@@ -412,10 +617,40 @@ func _strongbox(at: Vector3) -> void:
 	reach.shape = BoxShape3D.new()
 	(reach.shape as BoxShape3D).size = size + Vector3.ONE * 0.3
 	target.add_child(reach)
-	_box.add_child(target)
-	_box.position = at + Vector3.UP * 0.4
-	_city.add_child(_box)
-	target.set_physical_body(_box)
+	body.add_child(target)
+	body.position = at
+	_city.add_child(body)
+	target.set_physical_body(body)
+	return body
+
+func _paper(at: Vector3) -> MeshInstance3D:
+	var b := CityMeshBuilder.new()
+	b.box(Vector3.UP * 0.02, Vector3(0.42, 0.03, 0.3), Color(0.86, 0.80, 0.66))
+	b.box(Vector3.UP * 0.045, Vector3(0.09, 0.02, 0.09), Color(0.55, 0.06, 0.06))
+	var letter := MeshInstance3D.new()
+	letter.mesh = b.commit(CityMeshBuilder.painted_material())
+	letter.position = at
+	_city.add_child(letter)
+	return letter
+
+## Three of them wait in the dark at `from`, one behind another, to cross to `to`.
+func _pass(from: Vector3, to: Vector3) -> void:
+	_way_out = to
+	for i in 3:
+		var person: MistbornTestPerson = PERSON.new()
+		person.name = "QuienPasa_%d" % i
+		var back := (from - to).normalized() * 1.3 * i
+		person.patrol = [to + back, to + back * 1.1]
+		person.pause_chance = 0.0
+		person.rummage_chance = 0.0
+		person.style = "crouch"
+		person.state = &"pause"
+		person.set("_state_left", INF)
+		person.position = from + (to - from).normalized() * 2.6 + back + Vector3.UP * 0.1
+		person.rotation.y = atan2(from.x - to.x, from.z - to.z)
+		person.set_draw_distance(_city.get_people_draw_distance())
+		_city.add_child(person)
+		_people_passing.append(person)
 
 func _mark(on: Node3D, at: Vector3) -> void:
 	var mark := Node3D.new()
@@ -439,9 +674,16 @@ func _clear_marks() -> void:
 
 func _clear() -> void:
 	_clear_marks()
-	_clock = -1.0
 	_lamps.clear()
 	_taken = false
+	_bearer = null
+	_seen_for = 0.0
+	_warned = false
+	if _letter != null:
+		_letter.queue_free()
+		_letter = null
+	_leaving.append_array(_people_passing)
+	_people_passing.clear()
 	if _box != null:
 		_box.queue_free()
 		_box = null

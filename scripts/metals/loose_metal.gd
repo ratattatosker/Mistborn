@@ -16,6 +16,7 @@ const KINDS := {
 	&"casco_suelto_v": {"name": "Casco", "mass": 2.0, "speed": 29.0, "daze": 25.0, "shove": 4.0, "reach": 0.25},
 	&"porra": {"name": "Porra", "mass": 1.2, "speed": 29.0, "daze": 25.0, "shove": 4.0, "reach": 0.30},
 }
+const RAMS := 18.0
 ## Steeper than this below you, the ground holds it and a push sends you up.
 const HOLDS_YOU := 0.75
 ## Small metal is felt from half as far (director 2026-12-23: "más con lo grande").
@@ -227,6 +228,9 @@ func _fly(delta: float) -> void:
 	rotate_object_local(Vector3.RIGHT, delta * 14.0)
 	if not hit.is_empty():
 		var wall: Vector3 = hit["normal"]
+		var door := hit["collider"] as MistbornBreakableProp
+		if door != null and float(KINDS[kind]["mass"]) >= RAMS:
+			door.smash()  # what a body full of Pewter does, a barrel does too
 		global_position = next + wall * (0.05 + minf(half_height, 0.2))
 		_crash(next, _way.bounce(wall) * _speed * 0.22)
 		return

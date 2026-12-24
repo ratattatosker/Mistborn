@@ -1132,7 +1132,7 @@ func _loose(kind: StringName, p: Vector3) -> void:
 
 ## Against the walls by the guards' posts, so that a fight there has something to throw too.
 const LOOSE_AT_POSTS := {
-	&"barril": [Vector3(-44.4, 0, -374.3), Vector3(-44.4, 0, -373.7), Vector3(-30.0, 0, -325.5), Vector3(30.0, 0, -325.5), Vector3(50.5, 0, -372.7),
+	&"barril": [Vector3(-32.4, 0, -376.8), Vector3(-44.4, 0, -374.3), Vector3(-44.4, 0, -373.7), Vector3(-30.0, 0, -325.5), Vector3(30.0, 0, -325.5), Vector3(50.5, 0, -372.7),
 		Vector3(-13.3, 0, -410.5), Vector3(40.0, 0, -410.5), Vector3(-153.3, 0, 547.5), Vector3(121.4, 0, 547.5)],
 	&"cubo": [Vector3(-44.3, 0, -366.6), Vector3(-42.6, 0, -346.4), Vector3(-10.0, 0, -325.4), Vector3(50.5, 0, -389.3), Vector3(13.3, 0, -410.5),
 		Vector3(-200.0, 0, 547.5), Vector3(-106.7, 0, 547.5)],

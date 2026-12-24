@@ -144,7 +144,7 @@ func _refresh() -> void:
 		dust_line = " (polvo: Peltre %d · Estaño %d · Acero y Hierro %d)" % [flask.call("get_dust", &"pewter"), flask.call("get_dust", &"tin"), flask.call("get_dust", &"steel_iron")]
 	lines.append("7  Fabricar frascos con el polvo" + dust_line)
 	if _jobs() != null:
-		lines.append("8  Dejar los encargos" if _jobs().is_active() else "8  Pedir un encargo: cortos, por los tejados, uno detrás de otro")
+		lines.append("8  Dejar los encargos" if _jobs().is_active() else "8  Pedir un encargo: por la ciudad, y nunca sale como te lo cuentan")
 	lines.append("")
 	lines.append(_note if _note != "" else "G o Esc: salir")
 	_label.text = "\n".join(lines)

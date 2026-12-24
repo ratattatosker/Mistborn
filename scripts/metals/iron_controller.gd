@@ -187,7 +187,7 @@ func physics_step(delta: float) -> void:
 			var kick_dir := calculate_radial_pull_direction(_player.get_allomantic_origin(), _locked_target_point)
 			_player.apply_allomantic_kick(kick_dir, iron_kick_speed * FORCE_MODEL.range_factor(_locked_initial_distance) * _dual_key_scale())
 
-	var target: MistbornTargetable = _last_target
+	var target: MistbornTargetable = _last_target if is_instance_valid(_last_target) else null  # (picked up or used up while you held it)
 	if not _is_valid_target(target, true):
 		_end_held_action(target)
 		_last_block_reason = "OBJETIVO_INVALIDO"

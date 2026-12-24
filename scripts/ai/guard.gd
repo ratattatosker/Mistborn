@@ -456,12 +456,14 @@ func _step_emotion(delta: float) -> void:
 		say("Ese miedo... no era mío." if emotion == &"fear" else "¿Por qué he bajado la porra?")
 	emotion = &""
 
-## He runs for good: nobody pays him enough for this (dread.gd).
-func desert() -> void:
-	if state == &"combat" or state == &"stunned" or not can_feel():
+## He runs for good: nobody pays him enough for this (dread.gd). Face to face with you he holds,
+## unless he is the last of his patrol on his feet (`alone`, night jobs).
+func desert(alone := false) -> void:
+	if state == &"combat" and not alone or state == &"stunned" or not can_feel():
 		return
+	_drop_attack_token()
 	deserted = true
-	_flee_from = focus_point
+	_flee_from = last_known if alone else focus_point
 	_flee_run = 12.0
 	_state_left = 14.0
 	_set_state(&"flee")
@@ -2870,6 +2872,16 @@ func hunt_down(player: CharacterBody3D) -> void:
 	hunt.far = maxf(hunt.far, global_position.distance_to(player.global_position) + 15.0)
 	say("¡A los tejados! ¡Ya es mío!")
 
+## He leaves over the roofs instead (coinshot_flight.gd): for `goal`, or only away from you.
+func fly_away(player: CharacterBody3D, coins: int, goal := Vector3.INF) -> void:
+	hunter = true
+	coins_left = coins
+	metal_left = 600.0
+	knows_allomancer = true
+	emotion = &""
+	hunt = MistbornCoinshotFlight.new(self, goal)
+	_enter_combat(player)
+
 func _start_leap(target: Vector3) -> bool:
 	var flat := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	var land := target - flat.normalized() * 1.2 if flat.length() > 1.5 else target
@@ -3647,7 +3659,7 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	alarms_raised += 1
 	_speech_left = 0.0  # what he was saying is over
 	_set_state(&"combat")
-	if hunter and has_power():
+	if hunter and has_power() and hunt == null:
 		hunt = MistbornCoinshotHunt.new(self)
 	_combat_time = 0.0
 	_report_zone(1)

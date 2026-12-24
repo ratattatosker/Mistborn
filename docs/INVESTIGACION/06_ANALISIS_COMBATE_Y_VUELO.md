@@ -57,6 +57,17 @@ siempre.
   uniforme, el Latón, el Cinc, el desagüe y la puerta no hicieron falta.
 - **Encargos**, con el robot colocado cerca: duelo 4 s, faroles 10, soplón 11, susto 14.
 
+**Después (2026-12-24):**
+
+| | Antes | Ahora |
+|---|---|---|
+| Robo volando, sin hacer caso a nadie | 45 s, vida 100 | Muere a los 12 s |
+| Robo volando y peleando | (igual) | 54–59 s, vida 44–100, tres o cuatro tumbados |
+| Encargos, de principio a fin | 4–14 s | 14–65 s (con el viaje) |
+
+El robot vuela y apunta sin pararse a pensar ni a leer; una persona tarda bastante más. Los más cortos para él son el
+susto y el duelo, porque caer del cielo le sale siempre.
+
 ## Por qué el vuelo se sentía rígido
 
 | Causa | Antes | Ahora |

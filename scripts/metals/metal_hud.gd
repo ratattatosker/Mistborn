@@ -288,8 +288,7 @@ func _draw_objective() -> void:
 func _shown_marks() -> Array[Node]:
 	return get_tree().get_nodes_in_group("mistborn_objective").filter(func(n: Node) -> bool: return n.has_meta(&"job") or _objective_paint.alpha > 0.0)
 
-## A gold diamond with the distance, and the seconds left when they count; a point at the edge of
-## the screen while it is out of view.
+## A gold diamond with the distance; a point at the edge of the screen while it is out of view.
 func _draw_marks(size: Vector2) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or _player == null:
@@ -315,10 +314,6 @@ func _draw_marks(size: Vector2) -> void:
 		var at := size * 0.5 + from_middle + Vector2(0.0, 26.0)
 		var words := "%d m" % roundi(far)
 		S.text(_draw, at - Vector2(S.text_width(words, 13) * 0.5, 0.0), words, 13, gold)
-		if mark.has_meta(&"clock"):
-			var left := float(mark.get_meta(&"clock"))
-			var clock := "%.1f" % left if left < 10.0 else str(ceili(left))
-			S.text(_draw, at + Vector2(-S.text_width(clock, 24, S.TITLE_FONT) * 0.5, 24.0), clock, 24, Color(S.DANGER if left < 6.0 else S.INK, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
 
 ## 2026-12-16 (director: "no veo la vida que me queda"): a stroke top left, painted only in
 ## a fight, while hurt or just after a hit. Its width follows max health; the part just lost

@@ -893,3 +893,14 @@ El director pidió jugar como una persona, con Acero y Hierro siempre a mano. Me
 - Lo que se lanza de la calle: cubos, tapas, barriles, cascos y porras. Los sacos, cajas y mesas no son de metal y no se mueven.
 - Viajando, Q y E prefieren el farol al cubo que tiene al lado. Fuera de una pelea, el objeto solo cuenta a pie y bajo la mira.
 - En un grupo habla uno cada vez: los gritos se pisaban en pantalla.
+
+**Misiones (hecho, 2026-12-24).** Reglas en la biblia: `13_ROBO.md` (S-RO) y `11_ENCARGOS.md` (S-JU).
+
+**Decidido por el agente al probar:**
+
+- El libro pasa de la contaduría a la Cámara de Roble, una sala sin metal. La contaduría queda como antesala.
+- Los focos no te hacen daño ni te cierran el paso: avisan. El castigo es una Fortaleza despierta.
+- El empujón del Lanzamonedas se devuelve con Q al llegar, como la moneda. La misma tecla para el mismo peligro (azul).
+- Los encargos tienen dos mitades con un giro en medio, y ningún reloj. Lo que aprieta son personas.
+- Quien huye gasta monedas, como tú: perseguirlo hasta que se le acaben es una forma válida de atraparlo.
+- Si de una patrulla solo queda uno en pie, huye. Antes, quien pelea bien fallaba el encargo de asustar.
