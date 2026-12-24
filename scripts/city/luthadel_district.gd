@@ -138,6 +138,21 @@ func get_build_stats() -> Dictionary:
 		"triangles": get_triangle_count(),
 	}
 
+## The walls and roofs, for the map (scripts/map/city_model.gd).
+func get_masses() -> Array[MeshInstance3D]:
+	var masses := _mass_instances.filter(func(mi: MeshInstance3D) -> bool: return mi.material_override == null)
+	masses.append(get_node("KredikShaw/Palace") as MeshInstance3D)
+	return masses
+
+## Every metal that is part of the city.
+func get_metals() -> Array[MistbornTargetable]:
+	var metals: Array[MistbornTargetable] = []
+	for body in _metal_root.get_children():
+		for child in body.get_children():
+			if child is MistbornTargetable:
+				metals.append(child)
+	return metals
+
 func get_triangle_count() -> int:
 	var total := 0
 	for list in [_mass_instances, _detail_instances, _prop_instances]:

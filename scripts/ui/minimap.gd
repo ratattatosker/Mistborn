@@ -1,96 +1,98 @@
 class_name MistbornMinimap
 extends Control
 
-## A plan of the city in ink (director 2026-12-22: "más pequeño, dibujado como un plano a
-## tinta"), seen from above and turning with the game camera. The sheet with every building,
-## the canal, the walls and the forbidden ground is painted ONCE into a texture; after that
-## the map is a single quad (minimap.gdshader) and a few painted signs, so it costs the
-## processor nothing (the old one clipped every roof ten times a second).
-## The taller the building, the more ink it has: that is where you can climb out of the mist.
-## Buildings come from the district (group "mistborn_minimap_provider", building_footprints);
-## without one (test scenes) it falls back to the old street layout.
+## The city around you in relief (director 2026-12-24: "así, con los ocho metales"), seen from behind
+## and above and turning with the game camera: light strokes on a stain of ink, out of which the towers
+## rise; blue, with every metal alight, while Steel or Iron burn. On foot it is near, high up it draws
+## back. It is the model of the city (city_model.gd) painted by minimap.gdshader.
+## The signs around it are the points of the compass: each metal stands towards its gate of the city,
+## as in the metal wheel, and Tin, in gold, is north.
 ## Marks: guards near you with their sight cone (amber -> red as they notice), sounds heard
 ## while listening with Tin, and nodes in group "mistborn_objective" (gold, on the rim).
+## Without the city (test scenes) there is nothing to draw and it hides.
 
 const S := preload("res://scripts/ui/hud_style.gd")
-const PAPER := preload("res://scripts/ui/minimap.gdshader")
-## Metres from side to side of the map.
-const ACROSS := 160.0
-## Where you stand, as a share of the map (more city ahead than behind).
-const YOU := Vector2(0.5, 0.62)
+const PAINT := preload("res://scripts/ui/minimap.gdshader")
+## Metres from side to side: on foot, and over the roofs.
+const NEAR := 175.0
+const FAR := 470.0
+## The heights between which it draws back.
+const LOW := 9.0
+const HIGH := 62.0
+## Times a second it is drawn, at most.
+const RATE := 30.0
+## The middle of the stain, as a share of the control, and its radius.
+const MIDDLE := Vector2(0.5, 0.56)
+const STAIN := 0.40
 ## Share of the radius over which the marks fade out at the rim.
 const FADE := 0.25
-## Pixels per metre of the painted sheet (1650 px across the city, ~11 MB).
-const PX := 1.5
+const RIM := 0.465
+const ROSE: Array[StringName] = [&"tin", &"pewter", &"zinc", &"brass", &"copper", &"bronze", &"iron", &"steel"]
 const FORBIDDEN := Color(0.62, 0.12, 0.09, 0.80)
 ## Director 2026-12-18: a sight cone for every guard this near.
 const CONE_RANGE := 70.0
 var cones := 0
 
-var _player: Node3D
+var _player: MistbornPlayerController
 var _player_visual: Node3D
-var _provider: Node
-var _buildings: Array = []
-var _sheet := Rect2()
-var _painted := Vector2i(-1, -1)  # street buildings and forbidden places on the sheet
-var _paper: ColorRect
-var _plan: SubViewport
+var _model: MistbornCityModel
+var _picture := ColorRect.new()
 var _forward := Vector2(0, -1)
 var _look_left := 0.0
-var _seen := Vector4.ZERO
+var _draw_left := 0.0
+var _across := NEAR
+var _steel := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_paper = ColorRect.new()
-	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_paper.show_behind_parent = true
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picture.show_behind_parent = true
 	var paint := ShaderMaterial.new()
-	paint.shader = PAPER
-	paint.set_shader_parameter("washes", S.WASHES)
-	paint.set_shader_parameter("across", ACROSS)
-	paint.set_shader_parameter("you", YOU)
-	paint.set_shader_parameter("ink", Color(S.INK, 0.72))
-	paint.set_shader_parameter("under", S.UNDER)
+	paint.shader = PAINT
 	paint.set_shader_parameter("forbidden", FORBIDDEN)
-	_paper.material = paint
-	add_child(_paper)
+	_picture.material = paint
+	add_child(_picture)
 
 func _process(delta: float) -> void:
 	_look_left -= delta
-	var look := _look_left <= 0.0
-	if look:
-		_look_left = 0.1
+	_draw_left -= delta
+	if _look_left <= 0.0:
+		_look_left = 0.5
 		_find()
-	if _player == null:
+	if _player == null or _model == null or _model.taken or not is_visible_in_tree():
 		return
+	var metals := _player.get_metals()
+	var burns := metals.is_burning(&"steel") or metals.is_burning(&"iron")
+	_steel = move_toward(_steel, 1.0 if burns else 0.0, delta / 0.35)
+	var wanted := lerpf(NEAR, FAR, smoothstep(LOW, HIGH, _player.global_position.y))
+	_across = lerpf(_across, wanted, 1.0 - exp(-delta * 1.6))
+	if _draw_left > 0.0:
+		return
+	_draw_left = maxf(_draw_left + 1.0 / RATE, 0.0)
 	_update_heading()
-	var at := Vector2(_player.global_position.x, _player.global_position.z)
-	var seen := Vector4(at.x, at.y, _forward.x, _forward.y)
-	if look or not seen.is_equal_approx(_seen):
-		_seen = seen
-		_paper.material.set_shader_parameter("here", at - _sheet.position)
-		_paper.material.set_shader_parameter("ahead", _forward)
-		queue_redraw()
+	var pixels := Vector2i((size * get_viewport().get_final_transform().get_scale().x).round())
+	if _model.size != pixels:
+		_model.size = pixels
+	_model.relief(_player.global_position, _forward, _across, _steel)
+	_picture.material.set_shader_parameter("steel", _steel)
+	queue_redraw()
 
-## Buildings on the sheet (tests).
+## Blocks of the city that it can draw (tests).
 func get_drawn_count() -> int:
-	return _buildings.size()
+	return 0 if _model == null else _model.get_block_count()
 
 func _find() -> void:
 	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("mistborn_player") as Node3D
+		_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 		_player_visual = null
-	if _provider == null or not is_instance_valid(_provider):
-		_provider = get_tree().get_first_node_in_group("mistborn_minimap_provider")
-	var now := Vector2i(0 if _provider == null else (_provider.get("building_footprints") as Array).size(),
-			get_tree().get_node_count_in_group("mistborn_zone"))
-	if now != _painted:
-		_painted = now
-		_buildings = _fallback_footprints() if _provider == null \
-				else _provider.get("building_footprints") + _provider.get("landmark_footprints")
-		_paint_sheet()
+	if _model == null or not is_instance_valid(_model):
+		var city := get_tree().get_first_node_in_group("mistborn_minimap_provider") as LuthadelDistrict
+		_model = null if city == null else MistbornCityModel.of(city)
+		if _model != null:
+			_picture.material.set_shader_parameter("city", _model.get_texture())
+	_picture.visible = _model != null
 
 ## The game camera's heading on the ground (the map turns with it, like Watch Dogs).
 func _update_heading() -> void:
@@ -101,114 +103,39 @@ func _update_heading() -> void:
 	if fwd.length_squared() > 0.0001:
 		_forward = fwd.normalized()
 
-# ---------------------------------------------------------------- the sheet
-
-func _paint_sheet() -> void:
-	if _plan != null:
-		_plan.queue_free()
-		_plan = null
-	if _buildings.is_empty():
-		return
-	_sheet = Rect2()
-	for f: Dictionary in _buildings:
-		var c := Vector2(f["c"].x, f["c"].z)
-		_sheet = Rect2(c, Vector2.ONE) if _sheet.size == Vector2.ZERO else _sheet.expand(c)
-	_sheet = _sheet.grow(45.0)
-	_plan = SubViewport.new()
-	_plan.size = Vector2i(_sheet.size * PX)
-	_plan.disable_3d = true
-	_plan.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var pen := Node2D.new()
-	pen.draw.connect(_draw_sheet.bind(pen))
-	_plan.add_child(pen)
-	add_child(_plan)
-	_paper.material.set_shader_parameter("plan", _plan.get_texture())
-	_paper.material.set_shader_parameter("sheet", _sheet.size)
-
-## In metres: red = ink, green = forbidden ground, blue = water.
-func _draw_sheet(pen: Node2D) -> void:
-	var line := 1.0 / PX
-	pen.draw_set_transform(-_sheet.position * PX, 0.0, Vector2.ONE * PX)
-	pen.draw_rect(_sheet, Color.BLACK)
-	if _provider is LuthadelDistrict:
-		_draw_canal_and_walls(pen, line)
-	var hand := RandomNumberGenerator.new()
-	hand.seed = 7
-	var corners := PackedVector2Array()
-	var shades := PackedColorArray()
-	var fill := PackedInt32Array()
-	var thin := PackedVector2Array()
-	var thick := PackedVector2Array()
-	for f: Dictionary in _buildings:
-		var c := Vector2(f["c"].x, f["c"].z)
-		var x := Vector2.RIGHT.rotated(-float(f["yaw"]))
-		var side := x * float(f["w"]) * 0.5
-		var deep := x.orthogonal() * float(f["d"]) * -0.5
-		var k := corners.size()
-		corners.append_array([c - side - deep, c + side - deep, c + side + deep, c - side + deep])
-		var h := float(f["h"])
-		var shade := Color(0.05 + 0.55 * smoothstep(5.0, 27.0, h) + 0.35 * smoothstep(28.0, 60.0, h), 0.0, 0.0)
-		shades.append_array([shade, shade, shade, shade])
-		fill.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
-		# Four strokes of the pen that overrun the corners a little; the sides away from the
-		# light are heavier, as in old engravings.
-		for i in 4:
-			var a := corners[k + i]
-			var b := corners[k + (i + 1) % 4]
-			var over := (b - a).normalized() * hand.randf_range(0.0, 1.1)
-			(thick if (b - a).orthogonal().dot(Vector2(1.0, 1.0)) < 0.0 else thin).append_array([a - over, b + over])
-	RenderingServer.canvas_item_add_triangle_array(pen.get_canvas_item(), fill, corners, shades)
-	pen.draw_multiline(thin, Color(0.62, 0.0, 0.0), line, true)
-	pen.draw_multiline(thick, Color(1.0, 0.0, 0.0), line * 1.9, true)
-	for z in get_tree().get_nodes_in_group("mistborn_zone"):
-		for rect: Rect2 in z.get("rects"):
-			_draw_forbidden(pen, rect, line)
-
-func _draw_canal_and_walls(pen: Node2D, _line: float) -> void:
-	var plan := LuthadelPlan.get_plan()
-	for body in plan.water:
-		pen.draw_colored_polygon(body, Color(0.0, 0.0, 0.45))
-	var wall := plan.wall.duplicate()
-	wall.append(wall[0])
-	pen.draw_polyline(wall, Color(0.7, 0.0, 0.0), LuthadelDistrict.WALL_THICK, true)
-
-## Forbidden ground: a border and a hatch of slanted strokes.
-func _draw_forbidden(pen: Node2D, r: Rect2, line: float) -> void:
-	var red := Color(0.0, 1.0, 0.0)
-	var strokes := PackedVector2Array()
-	var k := r.position.x - r.size.y
-	while k < r.end.x:
-		# From the top edge at x = k + size.y down to the bottom edge at x = k.
-		var a := maxf(k, r.position.x)
-		var b := minf(k + r.size.y, r.end.x)
-		strokes.append_array([Vector2(a, r.end.y - (a - k)), Vector2(b, r.end.y - (b - k))])
-		k += 6.0
-	pen.draw_multiline(strokes, Color(red, 0.55), line, true)
-	pen.draw_rect(r, red, false, line * 2.0)
-
 # ---------------------------------------------------------------- the marks
 
 func _on_map(w: Vector3) -> Vector2:
+	return _model.on_view(w) * size
+
+## Which way something is from you, on the map.
+func _way_to(w: Vector3) -> Vector2:
 	var rel := Vector2(w.x - _player.global_position.x, w.z - _player.global_position.z)
-	return size * YOU + Vector2(rel.dot(Vector2(-_forward.y, _forward.x)), -rel.dot(_forward)) * size.x / ACROSS
+	return Vector2(rel.dot(Vector2(-_forward.y, _forward.x)), -rel.dot(_forward)).normalized()
 
 func _radius() -> float:
-	return minf(size.x, size.y) * 0.46
+	return minf(size.x, size.y) * STAIN
 
 func _edge_alpha(at: Vector2) -> float:
-	return clampf((_radius() - at.distance_to(size * 0.5)) / (_radius() * FADE), 0.0, 1.0)
+	return clampf((_radius() - at.distance_to(size * MIDDLE)) / (_radius() * FADE), 0.0, 1.0)
 
 func _draw() -> void:
-	if _player == null or not is_instance_valid(_player):
+	if _player == null or _model == null or not is_instance_valid(_player):
 		return
 	_draw_guards()
 	_draw_heard()
-	var north := size * 0.5 + Vector2(-_forward.x, _forward.y) * _radius() * 0.86
-	var taken := _draw_objectives(north)
+	_draw_objectives()
 	_draw_player()
-	if taken:
-		return
-	S.text(self, north + Vector2(-5.0, 6.0), "N", 16, S.INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
+	_draw_compass()
+
+func _draw_compass() -> void:
+	for i in ROSE.size():
+		var out := Vector2.from_angle(TAU * float(i) / float(ROSE.size()) - PI * 0.5)
+		var way := Vector2(out.dot(Vector2(-_forward.y, _forward.x)), -out.dot(_forward))
+		var at := size * 0.5 + way * size * RIM
+		S.wash(self, at, size.x * 0.13, Color(0.015, 0.02, 0.035, 0.80))
+		var tint := S.GOLD if i == 0 else Color(S.INK.lerp(S.METAL, _steel), 0.85)
+		S.sign_at(self, S.METAL_SIGNS[ROSE[i]], at, size.x * (0.10 if i == 0 else 0.088), tint)
 
 ## What he sees, from strong at his feet to faint where it ends.
 func _draw_cone(n: Node3D, reach: float, half: float, col: Color) -> void:
@@ -257,20 +184,18 @@ func _draw_heard() -> void:
 
 ## Mission objectives (group "mistborn_objective"): off the map it becomes a point on the rim
 ## with the distance (director 2026-12-11: "no se entiende dónde están").
-func _draw_objectives(north: Vector2) -> bool:
-	var taken := false  # one of them stands where the N goes
-	var c := size * 0.5
-	var r := _radius() * 0.86
+func _draw_objectives() -> void:
+	var c := size * MIDDLE
+	var r := _radius() * 0.90
 	var marks := get_tree().get_nodes_in_group("mistborn_objective")
 	var far_to := func(n: Node3D) -> float: return Vector2(n.global_position.x - _player.global_position.x, n.global_position.z - _player.global_position.z).length()
 	# Only the nearest carries its distance: several would be written over each other.
 	var nearest: float = INF if marks.is_empty() else marks.map(far_to).min()
 	for n: Node3D in marks:
 		var at := _on_map(n.global_position)
-		var way := (at - c).normalized()
-		if at.distance_to(c) > r:
+		var way := _way_to(n.global_position)
+		if _model.is_behind(n.global_position) or at.distance_to(c) > r:
 			at = c + way * r
-			taken = taken or at.distance_to(north) < 24.0
 			S.sign_at(self, S.Sign.POINT, at, 26.0, Color(0.0, 0.0, 0.0, 0.6), way.angle())
 			S.sign_at(self, S.Sign.POINT, at, 20.0, S.GOLD, way.angle())
 		else:
@@ -280,18 +205,16 @@ func _draw_objectives(north: Vector2) -> bool:
 			continue
 		var words := "%d m" % int(nearest)
 		S.text(self, at - way * 19.0 + Vector2(-S.text_width(words, 11) * 0.5, 4.0), words, 11, S.GOLD)
-	return taken
 
 func _draw_player() -> void:
 	if _player_visual == null or not is_instance_valid(_player_visual):
 		_player_visual = _player.get_node_or_null("Visual") as Node3D
 	var face := Vector3.FORWARD if _player_visual == null else -_player_visual.global_transform.basis.z
 	var turn := Vector2(face.x, face.z).angle() - _forward.angle()
-	S.sign_at(self, S.Sign.YOU, size * YOU, 27.0, Color(0.0, 0.0, 0.0, 0.65), turn)
-	S.sign_at(self, S.Sign.YOU, size * YOU, 21.0, S.INK, turn)
-
-## Test scenes without the district: the old street layout, at a plausible height.
-func _fallback_footprints() -> Array:
-	return LuthadelStreetLayout.building_specs().map(func(spec: Dictionary) -> Dictionary:
-		return {"c": spec["position"], "yaw": 0.0, "w": float(spec["depth"]), "d": float(spec["width"]),
-			"h": float(spec.get("floors", 3)) * float(spec.get("floor_height", 3.0))})
+	var here := _player.global_position
+	var at := _on_map(here)
+	if here.y > 6.0:
+		# High up: a thread down to the street you are over.
+		draw_line(at, _on_map(Vector3(here.x, 0.0, here.z)), Color(S.GOLD, 0.55), 1.0, true)
+	S.sign_at(self, S.Sign.YOU, at, 27.0, Color(0.0, 0.0, 0.0, 0.65), turn)
+	S.sign_at(self, S.Sign.YOU, at, 21.0, S.GOLD, turn)

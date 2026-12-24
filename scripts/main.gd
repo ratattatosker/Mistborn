@@ -354,11 +354,10 @@ func _build_minimap() -> void:
 	_minimap = Minimap.new()
 	_minimap.name = "Minimap"
 	_minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	# Director 2026-12-22: smaller, a plan in ink (it was 230 px).
-	_minimap.offset_left = 14.0
-	_minimap.offset_top = -194.0
-	_minimap.offset_right = 194.0
-	_minimap.offset_bottom = -14.0
+	_minimap.offset_left = 12.0
+	_minimap.offset_top = -218.0
+	_minimap.offset_right = 218.0
+	_minimap.offset_bottom = -12.0
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_layer.add_child(_minimap)
 

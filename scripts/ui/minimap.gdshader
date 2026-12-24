@@ -1,29 +1,18 @@
 shader_type canvas_item;
-// The plan of the city under the map's marks: a turning window over a sheet that is painted
-// only once (minimap.gd). Red = ink, green = forbidden ground, blue = water.
+// Paints the small map out of what the model of the city gives (map_relief.gdshader): light strokes on
+// a stain of dark ink; while Steel or Iron burn, blue, and the metal alight. The stain has no frame: it
+// just runs out, and the towers whose foot is in it rise over its edge.
 
-uniform sampler2D plan : filter_linear, repeat_disable, hint_default_black;
-uniform sampler2D washes : filter_linear, repeat_enable;  // assets/paint/washes.png
-uniform vec2 here;             // where you are on the sheet, in metres
-uniform vec2 ahead = vec2(0.0, -1.0);  // the way the camera looks
-uniform vec2 sheet = vec2(1.0);  // size of the sheet in metres
-uniform float across = 160.0;  // metres from side to side of the map
-uniform vec2 you = vec2(0.5, 0.62);  // where you stand on the map
-uniform vec4 ink;
-uniform vec4 under;
-uniform vec4 forbidden;
+uniform sampler2D city : filter_linear;
+uniform float steel = 0.0;
+uniform vec4 forbidden : source_color;
 
 void fragment() {
-	vec2 p = (UV - you) * across;
-	vec2 at = here + vec2(-ahead.y, ahead.x) * p.x - ahead * p.y;
-	vec3 drawn = texture(plan, at / sheet).rgb;
-	// The ink is not even: it dries in patches that stay with the streets.
-	float dry = textureLod(washes, vec2(0.62, 0.12) + fract(at / 230.0) * vec2(0.26, 0.76), 0.0).a;
-	float line = drawn.r * mix(0.62, 1.0, dry);
-	vec4 c = mix(under, vec4(ink.rgb, ink.a), line);
-	c = mix(c, vec4(ink.rgb * vec3(0.55, 0.62, 0.72), ink.a), drawn.b * 0.55);
-	c = mix(c, forbidden, drawn.g);
-	// The wash of ink it is painted on has no frame: it just runs out.
-	float wash = texture(washes, (UV - 0.5) * vec2(0.5, 1.0) * 0.98 + vec2(0.25, 0.5)).a;
-	COLOR = vec4(c.rgb, c.a * smoothstep(0.02, 0.75, wash));
+	vec3 t = texture(city, UV).rgb;
+	vec3 night = mix(vec3(0.030, 0.034, 0.050), vec3(0.95, 0.92, 0.86), t.r);
+	night = mix(night, forbidden.rgb, t.g);
+	vec3 lit = mix(vec3(0.012, 0.030, 0.065), vec3(0.075, 0.21, 0.38), smoothstep(0.05, 0.55, t.r));
+	lit = mix(lit, vec3(0.36, 0.74, 1.0), smoothstep(0.50, 1.0, t.r));
+	lit += vec3(0.42, 0.72, 0.90) * t.g;
+	COLOR = vec4(mix(night, lit, steel), t.b * mix(0.90, 0.97, smoothstep(0.1, 0.5, t.r)));
 }

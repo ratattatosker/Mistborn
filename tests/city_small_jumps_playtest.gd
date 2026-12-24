@@ -63,7 +63,7 @@ func _test_links() -> void:
 			unhelped += 1
 		if steps > 0:
 			with_stairs += 1
-	_check("S1_row_roofs_step_by_small_jumps", links.size() > 200 and unhelped == 0 and worst_step <= LuthadelDistrict.ROOF_STEP_CLIMB + 0.01,
+	_check("S1_row_roofs_step_by_small_jumps", links.size() > 200 and unhelped == 0 and max_diff < 5.3 and worst_step <= LuthadelDistrict.ROOF_STEP_CLIMB + 0.01,
 		{"links": links.size(), "with_stairs": with_stairs, "max_diff": snappedf(max_diff, 0.01), "worst_step": snappedf(worst_step, 0.01), "unhelped": unhelped})
 
 func _drain_metals() -> void:
@@ -75,7 +75,7 @@ func _drain_metals() -> void:
 func _test_climb() -> void:
 	var rig := _player.get_node("CameraRig") as MistbornCameraRig
 	# A spread of joints: the tallest steps and an even sample of every height.
-	var all: Array = _city.roof_links.filter(func(l: Dictionary) -> bool: return float(l["diff"]) > 0.5)
+	var all: Array = _city.roof_links.filter(func(l: Dictionary) -> bool: return float(l["diff"]) > 1.0)
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["diff"]) > float(b["diff"]))
 	var links: Array = [all[0], all[1]]
 	for k in range(6):

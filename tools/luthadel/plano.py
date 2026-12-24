@@ -350,6 +350,38 @@ while not quietas:  # de una casa a la de al lado, una planta como mucho
                 a.plantas = b.plantas + 1
                 quietas = False
 
+# Y en metros, con el tejado: quien no tiene metales sube de una a otra a saltitos (chimeneas de escalón).
+PLANTA = {"skaa": 3.0, "vieja": 3.4, "hotel": 3.6, "noble": 4.2, "comercio": 3.6, "fabrica": 4.8, "muelle": 3.8}
+SUBIDA = 5.2
+
+
+def pisada(c, x, z):
+    """Altura a la que se pisa el tejado de c junto a (x, z): roof_height de scripts/city/city_pieces.gd."""
+    u, v = c.ejes()
+    a = min(abs((x - c.x) * u[0] + (z - c.z) * u[1]) / (c.w / 2 + 0.4), 1.0)
+    b = min(abs((x - c.x) * v[0] + (z - c.z) * v[1]) / (c.d / 2 + 0.4), 1.0)
+    h = PLANTA[c.clase] * c.plantas + 0.4
+    if c.tejado in ("dos aguas", "de lado"):
+        fondo = (c.d if c.tejado == "dos aguas" else c.w) + 0.8
+        return h + min(max(fondo * 0.30, 1.2), 7.0) * (1.0 - (b if c.tejado == "dos aguas" else a))
+    return h + (0.0 if c.tejado == "sierra" else 0.7)
+
+
+quietas = False
+while not quietas:
+    quietas = True
+    for i, j, x, z, *_ in vecinas:
+        a, b = sorted((casas[i], casas[j]), key=lambda c: -pisada(c, x, z))
+        if pisada(a, x, z) - pisada(b, x, z) <= SUBIDA:
+            continue
+        if a.plantas > b.plantas:
+            a.plantas -= 1
+        elif a.tejado != "plano":
+            a.tejado = "plano"
+        else:
+            continue
+        quietas = False
+
 # ------------------------------------------------------------------ cada barrio, su vuelo
 # Nobles y hoteles: en una de cada tantas casas, una torre con aguja, separadas; se va de una a otra de un tirón.
 torres = []
