@@ -34,8 +34,9 @@ const NAMES := {
 	&"steel": "Acero", &"iron": "Hierro", &"pewter": "Peltre", &"tin": "Estaño",
 	&"zinc": "Cinc", &"brass": "Latón", &"copper": "Cobre", &"bronze": "Bronce",
 }
-## Clockwise from the top; each canonical pair shares a quadrant.
-const WHEEL_ORDER: Array[StringName] = [&"steel", &"iron", &"tin", &"pewter", &"zinc", &"brass", &"copper", &"bronze"]
+## The rose of the map of Luthadel, clockwise from the north: each metal lies towards its own
+## city gate (director 2026-12-24).
+const WHEEL_ORDER: Array[StringName] = [&"tin", &"pewter", &"zinc", &"brass", &"copper", &"bronze", &"iron", &"steel"]
 ## Game actions released when the window loses focus (no stuck held inputs).
 const HELD_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_backward", &"move_left", &"move_right", &"jump", &"sprint", &"crouch",
@@ -201,15 +202,11 @@ func sector_at(screen_pos: Vector2, center: Vector2) -> StringName:
 	var d := screen_pos - center
 	if d.length() < dead_zone_px:
 		return &""
-	# 0° = up, clockwise. Sector 0 spans [-45°, 0°): each pair is a quadrant.
-	var angle := fposmod(rad_to_deg(atan2(d.x, -d.y)) + 45.0, 360.0)
-	var index := int(angle / 45.0) % 8
-	return WHEEL_ORDER[index]
+	return WHEEL_ORDER[posmod(roundi(atan2(d.x, -d.y) / (TAU / 8.0)), 8)]
 
 ## Centre angle (radians, 0 = up, clockwise) of a sector, for the UI.
 func sector_angle(metal: StringName) -> float:
-	var index := WHEEL_ORDER.find(metal)
-	return deg_to_rad(float(index) * 45.0 - 45.0 + 22.5)
+	return WHEEL_ORDER.find(metal) * TAU / 8.0
 
 ## S-PE-06: the three flask slots sit in an arc under the ring (Pewter in the middle).
 const FLASK_RING_RADIUS := 270.0

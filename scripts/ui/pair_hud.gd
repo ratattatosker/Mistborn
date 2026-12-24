@@ -85,9 +85,8 @@ func _on_draw() -> void:
 	S.wash(_draw, Vector2(right - WIDTH * 0.5, y + height * 0.5), WIDTH * (1.7 if mental else 1.35), Color(S.UNDER, S.UNDER.a * a))
 	var pair := MENTAL if mental else PHYSICAL
 	for i: int in 2:
-		var tint: Color = MistbornEmotionController.TINTS[pair[i]] if mental else S.METAL
-		S.sign_at(_draw, S.METAL_SIGNS[pair[i]], Vector2(left + 12.0 + 26.0 * i, y + 10.0), 24.0, Color(tint, a))
-	S.text(_draw, Vector2(left + 62.0, y + 17.0), "Latón y Cinc" if mental else "Acero y Hierro", 22, Color(S.INK, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
+		S.sign_at(_draw, S.METAL_SIGNS[pair[i]], Vector2(left + 12.0 + 28.0 * i, y + 9.0), 32.0, Color(S.TINTS[pair[i]], a))
+	S.text(_draw, Vector2(left + 66.0, y + 17.0), "Latón y Cinc" if mental else "Acero y Hierro", 22, Color(S.INK, a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
 	y += 34.0
 	if not mental:
 		_key(Vector2(left, y + 14.0), "1", a)
@@ -99,13 +98,13 @@ func _on_draw() -> void:
 	var aimed := _emotions.get_target() != null or _emotions.get_pushed() != null
 	for i: int in 4:
 		var act := MistbornEmotionController.ACTIONS[i]
-		var tint: Color = MistbornEmotionController.TINTS[act["metal"]]
+		var tint := S.MIND
 		var on := a * (1.0 if aimed and _emotions.can_pay(i) else 0.45)
 		_key(Vector2(left, y + 14.0), str(i + 1), on)
 		S.text(_draw, Vector2(left + 28.0, y + 15.0), act["name"], 17, Color(S.INK, on))
 		var price := str(int(act["cost"]))
 		S.text(_draw, Vector2(right - S.text_width(price, 14), y + 15.0), price, 14, Color(tint, on))
-		S.sign_at(_draw, S.METAL_SIGNS[act["metal"]], Vector2(right - S.text_width(price, 14) - 13.0, y + 10.0), 17.0, Color(tint, on))
+		S.sign_at(_draw, S.METAL_SIGNS[act["metal"]], Vector2(right - S.text_width(price, 14) - 14.0, y + 10.0), 24.0, Color(tint, on))
 		if _emotions.get_pushed() != null and _emotions.action == i:
 			S.stroke(_draw, Vector2(left + 26.0, y + 26.0), Vector2(right, y + 26.0), 9.0, Color(tint, a), 1, _emotions.charge)
 		elif outlooks[i] != "":
@@ -124,7 +123,7 @@ func _draw_ring() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or cam.is_position_behind(_ring_at):
 		return
-	var tint: Color = MistbornEmotionController.TINTS[MistbornEmotionController.ACTIONS[_emotions.action]["metal"]]
+	var tint := S.MIND
 	var at := cam.unproject_position(_ring_at)
 	var r := clampf(420.0 / maxf(cam.global_position.distance_to(_ring_at), 1.0), 22.0, 70.0)
 	if pushing:

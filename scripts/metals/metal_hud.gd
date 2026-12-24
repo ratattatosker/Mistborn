@@ -214,7 +214,7 @@ func _on_draw() -> void:
 		var frac := metals.get_fraction(metal)
 		var from := Vector2(right, y)
 		var to := Vector2(right - GAUGE_W, y)
-		var col := S.METAL if metal == &"steel" or metal == &"iron" else S.INK
+		var col: Color = S.TINTS[metal]
 		col.a *= a
 		S.stroke(_draw, from + Vector2(5.0, 0.0), to - Vector2(5.0, 0.0), 13.0, Color(S.UNDER, S.UNDER.a * a), 6)
 		if metal == &"pewter":
@@ -224,7 +224,7 @@ func _on_draw() -> void:
 				S.stroke(_draw, from, to, 8.0, Color(S.COMBAT, 0.8 * a), 0, frac)
 				frac -= ghost
 		S.stroke(_draw, from, to, 8.0, col, 0, frac)
-		draw_metal_glyph(_draw, metal, to - Vector2(18.0, 0.0), 10.0, col)
+		draw_metal_glyph(_draw, metal, to - Vector2(20.0, 0.0), 14.0, col)
 		y -= 24.0
 	if _coins_paint.alpha > 0.0:
 		var traversal := _player.get_node_or_null("Traversal")

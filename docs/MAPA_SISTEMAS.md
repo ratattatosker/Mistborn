@@ -49,7 +49,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 ## Interfaz
 - **Pincel de la interfaz** (colores, letras, `stroke`, `arc`, `sign_at`, `wash`, `edges`, `panel`, `Paint` para aparecer y borrarse): `ui/hud_style.gd`. Todo lo que se dibuje en pantalla usa esto.
 - Marcadores de Acero/Hierro, retícula, anillos de ruido, etiqueta de apuntado, ficha F1: `ui/allomancy_hud.gd`.
-- Vida del jugador, metales, monedas, heridas, mensajes, objetivo (`show_objective`) y nombre de zona (`show_place`): `metals/metal_hud.gd` (grupo `mistborn_metal_hud`). Rueda: `metals/metal_wheel_ui.gd`.
+- Vida del jugador, metales, monedas, heridas, mensajes, objetivo (`show_objective`) y nombre de zona (`show_place`): `metals/metal_hud.gd` (grupo `mistborn_metal_hud`). Rueda: `metals/metal_wheel_ui.gd` (orden de los metales: `WHEEL_ORDER` en `metals/allomancy_router.gd`; color de cada uno: `TINTS` en `ui/hud_style.gd`; símbolos: `metal()` en `tools/pintura/pintar.py`).
 - Minimapa, plano a tinta pintado una vez: `ui/minimap.gd` + `ui/minimap.gdshader`; los edificios vienen de `building_footprints` y `landmark_footprints` (`_landmark`) en `city/luthadel_district.gd`.
 - Panel de teclas: `ui/controls_panel.gd`. Opciones: `ui/options_menu.gd` (valores por defecto en `game_settings.gd`). Estilo y colores: `ui/hud_style.gd`.
 - Teclas: `input_setup.gd`.

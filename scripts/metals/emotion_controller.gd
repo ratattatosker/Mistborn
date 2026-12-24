@@ -14,7 +14,6 @@ const ACTIONS: Array[Dictionary] = [
 	{"id": &"fear", "name": "Asustar", "metal": &"zinc", "cost": 12.0},
 	{"id": &"listless", "name": "Desanimar", "metal": &"brass", "cost": 15.0},
 ]
-const TINTS := {&"brass": Color(0.95, 0.78, 0.40), &"zinc": Color(0.80, 0.52, 0.92)}
 const FOCUS_RANGE := 25.0
 const CONE_DEG := 12.0
 ## Once begun, he only has to stay in front of you.
@@ -81,8 +80,7 @@ func _end_push(taken: bool) -> void:
 	var guard := _pushed
 	_pushed = null
 	if taken:
-		var tint: Color = TINTS[ACTIONS[action]["metal"]]
-		MistbornBrushFx.play(self, MistbornBrushFx.Drawing.WAVE, guard.global_position + Vector3.UP * 1.65, 1.5, tint, 0.55, MistbornBrushFx.Pose.FACE)
+		MistbornBrushFx.play(self, MistbornBrushFx.Drawing.WAVE, guard.global_position + Vector3.UP * 1.65, 1.5, MistbornHudStyle.MIND, 0.55, MistbornBrushFx.Pose.FACE)
 		_sfx("listen_ping", -4.0)
 		guard.take_emotion(ACTIONS[action]["id"])
 	push_ended.emit(taken)

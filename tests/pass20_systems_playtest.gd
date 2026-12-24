@@ -74,6 +74,7 @@ func _run() -> void:
 	await _test_wheel_death_and_teardown()
 	await _test_wheel_keeps_burns_and_sight()
 	await _test_time_leases_compose()
+	await _test_holds_always_let_go()
 	await _test_reserves_follow_slow_time()
 	await _test_wheel_blocks_new_keys()
 	await _test_wheel_ui_real_time()
@@ -220,6 +221,20 @@ func _test_time_leases_compose() -> void:
 	_world.release_lease(&"focus")
 	var none := _world.get_target_world_time_scale()
 	_expect(is_equal_approx(both, 0.05) and is_equal_approx(both_p, 0.14) and is_equal_approx(focus_only, 0.05) and is_equal_approx(none, 1.0), "MW12_leases_compose_and_release_only_their_own", {"both": both, "focus_only": focus_only, "none": none})
+
+## Director 2026-12-24: after a fight the world stayed in slow motion.
+func _test_holds_always_let_go() -> void:
+	for i in 12:
+		_world._hold(&"hitstop", 0.03, 0.03, 0.06)
+		_world._hold(&"hitstop", 0.03, 0.03, 0.02)
+		var kept := _world.has_lease(&"hitstop")
+		await _wait(0.03)
+		kept = kept and _world.has_lease(&"hitstop")
+		await _wait(0.1)
+		if not kept or _world.has_lease(&"hitstop") or not is_equal_approx(_world.get_player_target_scale(), 1.0):
+			_expect(false, "MW24_blow_pause_always_ends", {"try": i, "kept": kept, "leases": _world.get_lease_ids()})
+			return
+	_expect(true, "MW24_blow_pause_always_ends", {})
 
 func _test_reserves_follow_slow_time() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 0))

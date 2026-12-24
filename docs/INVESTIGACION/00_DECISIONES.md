@@ -732,7 +732,7 @@ El director pide pulir todo lo visual, siempre lo más optimizado posible, porqu
 - **Contraataque.** La tecla sale pintada sobre el guardia dentro de un aro que se cierra con el golpe; se vuelve dorada cuando hay que pulsar.
 - **Interfaz casi invisible** (S-UI-13): todo son trazos que se pintan cuando hacen falta y se borran. Vida, objetivo, nombre de la zona, metales, monedas, heridas, detección, rueda, teclas y menús. Con la rueda abierta se ve todo otra vez.
 - **Letra nueva** para títulos, zonas y voces: IM Fell English (OFL), copiada de tipos del siglo XVII. Los números y textos pequeños siguen en Inter.
-- **Signos de los metales** propios: dibujan lo que hace cada metal. No copian los símbolos impresos en los libros.
+- **Signos de los metales** propios: dibujan lo que hace cada metal. No copian los símbolos impresos en los libros. (Sustituidos el 2026-12-24 por los de los libros.)
 - **Minimapa** de 180 px (antes 230): plano a tinta visto desde arriba, con más tinta cuanto más alto el edificio, las fortalezas dibujadas y la zona prohibida rayada en rojo. La ciudad se pinta una sola vez; antes se recortaba cada tejado diez veces por segundo.
 - Coste a 1280×720 (solo comparativo): el render por software queda igual que antes, dentro del ruido, en la calle y con Acero y Hierro ardiendo. El trabajo de procesador por fotograma baja de 1,7 a 1,5 ms, sobre todo por el plano. En la HD 620 sigue sin medir. Compatibility da la misma imagen.
 - **La ciudad se monta un 34 % más rápido** al cargar la partida (de 4,8 a 3,2 s en la máquina de pruebas), con la misma geometría vértice a vértice.
@@ -904,3 +904,32 @@ El director pidió jugar como una persona, con Acero y Hierro siempre a mano. Me
 - Los encargos tienen dos mitades con un giro en medio, y ningún reloj. Lo que aprieta son personas.
 - Quien huye gasta monedas, como tú: perseguirlo hasta que se le acaben es una forma válida de atraparlo.
 - Si de una patrulla solo queda uno en pie, huye. Antes, quien pelea bien fallaba el encargo de asustar.
+
+## 2026-12-24 (tarde) — Cámara lenta, pelea, rueda de los libros y una Luthadel nueva
+
+El director, tras jugar la entrega anterior: «cuando termino un combate, el personaje queda en cámara lenta por muchísimo tiempo»; «todavía no se parece lo suficiente a GoW Ragnarok, no se si es por malas animaciones o colisiones, pero se siente mal»; «Quiero que la rueda de metales sea importada de los libros pero con un cambio de colores. nada de símbolos abstractos»; «cuando llego a "Luthadel" ya ninguna casa tiene anclajes, kredik shaw es una ilusión, etc.»; «El minimapa debe ser una interpretación de el mapa oficial de Mistborn Era 1 y el mapa obviamente debe seguir esa lógica». Tres rondas de preguntas:
+
+| Tema | Decisión |
+|---|---|
+| Ciudad | «borra la que tenemos, Rehazla entera. Distribución inspirada en el mapa canónico y tamaño para un buen juego teniendo en cuenta las mecánicas». |
+| Tamaño | «elige tu siempre que hagas un buen juego». Elegido: 1,7 × 1,2 km de muralla a muralla, un minuto volando; todo se pisa y todo tiene metal. |
+| Kredik Shaw | Real, en el centro, con agujas de acero de las que tirar y empujar. El Lord Legislador aplaca a quien se acerca y el Cobre lo bloquea: «quiero que el paso lento de el lord legislador sea leve. luego pensamos en más cosas». |
+| Barrios | Cada barrio, su vuelo: skaa, a ras y con impulsos cortos; nobles, torres separadas y saltos enormes; industrial, chimeneas y grúas para girar; el río casi no tiene metal. |
+| Rueda | La rosa del mapa de los libros: ocho sectores, cada metal en la dirección de su puerta de la ciudad (Estaño N, Peltre NE, Cinc E, Latón SE, Cobre S, Bronce SO, Hierro O, Acero NO). |
+| Colores | Por parejas: azul para Acero y Hierro, naranja para Estaño y Peltre, magenta para Cinc y Latón, verde para Cobre y Bronce. También en frascos, barras y mapa. |
+| Minimapa | El plano nuevo en relieve, con los ocho metales como puntos cardinales. A pie se acerca, en lo alto se aleja, y al quemar Acero se vuelve azul con el metal encendido. |
+| Mapa grande | Se dibuja desde las torres: cada barrio aparece al posarte en su aguja más alta. Obliga a guardar la partida. |
+| Golpes | Un puñetazo que acierta corta el ataque del soldado: se dobla o gira la cabeza según dónde le des y da un paso atrás. Si insistes con el mismo ritmo, se cubre. Los Brutos solo ceden ante el golpe fuerte o el metal. |
+| Golpe y metal | Pulsar Q o E justo cuando el golpe acierta: Q empuja su coraza y sale volando contra los de detrás; E lo trae de vuelta hacia tu siguiente golpe. El instante justo da el aro dorado y toda la fuerza. |
+| Animaciones | «lograrás conseguir la Calidad de GoW Ragnarok?». Respuesta: en animación, no; en contacto, tiempo, pausa, reacción, cámara y sonido, sí. Las nuevas se le enseñan en vídeo antes de entrar en el juego. |
+| Orden | Dos entregas: primero pelear (con la rueda y la cámara lenta), después Luthadel de una pieza. |
+
+**Causas medidas:**
+
+- **Cámara lenta.** La pausa de cada golpe la soltaba un temporizador que saltaba hasta un fotograma antes de tiempo, y entonces no soltaba nada: 24 de 24 veces a 30, 45 y 60 fps. Ninguna prueba lo veía porque la pausa se omite sin pantalla.
+- **Puñetazos.** 5 de 7 se paraban entre 11 y 31 cm antes del cuerpo; la embestida recorre 1,3 m en 0,13 s con las piernas quietas; el golpe normal no cortaba el del guardia; la capa y la estrella blanca tapan el contacto; el golpe fuerte es un lanzamiento reutilizado.
+- **Ciudad.** Fuera del cuadro jugable solo un 3–5 % de los puntos tenía metal a 50 m; en Kredik Shaw, ninguno, y se atravesaba.
+
+**Hecho el mismo día:** la cámara lenta (la pausa se suelta por reloj, con prueba MW24) y la rueda.
+
+**Riesgo:** los símbolos son de los libros de Brandon Sanderson, redibujados. Vale para uso personal; publicar el juego exigiría permiso. El repositorio es público.

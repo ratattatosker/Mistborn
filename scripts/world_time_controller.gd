@@ -24,7 +24,7 @@ extends Node
 const FOCUS_LEASE := &"focus"
 
 var _leases: Dictionary = {}  # StringName -> Vector2(world, player)
-var _hold_ends := {}  # StringName -> ms
+var _hold_ends: Dictionary[StringName, int] = {}  # ms of real time
 var _current_scale: float = 1.0
 var _target_scale: float = 1.0
 var _player_target_scale: float = 1.0
@@ -38,6 +38,10 @@ func _ready() -> void:
 	set_process(true)
 
 func _physics_process(delta: float) -> void:
+	for id: StringName in _hold_ends.keys():
+		if Time.get_ticks_msec() >= _hold_ends[id]:
+			_hold_ends.erase(id)
+			release_lease(id)
 	var previous := _current_scale
 	if transition_duration <= 0.001:
 		_current_scale = _target_scale
@@ -59,14 +63,14 @@ func request_lease(id: StringName, world_scale: float, player_scale: float = 1.0
 ## The world and you hold still for a blow, `seconds` of real time; of two at once, the longer
 ## counts. Skipped headless: tests keep real time.
 func hold(id: StringName, world: float, you: float, seconds: float) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
+	if DisplayServer.get_name() != "headless":
+		_hold(id, world, you, seconds)
+
+## Let go by the clock in _physics_process: a timer that fired a frame early left the whole
+## fight in slow motion (director 2026-12-24).
+func _hold(id: StringName, world: float, you: float, seconds: float) -> void:
 	request_lease(id, world, you)
-	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
-	_hold_ends[id] = maxi(end, int(_hold_ends.get(id, 0)))
-	get_tree().create_timer(seconds, true, false, true).timeout.connect(func() -> void:
-		if Time.get_ticks_msec() >= int(_hold_ends.get(id, 0)) - 8:
-			release_lease(id))
+	_hold_ends[id] = maxi(Time.get_ticks_msec() + int(seconds * 1000.0), _hold_ends.get(id, 0))
 
 func release_lease(id: StringName) -> void:
 	if _leases.erase(id):

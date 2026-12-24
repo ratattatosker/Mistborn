@@ -12,6 +12,13 @@ const INK := Color(0.95, 0.92, 0.86, 0.92)
 const INK_DIM := Color(0.95, 0.92, 0.86, 0.45)
 ## Metal only (lines, anchors, the Steel/Iron gauges).
 const METAL := Color(0.52, 0.78, 1.0, 0.95)
+## The other kinds of power: on your body, on other people's feelings, and veiling or hearing
+## allomancy. One colour each (director 2026-12-24).
+const BODY := Color(1.0, 0.56, 0.36, 0.95)
+const MIND := Color(0.90, 0.47, 0.84, 0.95)
+const VEIL := Color(0.44, 0.84, 0.66, 0.95)
+const TINTS: Dictionary[StringName, Color] = {&"steel": METAL, &"iron": METAL, &"tin": BODY, &"pewter": BODY,
+	&"zinc": MIND, &"brass": MIND, &"copper": VEIL, &"bronze": VEIL}
 ## Danger only (a fall that hurts, suspicion growing).
 const DANGER := Color(1.0, 0.68, 0.28, 0.95)
 ## Combat and damage only.
@@ -33,8 +40,8 @@ const WASHES := preload("res://assets/paint/washes.png")
 const EDGES := preload("res://assets/paint/edges.png")
 static var _font: Font
 
-## Cells of signs.png, eight per row. The metal ones are our own drawings of what each metal
-## does (not the symbols printed in the books).
+## Cells of signs.png, eight per row. The first eight are the symbols of the metals in the
+## books, redrawn with the brush (director 2026-12-24).
 enum Sign { STEEL, IRON, PEWTER, TIN, ZINC, BRASS, COPPER, BRONZE,
 	RING, RING_DRY, CROSS, DIAMOND, POINT, DAB, COIN, STEPS, LEDGE, HOOK, YOU }
 const METAL_SIGNS := {&"steel": Sign.STEEL, &"iron": Sign.IRON, &"pewter": Sign.PEWTER, &"tin": Sign.TIN,
@@ -128,7 +135,7 @@ static func trail(canvas: CanvasItem, points: PackedVector2Array, width: float, 
 
 static func arc(canvas: CanvasItem, center: Vector2, radius: float, from: float, to: float, width: float, col: Color, row := 0, start := 0.0) -> void:
 	var points := PackedVector2Array()
-	var n := maxi(int(absf(to - from) * 6.0), 4)
+	var n := maxi(int(absf(to - from) * 18.0), 4)
 	for i in range(n + 1):
 		points.append(center + Vector2.from_angle(lerpf(from, to, float(i) / n)) * radius)
 	trail(canvas, points, width, col, row, start)

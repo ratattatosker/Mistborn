@@ -19,7 +19,7 @@ import os
 import sys
 from multiprocessing import Pool
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "paint")
 
@@ -460,21 +460,69 @@ def sign(*parts):
     return np.asarray(small) / 255.0
 
 
+def metal(arcs, nails, dot):
+    """Un símbolo de la tabla de metales, redibujado a pincel. La unidad es el radio del aro.
+    Arcos: centro, radio, desde y hasta (grados), grosor y en qué punto (0-1) es más grueso.
+    Clavos: de dónde a dónde y ancho en cada punta. Punto: centro y radio."""
+    rng, t, paths = np.random.default_rng(len(nails) + int(1000 * dot[1]) % 97), np.linspace(0, 1, 97), []
+    for cx, cy, r, a0, a1, wide, peak in arcs:
+        a, load = np.radians(a0 + (a1 - a0) * t), np.where(t < peak, t / peak, (1 - t) / (1 - peak))
+        paths.append((np.stack([cx + np.cos(a) * r, cy + np.sin(a) * r], 1), wide * (0.10 + 0.90 * load ** 0.62)))
+    for x0, y0, x1, y1, w0, w1 in nails:
+        paths.append((np.stack([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t], 1), w0 + (w1 - w0) * t ** 0.55))
+    x, y, r = dot
+    edge = np.vstack([p + s * (w[:, None] * 0.5) for p, w in paths for s in (-1, 1)] + [[[x - r, y - r], [x + r, y + r]]])
+    middle, scale = (edge.min(0) + edge.max(0)) / 2, 0.585
+    assert np.abs(edge - middle).max() * scale < 1, "el símbolo se sale de su celda"
+    im = Image.new("L", (1024, 1024))
+    pen, place = ImageDraw.Draw(im), lambda p: [tuple(q) for q in ((np.asarray(p) - middle) * scale + 1) * 512]
+    for p, w in paths:
+        d = np.gradient(p, axis=0)
+        side = np.stack([-d[:, 1], d[:, 0]], 1) / np.hypot(d[:, 0], d[:, 1])[:, None]
+        # El borde tiembla como el de un pincel, sin esquinas.
+        shake = lambda: 0.5 * (w + 0.02) * (1 + 0.20 * np.convolve(np.interp(np.arange(-6, 103) / 6, np.arange(-1, 19), rng.uniform(-0.5, 0.5, 20)), np.ones(13) / 13, "valid"))
+        pen.polygon(place(np.vstack([p + side * shake()[:, None], (p - side * shake()[:, None])[::-1]])), fill=255)
+    pen.ellipse(sum(map(list, place([(x - r, y - r), (x + r, y + r)])), []), fill=255)
+    return np.asarray(im.resize((128, 128), Image.LANCZOS)) / 255.0
+
+
 def signs():
-    """Signos de la interfaz, blancos con opacidad. Los de los metales son propios: dicen
-    qué hace cada uno (no son los símbolos dibujados de los libros)."""
+    """Signos de la interfaz, blancos con opacidad. Los ocho primeros son los símbolos de los
+    metales en los libros (director, 2026-12-24)."""
     line = lambda *p: np.array(p, float)
     rows = [[
-        # Acero: rayos que salen de ti. Hierro: imán. Peltre: torso. Estaño: ojo.
-        sign((line((0, .62), (0, .60)), .20, 0, 1), (line((0, .22), (0, -.80)), .15), (line((-.24, .30), (-.74, -.46)), .13), (line((.24, .30), (.74, -.46)), .13)),
-        sign((np.concatenate([line((-.52, .34)), arc(.52, 180, 360, 0, -.16), line((.52, .34))]), .19, .1, .95), (line((-.52, .74), (-.52, .72)), .15, 0, 1), (line((.52, .74), (.52, .72)), .15, 0, 1)),
-        sign((line((-.76, -.44), (0, -.56), (.76, -.44)), .22, .1, .9), (line((-.50, -.20), (-.20, .74)), .17), (line((.50, -.20), (.20, .74)), .17)),
-        sign((arc(1.0, 215, 325, 0, .60), .12, .1, .6), (arc(1.0, 145, 35, 0, -.60), .12, .1, .6), (line((0, .02), (0, -.02)), .20, 0, 1)),
-        # Cinc: llama. Latón: agua en calma. Cobre: campana que oculta. Bronce: pulsos.
-        sign((line((-.02, -.86), (-.40, -.20), (-.50, .28), (-.22, .70), (.10, .74)), .15), (line((.04, -.80), (.22, -.30), (.52, .10), (.42, .54), (.16, .74)), .15), (line((.02, .10), (0, .52)), .12)),
-        sign(*[(np.stack([np.linspace(-.78, .78, 30), y + .11 * np.sin(np.linspace(0, 6.6, 30))], 1), .12) for y in (-.40, .04, .48)]),
-        sign((arc(.76, 180, 360, 0, .30, .82), .15, .1, .8), (line((-.86, .46), (.86, .44)), .13), (line((0, .12), (0, .10)), .18, 0, 1)),
-        sign((line((0, .01), (0, -.01)), .18, 0, 1), (arc(.46, -48, 48), .12), (arc(.46, 132, 228), .12), (arc(.86, -42, 42), .10), (arc(.86, 138, 222), .10)),
+        # Acero
+        metal([(0, 0, .98, 204, 434, .4, .46)],
+              [(-.6, -1.6, -.38, -.86, .32, .18), (-1.24, -.62, -.72, -.44, .32, .22), (-1.06, .02, -.7, -.36, .28, .2), (-.6, -.28, -.14, .44, .13, .04)],
+              (.16, .02, .175)),
+        # Hierro
+        metal([(0, 0, 1.0, 22, 284, .27, .62)],
+              [(-.56, -1.36, -.02, -.34, .31, .04), (.06, -1.54, .14, -.38, .29, .04)],
+              (.62, -.92, .175)),
+        # Peltre
+        metal([(-.1, .02, .9, 108, 246, .3, .55), (.24, .12, .68, 158, 402, .31, .62)],
+              [(-.92, -1.16, -.12, -.56, .29, .1), (.02, -1.14, -.62, -.66, .29, .13), (-.04, -.38, .5, .26, .1, .04)],
+              (.12, .42, .155)),
+        # Estaño
+        metal([(0, .06, 1.0, 116, 424, .27, .5), (0, .14, .47, 132, 408, .21, .5)],
+              [(0, -1.36, 0, -.62, .3, .17), (0, -.7, 0, .62, .17, .05)],
+              (0, -1.68, .145)),
+        # Cinc
+        metal([(0, 0, 1.0, -16, 258, .28, .56)],
+              [(-.3, -.36, -1.26, 1.46, .27, .05), (.06, .08, -.8, 1.6, .25, .07)],
+              (.46, -.84, .17)),
+        # Latón
+        metal([(0, 0, .98, 180, 446, .28, .5)],
+              [(-.38, -1.48, -.24, -.92, .29, .15), (.84, -1.4, .36, -.72, .29, .12), (1.5, -.26, .9, -.19, .29, .16), (-.3, .34, -1.2, 1.44, .23, .05)],
+              (-.03, -.04, .175)),
+        # Cobre
+        metal([(0, 0, 1.0, -68, 220, .3, .66)],
+              [(-.8, -.68, .4, .66, .2, .17), (.38, .12, 1.5, 1.42, .25, .05), (.26, .72, 1.08, 1.66, .22, .06)],
+              (-.36, -1.06, .18)),
+        # Bronce
+        metal([(0, 0, 1.0, -74, 184, .29, .4)],
+              [(-1.02, -.96, -.3, .86, .05, .17), (-.62, -.56, .1, .92, .05, .17), (-.26, -.4, .48, .8, .07, .19), (.14, 1.46, .08, .96, .31, .19), (.74, 1.24, .52, .8, .27, .17)],
+              (.42, -.14, .165)),
     ], [
         # Aro lleno (el metal aguanta), aro seco (vuela), aspa, rombo, punta, mancha, moneda, pisadas.
         sign((arc(.72, -70, 268), .17, .35, .5)),

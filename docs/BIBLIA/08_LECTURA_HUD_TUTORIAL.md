@@ -100,7 +100,8 @@ Pilares: P06, P10. Problemas: V11–V14.
   - **Mensajes:** una línea discreta abajo al centro. Zona: mismo sitio y momento, fuente y paleta nuevas.
   - **Minimapa:** redondo (230 px), sin marco, se funde en el borde. Muestra guardias que te detectan (ámbar → rojo),
     sonidos oídos al escuchar con Estaño y objetivos (grupo `mistborn_objective`, dorado, clavados al borde).
-  - **Rueda:** misma estructura con glifos, anillos finos y frascos como glifo + número (el nombre al marcarlos).
+  - **Rueda (director 2026-12-24, hecho):** la rosa del mapa de Luthadel. Cada metal lleva su símbolo de los libros, está en la dirección de su puerta (Estaño arriba, Acero arriba a la izquierda) y tiene el color de su pareja: azul, naranja, magenta o verde (`TINTS` en `hud_style.gd`). Sustituye a lo que sigue.
+  - **Rueda anterior:** misma estructura con glifos, anillos finos y frascos como glifo + número (el nombre al marcarlos).
   - **Detección:** misma lógica TLOU2, arcos más finos y paleta nueva.
   - **Depuración:** coordenadas ocultas; el panel de rendimiento (F3) pasa arriba a la izquierda.
   - Desaturar con el daño: hecho (2026-12-11) sin leer la pantalla, con el ajuste de saturación del entorno, que va
