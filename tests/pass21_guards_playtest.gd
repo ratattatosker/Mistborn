@@ -646,6 +646,7 @@ func _test_coin_hit_stuns() -> void:
 	_shoot(g, "chest", "neck", back)
 	var bounce := g.last_coin_outcome == &"bounce" and g.health == 100.0
 	var t := await _wait_for(func(): return g.get_state() != &"stunned", 5.0)
+	await _wait(0.4)  # the blow bent his legs: let him stand, or his knee is in front of his thigh
 	_shoot(g, "thigh_l", "calf_l", back)
 	var thigh := g.last_coin_outcome == &"thigh" and g.health > 60.0 and g.health < 80.0
 	await _wait_for(func(): return g.get_state() != &"stunned", 5.0)

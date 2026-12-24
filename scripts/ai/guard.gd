@@ -191,6 +191,7 @@ var glances := 0
 var _strike_t := -1.0
 var _strike_cool := 0.0
 var _stun_left := 0.0
+var _only_flinches := false  # the coin bounced off his breastplate: it does not send him reeling
 var _watchful_left := 0.0
 ## Brass and Zinc (director 2026-12-18 and 2026-12-23): you push one feeling into one guard you
 ## can see (emotion_controller.gd): &"calm" and &"listless" with Brass, &"curiosity" and
@@ -862,6 +863,7 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 		return
 	_stun_left = stagger
+	_only_flinches = mult == 0.0
 	_strike_t = -1.0
 	if not sees_player:
 		dread.scare(0.25)
@@ -2700,11 +2702,12 @@ func _physics_body(real_delta: float) -> void:
 		&"surrender":
 			gait = &"crouch"  # kneels, hands down: he will not fight again tonight
 		&"stunned":
-			gait = &"stagger"
+			gait = &"Hit_Gut" if _only_flinches else &"stagger"
 			_stun_left -= delta
 			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 			if _stun_left <= 0.0:
+				_only_flinches = false
 				if hunt != null:
 					_set_state(&"combat")
 				else:

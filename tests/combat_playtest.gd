@@ -592,15 +592,14 @@ func _test_fist_touches() -> void:
 			walked = maxf(walked, _player.global_position.distance_to(before))
 			var spot := _melee._spot_on(man)
 			var blow := _melee._blow
+			before = _player.global_position
+			Input.action_press("move_right")
 			await get_tree().process_frame
 			await get_tree().process_frame
 			far["%s_%d_%s" % [step, turn, blow]] = snappedf((knuckles[String(MistbornBlows.about(blow, &"hand"))] as Vector3).distance_to(spot), 0.001)
-			before = _player.global_position
-			Input.action_press("move_right")
-			await _wait(0.1)
-			Input.action_release("move_right")
 			still = maxf(still, _player.global_position.distance_to(before))
-			await _wait(0.12)
+			Input.action_release("move_right")
+			await _wait(0.22)
 		if kerb != null:
 			kerb.queue_free()
 		await _clear()
