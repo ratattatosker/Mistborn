@@ -39,6 +39,7 @@ var dust_count := 0
 var hit_stop_count := 0
 var parry_feedback_count := 0
 var perfect_feedback_count := 0
+var _stride_left := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -56,6 +57,10 @@ func _connect_powers() -> void:
 		steel.bounced.connect(_on_bounced)
 	if iron != null:
 		iron.iron_target_used.connect(_on_power_used.bind(&"iron"))
+	var wall := _player.get_wall_grab()
+	if wall != null:
+		wall.ran.connect(_on_wall_step)
+		wall.rebounded.connect(_on_rebounded)
 	if _player.has_signal("coin_landing_parry"):
 		_player.coin_landing_parry.connect(_on_coin_landing_parry)
 
@@ -105,8 +110,42 @@ func _on_bounced(at: Vector3, streak: int, share: float) -> void:
 			_cooldown_left = hit_stop_cooldown
 			hit_stop_count += 1
 
+## A foot on a wall you run on (wall_grab.gd).
+func _on_wall_step(at: Vector3, normal: Vector3, speed: float) -> void:
+	_stride_left = 0.17
+	var strength := clampf(speed / 25.0, 0.3, 1.0)
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	if sfx != null:
+		sfx.call("play", "impact", lerpf(-16.0, -7.0, strength), randf_range(1.1, 1.3))
+	if _rig != null:
+		_rig.add_shake(0.12 * strength)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.DUST if randf() < 0.5 else MistbornBrushFx.Drawing.DUST_B, at, 0.7 + 0.5 * strength,
+		Color(0.80, 0.77, 0.74, 0.0), 0.4, MistbornBrushFx.Pose.FACE, Vector3.UP, normal * 1.5 - _player.velocity * 0.08, 0.8)
+
+## Space off a wall: gold and a note when it was right as you touched it, like Steel off a metal.
+func _on_rebounded(at: Vector3, normal: Vector3, just: bool) -> void:
+	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.WAVE, at, 2.0, Color(0.80, 0.77, 0.74, 0.0), 0.4, MistbornBrushFx.Pose.FLAT, normal)
+	if sfx != null:
+		sfx.call("play", "launch", -8.0 if just else -14.0, 1.0)
+	if not just:
+		return
+	perfect_feedback_count += 1
+	if sfx != null:
+		sfx.call("play", "bounce_note", -7.0, NOTES[0])
+	if _rig != null:
+		_rig.add_launch(0.7)
+	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.PUSH, at + normal * 0.4, 2.8, GOLD, 0.45, MistbornBrushFx.Pose.FLAT, normal, Vector3.ZERO, 1.2)
+	_player.somersault()
+
 func _process(delta: float) -> void:
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
+	var wall := _player.get_wall_grab() if _player != null else null
+	if wall != null and wall.is_running():
+		_stride_left -= delta
+		if _stride_left <= 0.0:
+			var normal := wall.get_wall_normal()
+			_on_wall_step(_player.global_position - normal * 0.35 + Vector3.UP * 0.4, normal, _player.velocity.length())
 	_track_landing()
 	if _hit_stop_left > 0.0:
 		_hit_stop_left -= delta

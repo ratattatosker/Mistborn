@@ -120,7 +120,7 @@ var _jump_charge: float = 0.0
 ## Director 2026-12-08 ("debería caer más rápido"): 1.5 -> 2.0.
 @export_range(1.0, 3.0, 0.05) var jump_fall_gravity_scale: float = 2.0
 ## Quadratic air drag (1/m). Gives a natural terminal speed instead of hard clamps.
-@export_range(0.0, 0.02, 0.0005) var air_drag_coefficient: float = 0.003
+@export_range(0.0, 0.02, 0.0005) var air_drag_coefficient: float = 0.0018
 ## Sideways acceleration WASD can apply in allomantic flight (m/s²). Turn rate = this / speed,
 ## so fast flight turns wide and slow flight turns tight, like a real body.
 ## Pass 22: 12 -> 17 m/s². Moderately stronger sideways steering in flight; still no
@@ -500,7 +500,8 @@ func _physics_process(delta: float) -> void:
 	var wish := _get_world_move_direction(Input.get_vector("move_left", "move_right", "move_forward", "move_backward"))
 	if _mantle != null:
 		var mantling := _mantle.is_active()
-		if not mantling and _mantle.try_start(wish):
+		var on_wall := _wall_grab != null and _wall_grab.is_running()
+		if not mantling and (_mantle.try_start(-_wall_grab.get_wall_normal(), _wall_grab.get_carried()) if on_wall else _mantle.try_start(wish)):
 			mantling = true
 			_on_mantle_started()
 		if mantling:
@@ -514,6 +515,7 @@ func _physics_process(delta: float) -> void:
 	if _wall_grab != null:
 		_wall_grab.tick(sim_delta)
 		if _wall_grab.is_active() or _wall_grab.try_start(wish):
+			var ran := _wall_grab.is_running()
 			var grab := _wall_grab.physics_step(sim_delta, wish)
 			if grab != &"":
 				if grab == &"jump":
@@ -524,8 +526,9 @@ func _physics_process(delta: float) -> void:
 					_push_below_hold = 0.0
 					_jump_buffer_left = 0.0
 					_steel_coin_followup_window_left = steel_coin_double_tap_window
-				_flight_since_takeoff = false
+				_flight_since_takeoff = ran
 				_air_gravity_scale = 1.0
+				_update_rotation(delta)
 				_pre_move_velocity_y = velocity.y
 				_pre_move_velocity = velocity
 				move_and_slide()
@@ -573,6 +576,11 @@ func _physics_process(delta: float) -> void:
 		velocity /= time_scale
 	else:
 		move_and_slide()
+	# A wall met in the air is run (wall_grab.gd), unless metal has you.
+	if _wall_grab != null and is_on_wall() and not is_on_floor() and not is_metal_force_active():
+		var touched := global_position
+		_wall_grab.try_run(get_wall_normal(), _pre_move_velocity)
+		_wall_offset -= global_position - touched
 	_step_up()
 	_feed_camera_acceleration(sim_delta)
 	_handle_body_impacts(sim_delta)
@@ -868,6 +876,10 @@ func apply_allomantic_kick(direction: Vector3, speed: float) -> float:
 func apply_bounce(heading: Vector3, climb: float, share: float, streak: int = 0) -> void:
 	_launch(FORCE_MODEL.bounce(velocity, heading, climb, share, streak))
 
+## A push off the metal you have just gone past.
+func apply_fling(heading: Vector3, climb: float, share: float, streak: int = 0) -> void:
+	_launch(FORCE_MODEL.fling(velocity, heading, climb, share, streak))
+
 func apply_coin_jump(share: float, streak: int = 0) -> void:
 	_launch(FORCE_MODEL.coin_jump(velocity, get_move_heading(), share, streak))
 	_coin_jump_arc = true
@@ -1105,6 +1117,7 @@ func _start_push_below() -> bool:
 ## the held keys do not re-acquire until released (so you are not launched off the
 ## roof you just climbed onto).
 func _on_mantle_started() -> void:
+	_flight_since_takeoff = _wall_grab != null and _wall_grab.is_running()  # over the top with all your speed
 	if _visual != null and _visual.has_method("play_timed"):
 		_visual.call("play_timed", "VAULT" if _mantle.is_over() else "CLIMB", _mantle.get_seconds())
 	if _steel != null:
@@ -1317,6 +1330,8 @@ func _update_rotation(delta: float) -> void:
 	var aiming := _camera_rig != null and _camera_rig.has_method("_is_combat_aiming") and bool(_camera_rig.call("_is_combat_aiming"))
 	if aiming:
 		desired_forward = camera_forward
+	elif _wall_grab != null and _wall_grab.is_running():
+		desired_forward = _wall_grab.get_run_heading()
 	elif horizontal.length_squared() >= facing_velocity_threshold * facing_velocity_threshold:
 		desired_forward = horizontal
 	if desired_forward.length_squared() <= 0.0001:
@@ -1452,6 +1467,7 @@ func _update_post_move_state() -> void:
 
 ## Bible P07: tell the body which power acts and where its metal is (arms layer).
 var _flight_body := MistbornFlightBody.new()
+var _wall_offset := Vector3.ZERO
 
 func somersault() -> void:
 	_flight_body.flip()
@@ -1478,7 +1494,16 @@ func _feed_power_pose() -> void:
 	var soon := INF
 	if flying and _steel != null:
 		soon = _steel.moment_left(_targeting.get_predicted_action_target(&"steel") if _targeting != null else null)
-	_flight_body.step(Vector3.ZERO if climbing else velocity, flying, is_diving(), kind == &"iron", soon, get_physics_process_delta_time() * _player_time_scale)
+	var step := get_physics_process_delta_time() * _player_time_scale
+	var out := Vector3.ZERO
+	if _wall_grab != null and _wall_grab.is_running():
+		out = _wall_grab.get_wall_normal()
+		_flight_body.run_on(_visual.global_basis.inverse() * out, _wall_grab.get_run_lean(), step)
+	else:
+		_flight_body.step(Vector3.ZERO if climbing else velocity, flying, is_diving(), kind == &"iron", soon, step)
+	# He leans around his hips: moved out, it is the soles that touch the wall.
+	_wall_offset = _wall_offset.lerp(out * maxf(sin(_flight_body.get_tilt()) * 0.95 - capsule_radius, 0.0), 1.0 - exp(-16.0 * step))
+	_visual.global_position = global_position + _wall_offset + Vector3.UP * _step_lag
 	_visual.set("flight_pose", _flight_body.pose)
 	_visual.call("set_body_lean", _flight_body.get_pitch(), _flight_body.bank, _flight_body.turn)
 

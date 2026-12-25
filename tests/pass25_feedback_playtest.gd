@@ -49,6 +49,7 @@ func _run() -> void:
 	await _test_jump_and_gravity()
 	await _test_falls()
 	await _test_wall_grab()
+	await _test_wall_run()
 	await _test_coin_jump()
 	await _test_tin()
 	print("PASS25_FEEDBACK_RESULT | passed=%d | failed=%d" % [_passed, _failed])
@@ -157,6 +158,56 @@ func _test_wall_grab() -> void:
 	Input.action_press("move_forward")
 	await _wait(0.3)
 	_expect(grab.grab_count == count and _player.is_on_floor(), "P25_12_no_grab_standing_at_a_wall", {})
+	_release_all()
+
+## Thrown at a wall from `from` with velocity `v`, holding forward. Returns once you touch it.
+func _throw_at_wall(from: Vector3, v: Vector3) -> int:
+	var runs := _player.get_wall_grab().run_count
+	await _reset(from, false, atan2(-v.x, -v.z))
+	Input.action_press("move_forward")
+	_player.velocity = v
+	for i in range(30):
+		await get_tree().physics_frame
+		if _player.get_wall_grab().is_running() or _player.is_on_wall():
+			break
+	return _player.get_wall_grab().run_count - runs
+
+## Director 2026-12-25: a wall met at speed is run, never a dead stop.
+func _test_wall_run() -> void:
+	var at := BASE + Vector3(40, 0, 60)
+	_box(at + Vector3(3.0, 10.0, 0), Vector3(4.0, 20.0, 50.0))
+	_box(at + Vector3(-30.0, 10.0, 0), Vector3(0.8, 20.0, 0.8))
+	var grab := _player.get_wall_grab()
+	var ran := await _throw_at_wall(at + Vector3(-4.0, 3.0, 0), Vector3(25.0, 3.0, 0))
+	var y0 := _player.global_position.y
+	await _wait(0.9)
+	var rose := _player.global_position.y - y0
+	_expect(ran == 1 and rose > 9.0, "P25_W1_head_on_you_run_up_the_wall", {"runs": ran, "rose": rose})
+	ran = await _throw_at_wall(at + Vector3(-4.0, 13.0, 0), Vector3(25.0, 3.0, 0))
+	var beyond := 0.0
+	var fast := 0.0
+	for i in range(75):
+		await get_tree().physics_frame
+		if _player.global_position.y > 19.5 and _player.global_position.x > at.x + 1.5:
+			beyond = maxf(beyond, _player.global_position.y)
+			fast = maxf(fast, _player.velocity.x)
+	_expect(ran == 1 and beyond > 19.9 and fast > 17.0, "P25_W2_over_the_top_with_the_speed_you_brought", {"runs": ran, "y": beyond, "speed": fast})
+	ran = await _throw_at_wall(at + Vector3(-4.0, 6.0, -18.0), Vector3(18.0, 3.0, 18.0))
+	var z0 := _player.global_position.z
+	await _wait(0.8)
+	var along := _player.global_position.z - z0
+	_expect(ran == 1 and along > 13.0, "P25_W3_aslant_you_run_along_it", {"runs": ran, "along": along})
+	ran = await _throw_at_wall(at + Vector3(-4.0, 6.0, 0), Vector3(25.0, 3.0, 0))
+	Input.action_release("move_forward")
+	var gold := grab.rebound_count
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	_expect(grab.rebound_count == gold + 1 and _player.velocity.x < -24.0, "P25_W4_space_as_you_touch_it_throws_you_back_faster", {"vx": _player.velocity.x})
+	ran = await _throw_at_wall(at + Vector3(-35.0, 6.0, 0.25), Vector3(25.0, 3.0, 0))
+	await _wait(0.15)
+	_expect(ran == 0 and _player.global_position.x > at.x - 29.0 and _player.velocity.x > 22.0, "P25_W5_a_post_never_stops_you", {"runs": ran, "vx": _player.velocity.x})
 	_release_all()
 
 var _last_coin: MistbornCoin

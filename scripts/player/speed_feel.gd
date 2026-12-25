@@ -9,7 +9,7 @@ extends Node3D
 ## Child of the CameraRig; bible mode only; silent in headless runs.
 
 @export_range(0.0, 20.0, 0.5) var wind_start_speed: float = 6.0
-@export_range(10.0, 60.0, 1.0) var wind_full_speed: float = 32.0
+@export_range(10.0, 60.0, 1.0) var wind_full_speed: float = 42.0
 @export_range(-60.0, 0.0, 1.0) var wind_min_db: float = -38.0
 @export_range(-30.0, 6.0, 1.0) var wind_max_db: float = -6.0
 @export_range(4.0, 30.0, 0.5) var strokes_start_speed: float = 11.0
@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 		elif _wind.playing:
 			_wind.stop()
 	# Air drawn around the camera: the shader wraps it, here only speed and strength.
-	var want := clampf((speed - strokes_start_speed) / 14.0, 0.0, 1.0) if on else 0.0
+	var want := sqrt(clampf((speed - strokes_start_speed) / 28.0, 0.0, 1.0)) if on else 0.0
 	_strokes_level = move_toward(_strokes_level, want, delta * 3.0)
 	_air = _air.lerp(_player.velocity, 1.0 - exp(-10.0 * delta)) if on else Vector3.ZERO
 	_strokes.visible = _strokes_level > 0.01

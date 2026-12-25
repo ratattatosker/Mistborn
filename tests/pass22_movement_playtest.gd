@@ -85,6 +85,7 @@ func _run() -> void:
 	await _test_explicit_steel_pick()
 	await _test_aim_on_release()
 	await _test_iron_zip_and_hang()
+	await _test_your_speed_is_yours()
 	await _test_iron_catches_a_coin()
 	await _test_benchmark_report()
 	print("PASS22_MOVEMENT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
@@ -683,6 +684,44 @@ func _test_iron_zip_and_hang() -> void:
 	_expect(heard and _iron.hangs == hangs + 1 and still and t < 1.8 and top <= 30.5 and gap < 1.8, "Z1_iron_zips_straight_and_hangs_under_a_bare_anchor", {"heard_reject": heard, "hangs": _iron.hangs - hangs, "seconds": t, "top_speed": top, "still": still, "gap": gap})
 	_expect(_iron.hang_exits == exits + 1 and not _iron.is_hanging() and rose > 0.8, "Z1b_space_from_a_hang_hops_up_and_off", {"hop_vy": hop_vy, "rose_m": rose})
 	await _wait_landed(4.0)
+
+## How fast you reach a metal 28 m ahead when you take hold of it already going at `coming` m/s.
+func _speed_at_the_metal(coming: float) -> float:
+	await _clear_anchors()
+	await _reset(BASE + Vector3(-80, 12.0, 60), 0.0, 0.0)
+	var anchor := _anchor("P22_Speed", BASE + Vector3(-80, 12.0, 32.0))
+	_player.velocity = Vector3(0, 0, -coming)
+	_lock(anchor)
+	Input.action_press("iron_pull")
+	var arrives := 0.0
+	for i in range(180):
+		await get_tree().physics_frame
+		if _player.global_position.distance_to(anchor.global_position) < 9.0:
+			break
+		arrives = _player.velocity.length()
+	_release_all()
+	_unlock()
+	return arrives
+
+## Director 2026-12-25: the speed goes up and down with how you fly. You reach a metal faster the
+## faster you come; dropping to it pays and climbing costs; turning back wastes what you had; and
+## the push at the right moment is worth more than one more pull.
+func _test_your_speed_is_yours() -> void:
+	const M := FORCE_MODEL
+	var slow := await _speed_at_the_metal(0.0)
+	var fast := await _speed_at_the_metal(34.0)
+	_expect(slow > 18.0 and fast > slow + 7.0, "Z6_you_reach_the_metal_with_the_speed_you_bring", {"from_rest": slow, "from_34": fast})
+	var drop := M.pull_speed(M.PULL_START, 25.0, 1.0, -10.0, M.PULL_GAIN)
+	var level := M.pull_speed(M.PULL_START, 25.0, 1.0, 0.0, M.PULL_GAIN)
+	var climb := M.pull_speed(M.PULL_START, 25.0, 1.0, 10.0, M.PULL_GAIN)
+	_expect(drop > level + 2.0 and level > climb + 1.0 and M.pull_from(34.0, -1.0) < M.pull_from(34.0, 1.0) - 10.0, "Z7_dropping_pays_climbing_and_turning_back_cost", {"drop": drop, "level": level, "climb": climb})
+	var pulls := M.PULL_START
+	var chain := M.PULL_START
+	for i in range(8):
+		pulls = M.pull_speed(M.pull_from(pulls, 1.0), 22.0, 1.0, 0.0, M.PULL_GAIN)
+		chain = M.pull_speed(M.pull_from(chain, 1.0), 22.0, 1.0, 0.0, M.PULL_GAIN)
+		chain = M.fling(Vector3(0, 0, -chain), Vector3.FORWARD, 0.4, 1.0, i + 1).length()
+	_expect(chain > pulls + 6.0, "Z8_the_push_at_the_right_moment_beats_one_more_pull", {"only_pulls": pulls, "pull_and_push": chain})
 
 ## S-HI-04: a pulled coin comes to the hand and is caught (never flies through you).
 func _test_iron_catches_a_coin() -> void:

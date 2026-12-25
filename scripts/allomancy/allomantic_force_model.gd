@@ -146,6 +146,46 @@ static func bounce(v: Vector3, heading: Vector3, climb: float, share: float, str
 	var top := BOUNCE_TOP + STREAK_TOP * mini(streak, STREAK_MAX)
 	return v.lerp((dir * flat + Vector3.UP * up).limit_length(maxf(top, v.length())), share)
 
+## Iron that carries you (director 2026-12-25: your speed goes up and down with how you fly). You
+## keep the speed you bring, as much of it as lies on the way to the metal, and never start slower
+## than PULL_START. From there the metal draws you faster and faster, most of all right at it and
+## harder the bigger it is. Climbing to it costs, dropping to it pays.
+const PULL_START: float = 20.0
+const PULL_GAIN: float = 5.5
+const PULL_GAIN_BIG: float = 9.0
+## m/s² a metre up costs you, and a metre down gives you back.
+const PULL_CLIMB: float = 5.0
+const PULL_DROP: float = 15.0
+const PULL_TOP: float = 44.0
+## Share of the speed you bring that each metre of pull wears off: pulling and nothing else settles
+## at a run; it is the push at the right moment, and the dive, that take you past it.
+const PULL_WEAR: float = 0.006
+
+## `aligned`: cosine between the way you go and the way to the metal.
+static func pull_from(speed: float, aligned: float) -> float:
+	return clampf(speed * lerpf(0.3, 1.0, smoothstep(-1.0, 0.9, aligned)), PULL_START, PULL_TOP)
+
+## Speed after `share` (0..1) of the `way` metres to it, `climb` metres above where you took hold.
+static func pull_speed(from: float, way: float, share: float, climb: float, gain: float) -> float:
+	var square := from * from * exp(-2.0 * PULL_WEAR * way * share) + 2.0 * gain * way * pow(clampf(share, 0.0, 1.0), 1.6) - 2.0 * (PULL_CLIMB if climb > 0.0 else PULL_DROP) * climb
+	return clampf(sqrt(maxf(square, 0.0)), PULL_START * 0.7, PULL_TOP)
+
+## Steel off the metal you have just gone past: it throws you on, with all your speed, at `climb`
+## (sine of the angle). At the right moment (`streak` over 0) you leave faster than you came.
+const FLING_GAIN: float = 1.0
+const FLING_PERFECT: float = 5.0
+const FLING_TOP: float = 36.0
+static func fling(v: Vector3, heading: Vector3, climb: float, share: float, streak: int = 0) -> Vector3:
+	var run := Vector3(v.x, 0.0, v.z)
+	var dir := heading if heading.length_squared() > 0.0001 else run.normalized()
+	var speed := v.length()
+	if run.length_squared() > 1.0:
+		speed *= lerpf(1.0, 0.5, run.angle_to(dir) / PI)
+	speed = maxf(speed, BOUNCE_BASE)
+	var top := FLING_TOP + STREAK_TOP * mini(streak, STREAK_MAX)
+	speed = maxf(speed, minf(speed + (FLING_PERFECT if streak > 0 else FLING_GAIN), top))
+	return v.lerp((dir * sqrt(maxf(1.0 - climb * climb, 0.0)) + Vector3.UP * climb) * speed, share)
+
 ## Velocity after Space×2, the coin jump: one dry shot up that keeps the run you bring and adds to
 ## it where you ask, and gives a fall back as climb. No two jumps are alike (director 2026-12-23:
 ## "un jetpack que siempre te deja en el mismo lugar").

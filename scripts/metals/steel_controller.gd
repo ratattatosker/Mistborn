@@ -77,6 +77,8 @@ var _push_spent_count: int = 0
 @export_category("Bounce (director 2026-12-23: caer y rebotar)")
 ## Launch angle of a push off a metal under you: with WASD / without (up) / crouching (a skim).
 @export_range(0.0, 80.0, 1.0) var bounce_elevation_degrees: float = 38.0
+## Off a metal you have just gone past, you go on rather than up.
+@export_range(0.0, 80.0, 1.0) var fling_elevation_degrees: float = 26.0
 @export_range(0.0, 90.0, 1.0) var bounce_idle_elevation_degrees: float = 68.0
 @export_range(0.0, 60.0, 1.0) var bounce_crouch_elevation_degrees: float = 10.0
 ## A push gathers again in this time (landing gathers it at once); sooner it gives next to nothing.
@@ -681,13 +683,13 @@ func is_the_moment(target: MistbornTargetable) -> bool:
 	return enough and moment_left(target) <= perfect_window
 
 ## Where a bounce sends you: [flat heading, sine of the launch angle].
-func _bounce_aim() -> Array:
+func _bounce_aim(elevation: float) -> Array:
 	var heading := _player.get_move_heading()
 	if _player.is_on_floor() and _targeting != null and not Input.is_action_pressed("crouch"):
 		var place := _targeting.get_steel_destination()
 		if place.is_finite() and place.y > _player.global_position.y + 1.5:
 			return _launch_at(place, heading)
-	var angle := bounce_idle_elevation_degrees if heading == Vector3.ZERO else bounce_elevation_degrees
+	var angle := bounce_idle_elevation_degrees if heading == Vector3.ZERO else elevation
 	if Input.is_action_pressed("crouch"):
 		angle = bounce_crouch_elevation_degrees
 	var camera := _player.get_node_or_null("CameraRig/Camera3D") as Camera3D
@@ -718,13 +720,20 @@ func _launch_at(place: Vector3, heading: Vector3) -> Array:
 ## the air the metal has to be under you. Standing, any metal at your feet or behind you launches
 ## you; one ahead of you pushes you back.
 func _under(point: Vector3) -> float:
-	var passed := _targeting.get_passed()
-	if passed != null and _push_point(passed).is_equal_approx(point):
+	if _just_passed(point):
 		return 1.0
 	var away := (_player.get_allomantic_origin() - point).normalized()
 	if _player.is_on_floor() and away.y > 0.0:
 		return 1.0 if away.dot(_player.get_move_heading()) > -0.3 else 0.0
 	return FORCE_MODEL.underness(away)
+
+## `point` is on the metal you have just gone past.
+func _just_passed(point: Vector3) -> bool:
+	var passed := _targeting.get_passed()
+	return passed != null and _push_point(passed).is_equal_approx(point)
+
+func _elevation_off(point: Vector3) -> float:
+	return fling_elevation_degrees if _just_passed(point) else bounce_elevation_degrees
 
 ## What a push off `point` does to you right now (trajectory_model.simulate's `model`).
 func push_model(point: Vector3) -> Dictionary:
@@ -732,7 +741,8 @@ func push_model(point: Vector3) -> Dictionary:
 	var under := _under(point)
 	var model := {"kick": steel_kick_speed * (1.0 - under) * rested(), "kick_max_dv": _player.kick_max_delta_v, "arc": true}
 	if under > 0.0:
-		model["bounce"] = _bounce_aim() + [FORCE_MODEL.closeness(away.length()) * under * rested()]
+		model["bounce"] = _bounce_aim(_elevation_off(point)) + [FORCE_MODEL.closeness(away.length()) * under * rested()]
+		model["fling"] = _just_passed(point)
 	if under >= 0.5:
 		model.merge({"sustain": 0.0, "lift": [bounce_lift, bounce_lift_seconds]})
 	else:
@@ -748,8 +758,11 @@ func _bounce(point: Vector3, share: float, perfect: bool, coin_jump: bool = fals
 	if coin_jump:
 		_player.apply_coin_jump(share, streak)
 	else:
-		var aim := _bounce_aim()
-		_player.apply_bounce(aim[0], aim[1], share, streak)
+		var aim := _bounce_aim(_elevation_off(point))
+		if _just_passed(point):
+			_player.apply_fling(aim[0], aim[1], share, streak)
+		else:
+			_player.apply_bounce(aim[0], aim[1], share, streak)
 	bounce_count += 1
 	perfect_count += int(perfect)
 	_rest = 0.0

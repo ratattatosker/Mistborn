@@ -57,10 +57,12 @@ func is_active() -> bool:
 func get_reach() -> float:
 	return _pewter.get_ledge_reach() if _pewter != null else 1.6
 
-func try_start(move_dir: Vector3) -> bool:
+## `carried`: running up a wall (wall_grab.gd), you go over its top with this flat velocity.
+func try_start(move_dir: Vector3, carried := Vector3.ZERO) -> bool:
 	if not enabled or _active or _player == null or _player.is_on_floor():
 		return false
-	if _player.velocity.y > max_rise_speed:
+	var rise := _player.velocity.y
+	if rise > max_rise_speed and carried == Vector3.ZERO:
 		return false
 	var fwd := Vector3(move_dir.x, 0.0, move_dir.z)
 	if fwd.length_squared() < 0.04:
@@ -99,6 +101,12 @@ func try_start(move_dir: Vector3) -> bool:
 	var height := ledge.y - 0.45 * sqrt(1.0 - up * up) / up - feet.y
 	if height < min_height or height > reach:
 		return false
+	if carried != Vector3.ZERO:
+		if not _start_onto(space, fwd, ledge, 0.0):
+			return false
+		_exit = carried + Vector3.UP * leap_speed
+		_seconds = clampf(height / maxf(rise, 6.0), 0.1, duration)
+		return true
 	var speed := Vector3(_player.velocity.x, 0.0, _player.velocity.z).length()
 	if Input.is_action_pressed("sprint"):
 		speed = clampf(speed, 4.6, 7.4)

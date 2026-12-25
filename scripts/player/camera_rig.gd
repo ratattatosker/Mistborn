@@ -40,7 +40,7 @@ extends Node3D
 @export_range(40.0, 80.0, 0.5) var traversal_fov: float = 60.0
 ## 67° vertical ≈ 99° horizontal at 16:9. The speed effect is +7° at most.
 @export_range(40.0, 85.0, 0.5) var high_speed_fov: float = 76.0
-@export_range(10.0, 50.0, 1.0) var full_speed_fov_threshold: float = 34.0
+@export_range(10.0, 50.0, 1.0) var full_speed_fov_threshold: float = 42.0
 @export_range(0.0, 20.0, 0.5) var speed_fov_start_threshold: float = 10.0
 @export_range(0.5, 2.5, 0.05) var speed_fov_curve_power: float = 1.3
 ## Slow, eased lens changes. Fast FOV breathing is one of the strongest nausea triggers.

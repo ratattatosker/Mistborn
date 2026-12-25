@@ -149,6 +149,23 @@ func step(velocity: Vector3, flying: bool, diving: bool, pulled: bool, soon: flo
 	if pose != "" and mirrored:
 		pose += "_B"
 
+## Running on a wall (wall_grab.gd): the head goes `angle` radians towards `out`, the wall's normal
+## seen from the body.
+func run_on(out: Vector3, angle: float, delta: float) -> void:
+	pose = "SPRINT"
+	_lean_speed = 0.0
+	_flip_left = 0.0
+	_rising = true
+	var forward := -asin(clampf(out.z * sin(angle), -1.0, 1.0))
+	var k := 1.0 - exp(-14.0 * delta)
+	lean = lerpf(lean, forward, k)
+	bank = lerpf(bank, -asin(clampf(out.x * sin(angle) / maxf(cos(forward), 0.1), -1.0, 1.0)), k)
+	turn = lerpf(turn, 0.0, k)
+
+## Radians between the body and the vertical.
+func get_tilt() -> float:
+	return acos(clampf(cos(lean) * cos(bank), -1.0, 1.0))
+
 ## Lean plus what is left of the somersault.
 func get_pitch() -> float:
 	var t := 1.0 - _flip_left / FLIP_SECONDS

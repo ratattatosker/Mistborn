@@ -778,7 +778,8 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 		if _phase != VisualPhase.AIRBORNE:
 			_enter_phase(VisualPhase.AIRBORNE)
 		_play_key(flight_pose, 0.14)
-		_set_clip_speed(1.0)
+		# Up or along a wall, the legs run at the speed of the body.
+		_set_clip_speed(_rate_for("SPRINT", Vector2(horizontal_speed, vertical_speed).length(), 1.0) if flight_pose == "SPRINT" else 1.0)
 		return
 	match _phase:
 		VisualPhase.GROUND, VisualPhase.LANDING:

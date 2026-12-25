@@ -18,6 +18,7 @@ const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 ##   sustain, sustain_full, sustain_end   Steel: share of the force while held, fading out
 ##   zip_speed, zip_accel, zip_side, zip_stop   Iron: the player's zip toward the metal
 ##   bounce                     Steel off a metal under you: [heading, climb, share] (FORCE_MODEL.bounce)
+##   fling                      true: off a metal you have just gone past (FORCE_MODEL.fling)
 ##   lift                       [share of your weight a held bounce carries, seconds it lasts]
 ##   arc                        true: flight gravity by phase (FORCE_MODEL.arc_scale) when no metal acts
 static func simulate(
@@ -52,7 +53,7 @@ static func simulate(
 			v += kdir * add
 	if model.has("bounce"):
 		var b: Array = model["bounce"]
-		v = FORCE_MODEL.bounce(v, b[0], float(b[1]), float(b[2]))
+		v = FORCE_MODEL.fling(v, b[0], float(b[1]), float(b[2])) if model.get("fling", false) else FORCE_MODEL.bounce(v, b[0], float(b[1]), float(b[2]))
 	while t < max_time:
 		if action_name != &"" and t < push_time:
 			var to_metal := metal_point - p

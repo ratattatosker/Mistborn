@@ -63,11 +63,12 @@ var _rearm_suppressed: bool = false
 ## there and brakes at the metal. Release to keep the speed.
 @export_range(0.0, 40.0, 0.5) var iron_kick_speed: float = 12.0
 var _player_receives: bool = false
-## S-HI-01 (director 2026-12-09): a straight zip with an arrival. Cruise <= 30 m/s, timed by
-## the distance; braking in the last 2 m to <= 4 m/s; lateral speed kept (50 % lost in the
-## last 3 m). With no platform to climb onto, you hang ~1.2 m off the anchor (S-HI-02):
-## hanging spends no "use", only the burn.
-@export var zip_max_speed: float = 30.0
+## S-HI-01 (director 2026-12-09): a straight zip with an arrival, braking in the last 2 m to
+## <= 4 m/s. With no platform to climb onto, you hang ~1.2 m off the anchor (S-HI-02): hanging
+## spends no "use", only the burn. How fast it takes you: FORCE_MODEL.pull_speed.
+@export var zip_enabled := true
+## How fast your way turns to the metal (1/s): far from it, and right at it.
+@export var zip_turn := Vector2(6.0, 14.0)
 @export var zip_hang_distance: float = 1.2
 var _hanging := false
 ## Space while hanging (S-HI-02): climb a ledge, or hop up and off at this speed (m/s).
@@ -180,10 +181,11 @@ func physics_step(delta: float) -> void:
 		_perch = _has_top(_locked_target_point)
 		_over = _height_over(_locked_target_point) if initial_target.target_type == "ANCHOR" else 0.0
 		_came_at = 0.0
+		_from = 0.0
 		iron_target_used.emit(initial_target)
 		_player_receives = initial_target.would_player_receive_response(&"iron", _player)
 		_receive_check_left = 0.25
-		if _player_receives and iron_kick_speed > 0.0 and zip_max_speed <= 0.0:
+		if _player_receives and iron_kick_speed > 0.0 and not zip_enabled:
 			var kick_dir := calculate_radial_pull_direction(_player.get_allomantic_origin(), _locked_target_point)
 			_player.apply_allomantic_kick(kick_dir, iron_kick_speed * FORCE_MODEL.range_factor(_locked_initial_distance) * _dual_key_scale())
 
@@ -219,11 +221,12 @@ func physics_step(delta: float) -> void:
 	if _receive_check_left <= 0.0:
 		_receive_check_left = 0.25
 		_player_receives = target.would_player_receive_response(&"iron", _player)
-	if _player_receives and not _secondary and zip_max_speed > 0.0:
+	if _player_receives and not _secondary and zip_enabled:
 		if _over > 0.0:
 			var above := (_over + minf(0.013 * current_distance * current_distance, 3.0)) * smoothstep(0.0, OVER_FROM, current_distance)
 			pull_direction = calculate_radial_pull_direction(_player.get_allomantic_origin(), current_target_point + Vector3.UP * above)
-		_zip_step(pull_direction, current_distance, FORCE_MODEL.grip(target.felt_distance(current_distance)), delta)
+		var gain := remap(target.carries, 1.0, MistbornTargetable.MOST_CARRIES, FORCE_MODEL.PULL_GAIN, FORCE_MODEL.PULL_GAIN_BIG)
+		_zip_step(pull_direction, current_distance, FORCE_MODEL.grip(target.felt_distance(current_distance)), maxf(gain, FORCE_MODEL.PULL_GAIN), delta)
 		_button_was_down = true
 		return
 	_hanging = false
@@ -267,10 +270,12 @@ const OVER_FROM := 8.0
 const EAVE_SPEED := 9.0
 const OVER_LOOK := 7.0
 const OVER_CLEARANCE := 1.6
-const OVER_SETTLE := 10.0
 const OVER_BRAKE := 56.0
 var _over := 0.0
 var _came_at := 0.0
+## What is left of the speed you brought once you have turned to the metal, and your height then.
+var _from := 0.0
+var _from_y := 0.0
 
 func _sail_over() -> void:
 	if not _player_receives or _hanging or _secondary or _over <= 0.0 or not is_instance_valid(_last_target):
@@ -292,20 +297,26 @@ func _height_over(point: Vector3) -> float:
 		return OVER_CLEARANCE
 	return 0.0 if (hit["normal"] as Vector3) == Vector3.ZERO else (hit["position"] as Vector3).y - point.y + OVER_CLEARANCE
 
-const ZIP_TOP := 36.0
 ## Share of the zip left where you can barely take hold of a metal (START_RANGE), and how fast it
 ## gets you moving there (m/s²).
 const WEAK_ZIP := 0.35
 const WEAK_ZIP_ACCELERATION := 25.0
-func _zip_step(dir: Vector3, distance: float, grip: float, delta: float) -> void:
+func _zip_step(dir: Vector3, distance: float, grip: float, gain: float, delta: float) -> void:
 	var firm := lerpf(WEAK_ZIP, 1.0, grip)
-	var d0 := maxf(_locked_initial_distance, 0.1)
-	var cruise := minf(d0 / clampf(0.35 + d0 / 45.0, 0.45, 1.05), zip_max_speed)
 	var to_stop := distance - (0.3 if _perch else zip_hang_distance)
-	var want := cruise if to_stop > 2.0 else lerpf(1.5, minf(cruise, 4.0), clampf(to_stop / 2.0, 0.0, 1.0))
 	var v := _player.velocity
-	var radial := v.dot(dir)
-	var lateral := v - dir * radial
+	var speed := v.length()
+	var way := v / speed if speed > 1.0 else dir
+	if _from == 0.0:
+		_from = FORCE_MODEL.pull_from(speed, way.dot(dir))
+		_from_y = _player.global_position.y
+	var gone := 1.0 - distance / maxf(_locked_initial_distance, 0.1)
+	var want := FORCE_MODEL.pull_speed(_from, _locked_initial_distance, gone, _player.global_position.y - _from_y, gain)
+	# Turning to it costs you gently; arriving stops you dead.
+	var braking := to_stop <= 2.0 or _over > 0.0 and distance < OVER_FROM
+	var change := 300.0 if braking or speed < want else 40.0
+	if to_stop <= 2.0:
+		want = lerpf(1.5, minf(want, 4.0), clampf(to_stop / 2.0, 0.0, 1.0))
 	# Something keeps you from the last step (a spike on a wall top): you are there.
 	var held_back := distance < 1.6 and _player.get_real_velocity().length() < 0.8
 	if to_stop <= (0.3 if _hanging else 0.1) or held_back:
@@ -328,27 +339,24 @@ func _zip_step(dir: Vector3, distance: float, grip: float, delta: float) -> void
 			_stop()
 		return
 	_hanging = false
-	_came_at = maxf(_came_at, v.length())
+	_came_at = maxf(_came_at, speed)
 	if _over > 0.0 and distance < OVER_FROM:
-		want = minf(cruise, sqrt(2.0 * OVER_BRAKE * maxf(to_stop, 0.0)) + 2.0)
+		want = minf(want, sqrt(2.0 * OVER_BRAKE * maxf(to_stop, 0.0)) + 2.0)
 	# Past its whole strength the pull is weak: it never brakes you, and lets you sink a little.
 	if grip < 1.0:
-		want = maxf(radial, want * firm)
-	radial = move_toward(radial, want, lerpf(WEAK_ZIP_ACCELERATION, 300.0, pow(grip, 4.0)) * delta)
-	if _over > 0.0 and distance < OVER_FROM:
-		lateral *= exp(-OVER_SETTLE * delta)
-	elif distance < 3.0:
-		lateral *= 1.0 - 0.5 * clampf(absf(radial) * delta / 3.0, 0.0, 1.0)
-	# 2026-12-23: swinging past one metal after another used to pile up speed without end.
-	var top := maxf(ZIP_TOP, v.length())
-	_player.velocity = (dir * radial + lateral).limit_length(top) + Vector3.UP * _player.get_effective_gravity_acceleration() * firm * delta
+		want = maxf(speed, want * firm)
+	speed = move_toward(speed, want, lerpf(WEAK_ZIP_ACCELERATION, change, pow(grip, 4.0)) * delta)
+	if way.dot(dir) < -0.95:
+		way = (way + Vector3.UP * 0.4).normalized()  # straight back: over the top
+	way = way.slerp(dir, 1.0 - exp(-lerpf(zip_turn.y, zip_turn.x, clampf(distance / 12.0, 0.0, 1.0)) * firm * delta)).normalized()
+	_player.velocity = way * speed + Vector3.UP * _player.get_effective_gravity_acceleration() * firm * delta
 	# Caught under an eave: slide out from under it, and the pull takes you up round the edge.
 	if _player.is_on_ceiling() and dir.y > 0.2:
 		var out := Vector3(-dir.x, 0.0, -dir.z)
 		if out.length_squared() < 0.0004:
 			out = _player.global_basis.z
 		_player.velocity = out.normalized() * EAVE_SPEED + Vector3.UP
-	_last_radial_speed_mps = radial
+	_last_radial_speed_mps = speed * way.dot(dir)
 	_last_block_reason = "RADIAL_PULL"
 	_impulse_count += 1
 
