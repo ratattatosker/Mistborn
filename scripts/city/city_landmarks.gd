@@ -205,6 +205,7 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 		var deck := c + Vector3.UP * (th + 1.0)
 		for side in range(4):
 			var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
+			_block(mass, deck + n * (tw * 0.5 + 0.4) + Vector3.UP * 0.3, Vector3(tw + 1.5, 0.6, 0.7), stone_dark, atan2(n.x, n.z))
 			for k in 5:
 				detail.box(deck + n * (tw * 0.5 + 0.4) + n.cross(Vector3.UP) * ((float(k) - 2.0) * tw * 0.24) + Vector3.UP * 0.7, Vector3(2.0, 1.4, 0.7), stone_dark, KIND_PAINT, atan2(n.x, n.z))
 		_brazier(deck + b * Vector3(-tw * 0.3, 0.0, -tw * 0.3))
