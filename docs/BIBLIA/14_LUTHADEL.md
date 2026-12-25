@@ -42,6 +42,7 @@ canónico y tamaño para un buen juego teniendo en cuenta las mecánicas».
   no miras. Doce refugios: ninguno a más de 400 m.
 
 **Medido con el robot (2026-12-24), metros por segundo de media cruzando cada barrio:** skaa 26,6; nobles 21,6; industrial
-23,6; hoteles 25,1; comercial 14,4; Puerta Vieja 20,2; Grietas 19,7; cruzar el río 26,3.
+23,6; hoteles 25,1; comercial 14,4; Puerta Vieja 20,2; Grietas 19,7; cruzar el río 26,3. Subir de la calle a la torre de cada
+barrio, con Hierro y «tirar, pasar y empujar»: las quince se suben, en 3 a 25 s.
 
 Código: `docs/MAPA_SISTEMAS.md`, apartado Mundo. Plano: `tools/luthadel/LEEME.md`. Prueba: `tests/luthadel_playtest`.

@@ -13,11 +13,11 @@ signal finished(summary: String)
 
 const WARMUP_SECONDS := 2.0
 const SETTLE_FRAMES := 4
-const EFFECTS: Array[String] = ["bruma", "volutas", "glow", "halos", "luces", "detalle", "cielo", "personas", "distancia", "color"]
+const EFFECTS: Array[String] = ["bruma", "volutas", "glow", "halos", "luces", "detalle", "cielo", "personas", "distancia", "color", "minimapa"]
 const EFFECT_NAMES := {
 	"bruma": "bruma", "volutas": "volutas de bruma", "glow": "brillo (glow)", "halos": "halos de farol", "luces": "luces sobre personajes",
 	"detalle": "piedra, tejas y adoquín", "cielo": "cielo pintado", "personas": "guardias y vecinos",
-	"distancia": "distancia al 60 %", "color": "color final",
+	"distancia": "distancia al 60 %", "color": "color final", "minimapa": "minimapa, cada vez que se dibuja",
 }
 const REPORT_PATH := "user://benchmark.txt"
 
@@ -157,6 +157,11 @@ func _measure_effects() -> Dictionary:
 			return out
 		if effect == "glow" and _quality_manager != null and not bool(_quality_manager.call("get_effective_preset").get("glow", true)):
 			continue
+		if effect == "minimapa":
+			var drawing := await _minimap_ms()
+			if drawing > 0.0:
+				out[effect] = drawing
+			continue
 		_effect_off = effect
 		set_effect(get_tree(), effect, false)
 		var without := await _frame_ms()
@@ -181,6 +186,26 @@ func _frame_ms() -> float:
 		count += 1
 		_add_work(sums)
 	return float(_averages(sums, count)["gpu"]) if _gpu_measured else time * 1000.0 / maxf(float(count), 1.0)
+
+## The small map is drawn apart, in a picture of its own (and it rests while F9 runs): the GPU time of
+## one drawing of it, or 0 where that cannot be told.
+func _minimap_ms() -> float:
+	var model := get_tree().root.find_child("CityModel", true, false) as MistbornCityModel
+	if model == null or not _gpu_measured:
+		return 0.0
+	var picture := model.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(picture, true)
+	var ahead := -_camera.global_basis.z
+	var times := PackedFloat32Array()
+	var left := effect_seconds
+	while left > 0.0 and is_inside_tree():
+		model.relief(_camera.global_position, Vector2(ahead.x, ahead.z).normalized(), 175.0, 0.0)
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+		times.append(RenderingServer.viewport_get_measured_render_time_gpu(picture))
+	RenderingServer.viewport_set_measure_render_time(picture, false)
+	times.sort()
+	return times[times.size() / 2]  # the middle one: the first readings are still empty
 
 func _add_work(sums: Dictionary) -> void:
 	var physics_frames := Engine.get_physics_frames()

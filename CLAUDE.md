@@ -7,7 +7,7 @@ Juego de sigilo en Godot 4.8 (GDScript), renderer Forward+, equipo objetivo i3-7
 Cada token cuenta; la potencia se conserva con lecturas precisas, no con lecturas amplias.
 
 - **Antes de escribir algo nuevo, mira `docs/MAPA_SISTEMAS.md`** (dónde vive cada sistema). Si añades un sistema, añádelo al mapa.
-- **Lee quirúrgico.** `grep -n` para ubicar y `sed -n A,Bp` para el rango; nunca un fichero grande entero. Los más grandes: `scripts/city/luthadel_district.gd` (~2000 líneas), `allomancy/targeting_controller.gd`, `ai/guard.gd`, `player/player_controller.gd`, `metals/steel_controller.gd`, `player/external_character.gd`.
+- **Lee quirúrgico.** `grep -n` para ubicar y `sed -n A,Bp` para el rango; nunca un fichero grande entero. Los más grandes: `scripts/ai/guard.gd` (~4000 líneas), `allomancy/targeting_controller.gd`, `player/player_controller.gd`, `player/external_character.gd`, `metals/steel_controller.gd`, `player/melee_controller.gd`, y la ciudad (`city/luthadel_district.gd`, `city_landmarks.gd`, `city_pieces.gd`, ~1000 cada uno).
 - **Edita en lote.** Varias sustituciones en uno o más ficheros: un solo `python3` con `assert s.count(a)==1` por sustitución. Un cambio de una línea: `sed -i`.
 - **Sin relecturas.** Lo editado no se vuelve a leer para comprobarlo; lo prueba el test.
 - **Tests mínimos al iterar.** Al iterar, corre solo la suite tocada. La regresión completa, una vez por tanda y en segundo plano.
@@ -21,7 +21,7 @@ Cada token cuenta; la potencia se conserva con lecturas precisas, no con lectura
 - Motor: **4.8** (director, 2026-12-23). Si `godot --version` dice otra cosa, instala el binario oficial de GitHub y comprueba su SHA-512 (está en `.github/workflows/regression.yml`).
 - Importar tras crear un script con `class_name`: `timeout 900 godot --headless --path . --import` (si sale «Could not parse global class», repetir).
 - Una suite: `tools/t.sh <suite>` (la busca en `tests/` o `scenes/`, pone el tiempo de espera y deja solo fallos y resultado; el log va a `$LOG`).
-- Regresión (22 suites): `R=<scratchpad>/reglogNN; mkdir -p $R; LOG_DIR=$R timeout 1700 tools/run_regression.sh > $R/out.txt 2>&1`; última línea `REGRESSION failed=0 of 22`.
+- Regresión (23 suites): `R=<scratchpad>/reglogNN; mkdir -p $R; JOBS=3 LOG_DIR=$R timeout 1700 tools/run_regression.sh > $R/out.txt 2>&1`; última línea `REGRESSION failed=0 of 23`. `JOBS=3` las corre de tres en tres; las que cronometran van solas al final.
 - Capturas y fps: `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . -s sonda.gd` (Forward+ necesita `apt-get install -y mesa-vulkan-drivers`; Compatibility: añade `--rendering-driver opengl3`). Las cifras son de render por software: sirven para comparar, no para la HD 620.
 - Partida a ciegas con capturas: `tools/arnes/` (`LEEME.md`); guiones y capturas al scratchpad. Hojas de capturas con `tools/arnes/hoja.py` (máx. 1280 px).
 - **Sondas** (`extends SceneTree`, tipos explícitos: los warnings son errores) viven en el scratchpad, nunca en el repo.
@@ -51,7 +51,9 @@ PR solo si se pide.
 
 ## Trampas conocidas
 
-- Teclas F4–F8 ya tienen acciones de depuración (`scripts/input_setup.gd`); libres: 5–0. 1 y 2 = puños y dagas, 3 reservada a otro modo de combate; al apuntar con Latón y Cinc, 1–4 son sus empujones; con F3 abierto, 1–4 son diagnóstico.
+- Teclas F4–F8 ya tienen acciones de depuración (`scripts/input_setup.gd`); 5 = «esto no me gusta», M = mapa; libres: 6–0. 1 y 2 = puños y dagas, 3 reservada a otro modo de combate; al apuntar con Latón y Cinc, 1–4 son sus empujones; con F3 abierto, 1–4 son diagnóstico.
 - `assets/characters/character.glb` lo reimporta el director: se usa tal cual, sin tocar sus materiales. Si falta, el juego avisa en pantalla.
 - Inicio de partida: `START`/`START_YAW` en `luthadel_district.gd`; al morir se reaparece en el refugio (`SPAWN`).
-- Medir antes de optimizar: la ciudad son cajas (~60 000 triángulos); el coste está en efectos de pantalla (bruma volumétrica, glow), no en geometría.
+- La ciudad sale de un plano generado (`assets/city/luthadel.json`): no se edita a mano, se cambia en `tools/luthadel/` (`LEEME.md`).
+- La partida se guarda en `user://`; en sondas y tests, `MistbornProgress.file = ""` antes de añadir la ciudad para no leerla ni pisarla.
+- Medir antes de optimizar: la ciudad son cajas (de 80 000 a 315 000 triángulos a la vista); el coste está en efectos de pantalla (bruma volumétrica, glow), no en geometría.

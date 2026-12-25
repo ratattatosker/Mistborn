@@ -942,4 +942,19 @@ El director, tras jugar la entrega anterior: «cuando termino un combate, el per
 - El compás lo aprenden todos los que pelean contigo. Sin eso, cambiar de uno a otro bastaba para ganar a dos machacando.
 - Donde acaba la semejanza con Ragnarök: variedad de animaciones, caras, músculos y tela.
 
+**Luthadel (hecho, 2026-12-25).** Se borró la ciudad anterior. La nueva sale de un plano generado, inspirado en el mapa de los libros. Reglas: `docs/BIBLIA/14_LUTHADEL.md`; plano: `tools/luthadel/LEEME.md`.
+
+**Decidido por el agente al hacerla:**
+
+- Época: el reinado del Lord Legislador. Nombres en español («Fortaleza Venture», aunque la edición española diga «torreón»).
+- Fuera de la muralla, un llano de ceniza y el mar de bruma. El río se vadea: amortigua la caída, frena y suena.
+- Quince torres con fuego arriba, una por barrio; Kredik Shaw es la suya. En todas hay sitio para posarse: las de Lekal y Urbain perdieron el tejado puntiagudo.
+- El juego empieza en una azotea del Barrio Noble, con la Fortaleza Venture delante y Kredik Shaw detrás. Se despierta en la Plaza Ahlstrom.
+- Con el mapa abierto el juego se para. Elegir un encargo en el mapa traza la ruta; cada uno espera en un barrio y la vez siguiente en otro.
+- La partida se guarda sola. Si cierras a medias del robo, el libro no se conserva. «Empezar de nuevo» pide confirmación.
+- La calle vive donde estás: un grupo fijo de guardias y vecinos se recoloca alrededor del jugador, siempre donde no mira.
+- El minimapa enseña siempre todos los barrios; el que se dibuja desde las torres es el grande.
+
+**Medido:** un robot que solo usa Hierro y «tirar, pasar y empujar» subió desde la calle a las quince torres, de 2 a 3 veces de cada 3, en 3 a 25 s. Kredik Shaw, 3 de 3. El dibujo del minimapa costaba mucho por software y se abarató a la mitad; F9 mide ya lo que cuesta en el PC del director.
+
 **Riesgo:** los símbolos son de los libros de Brandon Sanderson, redibujados. Vale para uso personal; publicar el juego exigiría permiso. El repositorio es público.

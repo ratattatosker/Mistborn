@@ -85,10 +85,10 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 ## Rendimiento
 - Calidad por niveles (`PRESETS`) y ajustes guardados (`SETTINGS_VERSION`): `game_settings.gd`. Resolución siempre completa.
 - Recorte automático por debajo de `target_fps` (`CUTS`, `_decide`): `quality_manager.gd`. Reparte el nivel a los nodos del grupo `quality_aware` (`apply_quality`).
-- F9, coste de cada efecto (`EFFECTS`, `set_effect`): `benchmark_flythrough.gd`. Panel F3 y teclas 1–4: `ui/fps_meter.gd`.
+- F9, coste de cada efecto y del minimapa (`EFFECTS`, `set_effect`, `_minimap_ms`): `benchmark_flythrough.gd`. Panel F3 y teclas 1–4: `ui/fps_meter.gd`.
 
 ## Herramientas (fuera de `scripts/`)
-- Una suite con salida mínima: `tools/t.sh <suite>`. Regresión: `tools/run_regression.sh`.
+- Una suite con salida mínima: `tools/t.sh <suite>`. Regresión: `tools/run_regression.sh` (`JOBS=3`, de tres en tres).
 - Partida a ciegas con capturas: `tools/arnes/` (ver su `LEEME.md`).
 - Encargos en cadena, cada uno en dos mitades (tabla `JOBS`; primera mitad `_set_up` y `_step`, giro `_turn`, segunda `_step_then`; sitios con `_street`, `_roof` y `_way_in`; llave que cuelga del cuello `_follow_the_key`, gente que cruza a oscuras `_walk_them`): `mission/night_jobs.gd`; los piden `metals/contact_shop.gd` (8) y el final del robo; mientras tanto el robo espera (`hold` en `mission/heist_mission.gd`). También se eligen en el mapa (`go_to`): cada uno espera en un barrio de su lista (`QUARTERS`, `site_of`) y empieza al llegar. Marca en pantalla: `_draw_marks` en `metals/metal_hud.gd`, para todo nodo del grupo `mistborn_objective` (con meta `job`, siempre). Prueba: `tests/jobs_playtest`.
 - Misión del libro de cuentas: contaduría con cinco entradas en `city/city_landmarks.gd` (`_build_counting_house`); rumores, objetivos, rastrillos, cazador, entrada y retos en `mission/heist_mission.gd` (`_work_portcullises`, `_post_hunter`); rastrillos (`drop`, `lift`, `bars` = se ve a través, `between` = los golpes no pasan): `mission/portcullis.gd`; puerta atrancada (solo Peltre) y reja oxidada (Hierro) en `metals/breakable_prop.gd` (`kind = "door"` y `"grate"`); `raise_alarm` en `ai/guard.gd`.
