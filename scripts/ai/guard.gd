@@ -726,18 +726,17 @@ func _lose_helmet(push: Vector3) -> void:
 
 ## What the street throws at him (director 2026-12-23): it breaks a guard or a wooden shield, knocks
 ## out a man who is open, hit on the head or does not see it come, and only opens the rest. Who has
-## seen one fly steps out of the next one's way; a Coinshot Pushes it aside.
+## seen one fly steps out of the next one's way; a Coinshot Pushes it aside. On its way back to your
+## hand it takes a man from behind, once: who has seen that listens for it (director 2026-12-25).
 const OBJECT_REEL := 1.4
-const DUCK_SECONDS := 9.0
 const OBJECT_LABELS := {&"ko": "LO TUMBA", &"guard_broken": "LE ROMPE EL ESCUDO", &"staggered": "LO ABRE", &"dodged": "SE APARTARÁ", &"pushed": "LO DESVIARÁ"}
 var objects_taken := 0
-var _duck_left := 0.0
 
 func object_outcome(thing: MistbornLooseMetal, head: bool, returning := false) -> StringName:
-	var ready := not returning and not is_open() and _sees_blow(thing.global_position)
-	if ready and kind == &"lanzamonedas" and has_power():
+	var ready := not is_open() and (expects(&"return") if returning else _sees_blow(thing.global_position))
+	if ready and not returning and kind == &"lanzamonedas" and has_power():
 		return &"pushed"
-	if ready and _duck_left > 0.0:
+	if ready and (returning or expects(&"object")):
 		return &"dodged"
 	if _pewter():
 		return &"staggered"
@@ -751,11 +750,10 @@ func receive_object(thing: MistbornLooseMetal, way: Vector3, at: Vector3, return
 	var about: Dictionary = MistbornLooseMetal.KINDS[thing.kind]
 	var result := object_outcome(thing, at.y - global_position.y > 1.45, returning)
 	note_trouble(get_tree(), global_position)
-	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
-		if g.is_hostile() and g.sees_player and g.global_position.distance_to(global_position) <= WARY_RANGE:
-			g._duck_left = DUCK_SECONDS
+	_give_away(&"return" if returning else &"object")
 	last_hit_ms = Time.get_ticks_msec()
 	if result == &"dodged":
+		_answer_at_once()
 		return _sidestep()
 	if result == &"pushed":
 		_strike_cool = maxf(_strike_cool, 1.0)
@@ -781,6 +779,31 @@ func receive_object(thing: MistbornLooseMetal, way: Vector3, at: Vector3, return
 	_take(_stagger_gait, global_position - way)
 	_throw_back(global_position - way, float(about["shove"]) * (0.3 if _pewter() else 1.0))
 	return result
+
+## A trick gives itself away (director 2026-12-23, "siempre hago lo mismo", and 2026-12-25): the man
+## who takes it and whoever is watching the fight expect it for this long. They have an answer ready,
+## it is their turn at once, and they tell you so. Any other trick still takes them.
+const EXPECTS := {&"object": 9.0, &"return": 9.0, &"fall": 9.0, &"slam": 9.0, &"push": 8.0, &"heavy": 6.0}
+const EXPECTS_FROM := 18.0
+var _expects: Dictionary[StringName, float] = {}
+
+func expects(trick: StringName) -> bool:
+	return _expects.get(trick, 0.0) > 0.0
+
+func _give_away(trick: StringName) -> void:
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g == self or g.is_hostile() and g.sees_player and g.global_position.distance_to(global_position) <= EXPECTS_FROM:
+			g._expects[trick] = EXPECTS[trick]
+
+const KNOWS_IT: Array[String] = ["¡Ese ya me lo sé!", "¡Otra vez no!", "¡Cambia de truco!"]
+const KNOWS_IT_EVERY := 6000
+var _said_it_ms := -KNOWS_IT_EVERY
+func _answer_at_once() -> void:
+	_strike_cool = 0.0
+	_turn_wait = 0.0
+	if Time.get_ticks_msec() - _said_it_ms >= KNOWS_IT_EVERY:
+		_said_it_ms = Time.get_ticks_msec()
+		say(KNOWS_IT.pick_random())
 
 ## A coin flying into the guard. Damage by zone (director, S-AC-09): the head kills; the
 ## torso knocks him down; the legs only stagger him. Then he is very alert and shouts.
@@ -1250,10 +1273,7 @@ func release_alerted(player: CharacterBody3D) -> void:
 ## entrada"): you come down on him. `hard` (the golden moment, or F with your whole weight) knocks
 ## out a man who does not see you; an early push only flattens him 2.5 s. In a fight your weight
 ## opens him, and whoever saw it looks up from then on. A Thug on Pewter takes two.
-const WARY_SECONDS := 9.0
-const WARY_RANGE := 18.0
 const SKY_REEL := 1.0
-var _wary_left := 0.0
 var _from_sky := false
 
 func can_be_landed_on() -> bool:
@@ -1267,7 +1287,7 @@ func sky_outcome() -> int:
 		return 2
 	if hunt != null:
 		return 2 if hunt.is_open() else 0
-	return 0 if _has_shield or _wary_left > 0.0 else 1
+	return 0 if _has_shield or expects(&"fall") else 1
 
 ## That answer, once you are close enough. True = your fall on him is over.
 func answer_fall(player: CharacterBody3D, distance: float) -> bool:
@@ -1277,8 +1297,7 @@ func answer_fall(player: CharacterBody3D, distance: float) -> bool:
 		if distance > 3.5:
 			return false
 		_sidestep()  # out of the way, and you come down beside his club
-		_turn_wait = 0.0
-		_strike_cool = 0.0
+		_answer_at_once()
 		return true
 	if distance > 2.0:
 		return false
@@ -1290,9 +1309,7 @@ func answer_fall(player: CharacterBody3D, distance: float) -> bool:
 func fall_upon(hard: bool, noise: float) -> void:
 	_emit(global_position + Vector3.UP * 0.8, noise, &"takedown")
 	var saw := sky_outcome()
-	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
-		if g.is_hostile() and g.sees_player and g.global_position.distance_to(global_position) <= WARY_RANGE:
-			g._wary_left = WARY_SECONDS
+	_give_away(&"fall")
 	if saw < 2:
 		_cancel_swing()
 		if saw == 1:
@@ -1528,7 +1545,7 @@ func see_it_coming(from: Vector3, power: float, heavy: bool) -> void:
 
 func _choose(power: float, heavy: bool) -> StringName:
 	var guard_up := _defend_left > 0.0 and _defend_gait == &"block"
-	var read := _heavy_read_left > 0.0 if heavy else _reads_your_beat()
+	var read := expects(&"heavy") if heavy else _reads_your_beat()
 	if _stagger_left > 0.0 or _strike_t >= 0.0 or _defend_left > 0.0 and not guard_up or _flinch_left > 0.0 and not read:
 		return &""
 	var odds: Array = DEFENSE.get(kind, [0.25, 0.1])
@@ -1603,8 +1620,6 @@ func _defend(sees: bool, zone: StringName, power: float) -> StringName:
 ## open him by itself: he has seen it, steps out of the next one and answers. `finishes`: not the
 ## blow that meets a man you brought with E, which hurts as much and leaves him standing.
 const HEAVY_DAZE := 30.0
-const HEAVY_READ := 6.0
-var _heavy_read_left := 0.0
 func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
@@ -1614,9 +1629,8 @@ func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
 	var sees := _sees_blow(from)
 	var stepped := _choice_left > 0.0 and _choice == &"dodged"
 	if stepped or _choice_left <= 0.0 and sees and defends and _choose(power, true) == &"dodged":
-		if _heavy_read_left > 0.0:
-			_strike_cool = 0.0
-			_turn_wait = 0.0
+		if expects(&"heavy"):
+			_answer_at_once()
 		_choice_left = 0.0
 		return &"dodged" if stepped else _sidestep()
 	_choice_left = 0.0
@@ -1630,7 +1644,8 @@ func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
 		_knock_out(Vector3.ZERO if is_floored() else (global_position - from).normalized() * (HEAVY_KO * minf(power, 1.3)))
 		return &"ko"
 	_cancel_swing()
-	_heavy_read_left = HEAVY_READ if power <= 1.0 else 0.0
+	if power <= 1.0:
+		_give_away(&"heavy")
 	_stagger_left = 0.5 if _pewter() else (1.1 if power > 1.0 else 0.6)
 	_stagger_gait = &"Hit_Reel"
 	_take(&"Hit_Reel", from)
@@ -1773,10 +1788,9 @@ func receive_allomantic_blow(metal: StringName, from: Vector3, timed := false) -
 		return result if not has_metal() else (_launch(from) if metal == &"steel" else _yank(from))
 	var opened := is_open() and _stagger_left > _push_reel  # by more than your last Push
 	if metal == &"steel" and has_metal():
-		if _brace_left > 0.0 and not opened:
+		if expects(&"push") and not opened:
 			return _brace(from)
-		_brace_left = BRACE_SECONDS
-		_mates_brace()
+		_give_away(&"push")
 		_push_reel = 1.2
 		# His helmet into his face, and his breastplate takes him with it (director 2026-12-23).
 		result = &"helmet" if helmet_on else &"armour"
@@ -1832,8 +1846,7 @@ func _launch(from: Vector3) -> StringName:
 			away = to.normalized()
 			_glide_left = nearest / LAUNCH_SPEED
 	_moved_by_metal()
-	_brace_left = BRACE_SECONDS
-	_mates_brace()
+	_give_away(&"push")
 	var result := &"helmet" if helmet_on else &"armour"
 	daze += 45.0 if helmet_on else 20.0
 	_lose_helmet(away * 3.0)
@@ -1896,23 +1909,11 @@ func _yank_step(player: CharacterBody3D, delta: float) -> void:
 const THROW_SPEED := 9.0
 const OPEN_THROW := 13.0
 const CRASH_SPEED := 3.5
-## Q on the same man again (director 2026-12-23: "siempre hago lo mismo"): for this long after a Push
-## he expects the next one. He plants his feet, slides a step, and it is you who gives way. Opened
+## Q on a man who expects it: he plants his feet, slides a step, and it is you who gives way. Opened
 ## by anything else, he flies farther than the first time.
-const BRACE_SECONDS := 8.0
-## The men who watched it expect theirs, for a while.
-const BRACE_SEEN := 5.0
-const SEEN_FROM := 10.0
 var braces := 0
-var _brace_left := 0.0
 var _push_reel := 0.0
 var _slide := Vector3.ZERO
-
-func _mates_brace() -> void:
-	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		var mate := g as MistbornGuard
-		if mate != null and mate != self and mate.is_hostile() and mate.global_position.distance_to(global_position) <= SEEN_FROM:
-			mate._brace_left = maxf(mate._brace_left, BRACE_SEEN)
 
 func _brace(from: Vector3) -> StringName:
 	braces += 1
@@ -1922,6 +1923,7 @@ func _brace(from: Vector3) -> StringName:
 	_defend_gait = &"block"
 	_slide = ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
 	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
+	_answer_at_once()
 	return &"braced"
 
 ## A man thrown into another: both reel.
@@ -1953,11 +1955,18 @@ func _throw_back(from: Vector3, speed: float) -> void:
 		velocity = away.normalized() * speed
 		_thrown = speed > CRASH_SPEED
 
-## You hit him at full speed: he reels back, wide open.
+## You hit him at full speed: he reels back, wide open. Who expects it lets you go by.
+func lets_you_by(from: Vector3) -> bool:
+	return expects(&"slam") and not is_open() and _sees_blow(from)
+
 func receive_slam(from: Vector3) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
 	last_hit_ms = Time.get_ticks_msec()
+	if lets_you_by(from):
+		_answer_at_once()
+		return _sidestep()
+	_give_away(&"slam")
 	_cancel_swing()
 	daze += 25.0 if _pewter() else 50.0
 	_emit(global_position + Vector3.UP * 1.3, 10.0, &"impact")
@@ -2392,7 +2401,7 @@ func receive_allomantic_force(direction: Vector3, force: float, delta: float) ->
 	if puller != null and (puller.global_position - global_position).dot(direction) > 0.0:
 		_iron_pulled()
 		return
-	if state != &"stunned" and _brace_left > 0.0 and not is_open():
+	if state != &"stunned" and expects(&"push") and not is_open():
 		_slide = (direction * Vector3(1.0, 0.0, 1.0)).normalized()
 		_defend_left = 0.2
 		_defend_gait = &"block"
@@ -2407,8 +2416,7 @@ func receive_allomantic_force(direction: Vector3, force: float, delta: float) ->
 	if _push_velocity.length() < KNOCKDOWN_SPEED:
 		return
 	allomantic_knockdowns += 1
-	_brace_left = BRACE_SECONDS
-	_mates_brace()
+	_give_away(&"push")
 	stuns += 1
 	_stun_left = 2.0
 	_strike_t = -1.0
@@ -2502,13 +2510,11 @@ func _physics_body(real_delta: float) -> void:
 		_sense(SIGHT_INTERVAL - _sense_left)
 		_sense_left += SIGHT_INTERVAL
 	_watchful_left = maxf(_watchful_left - delta, 0.0)
-	_wary_left = maxf(_wary_left - delta, 0.0)
-	_duck_left = maxf(_duck_left - delta, 0.0)
-	_heavy_read_left = maxf(_heavy_read_left - delta, 0.0)
+	for trick in _expects:
+		_expects[trick] -= delta
 	_choice_left = maxf(_choice_left - delta, 0.0)
 	_glide_left = maxf(_glide_left - delta, 0.0)
 	_watch_your_aim(delta)
-	_brace_left = maxf(_brace_left - delta, 0.0)
 	_push_reel = maxf(_push_reel - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	_step_emotion(delta)

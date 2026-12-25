@@ -141,6 +141,7 @@ func _on_struck(_from: Vector3, weight: float) -> void:
 	if _pewter_on() or weight < 0.5:
 		return
 	_lunge_guard = null
+	_air = Vector3.ZERO
 	_leap_guard = null
 	_linked = &""
 	_planted_left = 0.0
@@ -176,10 +177,12 @@ func _physics_process(delta: float) -> void:
 		_step_leap(delta)
 	if _lunge_guard != null:
 		_step_lunge(delta)
+	elif _air != Vector3.ZERO:
+		_step_air(delta)
 	if _body() != null:
 		_body().rushing = _lunge_guard != null and _blow == ""
 		# You walk on: the rest of the blow is over.
-		if _lunge_guard == null and _planted_left <= 0.0 and not (_player.get_node("Vitals") as MistbornPlayerVitals).is_stumbling() and (_player as MistbornPlayerController).get_move_heading() != Vector3.ZERO:
+		if _lunge_guard == null and _air == Vector3.ZERO and _planted_left <= 0.0 and not (_player.get_node("Vitals") as MistbornPlayerVitals).is_stumbling() and (_player as MistbornPlayerController).get_move_heading() != Vector3.ZERO:
 			_body().cut_blow()
 	var router := _player.get_node_or_null("Allomancy")
 	var wheel_open := router != null and bool(router.call("is_wheel_open"))
@@ -204,12 +207,12 @@ func _physics_process(delta: float) -> void:
 			_press_left = 0.0
 			_heavy_spent = true
 			throw_object()
-	elif _press_left > 0.0 and _cooldown_left <= 0.0 and _lunge_guard == null:
+	elif _press_left > 0.0 and _cooldown_left <= 0.0 and _lunge_guard == null and _air == Vector3.ZERO:
 		_press_left = 0.0
 		try_punch()
 	_held = _held + delta if Input.is_action_pressed(punch_action) and not _is_aiming() else 0.0
 	_heavy_spent = _heavy_spent and _held > 0.0
-	if _held >= HEAVY_AFTER and not _heavy_spent and _lunge_guard == null and _planted_left <= PLANTED - 0.12 and in_hand == null:
+	if _held >= HEAVY_AFTER and not _heavy_spent and _lunge_guard == null and _air == Vector3.ZERO and _planted_left <= PLANTED - 0.12 and in_hand == null:
 		_heavy_spent = true
 		try_heavy()
 
@@ -222,7 +225,7 @@ func get_struck() -> MistbornGuard:
 
 ## Your feet do not move while you throw a blow (player_controller.gd asks).
 func is_planted() -> bool:
-	return _planted_left > 0.0 or _lunge_guard != null and _blow != ""
+	return _planted_left > 0.0 or _air != Vector3.ZERO or _lunge_guard != null and _blow != ""
 
 func _perf_panel_open() -> bool:
 	var panel := get_tree().get_first_node_in_group("mistborn_perf_panel")
@@ -431,12 +434,13 @@ func _step_leap(delta: float) -> void:
 	var guard := _leap_guard
 	var gap := _face(guard)
 	var to := ((guard.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	if gap > 1.2:
+	var misses := gap < LEAP_SPEED * MistbornGuard.SEES_IT and bool(guard.call("lets_you_by", _player.global_position))
+	if gap > 1.2 and not misses:
 		_player.velocity = Vector3(to.x * LEAP_SPEED, _player.velocity.y, to.z * LEAP_SPEED)
 		return
 	_leap_guard = null
-	_player.velocity = to * 2.0 + Vector3.DOWN * 2.0
-	combo += 1
+	_player.velocity = to * (LEAP_SPEED * 0.6 if misses else 2.0) + Vector3.DOWN * 2.0
+	combo = 0 if misses else combo + 1
 	_last_blow_ms = Time.get_ticks_msec()
 	punches += 1
 	last_result = StringName(guard.call("receive_slam", _player.global_position))
@@ -661,6 +665,22 @@ func pick_target() -> Node3D:
 			best = guard
 	return best
 
+## Whom the blow is for: the enemy you mean, or whoever stands right before you, though he has not
+## seen you yet. Null: nobody, and it meets the air.
+func _whom() -> MistbornGuard:
+	var guard := pick_target() as MistbornGuard
+	if guard == null:
+		var wish := _wish_direction()
+		var nearest := punch_range
+		for man: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+			var to := man.global_position - _player.global_position
+			if man.can_be_landed_on() and absf(to.y) <= 1.5 and to.length() < nearest and wish.dot((to * Vector3(1.0, 0.0, 1.0)).normalized()) > 0.6 and not MistbornPortcullis.between(_player, man):
+				nearest = to.length()
+				guard = man
+	if guard != null and mode == &"daggers" and guard.global_position.distance_to(_player.global_position) > DAGGER_LUNGE:
+		return null
+	return guard
+
 func _wish_direction() -> Vector3:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var cam := _camera()
@@ -686,23 +706,24 @@ func _aimed_zone(guard: Node3D) -> StringName:
 func try_punch() -> bool:
 	if _cooldown_left > 0.0:
 		return false
-	var guard := pick_target()
+	var guard := _whom()
 	if guard == null:
-		return _try_finisher()
-	if mode == &"daggers" and guard.global_position.distance_to(_player.global_position) > DAGGER_LUNGE:
-		return false
+		if _try_finisher():
+			return true
+		if not _can_swing_at_air():
+			return false
 	_cooldown_left = DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown
 	var now := Time.get_ticks_msec()
 	combo = combo + 1 if now - _last_blow_ms <= int(_combo_window() * 1000.0) else 1
 	_last_blow_ms = now
-	_charge = Vector2(_player.velocity.x, _player.velocity.z).length() >= SLAM_SPEED
+	_charge = guard != null and Vector2(_player.velocity.x, _player.velocity.z).length() >= SLAM_SPEED
 	_go_for(guard, false)
 	return true
 
 ## The left button kept down after a blow: your whole arm follows.
 func try_heavy() -> bool:
-	var guard := pick_target()
-	if guard == null or mode == &"daggers" and guard.global_position.distance_to(_player.global_position) > DAGGER_LUNGE:
+	var guard := _whom()
+	if guard == null and not _can_swing_at_air():
 		return false
 	_last_blow_ms = Time.get_ticks_msec()
 	combo += 1
@@ -710,14 +731,46 @@ func try_heavy() -> bool:
 	_go_for(guard, true)
 	return true
 
-func _go_for(guard: Node3D, heavy: bool) -> void:
-	_lunge_guard = guard as MistbornGuard
-	_struck = _lunge_guard
+func _go_for(guard: MistbornGuard, heavy: bool) -> void:
+	_lunge_guard = guard
+	_struck = guard
 	_heavy = heavy
 	_blow = ""
 	_linked = &""
 	_rush_left = RUSH_SECONDS
-	_step_lunge(0.0)
+	if guard == null:
+		_swing_at_air()
+	else:
+		_step_lunge(0.0)
+
+## The left click always throws a blow (director 2026-12-25). With nobody there it goes where you
+## look, carries your run a step on, and breaks what glass it finds.
+const AIR_STEP := Vector2(0.5, 1.5)
+var _air := Vector3.ZERO
+var _air_step := 0.0
+func _can_swing_at_air() -> bool:
+	return _player.is_on_floor() and not bool(_player.get_node("Body").call("is_carrying"))
+
+func _swing_at_air() -> void:
+	_air = _wish_direction()
+	_blow = _pick_blow(null)
+	_start_blow()
+	_air_step = clampf(Vector2(_player.velocity.x, _player.velocity.z).length() * _windup, AIR_STEP.x, AIR_STEP.y)
+	_player.velocity = Vector3(0.0, _player.velocity.y, 0.0)
+
+func _step_air(delta: float) -> void:
+	var visual := _player.get_node_or_null("Visual") as Node3D
+	if visual != null:
+		visual.global_rotation.y = atan2(-_air.x, -_air.z)
+	_contact_in -= delta
+	var kerb := _player.move_and_collide(_air * _air_step * minf(delta / _windup, 1.0))
+	if kerb != null and kerb.get_normal().dot(_air) < -0.35:
+		_player.call("step_over", _air)
+	if _contact_in > 0.0001:
+		return
+	_planted_left = PLANTED_HEAVY if _heavy else PLANTED
+	MistbornBreakableProp.strike(get_tree(), _player.global_position + _air * REACH + Vector3.UP * 1.3)
+	_air = Vector3.ZERO
 
 const CHAIN: Array[String] = ["Jab", "Cross", "Hook_L", "Hook_R"]
 ## How much ink and noise each blow raises.
@@ -726,7 +779,7 @@ const FORCE := {"Jab": 0.55, "Cross": 0.7, "Hook": 0.9}
 ## The blow that suits him now. The crosshair says head or body; off him, the cross goes to the body
 ## and the others to the head.
 func _pick_blow(man: MistbornGuard) -> String:
-	if man.is_floored() or man.is_coming():
+	if man != null and (man.is_floored() or man.is_coming()):
 		_heavy = true
 		return "SLAM" if man.is_floored() or mode == &"daggers" else "Catch"
 	if mode == &"daggers":
@@ -736,7 +789,7 @@ func _pick_blow(man: MistbornGuard) -> String:
 	if _charge:
 		return "Cross_Head"
 	var turn := (combo - 1) % CHAIN.size()
-	var zone := MistbornGuard.base_zone(_aimed_zone(man))
+	var zone := MistbornGuard.base_zone(_aimed_zone(man)) if man != null else &""
 	var head := turn != 1 if zone == &"" else zone in [&"head", &"neck"]
 	return CHAIN[turn] + ("_Head" if head else "_Body")
 
@@ -775,11 +828,19 @@ func _spot_on(man: MistbornGuard) -> Vector3:
 	var to_you := ((_player.global_position - man.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
 	return man.global_position + Vector3.UP.cross(to_you) * spot.x + Vector3.UP * spot.y + to_you * spot.z
 
+func _start_blow() -> void:
+	_windup = HEAVY_WINDUP * (0.75 if _pewter_on() else 1.0) if _heavy and _blow != "Catch" else (DAGGER_WINDUP if mode == &"daggers" else WINDUP)
+	_contact_in = _windup
+	_announced = false
+	_cooldown_left = _windup + HEAVY_REST if _heavy else maxf(_cooldown_left, DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown)
+	_animate(_blow, _windup)
+	get_tree().call_group("mistborn_sfx", "play_at", "whoosh", _player.global_position + Vector3.UP * 1.3, -7.0 if _heavy else -13.0)
+
 ## You run at him if he is out of reach; then your body carries the blow and stops where the fist
 ## lands on him.
 func _step_lunge(delta: float) -> void:
 	var man := _lunge_guard
-	if not is_instance_valid(man) or not man.is_hostile():
+	if not is_instance_valid(man) or not man.can_be_landed_on():
 		_lunge_guard = null
 		return
 	if not man.is_sidestepping():
@@ -794,14 +855,9 @@ func _step_lunge(delta: float) -> void:
 			_player.velocity = Vector3(way.x, _player.velocity.y, way.z)
 			return
 		_blow = next
-		_windup = HEAVY_WINDUP * (0.75 if _pewter_on() else 1.0) if _heavy and next != "Catch" else (DAGGER_WINDUP if mode == &"daggers" else WINDUP)
-		_contact_in = _windup
-		_announced = false
-		_cooldown_left = _windup + HEAVY_REST if _heavy else maxf(_cooldown_left, DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown)
+		_start_blow()
 		if _player.is_on_floor():
 			_player.velocity = Vector3(0.0, _player.velocity.y, 0.0)
-		_animate(next, _windup)
-		get_tree().call_group("mistborn_sfx", "play_at", "whoosh", _player.global_position + Vector3.UP * 1.3, -7.0 if _heavy else -13.0)
 	if not _announced and _contact_in <= MistbornGuard.SEES_IT:
 		_announced = true
 		man.see_it_coming(_player.global_position, pewter_power if _pewter_on() else 1.0, _heavy)
@@ -984,6 +1040,7 @@ func try_dodge() -> bool:
 	_safe_left = DODGE_SAFE
 	_dodge_rest = DODGE_REST_PEWTER if _pewter_on() else DODGE_REST
 	_lunge_guard = null
+	_air = Vector3.ZERO
 	_press_left = 0.0
 	# Stepping back you keep your face to him.
 	var to := ((foe.global_position - you.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()

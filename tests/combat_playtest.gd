@@ -17,7 +17,8 @@ func _run() -> void:
 		"_test_push_twice", "_test_man_into_man", "_test_fall_opens_the_fight", "_test_cover",
 		"_test_street_throw", "_test_street_against", "_test_club_in_hand", "_test_push_street",
 		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_one_pair_of_arms",
-		"_test_fist_touches", "_test_blow_cuts", "_test_same_beat", "_test_link_push", "_test_link_pull", "_test_brute_stands"])
+		"_test_fist_touches", "_test_blow_cuts", "_test_same_beat", "_test_link_push", "_test_link_pull", "_test_brute_stands",
+		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -328,15 +329,19 @@ func _test_street_throw() -> void:
 	var held := bucket.is_held()
 	# Thrown without aiming: to the chest of the man you look at.
 	man._stagger_left = 0.0
-	man._duck_left = 0.0  # he has just seen one
+	man._expects.clear()  # he has just seen one
 	man.daze = 0.0
 	man.velocity = Vector3.ZERO
 	man.global_position = _player.global_position + Vector3(0.4, 0, -6.0)
 	man._strike_cool = 99.0
+	man.set_physics_process(false)  # he stays there, looking at you: who does not see it come is knocked out
+	man.look_at(_player.global_position * Vector3(1, 0, 1) + Vector3.UP * man.global_position.y)
+	man.sees_player = true
 	_face_camera_to(man.global_position + Vector3.UP)
 	await _wait(0.1)
 	await _press("coin_throw")
 	await _wait(0.45)
+	man.set_physics_process(true)
 	var opened := man.is_open()
 	var daze := man.daze
 	# And E calls it back.
@@ -366,7 +371,7 @@ func _test_street_against() -> void:
 	var man := await _duel(&"soldado", 6.0)
 	man.defends = false
 	man._strike_cool = 99.0
-	man._duck_left = 9.0
+	man._expects[&"object"] = 9.0
 	var bucket := await _hold_thing(&"cubo")
 	_face_camera_to(man.global_position + Vector3.UP)
 	await _wait(0.1)
@@ -734,3 +739,51 @@ func _test_brute_stands() -> void:
 	var gives := man._strike_t < 0.0 and man.is_open()
 	await _clear()
 	_expect(goes_on and gives, "CB31_the_thug_gives_way_only_to_your_whole_arm", {"goes_on": goes_on, "gives": gives})
+
+## Director 2026-12-25: what comes back to your hand and you flying at them surprise them once, and
+## whoever was watching knows it too. Any other trick still takes them.
+func _test_a_trick_gives_itself_away() -> void:
+	var man := await _duel(&"soldado", 6.0)
+	var mate := await _guard(BASE + Vector3(3.0, 0.1, -7.0), &"soldado")
+	mate.call("_enter_combat", _player)
+	mate.sees_player = true
+	man.sees_player = true
+	var bucket := MistbornLooseMetal.lay(self, &"cubo", BASE + Vector3(0, 0, -12.0))
+	var way := Vector3(0, 0, 1)
+	var first := man.receive_object(bucket, way, man.global_position + Vector3.UP, true)
+	man._stagger_left = 0.0
+	var again := man.receive_object(bucket, way, man.global_position + Vector3.UP, true)
+	var watched := mate.object_outcome(bucket, false, true)
+	var other := mate.receive_slam(_player.global_position)
+	mate._stagger_left = 0.0
+	mate.look_at(_player.global_position * Vector3(1, 0, 1) + Vector3.UP * mate.global_position.y)
+	var by := mate.receive_slam(_player.global_position)
+	bucket.queue_free()
+	await _clear()
+	_expect(first == &"staggered" and again == &"dodged" and watched == &"dodged" and other == &"staggered" and by == &"dodged", "CB32_a_trick_works_once_and_another_still_does",
+		{"first": first, "again": again, "who_watched": watched, "another": other, "that_again": by})
+
+func _test_the_click_always_strikes() -> void:
+	_player.global_position = BASE + Vector3(0, 0.1, 0)
+	_player.velocity = Vector3.ZERO
+	_face_camera_to(_player.global_position + Vector3(0, 1.6, -5.0))
+	await _wait(0.4)
+	var z := _player.global_position.z
+	await _press("coin_throw")
+	var threw := _melee.is_planted()
+	await _wait(0.6)
+	var on := z - _player.global_position.z
+	# He has not seen you: your fist finds him all the same, and now he has.
+	var man := await _guard(_player.global_position + Vector3(0, 0, -30.0), &"soldado")
+	var calm := not man.is_hostile()
+	man.set_physics_process(false)
+	man.global_position = _player.global_position + Vector3(0, 0, -1.6)
+	await get_tree().physics_frame
+	var before := man.punches_taken
+	await _press("coin_throw")
+	await _wait(0.6)
+	man.set_physics_process(true)
+	await _wait(1.6)
+	_expect(threw and on > 0.3 and calm and man.punches_taken == before + 1 and man.is_hostile(), "CB33_the_click_strikes_with_nobody_there_and_a_man_who_has_not_seen_you",
+		{"threw": threw, "on": on, "calm": calm, "punches": man.punches_taken - before, "state": man.state})
+	await _clear()

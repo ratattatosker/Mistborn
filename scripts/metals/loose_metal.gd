@@ -200,6 +200,10 @@ func _come(delta: float) -> void:
 	var flat := Vector3(to.x, 0.0, to.z)
 	_way = to.normalized() if flat.length() < 1.5 else (flat.normalized() + Vector3.UP * clampf(to.y * 1.6, -1.0, 1.0)).normalized()
 	var next := global_position + _way * minf(_speed * delta, to.length())
+	for man in _men_near(next, next + _way * _speed * SEEN_AHEAD):
+		if man.object_outcome(self, false, true) == &"dodged":
+			_strike(man, next, true)
+			_done.append(man)
 	for man in _men_near(global_position, next):
 		_done.append(man)
 		_strike(man, next, true)
