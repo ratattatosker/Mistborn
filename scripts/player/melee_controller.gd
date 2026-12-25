@@ -490,7 +490,9 @@ var calls := 0
 
 func pull_in_fight() -> bool:
 	var cam := _camera()
-	if not _is_aiming() and (not in_fight and not _combo_live() or cam != null and -cam.global_basis.z.y > LOOKING_UP):
+	# The man you threw it at has flown back a few metres: E still brings it.
+	var fighting := in_fight or _combo_live() or thing_to_call() != null and nearest_hostile(DODGE_RADIUS) != null
+	if not _is_aiming() and (not fighting or cam != null and -cam.global_basis.z.y > LOOKING_UP):
 		return false
 	if not _is_aiming() and _link(&"iron"):
 		return true
