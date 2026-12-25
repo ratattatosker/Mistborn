@@ -31,6 +31,7 @@ const ARM_LOW := 2
 const ARM_HIGH := 3
 
 var _skeleton: Skeleton3D
+var _model: MeshInstance3D
 var _chest := -1
 var _rest: PackedVector3Array  # guide nodes in skeleton space, rest pose
 var _pos: PackedVector3Array
@@ -43,16 +44,17 @@ var _last_root := Vector3.INF
 var _world_time: Node
 var _player: CharacterBody3D
 
-static func dress(skeleton: Skeleton3D) -> MistbornMistCloak:
+static func dress(skeleton: Skeleton3D, wearer: CharacterBody3D) -> MistbornMistCloak:
 	var body := skeleton.find_children("*", "MeshInstance3D", true, false)
 	if body.is_empty() or skeleton.find_bone("spine_03") < 0 or skeleton.find_bone("Head") < 0:
 		return null
 	var cloak := MistbornMistCloak.new()
 	cloak.name = "MistCloak"
 	cloak._skeleton = skeleton
-	var model := body[0] as MeshInstance3D
-	if MistbornLooks.wear(model, &"nacido_de_la_bruma"):
-		model.set_instance_shader_parameter(&"rim", 1.3)  # the focus of the frame
+	cloak._player = wearer
+	cloak._model = body[0] as MeshInstance3D
+	if MistbornLooks.wear(cloak._model, &"nacido_de_la_bruma"):
+		cloak._model.set_instance_shader_parameter(&"rim", 2.6)  # the focus of the frame
 	skeleton.add_child(cloak)
 	return cloak
 
@@ -72,7 +74,6 @@ func _ready() -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
-	_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
 	process_priority = 100  # after the animation has posed the skeleton
 
 ## In a fight you throw it back off your arms, the more on the side the camera looks from, and it does
@@ -97,10 +98,34 @@ func _drape() -> void:
 func hang(on: bool) -> void:
 	visible = on
 	_last_root = Vector3.INF
+	_ink = 0.0
+	_stain(-10000.0)
+
+## How far up his body the dark has climbed, 0..1: how close a calm guard has to come to see him
+## (director 2026-12-25, "you do not know if you are hidden"). Standing in the dark his head still shows;
+## crouched, nothing does. It is the only thing on screen that says it.
+const SHOWN := 0.60   # MistbornGuard.player_visibility() where the first of it wets his boots
+const HIDDEN := 0.25  # and where it closes over his head
+const CLIMBS := 2.5   # bodies per second
+var _ink := 0.0
+
+func _soak(delta: float) -> void:
+	var want := clampf((SHOWN - MistbornGuard.player_visibility(_player)) / (SHOWN - HIDDEN), 0.0, 1.0)
+	if _ink == 0.0 and want == 0.0:
+		return
+	_ink = move_toward(_ink, want, delta * CLIMBS)
+	var head := (_skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone("Head"))).origin.y + 0.35
+	_stain(lerpf(_player.global_position.y - 0.15, head, _ink) if _ink > 0.0 else -10000.0)
+
+func _stain(height: float) -> void:
+	_material.set_shader_parameter(&"ink", height)
+	_model.set_instance_shader_parameter(&"ink", height)
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	if _player != null:
+		_soak(delta)
 	if _world_time == null:
 		_world_time = get_tree().get_first_node_in_group("mistborn_world_time_controller")
 	var now := float(_world_time.call("get_world_clock")) if _world_time != null else _clock + delta

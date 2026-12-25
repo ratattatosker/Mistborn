@@ -47,3 +47,11 @@ vec3 light_person(vec3 base, vec3 n, vec3 pos, vec3 eye, vec4 lamp, float tone, 
 	}
 	return color;
 }
+
+// In the dark the Mistborn is ink: black, with a thin cold edge. It climbs from his feet as the light
+// leaves him, so his own body tells how well he is hidden (mist_cloak.gd). `over`: m above the ink.
+vec3 inked(vec3 color, vec3 n, vec3 eye, float tone, float over) {
+	float graze = 1.0 - max(dot(n, eye), 0.0);
+	float thin = smoothstep(0.62, 0.88, graze + tone * 0.22) * (0.7 + 0.5 * n.y);
+	return mix(paint_sky * (0.05 + thin * 1.6), color, smoothstep(-0.04, 0.04, over + tone * 0.35));
+}

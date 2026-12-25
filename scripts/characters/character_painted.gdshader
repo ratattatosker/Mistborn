@@ -13,6 +13,7 @@ instance uniform float steel : instance_index(3) = 1.0;  // 0 = the same armour 
 instance uniform float gust : instance_index(4) = 0.0;   // 0..1, how much loose cloth flies
 instance uniform float glow : instance_index(5) = 0.0;   // lanterns
 instance uniform float rim : instance_index(6) = 1.0;    // painted edge of light; more on the player
+instance uniform float ink : instance_index(7) = -10000.0;  // height the dark has climbed to
 
 varying vec3 world_pos;
 varying vec3 world_n;
@@ -34,5 +35,6 @@ void fragment() {
 	base *= mix(vec3(1.0), color_in(dye), COLOR.r) * mix(vec3(1.0), mix(vec3(0.42, 0.30, 0.22), vec3(0.78), steel), COLOR.g);
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world_pos);
 	vec3 color = light_person(base, normalize(world_n), world_pos, eye, lamp, tone, COLOR.g * steel, rim);
+	color = inked(color, normalize(world_n), eye, tone, world_pos.y - ink);
 	ALBEDO = color_out(color + base * COLOR.r * glow);
 }

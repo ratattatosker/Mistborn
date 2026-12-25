@@ -3496,7 +3496,7 @@ func _sense(dt: float) -> void:
 	var dist := to.length()
 	var night := _is_night()
 	var vis := player_visibility(player)
-	var reach := (sight_range_night if night else sight_range_dusk) * (0.45 + 0.55 * vis)
+	var reach := (sight_range_night if night else sight_range_dusk) * lerpf(_keenness(night), 1.0, vis)
 	# Director 2026-12-18: the mist is your ally (their reach in it drops by a quarter);
 	# a Tineye sees through it.
 	if kind != &"ojo_estano" or not has_power():
@@ -3628,6 +3628,15 @@ func _begin_body_search(center: Vector3) -> void:
 	_search_left = BODY_SEARCH_SECONDS
 	_search_radius = BODY_SEARCH_RADIUS
 	_watchful_left = maxf(_watchful_left, 30.0)
+
+## How much of his reach a guard keeps when there is no light on you. At night a calm one sees you as far
+## as you are lit: crouched in the dark, 4 m; running in it, 10 (director 2026-12-25: before, a man
+## standing in the dark was challenged from 12 m in less than a second, so the dark was for nothing).
+## One who looks for you has better eyes; one who fights you, and a Tineye, better still.
+func _keenness(night: bool) -> float:
+	if not night or state == &"combat" or (kind == &"ojo_estano" and has_power()):
+		return 0.45
+	return 0.2 if hunter or state == &"search" or state == &"investigate" else 0.0
 
 ## How visible the player is right now, 0..1 (shared by all guards per frame).
 static func player_visibility(player: CharacterBody3D) -> float:

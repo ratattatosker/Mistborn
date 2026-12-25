@@ -50,7 +50,7 @@ func _run() -> void:
 
 	await PARTS.run(self, [
 		"_test_sees_player_ahead", "_test_blind_behind", "_test_walls_block_sight", "_test_crouch_and_distance",
-		"_test_night_mist_limits_sight", "_test_noise_investigation", "_test_coin_distraction",
+		"_test_night_mist_limits_sight", "_test_the_dark_hides_you", "_test_noise_investigation", "_test_coin_distraction",
 		"_test_coin_pickup_and_seen_throw", "_test_civilian_flees_and_screams", "_test_alarm_brings_others",
 		"_test_strike_hits", "_test_strike_can_be_dodged", "_test_pewter_softens_strike", "_test_rooftop_out_of_reach",
 		"_test_lose_sight_search_return", "_test_coin_hit_stuns", "_test_death_resets_guards", "_test_guard_kinds",
@@ -192,6 +192,37 @@ func _test_night_mist_limits_sight() -> void:
 	_set_night(false)
 	await _frames(2)
 	_expect(t_dusk > 0.0 and night_aw < 0.12 and vis_night < 0.5, "GD06_night_and_mist_shorten_sight", {"dusk_t": t_dusk, "night_awareness": night_aw, "night_visibility": vis_night})
+
+## A street lamp in this empty yard, as the city hands them to light_exposure.gd.
+class Lamp extends Node3D:
+	func _init() -> void:
+		add_to_group("mistborn_lamp_provider")
+	func get_nearest_lamps(_point: Vector3, _count: int) -> Array[Vector3]:
+		return [global_position]
+
+## Director 2026-12-25: the dark hides you, and your own body says so (the ink climbs over it).
+func _test_the_dark_hides_you() -> void:
+	var cloak := _player.find_child("MistCloak", true, false)
+	await _reset(BASE + Vector3(0, 0.1, -7))
+	_set_night(true)
+	Input.action_press("crouch")
+	await _wait(0.6)
+	var g := _guard(BASE)
+	await _wait(2.0)
+	var dark := {"awareness": g.get_awareness(), "ink": float(cloak.get("_ink"))}
+	var lamp := Lamp.new()
+	_main.add_child(lamp)
+	lamp.global_position = BASE + Vector3(0, 5.85, -12)
+	await _reset(BASE + Vector3(0, 0.1, -12))
+	_set_night(true)
+	await _wait(0.6)
+	var g2 := _guard(BASE)
+	var asks := await _wait_for(func(): return g2.get_awareness() >= 0.5, 3.0)
+	var lit := {"asks after": asks, "ink": float(cloak.get("_ink"))}
+	lamp.free()
+	_set_night(false)
+	await _frames(2)
+	_expect(dark["awareness"] == 0.0 and dark["ink"] > 0.99 and asks > 0.0 and lit["ink"] < 0.01, "GD06b_the_dark_hides_you_and_your_body_shows_it", {"crouched in the dark, 7 m ahead": dark, "standing under a lamp, 12 m ahead": lit})
 
 # ---------------------------------------------------------------- hearing
 

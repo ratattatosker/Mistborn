@@ -389,6 +389,7 @@ func _run() -> void:
 	_check("coin_breaks_a_lamp_and_light_drops", broke and dark < lit - 0.1, [lit, dark])
 	_player.global_position = under + Vector3(60.0, 80.0, 0.0)  # out of the way, and near enough for him to stay
 	_player.set_physics_process(false)
+	await _frames(3)  # he takes your place: until you have left it, he may end up standing on your head
 	boulevard.global_position = from
 	boulevard.call("_begin_investigate", under, true)
 	var relit := false

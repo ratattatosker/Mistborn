@@ -8,10 +8,11 @@ render_mode cull_disabled, world_vertex_coords, unshaded, shadows_disabled;
 const int GUIDES = 14;
 const int NODES = 7;
 uniform vec3 points[98];
-uniform vec4 cloth : source_color = vec4(0.21, 0.215, 0.245, 1.0);
-uniform vec4 edge : source_color = vec4(0.46, 0.48, 0.54, 1.0);
+uniform vec4 cloth : source_color = vec4(0.15, 0.155, 0.18, 1.0);
+uniform vec4 edge : source_color = vec4(0.38, 0.40, 0.46, 1.0);
 uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
 uniform float flutter = 0.0;
+uniform float ink = -10000.0;
 uniform float clock = 0.0;
 uniform vec3 carry = vec3(0.0);
 varying float seed;
@@ -72,5 +73,6 @@ void fragment() {
 	float stroke = texture(brush, vec2(UV.x * 0.55 + seed * 3.7, UV.y * 0.09 + seed * 5.1)).r;
 	vec3 base = mix(color_in(cloth.rgb), color_in(edge.rgb), (0.2 + 0.8 * fract(seed * 7.3)) * smoothstep(0.30, 1.0, along));
 	base *= (0.55 + 0.9 * stroke) * (FRONT_FACING ? 1.0 : 0.6) * mix(0.75, 1.0, smoothstep(0.0, 0.35, along)) * (1.0 - mix(0.15, 0.45 * side * side, near));
-	ALBEDO = color_out(light_person(base, n, world_pos, eye, lamp, stroke - 0.5, 0.0, 0.8));
+	vec3 color = light_person(base, n, world_pos, eye, lamp, stroke - 0.5, 0.0, 4.0);
+	ALBEDO = color_out(inked(color, n, eye, stroke - 0.5, world_pos.y - ink));
 }

@@ -170,7 +170,7 @@ func refresh() -> void:
 	elif not on_floor:
 		_add("C", "Picado: más caída, más rebote", true)
 	elif crouching:
-		_add("C", "Agachado · mantén + Espacio: salto cargado" if pewter_on else "Agachado · no te notan a 2 m", true)
+		_add("C", "Agachado · mantén + Espacio: salto cargado" if pewter_on else "Agachado · la sombra te cubre", true)
 	else:
 		_add("C", "Agacharse", true)
 	# Ctrl.

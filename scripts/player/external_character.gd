@@ -306,7 +306,7 @@ func _load_external_character() -> void:
 		_create_gameplay_sockets()
 		_create_power_pose()
 		if _skeleton != null:
-			MistbornMistCloak.dress(_skeleton)
+			MistbornMistCloak.dress(_skeleton, get_parent() as CharacterBody3D)
 	_prepare_material_fade()
 
 	# Imported humanoid assets often put the origin at hips or leave a small

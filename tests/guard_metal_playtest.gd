@@ -761,11 +761,13 @@ func _test_enemy_types() -> void:
 ## Light model, body weight, canal and the woken guard's alarm (director 2026-12-10).
 func _test_light_weight_wake() -> void:
 	var light := preload("res://scripts/perception/light_exposure.gd")
-	var under := light.lamp_contribution(0.0, false)
-	var mid := light.lamp_contribution(5.5, false)
-	var edge := light.lamp_contribution(11.0, false)
-	var walled := light.lamp_contribution(0.0, true)
-	_expect(is_equal_approx(under, 0.7) and absf(mid - 0.175) < 0.001 and edge == 0.0 and absf(walled - 0.105) < 0.001, "GM22_lamp_light_falls_off_squared_and_walls_block_most_of_it", {"under": under, "mid": mid, "edge": edge, "walled": walled})
+	# The same pool the city paints on the ground (people_light.gdshaderinc), seen from a chest 4.85 m under it.
+	var down := Vector3.UP * 4.85
+	var under := light.lamp_contribution(down, 1.0, false)
+	var mid := light.lamp_contribution(down + Vector3(5.0, 0.0, 0.0), 1.0, false)
+	var edge := light.lamp_contribution(down + Vector3(10.0, 0.0, 0.0), 1.0, false)
+	var walled := light.lamp_contribution(down, 1.0, true)
+	_expect(under > 0.65 and absf(mid - under * 0.5625) < 0.001 and edge == 0.0 and absf(walled - under * 0.15) < 0.001, "GM22_a_lamp_lights_what_it_paints_and_walls_block_most_of_it", {"under": under, "mid": mid, "edge": edge, "walled": walled})
 	# Weight: a 95 kg body (cuirass) drags slower than a 70 kg one.
 	var body_ctl := _player.get_node("Body") as MistbornBodyController
 	var metals := _player.get_node("Metals") as MistbornMetalReserves
