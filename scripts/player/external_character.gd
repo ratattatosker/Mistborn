@@ -93,6 +93,7 @@ var fight_stance := ""
 var rushing := false
 var _drag_left := 0.0
 var _fist_reach: MistbornFistReach
+var _foot_plant: MistbornFootPlant
 var _jolt: Tween
 var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
@@ -222,9 +223,15 @@ static var _cached_asset_path: String = ""
 static var _asset_path_cached: bool = false
 static var _inspected_clips: Dictionary = {}
 static var _report_printed: bool = false
-## Ground speed (m/s) each locomotion clip shows at speed 1, measured once per clip from
-## the planted foot (director 2026-12-11: feet slid because clips ran at a fixed rate).
-static var _clip_ground_speed: Dictionary = {}
+## How each locomotion clip steps at speed 1, measured once from the foot that bears him (director
+## 2026-12-11: feet slid because clips ran at a fixed rate): the m/s it covers, when each foot bears
+## him, for how long one of them does (s), and the middle of the way each goes meanwhile (in the
+## skeleton's units, along his front).
+static var _clip_steps: Dictionary[String, Dictionary] = {}
+## How much faster than the rest a runner's clip may cross its time in the air.
+const HURRY := 2.2
+## m from the camera within which you can tell whether a guard's feet slide.
+const FEET_SEEN := 30.0
 
 func _ready() -> void:
 	_load_external_character()
@@ -285,6 +292,11 @@ func _load_external_character() -> void:
 	_animation_player.stop()
 	for key in ["WALK", "JOG", "SPRINT", "CROUCH_MOVING"]:
 		_measure_ground_speed(_clip_for_key(key))
+	if _skeleton != null and _skeleton.find_bone("ball_r") >= 0:
+		_foot_plant = MistbornFootPlant.new()
+		_foot_plant.name = "FootPlant"
+		_foot_plant.walker = null if npc_mode else get_parent() as CharacterBody3D
+		_skeleton.add_child(_foot_plant)
 	_play_key("IDLE", 0.0)
 	if npc_mode:
 		# Manual callback: apply the Idle pose now, so an NPC never shows the rest T-pose
@@ -659,7 +671,7 @@ func _clip_length(key: String) -> float:
 	return _animation_player.get_animation(clip).length
 
 func _measure_ground_speed(clip: String) -> void:
-	if clip.is_empty() or _clip_ground_speed.has(clip) or _skeleton == null or not _animation_player.has_animation(clip):
+	if clip.is_empty() or _clip_steps.has(clip) or _skeleton == null or not _animation_player.has_animation(clip):
 		return
 	var anim := _animation_player.get_animation(clip)
 	var bl := _skeleton.find_bone("ball_l")
@@ -669,29 +681,64 @@ func _measure_ground_speed(clip: String) -> void:
 	var scale_m := _skeleton.global_basis.get_scale().x if _skeleton.is_inside_tree() else 1.0
 	_animation_player.play(clip, 0.0)
 	var n := 48
-	var prev := []
-	var travel := 0.0
+	var path := [[], []]
+	var lowest := INF
 	for i in n + 1:
 		_animation_player.seek(anim.length * i / n, true)
-		var l := _skeleton.get_bone_global_pose(bl).origin
-		var r := _skeleton.get_bone_global_pose(br).origin
-		if i > 0:
-			# The lower foot carries the body: its slide is the ground speed.
-			var low_l: bool = prev[0].y < prev[1].y
-			var a: Vector3 = prev[0] if low_l else prev[1]
-			var b := l if low_l else r
-			travel += Vector2(b.x - a.x, b.z - a.z).length()
-		prev = [l, r]
+		for foot in 2:
+			var at := _skeleton.get_bone_global_pose([bl, br][foot]).origin * scale_m
+			path[foot].append(at)
+			lowest = minf(lowest, at.y)
 	_animation_player.stop()
-	if travel > 0.01:
-		_clip_ground_speed[clip] = travel * scale_m / anim.length
+	# Only a foot on the ground that goes back with it carries the body: a runner spends most of the
+	# clip in the air, and he who crouches drags the other foot forward.
+	var slides: Array[float] = []
+	var middle: Array[float] = []
+	var down: Array[PackedByteArray] = []
+	for foot: Array in path:
+		var bears := PackedByteArray()
+		bears.resize(n)
+		var from := INF
+		var to := -INF
+		for i in n:
+			if maxf(foot[i].y, foot[i + 1].y) < lowest + MistbornFootPlant.DOWN and foot[i + 1].z < foot[i].z:
+				bears[i] = 1
+				from = minf(from, foot[i + 1].z)
+				to = maxf(to, foot[i].z)
+				slides.append((foot[i].z - foot[i + 1].z) * n / anim.length)
+		down.append(bears)
+		middle.append((from + to) * 0.5 / scale_m)
+	if slides.is_empty():
+		return
+	slides.sort()
+	var held := 0.0
+	for i in n:
+		held += maxi(down[0][i], down[1][i]) * anim.length / n
+	_clip_steps[clip] = {"speed": slides[slides.size() / 2], "down": down, "held": held, "middle": middle}
 
-## Playback rate so the clip's feet keep pace with `ground_speed`; `fallback` when unmeasured.
-func _rate_for(key: String, ground_speed: float, fallback: float) -> float:
-	var native: float = _clip_ground_speed.get(_clip_for_key(key), 0.0)
-	if native <= 0.05 or ground_speed <= 0.05:
-		return fallback
-	return clampf(ground_speed / native, 0.5, 2.0)
+## The walk `key` at a person's pace for `ground_speed` (foot_plant.gd): while a foot bears him the clip
+## runs with the ground, and the time in the air makes up the pace. What that cannot reach, the
+## length of his step does. `fallback` is the rate when unmeasured; `way` -1 walks backwards.
+func _walk_at(key: String, ground_speed: float, fallback: float, way := 1.0) -> void:
+	var clip := _clip_for_key(key)
+	if ground_speed <= 0.05 or _foot_plant == null or not _clip_steps.has(clip):
+		_set_clip_speed(way * fallback)
+		return
+	var steps: Dictionary = _clip_steps[clip]
+	var length := _clip_length(key)
+	var native: float = steps["speed"]
+	var held: float = steps["held"]
+	var cycle := 2.0 / MistbornFootPlant.pace(ground_speed)
+	var spare := cycle * ground_speed / native - held
+	var hurry := clampf((length - held) / spare, 1.0, HURRY) if spare > 0.0 else HURRY
+	var stride := clampf(ground_speed * cycle / (native * (held + (length - held) / hurry)), 0.6, 1.6)
+	var down: Array[PackedByteArray] = steps["down"]
+	var n := down[0].size()
+	var now := int(_animation_player.current_animation_position / length * n) if _animation_player.current_animation == clip else 0
+	var soon := posmod(now + int(way) * 2, n)
+	now = posmod(now, n)
+	_set_clip_speed(way * ground_speed / (native * stride) * (1.0 if down[0][now] + down[1][now] + down[0][soon] + down[1][soon] > 0 else hurry))
+	_foot_plant.walk(stride, way, steps["middle"], down[0][now] > 0, down[1][now] > 0)
 
 func _set_clip_speed(value: float) -> void:
 	if _animation_player == null:
@@ -713,8 +760,8 @@ func _select_locomotion_key(state: String, horizontal_speed: float) -> String:
 	if not moving:
 		return fight_stance if _resolved_clips.has(fight_stance) else "IDLE"
 	var jog_threshold := _ref_walk_speed * jog_speed_ratio
-	var walk_native: float = _clip_ground_speed.get(_clip_for_key("WALK"), 0.0)
-	var jog_native: float = _clip_ground_speed.get(_clip_for_key("JOG"), 0.0)
+	var walk_native: float = _clip_steps.get(_clip_for_key("WALK"), {}).get("speed", 0.0)
+	var jog_native: float = _clip_steps.get(_clip_for_key("JOG"), {}).get("speed", 0.0)
 	if walk_native > 0.05 and jog_native > walk_native:
 		# Switch where both clips need the same stretch (geometric mean of their speeds).
 		jog_threshold = sqrt(walk_native * jog_native)
@@ -736,15 +783,17 @@ func _apply_locomotion(state: String, horizontal_speed: float, delta: float, ble
 	_play_key(_loco_key, blend)
 	match _loco_key:
 		"WALK":
-			_set_clip_speed(_rate_for("WALK", horizontal_speed, clampf(horizontal_speed / maxf(_ref_walk_speed, 0.5), 0.85, 1.15)))
+			_walk_at("WALK", horizontal_speed, clampf(horizontal_speed / maxf(_ref_walk_speed, 0.5), 0.85, 1.15))
 		"JOG":
-			_set_clip_speed(_rate_for("JOG", horizontal_speed, clampf(horizontal_speed / maxf(_ref_walk_speed * jog_speed_ratio * 1.1, 0.5), 0.9, 1.1)))
+			_walk_at("JOG", horizontal_speed, clampf(horizontal_speed / maxf(_ref_walk_speed * jog_speed_ratio * 1.1, 0.5), 0.9, 1.1))
 		"SPRINT":
-			_set_clip_speed(_rate_for("SPRINT", horizontal_speed, clampf(horizontal_speed / maxf(_ref_sprint_speed, 0.5), 0.94, 1.06)))
+			_walk_at("SPRINT", horizontal_speed, clampf(horizontal_speed / maxf(_ref_sprint_speed, 0.5), 0.94, 1.06))
 		"CROUCH_MOVING":
-			_set_clip_speed(_rate_for("CROUCH_MOVING", horizontal_speed, 1.0))
+			_walk_at("CROUCH_MOVING", horizontal_speed, 1.0)
 		_:
 			_set_clip_speed(1.0)
+			if _foot_plant != null:
+				_foot_plant.stand()
 
 func _enter_phase(phase: int) -> void:
 	_phase = phase
@@ -778,8 +827,8 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 		if _phase != VisualPhase.AIRBORNE:
 			_enter_phase(VisualPhase.AIRBORNE)
 		_play_key(flight_pose, 0.14)
-		# Up or along a wall, the legs run at the speed of the body.
-		_set_clip_speed(_rate_for("SPRINT", Vector2(horizontal_speed, vertical_speed).length(), 1.0) if flight_pose == "SPRINT" else 1.0)
+		# Up or along a wall, the legs run at the pace of the body.
+		_set_clip_speed(MistbornFootPlant.pace(Vector2(horizontal_speed, vertical_speed).length()) * _clip_length("SPRINT") * 0.5 if flight_pose == "SPRINT" else 1.0)
 		return
 	match _phase:
 		VisualPhase.GROUND, VisualPhase.LANDING:
@@ -845,18 +894,21 @@ func _on_touchdown(state: String, horizontal_speed: float, step: float) -> void:
 func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: float) -> void:
 	if _animation_player == null:
 		return
+	if _foot_plant != null:
+		var eye := get_viewport().get_camera_3d()
+		_foot_plant.active = eye != null and eye.global_position.distance_squared_to(global_position) < FEET_SEEN * FEET_SEEN
 	var entering := gait != _npc_gait
 	_npc_gait = gait
 	match gait:
 		&"walk":
 			_play_key("WALK", 0.2)
-			_set_clip_speed((-1.0 if npc_backwards else 1.0) * _rate_for("WALK", speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0))
+			_walk_at("WALK", speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0, -1.0 if npc_backwards else 1.0)
 		&"run":
 			_play_key("JOG", 0.2)
-			_set_clip_speed(_rate_for("JOG", speed, clampf(speed / 4.6, 0.85, 1.15) if speed > 0.05 else 1.0))
+			_walk_at("JOG", speed, clampf(speed / 4.6, 0.85, 1.15) if speed > 0.05 else 1.0)
 		&"crouch":
 			_play_key("CROUCH_MOVING" if speed > 0.1 else "CROUCH_IDLE", 0.2)
-			_set_clip_speed(_rate_for("CROUCH_MOVING", speed, 1.0) if speed > 0.1 else 1.0)
+			_walk_at("CROUCH_MOVING", speed, 1.0)
 		&"rummage":
 			# Interact is a one-shot; repeat it only after it has finished.
 			if entering or _current_clip_finished():
@@ -914,6 +966,8 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			# idle, look, alert.
 			_play_key("FIGHT_IDLE" if npc_fighting else "IDLE", 0.25)
 			_set_clip_speed(1.0)
+			if _foot_plant != null:
+				_foot_plant.stand()
 	_animation_player.advance(delta)
 
 ## The same gait again is a new blow: it starts over.

@@ -40,9 +40,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 	bend(get_skeleton(), arm, get_skeleton().global_basis.inverse() * _off * weight)
 
 ## Moves the wrist of `arm` (shoulder, elbow, wrist) by `by`, in the skeleton's space: the elbow stays
-## on its side and the hand keeps its turn. A spot out of reach leaves the arm straight towards it.
-static func bend(skeleton: Skeleton3D, arm: Array, by: Vector3) -> void:
-	var pose := arm.map(func(bone: int) -> Transform3D: return skeleton.get_bone_global_pose(bone))
+## on its side (`out` if it was straight) and the hand keeps its turn. A spot out of reach leaves the
+## arm straight towards it. A leg is one too.
+static func bend(skeleton: Skeleton3D, arm: Array, by: Vector3, out := Vector3.ZERO) -> void:
+	var pose := arm.slice(0, 3).map(func(bone: int) -> Transform3D: return skeleton.get_bone_global_pose(bone))
 	var a: Vector3 = pose[0].origin
 	var b: Vector3 = pose[1].origin
 	var c: Vector3 = pose[2].origin
@@ -51,7 +52,8 @@ static func bend(skeleton: Skeleton3D, arm: Array, by: Vector3) -> void:
 	var to := c + by - a
 	var far := clampf(to.length(), absf(upper - fore) + 0.01, (upper + fore) * 0.999)
 	var dir := to.normalized()
-	var side := (b - a).slide(dir).normalized()
+	var was := (c - a).normalized()
+	var side := (Quaternion(was, dir) * ((b - a).slide(was) + out * 0.01)).slide(dir).normalized()
 	var along := (upper * upper + far * far - fore * fore) / (2.0 * far)
 	var elbow := a + dir * along + side * sqrt(maxf(upper * upper - along * along, 0.0))
 	var wrist := a + dir * far

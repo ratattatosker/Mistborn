@@ -49,6 +49,7 @@ func _run() -> void:
 	await _test_jump_and_gravity()
 	await _test_falls()
 	await _test_wall_grab()
+	await _test_feet()
 	await _test_wall_run()
 	await _test_coin_jump()
 	await _test_tin()
@@ -211,6 +212,61 @@ func _test_wall_run() -> void:
 	_release_all()
 
 var _last_coin: MistbornCoin
+
+## Director 2026-12-25 ("el pie resbala y parece que flotas"): the foot that bears you stays where it
+## stepped, and on a roof both soles lie on the slope.
+func _test_feet() -> void:
+	var skeleton := _player.get_node("Visual").get("_skeleton") as Skeleton3D
+	var plant := skeleton.get_node("FootPlant") as MistbornFootPlant
+	var soles: Array[BoneAttachment3D] = []
+	for bone: String in ["ball_l", "ball_r"]:
+		var sole := BoneAttachment3D.new()
+		skeleton.add_child(sole)
+		sole.bone_idx = skeleton.find_bone(bone)
+		soles.append(sole)
+	var paces := {}
+	for key: String in ["", "sprint", "crouch"]:
+		await _reset(BASE + Vector3(0, 0.1, 60), false)
+		if key != "":
+			Input.action_press(key)
+		Input.action_press("move_forward")
+		await _wait(0.8)
+		var slid := 0.0
+		var bore := 0
+		var was: Array[Vector3] = [Vector3.INF, Vector3.INF]
+		for i in 70:
+			await skeleton.skeleton_updated  # the pose as it is drawn, where he is now
+			for foot in 2:
+				var at := (skeleton.global_transform * skeleton.get_bone_global_pose(soles[foot].bone_idx)).origin * Vector3(1, 0, 1)
+				if plant._bears[foot] and was[foot] != Vector3.INF:
+					slid += at.distance_to(was[foot])
+					bore += 1
+				was[foot] = at if plant._bears[foot] else Vector3.INF
+		_release_all()
+		paces[key] = [bore, slid / maxi(bore, 1)]
+	var ok := true
+	for key: String in paces:
+		ok = ok and paces[key][0] > 8 and paces[key][1] < 0.01
+	_expect(ok, "P25_F1_the_foot_that_bears_you_does_not_slide", paces)
+	await _reset(BASE + Vector3(0, 0.1, 60), false)
+	await _wait(0.6)
+	var flat := _over_ground(soles)
+	var roof := _box(BASE + Vector3(60, 6.0, 60), Vector3(14, 0.4, 14))
+	roof.rotation.z = deg_to_rad(30.0)
+	await _reset(BASE + Vector3(60, 7.2, 60), false)
+	await _wait(1.0)
+	var on_roof := _over_ground(soles)
+	_expect(absf(on_roof[0] - flat[0]) < 0.04 and absf(on_roof[1] - flat[1]) < 0.04, "P25_F2_on_a_roof_both_soles_touch_it", {"flat": flat, "roof": on_roof})
+	for sole in soles:
+		sole.queue_free()
+
+func _over_ground(soles: Array[BoneAttachment3D]) -> Array[float]:
+	var high: Array[float] = []
+	for sole in soles:
+		var at := sole.global_position
+		var hit := _player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN, 1, [_player.get_rid()]))
+		high.append(at.y - hit["position"].y if not hit.is_empty() else INF)
+	return high
 
 func _on_coin(coin: MistbornCoin) -> void:
 	_last_coin = coin
