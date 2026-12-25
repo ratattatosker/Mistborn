@@ -1,8 +1,10 @@
 extends MultiMeshInstance3D
 class_name MistbornGroundShadows
 
-## A soft painted shadow under everybody near the camera, in one draw call: the city has no shadow maps.
-## Yours also falls on whatever is below you in the air, so you can see where you will land.
+## The shadow of everybody near the camera, in one draw call: the city has no shadow maps. A soft blot
+## under the feet and a long one away from the lamps, the sun or the moon (ground_shadow.gdshader):
+## if you cast one, there is light on you. Yours also falls on whatever is below you in the air, so you
+## can see where you will land.
 
 const REACH := 45.0
 const FALL := 30.0
@@ -17,15 +19,21 @@ func _ready() -> void:
 	top_level = true
 	custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var quad := PlaneMesh.new()
-	quad.size = Vector2.ONE
+	var cards := SurfaceTool.new()
+	cards.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for card in 3:
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			cards.set_uv(corner)
+			cards.set_uv2(Vector2(card, 0.0))
+			cards.add_vertex(Vector3(corner.x, 0.0, corner.y))
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/characters/ground_shadow.gdshader")
-	quad.material = mat
+	mat.set_shader_parameter(&"brush", MistbornLooks.BRUSH)
+	cards.set_material(mat)
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
-	multimesh.mesh = quad
+	multimesh.mesh = cards.commit()
 	multimesh.instance_count = MOST
 	multimesh.visible_instance_count = 0
 
@@ -65,7 +73,6 @@ func _lay(n: int, body: CharacterBody3D, eye: Vector3) -> int:
 	if up.length_squared() < 0.5:
 		up = Vector3.UP
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-	var size := 1.25 + height * 0.05
-	multimesh.set_instance_transform(n, Transform3D(Basis(side * size, up, side.cross(up) * size), at + up * 0.03))
-	multimesh.set_instance_custom_data(n, Color((1.0 - smoothstep(REACH * 0.6, REACH, far)) * lerpf(1.0, 0.45, clampf(height / 12.0, 0.0, 1.0)), 0.0, 0.0))
+	multimesh.set_instance_transform(n, Transform3D(Basis(side, up, side.cross(up)), at))
+	multimesh.set_instance_custom_data(n, Color((1.0 - smoothstep(REACH * 0.6, REACH, far)) * lerpf(1.0, 0.6, clampf(height / 12.0, 0.0, 1.0)), 1.0 if body == _player else 0.0, height))
 	return n + 1
