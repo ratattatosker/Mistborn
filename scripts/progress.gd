@@ -22,6 +22,7 @@ var _spoiled := false
 func _init(city: LuthadelDistrict) -> void:
 	_city = city
 	name = "Progress"
+	add_to_group("mistborn_progress")
 
 func watch() -> void:
 	_city.mission.finished.connect(func(_told: Dictionary) -> void: save())

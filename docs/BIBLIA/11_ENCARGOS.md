@@ -20,7 +20,7 @@ Pilares: P06, P10. Director 2026-12-23: «falta un porqué». Y, tras medirlos: 
   solo corre mientras te ve: si te pierde en la bruma, se para a respirar y puedes acercarte.
 - **La patrulla que se queda en uno** echa a correr, aunque estuviera peleando: también a golpes se cumple.
 - **Nada está puesto a mano.** Cada encargo se coloca en los tejados y faroles de la ciudad, a unos segundos de donde
-  estás, lejos de la Fortaleza, de los refugios y de otras patrullas. Quien llega de nuevo aparece donde no miras.
+  estás o, si lo eliges en el mapa (S-LU-10), en un barrio al que hay que ir, lejos de la Fortaleza, de los refugios y de otras patrullas. Quien llega de nuevo aparece donde no miras.
 - Cumplido, repone los metales y cura el 25 % de la vida. Morir o estropearlo no acaba los encargos: vuelve el mismo en
   otro sitio. Tras los seis vuelven a empezar con un guardia más (hasta dos).
 - La nómina y la ronda son zona prohibida (rayada en el plano): dentro, los guardias te dan el alto.

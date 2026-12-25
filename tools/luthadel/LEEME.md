@@ -1,0 +1,21 @@
+# Plano de Luthadel
+
+De aquí sale la ciudad entera. Inspirado en el mapa oficial de la Era 1, redibujado; el mapa original no está en el repositorio.
+
+| Fichero | Qué hace | Tarda |
+|---|---|---|
+| `trazado.py` | La forma: muralla, río, puertas, barrios, avenidas, fortalezas, plazas y Kredik Shaw. Se cambia a mano. Lo importan los otros dos. | – |
+| `plano.py` | Con esa forma reparte manzanas, casas, faroles, tapas, puestos de guardia y rondas. Escribe `assets/city/luthadel.json`. | 10 s |
+| `bruma.py` | Pinta el papel del mapa grande: la bruma de fuera (`mapa_bruma.png`) y las distancias al muro y al agua (`mapa_campo.png`), en `assets/city/`. | 12 s |
+
+```
+python3 tools/luthadel/plano.py     # tras tocar trazado.py o el reparto; solo reparte, no hace falta importar
+python3 tools/luthadel/bruma.py     # solo si cambia la muralla o el río
+timeout 900 godot --headless --path . --import   # si han cambiado las imágenes
+```
+
+- Necesita `numpy`, `scipy`, `shapely` y `Pillow`. La semilla es fija: el mismo trazado da siempre la misma ciudad.
+- Medidas en metros, x hacia el este y z hacia el sur. La Fortaleza Venture está en (0, −370).
+- `plano.py` se para si una avenida deja un barrio sin sitio o si el suelo sale con agujeros. Al final imprime un resumen: `pisadas` (casas que se pisan) tiene que ser 0.
+- Lo que se levanta en cada sitio (qué es una torre de barrio, un cantón, una puerta) está en `scripts/city/city_landmarks.gd`.
+- Después de cambiar el plano: `tools/t.sh luthadel_playtest`, `tools/t.sh city_small_jumps_playtest` y `tools/t.sh pass18_city_playtest`.

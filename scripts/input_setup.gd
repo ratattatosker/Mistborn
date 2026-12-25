@@ -81,7 +81,7 @@ const REMAPPABLE := [
 	["move_right", "Derecha"], ["jump", "Saltar"], ["sprint", "Correr"], ["crouch", "Agacharse"],
 	["steel_push", "Acero · empujar"], ["iron_pull", "Hierro · tirar"], ["combat_aim", "Apuntar"],
 	["coin_throw", "Moneda / golpe"], ["counter", "Contraataque"], ["body", "Cuerpo"],
-	["allomantic_focus", "Foco / escuchar"], ["metal_wheel", "Rueda"],
+	["allomantic_focus", "Foco / escuchar"], ["metal_wheel", "Rueda"], ["city_map", "Mapa"],
 	["rest", "Descansar"], ["target_clear", "Soltar objetivo"],
 ]
 ## Verbs with «mantener o alternar»: [action, setting key].

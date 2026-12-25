@@ -50,6 +50,7 @@ const REFUGES := [
 const CARTS := [Vector3(251.9, 0.05, 39.4), Vector3(-13.0, 0.05, 308.0)]
 ## Flask upgrades: rewards for reaching high places (Venture's parapet, the towers of Hasting and Tekiel).
 const UPGRADES := [Vector3(12.0, 29.3, -352.0), Vector3(-515.0, 83.2, -71.0), Vector3(182.0, 59.3, -168.0)]
+const DARK := 10.0
 ## One stack of boxes in this many is loose: Pewter breaks it.
 const LOOSE_BOXES := 16
 const MISSION_LEDGER := MistbornOakChamber.LEDGER
@@ -202,8 +203,18 @@ func build() -> void:
 	_build_walls()
 	for l: Array in plan.data["faroles"]:
 		_lamp(Vector3(l[0], 0.0, l[1]), Vector3(l[2], 0.0, l[3]))
+	# S-AC-13: no manhole cover within 10 m of a lamp (those of squares and keeps are not on the plan).
+	var lit := {}
+	for lamp in _lamp_positions:
+		lit.get_or_add((Vector2(lamp.x, lamp.z) / DARK).floor(), []).append(Vector2(lamp.x, lamp.z))
 	for m: Array in plan.data["tapas"]:
-		_manhole(Vector3(m[0], 0.0, m[1]))
+		var at := LuthadelPlan.at(m)
+		var dark := true
+		for k in 9:
+			for lamp: Vector2 in lit.get((at / DARK).floor() + Vector2(k % 3 - 1, k / 3 - 1), []):
+				dark = dark and lamp.distance_to(at) >= DARK
+		if dark:
+			_manhole(LuthadelPlan.on_ground(at))
 	_build_lamp_halos()
 	_bake_lamp_map()
 	mission = HEIST.new()
@@ -369,7 +380,7 @@ func _build_houses() -> void:
 		var joint := Vector3(v[2], 0.0, v[3])
 		var along := Vector3(v[4], 0.0, v[5])
 		var style: Dictionary = STYLES[kinds[int(houses[int(v[0])][6])]]
-		_roof_step(joint, along, roof_height(one, joint), roof_height(other, joint), style["base"], one["roof"])
+		_roof_step(joint, along, float(v[7]), roof_height(one, joint), roof_height(other, joint), style["base"], one["roof"])
 
 func _build_yards() -> void:
 	for q: Array in plan.data["pozos"]:
@@ -627,7 +638,7 @@ func _look_from_the_top() -> void:
 	var me := _player.global_position
 	for beacon in beacons:
 		var top: Vector3 = beacon["top"]
-		if me.y > top.y - 2.0 and Vector2(me.x - top.x, me.z - top.z).length() < 7.0 and _player.is_on_floor() \
+		if me.y > top.y - 2.0 and Vector2(me.x - top.x, me.z - top.z).length() < 10.0 and _player.is_on_floor() \
 				and progress.draw_quarter(beacon["quarter"]):
 			get_tree().call_group("mistborn_metal_hud", "show_place", beacon["quarter"])
 			get_tree().call_group("mistborn_metal_hud", "show_message", "Ya está en tu mapa · %s" % MistbornInputSetup.key_label(&"city_map"), 3.5)

@@ -33,7 +33,8 @@ func _run() -> void:
 	_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
 	var stats := _city.get_build_stats()
 	_check("city_built", int(stats["buildings"]) > 1500 and int(stats["anchors"]) > 1000, str(stats))
-	_check("build_time_reasonable", float(stats["build_ms"]) < 4000.0, "%.0f ms" % float(stats["build_ms"]))
+	# 2026-12-24: the new Luthadel has 4000 houses where the old one had 2500 and an empty horizon; 4 s became 6.
+	_check("build_time_reasonable", float(stats["build_ms"]) < 6000.0, "%.0f ms" % float(stats["build_ms"]))
 	# Director 2026-12-11: the game starts on a roof (START), standing on it.
 	_check("spawn_on_ground", _player.is_on_floor() and _player.global_position.distance_to(_city.START) < 1.0, str(_player.global_position))
 

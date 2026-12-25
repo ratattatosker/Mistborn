@@ -194,6 +194,7 @@ func _build() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	box.add_child(_spacer(6))
 	box.add_child(buttons)
+	_button(buttons, "new_game", NEW_GAME, _on_new_game)
 	_button(buttons, "reset", "Restablecer", _on_reset)
 	_button(buttons, "benchmark", "Benchmark (F9)", _on_benchmark)
 	_button(buttons, "quit", "Salir", _on_quit)
@@ -397,10 +398,29 @@ func _sync_tutorial_buttons() -> void:
 	var director := _tutorial_director()
 	var inside := director != null
 	(_controls["tutorial"] as Button).visible = not inside
+	(_controls["new_game"] as Button).visible = MistbornProgress.exists() and not inside
+	(_controls["new_game"] as Button).text = NEW_GAME
 	(_controls["tutorial_skip"] as Button).visible = inside and not bool(director.call("is_in_run"))
 	(_controls["tutorial_city"] as Button).visible = inside
 
+const NEW_GAME := "Empezar de nuevo"
+const NEW_GAME_SURE := "¿Borrar la partida?"
+
+## The saved night goes for good: it asks once more on the button itself.
+func _on_new_game() -> void:
+	var button := _controls["new_game"] as Button
+	if button.text != NEW_GAME_SURE:
+		button.text = NEW_GAME_SURE
+		return
+	set_open(false)
+	MistbornProgress.forget()
+	get_tree().reload_current_scene()
+
+func _save_progress() -> void:
+	get_tree().call_group("mistborn_progress", "save")
+
 func _on_tutorial() -> void:
+	_save_progress()
 	set_open(false)
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/tutorial.tscn")
@@ -418,4 +438,5 @@ func _on_tutorial_city() -> void:
 		director.call("go_to_city")
 
 func _on_quit() -> void:
+	_save_progress()
 	get_tree().quit()

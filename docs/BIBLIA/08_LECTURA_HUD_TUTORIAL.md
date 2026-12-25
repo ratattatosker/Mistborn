@@ -75,10 +75,8 @@ Pilares: P06, P10. Problemas: V11–V14.
   - **Al lanzar:** la marca en la mira dice qué hizo la moneda (roja, muerto; tinta, herido; tenue, rebotó). Bajo la mira, «E»
     con una moneda por cada una que volvería a tu mano y un aro por el objeto que lanzaste.
   - **Con un objeto a tu lado:** aro sobre quien lo recibiría y qué le haría («Lo abre», «Lo tumba», «Se apartará»…).
-  - **Minimapa:** plano a tinta de 180 px y 160 m de lado, visto desde arriba, que gira con la cámara. Más tinta cuanto más
-    alto el edificio; el canal con olas, la muralla, las fortalezas y la zona prohibida rayada en rojo. Encima, guardias con
-    su cono, ruidos oídos con Estaño y objetivos en dorado, clavados al borde con su distancia. `scripts/ui/minimap.gd`
-    pinta la ciudad una sola vez.
+  - **Minimapa:** la maqueta de la ciudad en relieve, con la rosa de los ocho metales. Manda S-LU-09 en `14_LUTHADEL.md`.
+    Encima, guardias con su cono, ruidos oídos con Estaño y objetivos en dorado, clavados al borde con su distancia.
 - **S-UI-12 — HUD «mínimo diegético» (director 2026-12-10, hecho).** Manda sobre lo anterior de este capítulo; donde
   difiera, manda S-UI-13.
   - **Línea visual:** casi nada fijo; sin cajas; texto con sombra fina; una fuente (Inter Medium, OFL, también fuente

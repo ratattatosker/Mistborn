@@ -74,10 +74,17 @@ func try_start(move_dir: Vector3) -> bool:
 	var space := _player.get_world_3d().direct_space_state
 	var feet := _player.global_position
 	var exclude: Array[RID] = [_player.get_rid()]
-	# 1. A wall in front of the chest.
-	var chest := feet + Vector3.UP * 0.9
-	var wall := _ray(space, chest, chest + fwd * wall_probe_distance, exclude)
-	if wall.is_empty() or absf((wall["normal"] as Vector3).y) > 0.35:
+	# 1. A wall in front of the chest; or of the thighs, when the edge is already lower than that
+	# (a pitched roof begins right there, and its slope is no wall).
+	var chest := Vector3.ZERO
+	var wall := {}
+	for height_of_ray: float in [0.9, 0.45]:
+		chest = feet + Vector3.UP * height_of_ray
+		wall = _ray(space, chest, chest + fwd * wall_probe_distance, exclude)
+		if not wall.is_empty() and absf((wall["normal"] as Vector3).y) <= 0.35:
+			break
+		wall = {}
+	if wall.is_empty():
 		return false
 	var wall_dist := chest.distance_to(wall["position"])
 	# 2. A walkable top within reach, a little past the wall face.
@@ -87,7 +94,9 @@ func try_start(move_dir: Vector3) -> bool:
 	if top.is_empty() or (top["normal"] as Vector3).y < 0.7:
 		return false
 	var ledge: Vector3 = top["position"]
-	var height := ledge.y - feet.y
+	# What the hands reach for is the edge of the roof, lower than where you will stand on its slope.
+	var up: float = (top["normal"] as Vector3).y
+	var height := ledge.y - 0.45 * sqrt(1.0 - up * up) / up - feet.y
 	if height < min_height or height > reach:
 		return false
 	var speed := Vector3(_player.velocity.x, 0.0, _player.velocity.z).length()

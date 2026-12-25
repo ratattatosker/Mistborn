@@ -2728,8 +2728,8 @@ func _physics_body(real_delta: float) -> void:
 	_push_velocity = _push_velocity.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
 	if not is_on_floor():
 		velocity.y -= fall_pull * delta
-	elif velocity.y <= 0.0:
-		velocity.y = -0.1
+	elif velocity.y < 0.0:
+		velocity.y = 0.0  # floor_snap_length holds him down; pressing him into the floor tripled the cost of a step
 	# A guard standing still on the ground has nothing to slide: skip the physics query.
 	if velocity.x != 0.0 or velocity.z != 0.0 or not is_on_floor() or _push_velocity != Vector3.ZERO:
 		var v := velocity

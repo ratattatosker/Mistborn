@@ -20,6 +20,7 @@ Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 | **S-JU** | Encargos: por qué seguir jugando tras el robo | `11_ENCARGOS.md` |
 | **S-CO** | Combate: avisos de color, abrir y rematar, monedas y objetos | `12_COMBATE.md` |
 | **S-RO** | El robo: focos, Lanzamonedas que derriban, Cámara de Roble, entradas | `13_ROBO.md` |
+| **S-LU** | Luthadel: plano, barrios, Kredik Shaw, río, mapa, minimapa y partida guardada | `14_LUTHADEL.md` |
 | **V-xx** | Problemas detectados en vídeo de juego | `01_ANALISIS_VIDEO_2026-12-07.md` |
 | **Q-xx** | Checklist de validación de cada build | `09_CHECKLIST.md` |
 | **S-ART** | Arte conceptual de referencia (Souls & Forge) y propuestas: modelo único, aterrizaje con moneda | `10_ARTE_CONCEPTUAL.md` |

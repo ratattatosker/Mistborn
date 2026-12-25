@@ -67,6 +67,8 @@ func _towers() -> void:
 			missing.append(quarter)
 			continue
 		await _stand((beacon[0]["top"] as Vector3) + Vector3.UP * 0.6, 55)
+		if _player.get_floor_normal().y < 0.95 or absf(_player.global_position.y - (beacon[0]["top"] as Vector3).y) > 0.5:
+			missing.append("%s: no hay dónde posarse (%s, suelo %s)" % [quarter, _player.global_position, _player.get_floor_normal()])
 		if not progress.drawn.has(quarter):
 			missing.append("%s en %s, a %s" % [quarter, beacon[0]["top"], _player.global_position])
 	_check("each_tower_draws_its_quarter", missing.is_empty(), str(missing))
@@ -196,6 +198,17 @@ func _saving() -> void:
 	_check("the_map_remembers", _city.progress.drawn == ["Los Recovecos", "Barrio Noble"] and _city.wayfinder.goal.is_equal_approx(Vector3(-300.0, 1.0, 100.0)), str(_city.progress.drawn))
 	_check("what_is_done_stays_done", _city.mission.state == &"done" and _city.jobs.times[&"duelo"] == 2)
 	_check("an_upgrade_is_found_once", get_tree().get_nodes_in_group("mistborn_upgrade").filter(func(v: MistbornMetalVial) -> bool: return v.is_available()).size() == LuthadelDistrict.UPGRADES.size() - 1)
+	# Beginning anew asks first, and asks again the next time the menu opens.
+	var menu := get_tree().get_first_node_in_group("mistborn_options_menu")
+	menu.call("set_open", true)
+	var button := (menu.get("_controls") as Dictionary)["new_game"] as Button
+	var offered := button.visible
+	menu.call("_on_new_game")
+	var asked := button.text
+	menu.call("set_open", false)
+	menu.call("set_open", true)
+	_check("a_new_game_asks_first", offered and asked.begins_with("¿") and not button.text.begins_with("¿") and MistbornProgress.exists(), "%s %s" % [asked, button.text])
+	menu.call("set_open", false)
 	# A file cut short is set aside and the night begins anew.
 	var broken := FileAccess.open(SAVED, FileAccess.WRITE)
 	broken.store_string("{\"version\": 1, \"drawn\": [")

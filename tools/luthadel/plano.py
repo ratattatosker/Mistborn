@@ -1,6 +1,6 @@
 """Saca de trazado.py la ciudad entera y la deja en assets/city/luthadel.json, en metros del juego.
 
-    python3 tools/luthadel/plano.py        (numpy y shapely; un minuto)
+    python3 tools/luthadel/plano.py        (numpy y shapely; diez segundos)
 
 Corta el suelo en manzanas y las manzanas en solares, pone una casa en cada solar, y alrededor faroles, tapas,
 chimeneas, muelles y rondas. El juego (scripts/city/luthadel_district.gd) solo levanta lo que aquí se decide.
@@ -336,8 +336,14 @@ for i, c in enumerate(casas):
                 continue
             v = [p[0] * largo_eje[0] + p[1] * largo_eje[1] for p in x.exterior.coords]
             if max(v) - min(v) >= 2.4:
-                q = x.centroid
-                vecinas.append((i, int(j), q.x, q.y, eje[0] * signo, eje[1] * signo, bit))
+                # La junta: en medio del hueco entre las dos paredes y de lo que comparten.
+                e = (eje[0] * signo, eje[1] * signo)
+                cara = c.x * e[0] + c.z * e[1] + (c.w if bit in (4, 8) else c.d) / 2
+                hueco = max(0.0, min(p[0] * e[0] + p[1] * e[1] for p in x.exterior.coords) - cara)
+                largo = (max(v) + min(v)) / 2 - (c.x * largo_eje[0] + c.z * largo_eje[1])
+                fuera = cara + hueco / 2 - (c.x * e[0] + c.z * e[1])
+                q = (c.x + e[0] * fuera + largo_eje[0] * largo, c.z + e[1] * fuera + largo_eje[1] * largo)
+                vecinas.append((i, int(j), *q, *e, bit, hueco))
     if not c.calle & 1:
         c.calle |= 1
         c.patio &= ~1
@@ -364,7 +370,9 @@ def pisada(c, x, z):
     if c.tejado in ("dos aguas", "de lado"):
         fondo = (c.d if c.tejado == "dos aguas" else c.w) + 0.8
         return h + min(max(fondo * 0.30, 1.2), 7.0) * (1.0 - (b if c.tejado == "dos aguas" else a))
-    return h + (0.0 if c.tejado == "sierra" else 0.7)
+    if c.tejado == "cuatro aguas":
+        return h + 0.4 + min(max(min(c.w, c.d) * 0.28, 1.6), 6.0) * (1.0 - max(a, b))
+    return h + (0.9 if c.tejado == "plano" else 0.0)
 
 
 quietas = False
@@ -696,7 +704,7 @@ datos = {
         for i, c in enumerate(casas)
     ],
     # casa, casa, x, z, hacia la segunda (dx, dz), lado de la primera
-    "vecinas": [[i, j, round(x, 2), round(z, 2), round(a, 3), round(b, 3), l] for i, j, x, z, a, b, l in vecinas],
+    "vecinas": [[i, j, round(x, 2), round(z, 2), round(a, 3), round(b, 3), l, round(h, 2)] for i, j, x, z, a, b, l, h in vecinas],
     "manzanas": [[ESTILOS.index(t), plano(m)] for m, t in manzanas],
     "faroles": faroles,
     "tapas": tapas,

@@ -22,6 +22,7 @@ const HALF_RATE_DISTANCE := 25.0
 const FAR_DISTANCE := 90.0
 const FAR_FRAMES := 12
 const ALERT_FAR_FRAMES := 6
+const FORGOTTEN_DISTANCE := 180.0  # twice as far as anyone can be seen or heard, alert or not
 
 @export var patrol: Array[Vector3] = []
 @export_enum("walk", "run", "crouch") var style: String = "walk"
@@ -130,14 +131,14 @@ func set_draw_distance(value: float) -> void:
 	if rig != null:
 		rig.set_draw_distance(value)
 
-## Time to live through in this frame, 0 when it is not his turn. An alert person never drops to the slowest pace.
+## Time to live through in this frame, 0 when it is not his turn. An alert person never drops to the slowest pace, unless you left him far behind.
 func _step_time(real_delta: float, alert: bool) -> float:
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as Node3D
 	var far := _player_ref.global_position.distance_squared_to(global_position) if _player_ref != null else 0.0
 	_step_every = 1
 	if far > HALF_RATE_DISTANCE * HALF_RATE_DISTANCE:
-		_step_every = 2 if far <= FAR_DISTANCE * FAR_DISTANCE else (ALERT_FAR_FRAMES if alert else FAR_FRAMES)
+		_step_every = 2 if far <= FAR_DISTANCE * FAR_DISTANCE else (ALERT_FAR_FRAMES if alert and far < FORGOTTEN_DISTANCE * FORGOTTEN_DISTANCE else FAR_FRAMES)
 	_time_owed += real_delta
 	if (Engine.get_physics_frames() + _turn_offset) % _step_every != 0:
 		return 0.0
@@ -219,7 +220,7 @@ func _physics_process(real_delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= 9.8 * delta
 	else:
-		velocity.y = -0.1
+		velocity.y = 0.0  # floor_snap_length holds him down (see guard.gd)
 	var v := velocity
 	velocity *= _world_scale * stretch
 	move_and_slide()

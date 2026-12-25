@@ -107,6 +107,7 @@ func _test_climb() -> void:
 		var start_y := _player.global_position.y
 		Input.action_press("move_forward")
 		var best_y := start_y
+		var up := false
 		for i in range(60 * 10):
 			if i % 24 == 0 and _player.is_on_floor():
 				Input.action_press("jump")
@@ -122,13 +123,15 @@ func _test_climb() -> void:
 				Input.action_press("move_right")
 			await get_tree().physics_frame
 			best_y = maxf(best_y, _player.global_position.y)
-			if _player.is_on_floor() and _player.global_position.y > float(l["high"]) - 0.4 and _player.global_position.distance_to(joint + Vector3.UP * _player.global_position.y) > 1.2:
+			# On top is standing past the edge of the high roof (some slope down behind it at once,
+			# and a flat one lies 0.9 m under its parapet).
+			up = _player.is_on_floor() and _player.global_position.y > float(l["high"]) - 1.0 and (_player.global_position - joint).dot(to_wall) > 0.3
+			if up:
 				break
 		Input.action_release("move_forward")
 		Input.action_release("jump")
 		Input.action_release("move_left")
 		Input.action_release("move_right")
-		var up := _player.is_on_floor() and _player.global_position.y > float(l["high"]) - 0.4
 		if up:
 			climbed += 1
 		# Back down the same way: walk off towards the low roof.

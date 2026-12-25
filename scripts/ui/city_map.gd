@@ -29,7 +29,7 @@ const INK_SECONDS := 2.6
 ## Where each name is written, from the heart of its quarter (m), how big and how turned.
 const QUARTERS: Dictionary[String, Array] = {
 	"Nidos de Ceniza": [Vector2(18.0, 0.0), 12, -0.62], "Hilera de Álamos": [Vector2(30.0, 10.0), 12, -0.20],
-	"Los Recovecos": [Vector2(0.0, 10.0), 15, -0.30], "Barrio de los Hoteles": [Vector2(6.0, 4.0), 13, 0.08],
+	"Los Recovecos": [Vector2(20.0, 10.0), 15, -0.30], "Barrio de los Hoteles": [Vector2(6.0, 4.0), 13, 0.08],
 	"Puerta Vieja": [Vector2(-8.0, 0.0), 18, 0.10], "Barrio Comercial": [Vector2(-10.0, 60.0), 18, 0.18],
 	"Las Grietas": [Vector2(-4.0, 0.0), 15, -0.30], "Barrio Industrial": [Vector2(34.0, 26.0), 15, 0.10],
 	"Barrio de los Bloques": [Vector2(-24.0, 10.0), 12, 0.0], "Nidos de Hollín": [Vector2(60.0, 0.0), 14, 0.0],
@@ -98,7 +98,7 @@ func is_open() -> bool:
 	return _open
 
 func set_open(on: bool) -> void:
-	if on == _open or (on and (get_tree().paused or _player() == null)):
+	if on == _open or (on and (get_tree().paused or _player() == null or bool((_player().get_node("Vitals") as MistbornPlayerVitals).is_fallen()))):
 		return
 	_open = on
 	visible = on
@@ -160,7 +160,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				_to_middle -= way * _to_height / _over.size.y
 				_middle = _to_middle
-		_find_hover()
+		_find_hover(_over.get_local_mouse_position())
 
 func _on_button(click: InputEventMouseButton) -> void:
 	match click.button_index:
@@ -202,8 +202,7 @@ func _burn(on: bool) -> void:
 		_to_height = _before.z
 	_sfx("steel_on")
 
-func _find_hover() -> void:
-	var cursor := _over.get_local_mouse_position()
+func _find_hover(cursor: Vector2) -> void:
 	var now := {}
 	for card in _cards:
 		if (card["rect"] as Rect2).has_point(cursor):
@@ -217,7 +216,7 @@ func _find_hover() -> void:
 		_over.queue_redraw()
 
 func _click(at: Vector2) -> void:
-	_find_hover()
+	_find_hover(at)
 	match _hover.get("what"):
 		&"job":
 			_city.jobs.go_to(_hover["id"])
@@ -404,11 +403,31 @@ func _draw_gates() -> void:
 		_over.draw_circle(at, 11.0, PAPER, true, -1.0, true)
 		_over.draw_arc(at, 11.0, 0.0, TAU, 32, INK, 1.6, true)
 		S.sign_at(_over, GATE_SIGNS[metal], at, 17.0, INK)
-		_write("Puerta del " + metal, at + GATES[metal], 12, INK, ITALIC, Color(0.72, 0.72, 0.71, 0.9), true, 6)
+		var name_at := at + GATES[metal]
+		if name_at.y < 500.0:
+			name_at.x = minf(name_at.x, _over.size.x - 280.0)  # clear of the column of notes
+		_write("Puerta del " + metal, name_at, 12, INK, ITALIC, Color(0.72, 0.72, 0.71, 0.9), true, 6)
+
+## Slides a name up or down until no tower or seal lies on it.
+func _clear_of_marks(at: Vector2, wide: float, size: float, marks: PackedVector2Array) -> Vector2:
+	for step: float in [0.0, 1.0, -1.0, 2.0, -2.0]:
+		var there := at + Vector2(0.0, step * (size * 0.5 + 8.0))
+		var free := true
+		for mark in marks:
+			free = free and (absf(mark.x - there.x) > wide * 0.5 + 10.0 or absf(mark.y - there.y) > size * 0.5 + 9.0)
+		if free:
+			return there
+	return at
 
 func _draw_names() -> void:
 	var grow := clampf(pow(WHOLE / _height, 0.55), 1.0, 2.3)
 	var plan := _city.plan
+	var marks := PackedVector2Array()
+	for quarter in QUARTERS:
+		if not _reach.has(quarter):
+			marks.append(_on_ground(Vector2(_tower_of(quarter).x, _tower_of(quarter).z)))
+	for job in MistbornNightJobs.JOBS:
+		marks.append(_at(_city.jobs.site_of(job["id"])))
 	for quarter in QUARTERS:
 		var how := QUARTERS[quarter]
 		var at := _on_ground(plan.quarters[quarter] + (how[0] as Vector2))
@@ -419,6 +438,7 @@ func _draw_names() -> void:
 			_spread(quarter.to_upper(), at, size, how[2], INK, HALO)
 		else:
 			# Not drawn yet: its name in pencil, and the tower from which it can be.
+			at = _clear_of_marks(at, ITALIC.get_string_size(quarter, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, size, marks)
 			_spread(quarter, at, size, how[2], Color(INK, 0.42), Color.TRANSPARENT, 0.4, ITALIC)
 			_draw_tower(quarter)
 	_spread("RÍO CHANNEREL", _on_ground(plan.site("Muelles") + Vector2(66.0, -58.0)), int(13.0 * grow), 1.05, Color(INK, 0.85), Color(0.74, 0.77, 0.77, 0.9), 3.5, ITALIC)
@@ -429,7 +449,10 @@ func _draw_names() -> void:
 		var at := _on_ground(LuthadelPlan.at(keep, 1) + Vector2(0.0, float(keep[3]) * 0.62)) + Vector2(0.0, 8.0)
 		if (canton and _height > 900.0) or _is_covered(at):
 			continue
-		_write(keep[0], at, int((12.0 if canton else 14.0) * grow), INK, ITALIC, HALO)
+		var size := int((12.0 if canton else 14.0) * grow)
+		var lift := Vector2(0.0, size * 0.32)  # _write takes the foot of the letters, marks are weighed from their middle
+		at = _clear_of_marks(at - lift, ITALIC.get_string_size(keep[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, size, marks) + lift
+		_write(keep[0], at, size, INK, ITALIC, HALO)
 	if _height < 1000.0:
 		for square: Array in plan.data["plazas"]:
 			_write(square[0], _on_ground(LuthadelPlan.at(square, 1)), int(12.0 * grow), INK, ITALIC, HALO)

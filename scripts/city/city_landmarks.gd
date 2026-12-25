@@ -196,9 +196,19 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 	_col_box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), b)
 	mass.box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), stone_dark, KIND_PAINT, yaw)
 	_col_box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), b)
-	mass.pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s, slate)
-	_col_pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s)
-	_spire(c + Vector3.UP * (th + 1.0 + 16.0 * s), 9.0 * s, keep_name)
+	if wicket:
+		mass.pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s, slate)
+		_col_pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s)
+		_spire(c + Vector3.UP * (th + 1.0 + 16.0 * s), 9.0 * s, keep_name)
+	else:
+		# The lookout of its quarter: flat, with a fire on top. Nobody can stand on a roof this steep.
+		var deck := c + Vector3.UP * (th + 1.0)
+		for side in range(4):
+			var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
+			for k in 5:
+				detail.box(deck + n * (tw * 0.5 + 0.4) + n.cross(Vector3.UP) * ((float(k) - 2.0) * tw * 0.24) + Vector3.UP * 0.7, Vector3(2.0, 1.4, 0.7), stone_dark, KIND_PAINT, atan2(n.x, n.z))
+		_brazier(deck + b * Vector3(-tw * 0.3, 0.0, -tw * 0.3))
+		_spire(deck + b * Vector3(tw * 0.34, 0.0, tw * 0.34), 12.0 * s, keep_name)
 	for side in range(4):
 		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
 		var right := n.cross(Vector3.UP)
@@ -552,13 +562,17 @@ func _great_stack(t: Vector3, title: String) -> Vector3:
 	_smokestack(t, tall, 5.0)
 	_landmark(t, 0.0, 10.0, 10.0, tall)
 	var deck := t + Vector3.UP * (tall - 5.0)
-	_drum(_mass_at(t), deck, 6.4, 6.4, 0.5, IRON, 14)
+	var rim := 8.0
+	_drum(_mass_at(t), deck, rim, rim, 0.5, IRON, 14)
 	for k in 14:
 		var out := Vector3.BACK.rotated(Vector3.UP, TAU * float(k) / 14.0)
-		_detail_at(t).box(deck + out * 6.2 + Vector3.UP * 0.95, Vector3(0.1, 0.9, 0.1), IRON, KIND_METAL)
-		_detail_at(t).box(deck + out * 6.2 + Vector3.UP * 1.4, Vector3(2.8, 0.1, 0.1), IRON, KIND_METAL, atan2(out.x, out.z))
-	_brazier(deck + Vector3(0.0, 0.5, 5.3))
-	return deck + Vector3(5.2, 0.5, 0.0)
+		_detail_at(t).box(deck + out * (rim - 0.2) + Vector3.UP * 0.95, Vector3(0.1, 0.9, 0.1), IRON, KIND_METAL)
+		_detail_at(t).box(deck + out * (rim - 0.2) + Vector3.UP * 1.4, Vector3(3.6, 0.1, 0.1), IRON, KIND_METAL, atan2(out.x, out.z))
+	# Lightning rods: the iron you see from the street, whichever side you come from.
+	for k in 3:
+		_spire(deck + Vector3.RIGHT.rotated(Vector3.UP, TAU * (float(k) + 0.5) / 3.0) * (rim - 0.7) + Vector3.UP * 0.5, 11.0, title)
+	_brazier(deck + Vector3(0.0, 0.5, 6.2))
+	return deck + Vector3(6.2, 0.5, 0.0)
 
 ## The water of the tenements: an iron tank on legs, over blocks that all look alike.
 func _water_tank(t: Vector3, yaw: float, title: String) -> Vector3:

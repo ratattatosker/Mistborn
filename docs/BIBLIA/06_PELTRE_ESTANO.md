@@ -49,7 +49,7 @@ Todos los números son iniciales.
   Cuerpos persistentes toda la noche (inconscientes y muertos); los inconscientes no despiertan solos; un guardia que
   encuentra uno lo despierta en 5 s. Sin Peltre se arrastra a 1,5 m/s con 4 m de ruido; con Peltre se carga a
   hombros a 3,5 m/s, sin correr ni saltar. Coger 0,6 s, soltar 0,3 s. Lanzar (Peltre) hasta 5 m, ruido 8 m.
-  Escondites: contenedores (2 cuerpos), oscuridad total, canal, tejados fuera de patrulla. Detección del cuerpo con
+  Escondites: contenedores (2 cuerpos), oscuridad total, el río, tejados fuera de patrulla. Detección del cuerpo con
   la regla de luz y cono del jugador quieto. Cuerpo encontrado: búsqueda 45 s en 20 m; si es muerto, alarma
   (S-AC-10). Tecla del cuerpo: F (S-UI-07). Contraataque: R (S-UI-07).
 - **S-PE-06 — Frascos: uno por metal (R41).** Decisión del director (2026-12-10): **cada metal tiene su frasco**;
@@ -88,7 +88,7 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
     - Pasos (caminando): se oyen hasta 75 m, cada 0,55 s.
     - Respiración (quieto): cada ~3 s, hasta 20 m; 35 m si escuchas.
     - A menos de 6 m se oye siempre: nadie te sorprende pegado a ti.
-    - El ruido de fondo (canales, fundiciones) acorta esos alcances en su zona.
+    - El ruido de fondo (puentes, fundiciones) acorta esos alcances en su zona.
   - **Escuchar** = quieto en el suelo con el Estaño ardiendo, 0,35 s. Sin tecla: Ctrl es siempre el Foco.
     Escuchando, la imagen pierde algo de color y oscurece los bordes (como TLOU2) y el oído llega más lejos.
   - Accesibilidad: la escucha mejorada (barrido de 1–5 s, tono por altura) sigue igual.

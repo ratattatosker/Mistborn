@@ -16,7 +16,7 @@ const ROW_H := 24.0
 const MARGIN := 24.0
 ## What each key does when nothing special is going on (not drawn).
 const BASICS := {"Shift": "Correr", "Espacio": "Saltar", "Q · E": "Empujar · tirar del metal",
-	"Clic der.": "Apuntar", "C": "Agacharse", "Tab": "Rueda · metales y frascos"}
+	"Clic der.": "Apuntar", "C": "Agacharse", "Tab": "Rueda · metales y frascos", "M": "Mapa de Luthadel"}
 ## Seconds a row stays bright after it appears or changes.
 const FRESH_SECONDS := 4.0
 ## A row you have had before your eyes this long is learned and no longer drawn (director
@@ -180,10 +180,12 @@ func refresh() -> void:
 		# Director 2026-12-16: listening is standing still with Tin; taught a few times.
 		_add("Quieto", "Escuchar: oyes más lejos", true)
 	_add("Tab", "Rueda · metales y frascos", true)
+	if get_tree().has_group("mistborn_city_map"):
+		_add("M", "Mapa de Luthadel", true)
 
 ## S-UI-08: the panel shows the key bound now, not the default.
 const KEY_ACTIONS := {"Shift": "sprint", "Espacio": "jump", "Clic der.": "combat_aim", "Clic izq.": "coin_throw",
-	"F": "body", "G": "rest", "R": "counter", "C": "crouch", "Ctrl": "allomantic_focus", "Tab": "metal_wheel"}
+	"F": "body", "G": "rest", "R": "counter", "C": "crouch", "Ctrl": "allomantic_focus", "Tab": "metal_wheel", "M": "city_map"}
 
 func _add(key: String, action: String, active: bool, changed: bool = false) -> void:
 	var default_key := key

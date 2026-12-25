@@ -358,10 +358,23 @@ func _run() -> void:
 	var per_guard := 500.0 / 12.0 * float(get_tree().get_nodes_in_group("mistborn_guard").size())
 	_check("guards_cost_under_half_a_millisecond", near_us < per_guard and close_us < per_guard, [near_us, close_us, per_guard])
 	# S-AC-11: an aimed coin breaks a lamp's glass; light drops; the first guard relights it, dimmer.
-	var lamp: Vector3 = _city.get_nearest_lamps(boulevard.global_position, 1)[0]
+	# The nearest street lamp with a clear throw (lanterns on walls and braziers are lamps too).
+	var posts: Array = (_city.plan.data["faroles"] as Array).duplicate()
+	var guard_at := Vector2(boulevard.global_position.x, boulevard.global_position.z)
+	posts.sort_custom(func(a: Array, b: Array) -> bool: return Vector2(a[0], a[1]).distance_squared_to(guard_at) < Vector2(b[0], b[1]).distance_squared_to(guard_at))
+	var lamp := Vector3.ZERO
+	var from := Vector3.ZERO
+	for post: Array in posts.slice(0, 6):
+		var near_by := _city.get_nearest_lamps(Vector3(post[0], 4.0, post[1]), 1)[0]
+		for k in 8:
+			var stand := Vector3(near_by.x, 0.2, near_by.z) + Vector3(0.0, 0.0, 8.0).rotated(Vector3.UP, TAU * float(k) / 8.0)
+			var sight := PhysicsRayQueryParameters3D.create(near_by + (stand + Vector3.UP * 1.5 - near_by).normalized() * 0.6, stand + Vector3.UP * 1.5, 1)
+			if from == Vector3.ZERO and _city.get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+				lamp = near_by
+				from = stand
 	var under := Vector3(lamp.x, 0.5, lamp.z)
 	var lit := MistbornLightExposure.at(get_tree(), _city.get_world_3d(), under)
-	_player.global_position = lamp + Vector3(0, -5.5, 8)
+	_player.global_position = from
 	_player.velocity = Vector3.ZERO
 	await _frames(2)
 	var traversal := _player.get_node("Traversal") as MistbornTraversalController
@@ -376,6 +389,7 @@ func _run() -> void:
 	_check("coin_breaks_a_lamp_and_light_drops", broke and dark < lit - 0.1, [lit, dark])
 	_player.global_position = under + Vector3(60.0, 80.0, 0.0)  # out of the way, and near enough for him to stay
 	_player.set_physics_process(false)
+	boulevard.global_position = from
 	boulevard.call("_begin_investigate", under, true)
 	var relit := false
 	for i in range(60 * 40):

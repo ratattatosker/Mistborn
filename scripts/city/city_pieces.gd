@@ -433,8 +433,9 @@ static func roof_height(house: Dictionary, p: Vector3) -> float:
 
 ## Where two houses meet at `joint` (ground level; `along` points from the first to the second) with
 ## walkable roof heights `h_prev` and `h_next`: if the step is more than a plain jump + ledge grab,
-## a stair of chimney stacks on the lower roof splits it into small jumps.
-func _roof_step(joint: Vector3, along: Vector3, h_prev: float, h_next: float, base: Color, roof: String) -> void:
+## a stair of chimney stacks on the lower roof splits it into small jumps. `gap`: metres between the two
+## walls, `joint` in the middle; the first stack closes it, so that nobody drops down behind.
+func _roof_step(joint: Vector3, along: Vector3, gap: float, h_prev: float, h_next: float, base: Color, roof: String) -> void:
 	var diff := absf(h_next - h_prev)
 	var low := minf(h_prev, h_next)
 	var away := -along if h_next > h_prev else along  # into the lower house
@@ -447,10 +448,10 @@ func _roof_step(joint: Vector3, along: Vector3, h_prev: float, h_next: float, ba
 	for k in range(steps):
 		# Highest stack against the taller wall, lower ones further onto the low roof.
 		var top := low + diff * float(steps - k) / float(steps + 1)
-		var c := joint + away * (0.75 + 1.4 * float(k))
+		var c := joint + away * (0.65 if k == 0 else gap * 0.5 + 0.65 + 1.4 * float(k))
 		var bottom := low - 1.0
 		var center := Vector3(c.x, (top + bottom) * 0.5, c.z)
-		var size := Vector3(1.3, top - bottom, 1.3)
+		var size := Vector3(1.3, top - bottom, 1.4 + (gap if k == 0 else 0.0))
 		detail.box(center, size, _vary(base), KIND_PAINT, b.get_euler().y)
 		_col_box(center, size, b)
 
@@ -612,7 +613,10 @@ func _smokestack(base: Vector3, height: float, thick := 2.8) -> void:
 	mass.box(base + Vector3.UP * 2.5, Vector3(r0 * 2.6, 5.0, r0 * 2.6), Color(0.33, 0.24, 0.20), KIND_PAINT)
 	mass.cylinder(base + Vector3.UP * 5.0, r0, r1, height - 5.0, 12, _vary(Color(0.44, 0.27, 0.21)), KIND_PAINT, true, 0.75)
 	_col_box(base + Vector3.UP * 2.5, Vector3(r0 * 2.6, 5.0, r0 * 2.6))
-	_col_cylinder(base + Vector3.UP * 5.0, r0, height - 5.0)
+	# It tapers: one cylinder for its foot and a slimmer one for the rest, or its top is wrapped in thin air.
+	var half := (height - 5.0) * 0.5
+	_col_cylinder(base + Vector3.UP * 5.0, r0, half)
+	_col_cylinder(base + Vector3.UP * (5.0 + half), lerpf(r0, r1, 0.5), half)
 	# Soot at the top.
 	mass.cylinder(base + Vector3.UP * (height - 3.0), r1 + 0.05, r1 + 0.05, 3.0, 12, Color(0.12, 0.11, 0.11), KIND_PAINT, true)
 	# Iron bands: a ladder of anchors up the stack.
