@@ -70,7 +70,7 @@ Cubos, tapas, barriles con aros, cascos y porras: todo metal suelto es un arma.
 
 ## S-CO-07 — Q sobre la gente
 - Q lanza al que tienes delante. Si choca con otro, caen los dos; contra una pared, queda sin sentido.
-- El mismo truco dos veces no sirve: él (8 s) y los que lo vieron (5 s) se plantan, y entonces sales despedido tú.
+- El mismo truco dos veces no sirve (S-CO-11): él y los que lo vieron se plantan durante 8 s, y entonces sales despedido tú.
   Es también una forma de salir de un corro. Abierto, vuela igual.
 
 ## S-CO-08 — Caer del cielo
@@ -90,6 +90,17 @@ Pulsar Q o E **justo cuando el golpe acierta** (desde 0,10 s antes hasta 0,15 s 
 En pelea la cámara va a 2,9 m, al hombro, y tú ocupas algo más de la mitad del alto, como en Ragnarök. Con el ratón quieto
 gira un poco si el que golpeas queda tapado; moverlo la suelta. La capa se abre por delante mientras peleas.
 
+## S-CO-11 — Quien ha visto un truco lo espera
+Director, 2026-12-25. Seis trucos se delatan: el objeto lanzado, su vuelta con E, caer del cielo, embestir (9 s cada uno), Q (8 s)
+y el golpe fuerte (6 s). El que lo recibe y todos los que pelean contigo a menos de 18 m lo esperan: lo esquivan o se plantan,
+contestan al momento y te lo dicen («¡Ese ya me lo sé!»). Otro truco sí les entra: alternar es pelear bien.
+
+## S-CO-12 — El clic siempre golpea
+Aunque no haya nadie delante, y también a quien no te ha visto todavía.
+
+## S-CO-13 — Estaño y Peltre
+La pareja de la pelea: `06_PELTRE_ESTANO.md`, S-PE-09.
+
 ## Medido con un robot de reflejos humanos
 Reacciona a 0,24 s, apunta con 1,2° de error y se despista en uno de cada siete golpes (dos de cada cinco si vienen de
 fuera de la cámara). `docs/INVESTIGACION/06_ANALISIS_COMBATE_Y_VUELO.md` tiene la tabla de antes y después.
@@ -103,4 +114,15 @@ Tras los golpes nuevos (2026-12-24):
 | Parar y golpear, sin metales | dos | 17 de 17 (de 3 a 100 de vida) | 56 |
 | Acero, Hierro y lo que haya en la calle | tres | 16 de 16 | 56 |
 
-Pruebas: `tests/combat_playtest.gd` (CB01–CB31).
+Con los metales por parejas (2026-12-29):
+
+| Cómo pelea | Contra | Gana | Tiempo | Vida | Gasto |
+|---|---|---|---|---|---|
+| Machacar un botón con Peltre | tres soldados | 8 de 8 | 6,6 s | 85 | 77 de Peltre |
+| Parar y golpear con Peltre | tres soldados | 12 de 12 | 4,5 s | 100 | 49 de Peltre |
+| Esperar a leer, solo con Estaño | tres soldados | 6 de 6 | 10,2 s | 47 | 5 de Estaño |
+| Lanzar siempre el mismo cubo | tres soldados | 0 de 9 | | 0 | |
+| Alternar trucos | tres soldados | 13 de 13 | 10,3 s | 71 | |
+| Parar y golpear con Estaño | dos Brutos | 9 de 18 | 8,2 s | 7 | 3 de Estaño |
+
+Pruebas: `tests/combat_playtest.gd` (CB01–CB34).

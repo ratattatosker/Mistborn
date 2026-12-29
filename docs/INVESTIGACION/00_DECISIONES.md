@@ -310,7 +310,7 @@ Decisiones del director:
   - Visión de Acero: el mundo ya no se oscurece ni pierde color; solo aparecen las líneas azules.
   - Golpes: el número para noquear escala con el peso del guardia (base 3, o 2 con Peltre, × peso/60 kg): soldado 5 (3 con Peltre), bruto 6 (4), vigía y alomántico 4 (3). Contraataque sin cambios.
   - **Modos de combate (pendiente, director):** 1 = puños, 2 = dagas, 3 = monedas. Ocupan las teclas 1–3, hoy libres.
-  - Pasos: cada clip de locomoción mide al cargar la velocidad de sus pies (caminar 0,91 m/s, trote 3,04, sprint 4,41, agachado 0,71) y se reproduce a la velocidad del cuerpo (×0,5–×2); el sonido del paso sale cuando el pie de la animación toca el suelo. Agachado (2,5 m/s) queda topado en ×2: los pies aún patinan un poco.
+  - Pasos: cada clip de locomoción mide al cargar la velocidad de sus pies (caminar 0,91 m/s, trote 3,04, sprint 4,41, agachado 0,71; corregido el 2026-12-25: medía también el tiempo en el aire, y son 0,98, 5,88, 8,98 y 0,72) y se reproduce a la velocidad del cuerpo (×0,5–×2); el sonido del paso sale cuando el pie de la animación toca el suelo. Agachado (2,5 m/s) queda topado en ×2: los pies aún patinan un poco.
   - Silueta del Estaño: los NPC aplican la pose de reposo al crearse (no más T-pose).
   - Apuntado: FOV 42° y cámara a 3 m más al hombro (30° y 2,2 m mareaban); fuera el anillo de ruido sobre el suelo; un aro pequeño marca el punto exacto de impacto; la moneda se dibuja de 4,4 cm (antes 32 cm).
   - Acero en el aire: la elección por intención sube 20° (30° cayendo) para preferir metal que empuje hacia arriba; metal bajo los pies buscado hasta 50 m.
@@ -450,8 +450,8 @@ Tras revisar la primera versión contra los libros (más o menos un 60 % canon),
 
 ## Ronda del 2026-12-17 — la rueda completa: Bronce y Cobre
 - Bronce (director: «será un sistema de progresión»): oyes los pulsos de los alománticos enemigos a través de las paredes, solo mientras queman, hasta 60 m. Cada metal late a su ritmo: Acero y Hierro rápido (0,45 s), Peltre y Estaño 0,7 s, Bronce y Cobre 1 s, Cinc y Latón lento (1,3 s). La lectura progresa con los segundos oyendo pulsos y se guarda entre partidas: nivel 1, todas las ondas iguales; nivel 2 (60 s), cada metal con su color; nivel 3 (180 s), color y nombre del metal.
-  - Quién pulsa hoy: el Buscador siempre (Bronce), el Lanzamonedas en combate (Acero) y el noble aplacador mientras te aplaca (Latón).
-- Cobre (director: las tres opciones): mientras arde, ningún Buscador nota tus metales; eres inmune al Latón y al Cinc enemigos; y tu nube (12 m) oculta a quien esté dentro, también a tu propio Bronce (como Vin antes de aprender a atravesar nubes).
+  - Quién pulsa hoy: el Buscador siempre (Bronce), el Lanzamonedas en combate (Acero) y el noble aplacador mientras te aplaca (Latón). Desde el 2026-12-29, también el Ojo de Estaño (Estaño) y el Bruto en combate (Peltre).
+- Cobre (director: las tres opciones): mientras arde, ningún Buscador nota tus metales; eres inmune al Latón y al Cinc enemigos; y tu nube (12 m) oculta a quien esté dentro, también a tu propio Bronce (como Vin antes de aprender a atravesar nubes). Desde el 2026-12-29 no arden a la vez: encender uno apaga el otro.
 - Buscador canon (director: «cualquier metal y tener en cuenta nube de cobre»): nota cualquier metal que quemes a menos de 30 m; Acero, Hierro y Peltre, a menos de 50 m. Con Cobre, nada.
 - Noble aplacador (director): nuevo tipo de enemigo, `aplacador`. Si sospecha de ti y estás a menos de 18 m (a través de paredes), te aplaca con Latón: andas y corres al 65 %. No pelea: en combate se queda a distancia aplacándote. El Cobre te protege. Uno pasea por el patio de la Fortaleza Venture; la ciudad pasa a 16 guardias.
 - Siguiente (director): «cuando terminemos la rueda, quiero que me hagas una lista muy muy muy extensa de preguntas» para pulir a la vez toda la IA enemiga y todos los metales.
@@ -958,3 +958,59 @@ El director, tras jugar la entrega anterior: «cuando termino un combate, el per
 **Medido:** un robot que solo usa Hierro y «tirar, pasar y empujar» subió desde la calle a las quince torres, de 2 a 3 veces de cada 3, en 3 a 25 s. Kredik Shaw, 3 de 3. El dibujo del minimapa costaba mucho por software y se abarató a la mitad; F9 mide ya lo que cuesta en el PC del director.
 
 **Riesgo:** los símbolos son de los libros de Brandon Sanderson, redibujados. Vale para uso personal; publicar el juego exigiría permiso. El repositorio es público.
+
+## 2026-12-25 a 29 — «Que te pida algo»: vuelo, pelea, pies, sombra y metales
+
+El director pidió: «quiero que me digas que le falta o lo que está mal (quitando absolutamente todo lo de historia o contenido, estamos hablando sólo mecánicamente y visualmente)», y precisó: «si sientes que el combate, los metales, el movimiento, etc. están mal, en comparación con otros juegos». A la crítica respondió: «adelante. intenta arreglar todo eso». Las preguntas abiertas las decide el agente («las preguntas abiertas decidelas tu»).
+
+**Diagnóstico.** El juego obedece a los botones, pero casi nunca te pide nada: jugar bien o mal acaba pareciéndose. Son cinco sistemas y cinco arreglos, todos hechos.
+
+**1. Vuelo: tu velocidad sube y baja con cómo vueles.**
+
+- Chocar contra una fachada a 8 m/s o más no te para. Corres por ella, pasas el borde con lo que traías y Espacio al tocarla te lanza de vuelta.
+- El tirón suma sobre la velocidad que traes: bajar paga; subir y dar media vuelta cuestan. El empujón en el momento justo la conserva y la aumenta.
+- Medido en fila recta: antes, 36 m/s hicieras lo que hicieras; ahora, de 22 a 35 si solo tiras y de 34 a 44 si tiras, pasas y empujas. Chocando a 25 m/s, metros que avanzas en 1,7 s: de frente, de 0 a 14; a 45°, de 1 a 18.
+
+**2. Pelea: quien ha visto un truco lo espera.**
+
+- Una sola memoria para seis trucos (objeto, su vuelta, caer, embestir, Q y golpe fuerte). El que lo recibe y los que miran lo esperan de 6 a 9 s: lo esquivan o se plantan, contestan al momento y te lo dicen. Otro truco sí les entra.
+- El clic izquierdo siempre golpea, aunque no haya nadie, y alcanza al que tienes delante aunque no te haya visto.
+- Medido contra tres soldados: lanzar solo un cubo ganaba 10 de 10 y ahora pierde 9 de 9; alternar gana 13 de 13.
+
+**3. A pie: el pie se queda donde pisa.** También en guardias y vecinos. El pie que apoya resbalaba a 4,3 m/s al trotar y a 7,1 al correr; ahora, a 0,1 o menos. En un tejado cada suela busca su suelo. La sombra de cada cuerpo sale larga, huyendo del farol, del sol o de la luna: si la ves, te da la luz.
+
+**4. Sigilo: te ven tan lejos como luz te dé.**
+
+- De noche, a oscuras y agachado, un guardia tranquilo te ve a unos 4 m; corriendo, a unos 10. Bajo un farol, a todo lo que alcanza. Antes, de pie en lo más oscuro, te daba el alto a 12 m en menos de un segundo. Quien te busca ve algo más; quien pelea contigo, como antes.
+- La luz de la regla es la misma que se pinta en el suelo.
+- Tu figura lo dice sin nada en pantalla: la tinta te sube desde los pies cuanto más escondido estás.
+
+**5. Metales por parejas: gastar uno te empuja a usar el otro.** Usar un metal deja a punto a su pareja durante 4 s. Ese uso es gratis, también con la barra vacía, y hace más. Repetir el mismo cuesta más que antes.
+
+| Pareja | Qué pasa |
+|---|---|
+| Acero y Hierro | Tras empujar, tirar sale gratis, y al revés. Repetir: 3 por pulsación y 3 por segundo (antes 0,5 y 1) |
+| Estaño y Peltre | Parar o esquivar con Estaño (3) deja a punto el Peltre: tu siguiente golpe lanza a cualquiera, lleve metal o no. Golpear con Peltre (5; el fuerte, 9) deja a punto el Estaño: el mundo se frena cuando llega el siguiente golpe |
+| Cinc y Latón | Cuando un empujón cala en un guardia, el metal contrario entra en ese mismo guardia gratis, al instante y más hondo: asustado y luego desanimado, se rinde; intrigado y luego calmado, olvida; en plena pelea, calmar lo saca de ella |
+| Cobre y Bronce | Encender uno apaga el otro. Oír a un Buscador con Bronce deja a punto el Cobre: al encenderlo te pierde. Cuando un Buscador se topa con tu nube, queda a punto el Bronce: al encenderlo ves de golpe a todos los que queman algo a 120 m, y qué queman |
+
+- La señal es el símbolo del metal junto a la mira: Acero a la izquierda, Hierro a la derecha, Cobre y Bronce arriba, los demás abajo. Se explica con palabras las dos primeras veces.
+- Medido en vuelo, por kilómetro: quien solo tira gasta 135 de Hierro y vacía la barra en unos 740 m; quien alterna, 6 de Acero y 5 de Hierro.
+- Medido en la pelea, con el robot de reflejos humanos:
+
+| Cómo pelea | Contra | Gana | Tiempo | Vida | Gasto por pelea |
+|---|---|---|---|---|---|
+| Machacar con Peltre, antes | tres soldados | 9 de 9 | 6,0 s | 69 | 3 |
+| Machacar con Peltre, ahora | tres soldados | 8 de 8 | 6,6 s | 85 | 77 |
+| Parar y golpear con Peltre | tres soldados | 12 de 12 | 4,5 s | 100 | 49 |
+| Parar y golpear con Estaño y Peltre | tres soldados | 12 de 12 | 4,2 s | 100 | 46 y 1 |
+| Solo Estaño, esperando a leer | tres soldados | 6 de 6 | 10,2 s | 47 | 5 |
+| Parar y golpear, sin metales | tres soldados | 4 de 8 | 13,5 s | 3 | 0 |
+| Parar y golpear con Estaño | dos Brutos | 9 de 18 | 8,2 s | 7 | 3 |
+| Esperar a leer con Estaño y Peltre | dos Brutos | 6 de 6 | 10,3 s | 76 | 64 y 1 |
+
+El Peltre es fuerza que se paga; el Estaño, casi gratis, pide leer al otro. Ninguno de los dos basta para las dos cosas.
+
+**Fallos encontrados y corregidos:** el Estaño dejaba de actualizarse si desaparecía alguien a quien mostraba; el puño se quedaba a 18 cm del guardia peleando sobre un bordillo; la capa no sabía quién la llevaba y no se abría al pelear.
+
+**Fuera de esta tanda:** mando, volumen, calles con más vida y plantas bajas demasiado negras.

@@ -7,7 +7,7 @@ Todos los números son iniciales.
 
 - **S-PE-01 — Estado que se enciende en la rueda.** Encendido: andar ×1,3, correr ×1,5, salto hasta 3,7 m, daño
   recibido ×0,7, equilibrio en cornisas y vigas. Gasto (regla de la rueda): 0,4 u/s encendido (el metal básico que más
-  rápido arde, canon); correr +0,5 u/s; cada derribo o golpe cargado 2 u; cargar un cuerpo +0,3 u/s. **Curación
+  rápido arde, canon); correr +0,5 u/s; cada golpe 5 u y cada golpe fuerte 9 u (S-PE-09); cargar un cuerpo +0,3 u/s. **Curación
   solo con Peltre** (decisión del director, 2026-12-10; sustituye a «el Peltre no cura»): con el Peltre encendido y
   con Peltre en la barra, 2 de vida/s tras 5 s sin daño, a 0,5 u de Peltre por punto (curar 70 puntos: 35 u, 35 s).
   **Sin Peltre no te recuperas.** «Al límite» no cura. La barra de Peltre muestra lo que costará curarse.
@@ -24,7 +24,7 @@ Todos los números son iniciales.
   Flag» se refiere al **combate general del juego**, no solo al Peltre, y el referente es el **Black Flag de 2013**
   (el único que ha jugado). Los números de abajo son el punto de partida ajustado al sigilo; con Peltre los
   contraataques derriban y sin él desarman. Aviso 0,6 s antes del golpe enemigo; ventana de
-  contraataque 0,45 s con Peltre y 0,35 s sin él (2026-12-16). Con Peltre el contraataque deja inconsciente a un soldado; sin
+  contraataque 0,45 s con Peltre o Estaño y 0,35 s sin ellos (2026-12-16 y 2026-12-29). Con Peltre el contraataque deja inconsciente a un soldado; sin
   Peltre, lo desarma. Cadena de hasta 2 remates a ≤ 4 m. Como mucho 2 enemigos atacan a la vez. Tipos: soldado
   (se contraataca), bruto (no; esquivar o 2 golpes cargados), capitán (corta la cadena, bloquea un combo repetido
   3 veces), tirador (lo resuelve el Acero). Golpe cargado 0,5 s. Regla: el combate abierto cuesta más que el
@@ -102,6 +102,13 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
   radio real para un oído medio; los ruidos ajenos ≥ 25 que oyes, también (máx. 6 anillos).
 - **S-ES-06 — Detección (C).** Los enemigos con Bronce notan que quemas Estaño a ≤ 30 m (salvo Cobre) y
   pasan a sospecha.
+- **S-PE-09 — El Estaño lee y el Peltre golpea (director 2026-12-25).** Usar uno deja a punto el otro 4 s, gratis y con más efecto.
+  - Parar o esquivar a tiempo con el Estaño encendido (3 u) deja a punto el Peltre. Tu siguiente golpe lanza a quien lo
+    reciba, lleve metal o no, y no hay guardia que lo cubra. Si estaba abierto o no te veía venir, queda sin sentido.
+  - Un golpe con Peltre deja a punto el Estaño. Cuando llega el siguiente golpe, el mundo se frena un instante y tienes
+    0,15 s más para pararlo.
+  - Si te dan sin Peltre encendido, pierdes el que tenías a punto.
+  - Con Peltre solo se gana deprisa y caro; con Estaño solo, despacio y casi gratis, si sabes leer. Medido en `12_COMBATE.md`.
 
 ## Estado de implementación (2026-12-08, Pass 24, ejecutado en Godot 4.7.2: T1–T7 7/7; capturas en `docs/capturas/pass24_peltre_estano_capturas.jpg`; sin probar con una persona)
 | Código | Estado |

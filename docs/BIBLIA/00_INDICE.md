@@ -23,6 +23,7 @@ Brandon Sanderson: Luthadel, la bruma, la Alomancia).
 | **S-LU** | Luthadel: plano, barrios, Kredik Shaw, río, mapa, minimapa y partida guardada | `14_LUTHADEL.md` |
 | **V-xx** | Problemas detectados en vídeo de juego | `01_ANALISIS_VIDEO_2026-12-07.md` |
 | **Q-xx** | Checklist de validación de cada build | `09_CHECKLIST.md` |
+| **S-SI** | Sigilo: luz, sombra y cómo te ven | `15_SIGILO.md` |
 | **S-ART** | Arte conceptual de referencia (Souls & Forge) y propuestas: modelo único, aterrizaje con moneda | `10_ARTE_CONCEPTUAL.md` |
 | **INV** | Investigación por metal y controles. Manda sobre esta biblia donde difiera, hasta que se integre aquí | `docs/INVESTIGACION/` |
 

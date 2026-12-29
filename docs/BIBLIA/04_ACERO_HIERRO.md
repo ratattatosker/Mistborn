@@ -96,8 +96,12 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
 
 ## S-HI-01 — Hierro como tirón recto con llegada (R05, R36)
 - El tirón a un ancla va en línea recta hacia el pecho (canon). Su duración depende de la distancia, no de
-  una fuerza: `t = clamp(0,35 + d / 45, 0,45, 1,05) s` (0,71 s a 16 m; 1,05 s a 32 m). Crucero ≤ 30 m/s,
-  como el tope de un golpe de Acero.
+  una fuerza: `t = clamp(0,35 + d / 45, 0,45, 1,05) s` (0,71 s a 16 m; 1,05 s a 32 m).
+- **Suma sobre lo que traes (director 2026-12-25; sustituye al crucero de 30 m/s).** Nunca sale a menos de 20 m/s y nunca pasa
+  de 44. El metal tira más cuanto más cerca y cuanto más grande es. Bajar paga; subir y dar media vuelta cuestan. Tirar sin
+  más se queda en 22–35 m/s; encadenar el empujón en el momento justo llega a 44.
+- **Una pared no te para (director 2026-12-25).** A 8 m/s o más corres por ella: lo que traías contra la pared se vuelve subida
+  y lo que traías a lo largo se conserva. Pasas el borde con ello, y Espacio al tocarla te lanza de vuelta. Más despacio, te agarras.
 - Perfil: arranque en 0,1 s; crucero; frenada en los últimos 2 m hasta ≤ 4 m/s, con el ruido de un
   aterrizaje suave (nunca un golpe contra la cornisa).
 - **Mantener E te posa; soltarla es pasar (director 2026-12-23).** El tirón a un anclaje te lleva por encima de él, no
@@ -153,10 +157,11 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
 - Trampas en los posaderos: con la progresión.
 
 ## S-HI-07 — Gasto y entradas del Hierro
-- Encendido en la rueda: 0,2 u/s y muestra la vista. Tirar: 1,0 u/s más 0,5 u por pulsación.
-  Valores de partida; se equilibran con el Acero en `05_CONTROLES.md`.
+- Encendido en la rueda: 0,2 u/s y muestra la vista. Tirar: 3 u/s más 3 u por pulsación (director 2026-12-25; antes 1 y 0,5).
+- **Acero y Hierro se dan la vez (director 2026-12-25).** Usar uno deja a punto el otro 4 s: ese uso es gratis entero, también
+  con la barra vacía. Tirar, pasar y empujar casi no gasta; repetir el mismo vacía la barra en unos 740 m de vuelo.
 - **Hecho (2026-12-10), igual para el Acero** (empujar con Q, Espacio×2 y empujar abajo): sin metal, Q/E y la
-  moneda bajo los pies no hacen nada. Barra llena (100 u): ~100 s de empuje continuo o ~8 min solo encendido.
+  moneda bajo los pies no hacen nada, salvo que su pareja lo haya dejado a punto. Barra llena (100 u): ~30 s de empuje continuo o ~8 min solo encendido.
   El frasco «Acero y Hierro» llena los dos. `metal_reserves.gd` (`charge_use`, `can_use`).
 - E = travesía (elección asistida, S-AC-02). Clic derecho mantenido + E = acción sobre la pieza apuntada.
   El clic derecho deja de ser `iron_pull`.
@@ -225,7 +230,7 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 - Quien lo oye investiga la lámpara; si vio el lanzamiento, investiga al jugador.
 - El primer guardia que llega cuelga su farol en 6 s: la lámpara vuelve con 6 m de radio (antes 10) el resto
   de la noche, una sola vez. Si lo eliminan antes, queda apagada.
-- Cada lámpara pinta en el suelo un charco de luz nítido del mismo radio que su regla de visibilidad.
+- La luz que se pinta en el suelo es la misma que usa la regla de visibilidad (`15_SIGILO.md`).
 - Sin luces dinámicas nuevas: siguen siendo las 8 que siguen a las lámparas cercanas.
 
 ## S-AC-12 — Masa, piezas y tipos de enemigo

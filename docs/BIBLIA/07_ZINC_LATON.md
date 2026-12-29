@@ -36,6 +36,14 @@ Sustituye a la versión del 17 de diciembre. Se retiran el empuje de zona, el em
   Bajo cada acción se lee qué hará ese guardia **antes** de pagar. Se llama a un sentimiento, nunca a una orden: el mismo empujón hace cosas distintas en un valiente y en un cobarde. El Buscador oye cada empujón, salvo que quemes Cobre.
 - **S-ZI-07 — El miedo se contagia (director 2026-12-23).** Un guardia teme lo que no se explica: un compañero que cae sin que nadie vea quién fue, un cuerpo, una porra arrancada desde la bruma, tu Cinc. El miedo pasa a los que están a menos de 9 m y se gasta en una pelea cara a cara, porque un fantasma asusta más que un hombre. Tres pasos: **inquieto** (susurra y se para a mirar atrás), **apiñado** (deja su puesto, busca a un compañero y pega golpes al aire a cualquier ruido) y **roto** (huye y no vuelve esa noche). Un Aplacador a menos de 18 m borra ese miedo. El Matabrumas y el Bruto se asustan la mitad o menos.
 
-**Aplomo** (cuánto tarda el empujón). Soldado 0,3; ojo de estaño 0,35; matabrumas y lanzamonedas 0,5; buscador 0,6. El bruto se enfurece fácil y se calma difícil (0,6). Un guardia inquieto resiste más y uno en combate, mucho más. Quien quema Cobre es inmune, y su nube de 12 m oculta los pulsos de quien esté dentro.
+**Aplomo** (cuánto tarda el empujón). Soldado 0,3; ojo de estaño 0,35; matabrumas y lanzamonedas 0,5; buscador 0,6. El bruto se enfurece fácil y se calma difícil (0,6). Un guardia inquieto resiste más y uno en combate, mucho más. Quien quema Cobre es inmune.
+
+- **S-ZI-08 — Uno abre la puerta al otro (director 2026-12-25).** Cuando un empujón cala, el metal contrario queda a punto 4 s sobre **ese** guardia: entra gratis, al instante y más hondo. Sobre otro, o con el mismo metal, cuesta y tarda lo de siempre, y el segundo empujón no abre un tercero.
+  - Asustar y luego desanimar: se rinde, aunque no estuviera roto.
+  - Desanimar y luego asustar: huye o se esconde donde antes gritaba.
+  - Intrigar y luego calmar: olvida lo que oyó. En plena pelea, calmar o intrigar lo sacan de ella.
+- **S-BR-01 — Cobre o Bronce (director 2026-12-25).** No arden a la vez: el Cobre te esconde y el Bronce escucha.
+  - Oír a un Buscador con Bronce deja a punto el Cobre. Si lo enciendes, te pierde: deja de ir hacia ti.
+  - Cuando un Buscador se topa con tu nube, queda a punto el Bronce. Si lo enciendes, oyes de golpe a todos los que queman algo a menos de 120 m, con su color y su nombre.
 
 Código: `metals/emotion_controller.gd` (empujar), `outlook` y `take_emotion` en `ai/guard.gd` (qué hace con ello), `ai/dread.gd` (miedo), `ui/pair_hud.gd` (la lista en pantalla).
