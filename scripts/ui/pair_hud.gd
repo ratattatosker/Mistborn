@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 	if _look_left <= 0.0:
 		_look_left = 0.2
 		for i: int in 4:
-			outlooks[i] = "" if guard == null else String(MistbornGuard.OUTLOOKS[guard.outlook(MistbornEmotionController.ACTIONS[i]["id"])])
+			outlooks[i] = "" if guard == null else String(MistbornGuard.OUTLOOKS[guard.outlook(MistbornEmotionController.ACTIONS[i]["id"], _emotions.is_open(i, guard))])
 	var pushed := _emotions.get_pushed()
 	if pushed != null:
 		_ring_at = pushed.global_position + Vector3.UP * 1.7
@@ -102,7 +102,7 @@ func _on_draw() -> void:
 		var on := a * (1.0 if aimed and _emotions.can_pay(i) else 0.45)
 		_key(Vector2(left, y + 14.0), str(i + 1), on)
 		S.text(_draw, Vector2(left + 28.0, y + 15.0), act["name"], 17, Color(S.INK, on))
-		var price := str(int(act["cost"]))
+		var price := "gratis" if _emotions.is_open(i, _emotions.get_target()) else str(int(act["cost"]))
 		S.text(_draw, Vector2(right - S.text_width(price, 14), y + 15.0), price, 14, Color(tint, on))
 		S.sign_at(_draw, S.METAL_SIGNS[act["metal"]], Vector2(right - S.text_width(price, 14) - 14.0, y + 10.0), 24.0, Color(tint, on))
 		if _emotions.get_pushed() != null and _emotions.action == i:

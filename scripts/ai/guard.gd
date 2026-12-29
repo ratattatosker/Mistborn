@@ -371,8 +371,10 @@ const OUTLOOKS := {
 	&"waver": "dudará en atacarte", &"yield": "se rendirá",
 }
 
-func outlook(e: StringName) -> StringName:
-	var fighting := state == &"combat"
+## `open`: another feeling took him just now, and he has nothing left to hold this one back with.
+const OPEN_NERVE := 0.35
+func outlook(e: StringName, open := false) -> StringName:
+	var fighting := state == &"combat" and not (open and e in [&"calm", &"curiosity"])
 	match e:
 		&"calm":
 			return &"lose_you" if fighting else (&"slack" if awareness < 0.1 and (state == &"patrol" or state == &"pause") else &"forget")
@@ -382,9 +384,9 @@ func outlook(e: StringName) -> StringName:
 			var heard := _curious_noise()
 			return &"ahead" if heard.is_empty() else (&"coin" if heard["kind"] == &"coin" else &"noise")
 		&"fear":
-			var n := nerve()
+			var n := nerve() - (OPEN_NERVE if open else 0.0)
 			return &"shout" if n >= NERVE_SHOUTS else (&"run" if n >= NERVE_RUNS else &"hide")
-	return &"yield" if fighting and nerve() < NERVE_YIELDS else &"waver"
+	return &"yield" if (fighting or open) and nerve() - (OPEN_NERVE if open else 0.0) < NERVE_YIELDS else &"waver"
 
 ## The last thing he heard, if it still tugs at him; {} if nothing does.
 func _curious_noise() -> Dictionary:
@@ -393,8 +395,8 @@ func _curious_noise() -> Dictionary:
 	var at: Vector3 = _last_heard["estimated_position"]
 	return _last_heard if at.distance_to(global_position) <= (CURIOUS_COIN_RANGE if _last_heard["kind"] == &"coin" else CURIOUS_RANGE) else {}
 
-func take_emotion(e: StringName) -> void:
-	var what := outlook(e)
+func take_emotion(e: StringName, open := false) -> void:
+	var what := outlook(e, open)
 	emotions_taken += 1
 	emotion = e
 	_emotion_left = 10.0
@@ -629,7 +631,7 @@ func _bronze_sense(player: Node3D, dt: float) -> void:
 		return
 	_bronze_left = 1.0
 	var metals: Object = player.call("get_metals") if player.has_method("get_metals") else null
-	if metals == null or bool(metals.call("is_burning", &"copper")):
+	if metals == null:
 		return
 	var reach := 0.0
 	for m in LOUD_METALS:
@@ -641,11 +643,24 @@ func _bronze_sense(player: Node3D, dt: float) -> void:
 				reach = SEEKER_RANGE
 	if reach == 0.0 or global_position.distance_to(player.global_position) > reach:
 		return
+	if bool(metals.call("is_burning", &"copper")):
+		metals.call("prime", &"bronze")  # your cloud has just hidden you from somebody: now listen
+		return
 	hear_pulse(player.global_position)
 
+## Copper that Bronze left primed: the pulse he was following is gone, and he with it.
+func lose_pulse() -> void:
+	if _on_a_pulse and state in [&"investigate", &"search", &"suspicious"]:
+		awareness = minf(awareness, 0.2)
+		_watchful_left = 0.0
+		_set_state(&"patrol")
+	_on_a_pulse = false
+
 ## A Seeker feels Allomancy: he knows roughly where (±4 m) and goes to look.
+var _on_a_pulse := false
 func hear_pulse(at: Vector3) -> void:
 	bronze_alerts += 1
+	_on_a_pulse = true
 	awareness = maxf(awareness, 0.45)
 	var guess := at + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-4.0, 4.0))
 	focus_point = guess
@@ -1220,6 +1235,10 @@ func get_burning_metal() -> StringName:
 		return &"steel"
 	if kind == &"aplacador" and _soothing:
 		return &"brass"
+	if kind == &"ojo_estano" and has_power():
+		return &"tin"
+	if state == &"combat" and _pewter():
+		return &"pewter"
 	return &""
 
 ## The Soother works on what he knows: you, if he suspects you and you are close.
@@ -1834,7 +1853,7 @@ const GET_UP := 1.5
 var launches := 0
 var _glide_left := 0.0
 
-func _launch(from: Vector3) -> StringName:
+func _launch(from: Vector3, trick := &"push") -> StringName:
 	launches += 1
 	var away := ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
 	var nearest := LAUNCH_REACH
@@ -1846,7 +1865,8 @@ func _launch(from: Vector3) -> StringName:
 			away = to.normalized()
 			_glide_left = nearest / LAUNCH_SPEED
 	_moved_by_metal()
-	_give_away(&"push")
+	if trick != &"":
+		_give_away(trick)
 	var result := &"helmet" if helmet_on else &"armour"
 	daze += 45.0 if helmet_on else 20.0
 	_lose_helmet(away * 3.0)
@@ -1858,6 +1878,20 @@ func _launch(from: Vector3) -> StringName:
 	if daze >= KO_DAZE:
 		_knock_out(velocity * 0.6)
 	return result
+
+## Pewter that Tin left primed (melee_controller.gd): no guard stops it. He flies as if you had pushed
+## his breastplate, metal on him or not, and if he was open he does not get up.
+const MIGHT_DAZE := 40.0
+func receive_might(from: Vector3) -> StringName:
+	if not _enabled or is_down():
+		return &"none"
+	punches_taken += 1
+	note_trouble(get_tree(), global_position)
+	_mate_covers()
+	_choice_left = 0.0
+	daze += KO_DAZE if (is_open() or not _sees_blow(from)) and not _pewter() else MIGHT_DAZE
+	var _hit := _launch(from, &"")
+	return &"ko" if is_down() else &"guard_broken"
 
 ## Out of the way of a blow: your fist does not follow him.
 func is_sidestepping() -> bool:

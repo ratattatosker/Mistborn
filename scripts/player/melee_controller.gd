@@ -147,6 +147,7 @@ func _on_struck(_from: Vector3, weight: float) -> void:
 	_planted_left = 0.0
 	_press_left = 0.0
 	combo = 0
+	_metals().spoil(&"pewter")
 	if in_hand != null:
 		in_hand.let_go()  # knocked out of your hold
 	_cooldown_left = maxf(_cooldown_left, 0.45)
@@ -163,6 +164,7 @@ func _physics_process(delta: float) -> void:
 	if _player == null or _is_fallen():
 		_lunge_guard = null
 		return
+	_step_read(delta)
 	_fight_check -= delta
 	if _fight_check <= 0.0:
 		_fight_check = 0.2
@@ -325,13 +327,13 @@ func _show_link(metal: StringName, man: MistbornGuard) -> void:
 func try_allomantic_blow(metal: StringName, guard: Node3D = pick_target(), timed := false) -> bool:
 	if guard == null or not timed and guard.global_position.distance_to(_player.global_position) > punch_range + 0.5:
 		return false
-	var metals := _player.get_node_or_null("Metals")
-	if metals == null or float(metals.call("get_amount", metal)) < ALLOMANTIC_BLOW_COST:
+	var metals := _metals()
+	if not metals.can_use(metal, ALLOMANTIC_BLOW_COST):
 		return false
 	var result := StringName(guard.call("receive_allomantic_blow", metal, _player.global_position, timed))
 	if result == &"none":
 		return false
-	metals.call("consume", metal, ALLOMANTIC_BLOW_COST)
+	metals.use(metal, ALLOMANTIC_BLOW_COST)
 	allomantic_blows += 1
 	_last_blow_ms = Time.get_ticks_msec()
 	combo += 1
@@ -450,10 +452,9 @@ func _step_leap(delta: float) -> void:
 func returns_coin(coin: MistbornEnemyCoin) -> bool:
 	if _q_left <= 0.0 or coin.time_to(_player) > RETURN_SECONDS or not MistbornEnemyCoin._looks_at(_player, coin.global_position):
 		return false
-	var metals := _player.get_node_or_null("Metals")
-	if metals == null or float(metals.call("get_amount", &"steel")) < RETURN_COST:
+	if not _metals().can_use(&"steel", RETURN_COST):
 		return false
-	metals.call("consume", &"steel", RETURN_COST)
+	_metals().use(&"steel", RETURN_COST)
 	_q_left = 0.0
 	coins_returned += 1
 	_animate("SPELL_SHOOT")
@@ -464,10 +465,9 @@ func returns_coin(coin: MistbornEnemyCoin) -> bool:
 ## strength with you: on your way, faster than you came.
 var shoves_returned := 0
 func returns_shove(man: MistbornGuard) -> bool:
-	var metals := _player.get_node("Metals")
-	if _q_left <= 0.0 or man._shove_left > RETURN_SECONDS or float(metals.call("get_amount", &"steel")) < RETURN_COST:
+	if _q_left <= 0.0 or man._shove_left > RETURN_SECONDS or not _metals().can_use(&"steel", RETURN_COST):
 		return false
-	metals.call("consume", &"steel", RETURN_COST)
+	_metals().use(&"steel", RETURN_COST)
 	_q_left = 0.0
 	shoves_returned += 1
 	(_player as MistbornPlayerController).ride_shove(man.global_position)
@@ -523,10 +523,9 @@ func thing_to_call() -> MistbornLooseMetal:
 	return null
 
 func take(thing: MistbornLooseMetal) -> bool:
-	var metals := _player.get_node("Metals")
-	if thing == null or thing == in_hand or float(metals.call("get_amount", &"iron")) < CALL_COST:
+	if thing == null or thing == in_hand or not _metals().can_use(&"iron", CALL_COST):
 		return false
-	metals.call("consume", &"iron", CALL_COST)
+	_metals().use(&"iron", CALL_COST)
 	if in_hand != null:
 		in_hand.let_go()
 	in_hand = thing
@@ -539,10 +538,9 @@ func take(thing: MistbornLooseMetal) -> bool:
 func throw_object() -> bool:
 	if in_hand == null or not in_hand.is_held():
 		return false
-	var metals := _player.get_node("Metals")
-	var pushed := float(metals.call("get_amount", &"steel")) >= THROW_COST
+	var pushed := _metals().can_use(&"steel", THROW_COST)
 	if pushed:
-		metals.call("consume", &"steel", THROW_COST)
+		_metals().use(&"steel", THROW_COST)
 	objects_thrown += 1
 	_yours = in_hand
 	in_hand = null
@@ -601,13 +599,12 @@ func coins_in_reach() -> Array[MistbornCoin]:
 
 ## Calls them back. How many are on their way.
 func call_coins() -> int:
-	var metals := _player.get_node_or_null("Metals")
-	if metals == null or float(metals.call("get_amount", &"iron")) < CALL_COST:
+	if not _metals().can_use(&"iron", CALL_COST):
 		return 0
 	var coins := coins_in_reach()
 	if coins.is_empty():
 		return 0
-	metals.call("consume", &"iron", CALL_COST)
+	_metals().use(&"iron", CALL_COST)
 	calls += 1
 	for coin in coins:
 		coin.begin_return(_player as MistbornPlayerController)
@@ -622,6 +619,45 @@ func _is_fallen() -> bool:
 func _is_aiming() -> bool:
 	var focus := _player.get_node_or_null("Focus")
 	return focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming"))
+
+func _metals() -> MistbornMetalReserves:
+	return _player.get_node("Metals") as MistbornMetalReserves
+
+## The pair of a fight (director 2026-12-25): Tin reads and Pewter strikes. Stopping or slipping a blow
+## with Tin lit leaves Pewter primed: whoever takes your next blow flies, and no guard helps him. A
+## blow with Pewter leaves Tin primed: you see the next one coming. Each alone has its price.
+const PEWTER_BLOW := 3.0
+const PEWTER_HEAVY := 6.0
+const TIN_READ := 3.0
+## More time to stop a blow that primed Tin shows you, on top of the slower world.
+const READ_AHEAD := 0.15
+const READ_REST := 1.5
+var reads := 0
+var mights := 0
+var _might := false  # the blow on its way carries primed Pewter
+var _power := 1.0
+var _read_rest := 0.0
+
+func _pewter_price() -> float:
+	return PEWTER_HEAVY if _heavy else PEWTER_BLOW
+
+func _tin_reads() -> bool:
+	return _metals().is_primed(&"tin") or _metals().is_burning(&"tin") and _metals().can_use(&"tin", TIN_READ)
+
+## You stopped or slipped it in time.
+func _read_blow() -> void:
+	if _tin_reads():
+		reads += 1
+		_metals().use(&"tin", TIN_READ)
+
+## Primed Tin: the world waits for you as a blow comes.
+func _step_read(delta: float) -> void:
+	_read_rest = maxf(_read_rest - delta, 0.0)
+	if _read_rest > 0.0 or not _metals().is_primed(&"tin") or _next_blow(get_counter_window(), true) == null:
+		return
+	_read_rest = READ_REST
+	get_tree().call_group("mistborn_sfx", "play", "tin_on", -12.0, 1.2)
+	get_tree().call_group("mistborn_world_time_controller", "hold", &"read", 0.35, 0.8, 0.4)
 
 func _pewter_on() -> bool:
 	var pewter := _player.get_node_or_null("Pewter")
@@ -740,6 +776,8 @@ func _go_for(guard: MistbornGuard, heavy: bool) -> void:
 	_blow = ""
 	_linked = &""
 	_rush_left = RUSH_SECONDS
+	_might = _metals().is_primed(&"pewter")
+	_power = pewter_power if _might or _pewter_on() and _metals().can_use(&"pewter", _pewter_price()) else 1.0
 	if guard == null:
 		_swing_at_air()
 	else:
@@ -799,19 +837,23 @@ func _strike(man: MistbornGuard) -> void:
 	last_zone = _aimed_zone(man)
 	if last_zone == &"":
 		last_zone = &"chest" if mode == &"daggers" else (&"head" if _blow.ends_with("_Head") else &"belly")
-	var power := pewter_power if _pewter_on() else 1.0
-	if mode == &"daggers":
+	if _power > 1.0:
+		_metals().use(&"pewter", _pewter_price())
+	if _might:
+		mights += 1
+		last_result = man.receive_might(_player.global_position)
+	elif mode == &"daggers":
 		stabs += 1
-		last_result = man.receive_stab(_player.global_position, last_zone, power, _heavy)
+		last_result = man.receive_stab(_player.global_position, last_zone, _power, _heavy)
 	elif _heavy:
 		heavies += 1
-		last_result = man.receive_heavy(_player.global_position, power, _blow != "Catch")
+		last_result = man.receive_heavy(_player.global_position, _power, _blow != "Catch")
 	elif _charge:
 		punches += 1
 		last_result = man.receive_slam(_player.global_position)
 	else:
 		punches += 1
-		last_result = man.receive_punch(_player.global_position, last_zone, power, MistbornBlows.about(_blow, &"against", &""))
+		last_result = man.receive_punch(_player.global_position, last_zone, _power, MistbornBlows.about(_blow, &"against", &""))
 	_feel(last_result, _spot_on(man), _heavy, man)
 	if last_result == &"blocked":
 		man.rig.jolt(((man.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * 0.07)
@@ -831,7 +873,7 @@ func _spot_on(man: MistbornGuard) -> Vector3:
 	return man.global_position + Vector3.UP.cross(to_you) * spot.x + Vector3.UP * spot.y + to_you * spot.z
 
 func _start_blow() -> void:
-	_windup = HEAVY_WINDUP * (0.75 if _pewter_on() else 1.0) if _heavy and _blow != "Catch" else (DAGGER_WINDUP if mode == &"daggers" else WINDUP)
+	_windup = HEAVY_WINDUP * (0.75 if _power > 1.0 else 1.0) if _heavy and _blow != "Catch" else (DAGGER_WINDUP if mode == &"daggers" else WINDUP)
 	_contact_in = _windup
 	_announced = false
 	_cooldown_left = _windup + HEAVY_REST if _heavy else maxf(_cooldown_left, DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown)
@@ -862,7 +904,8 @@ func _step_lunge(delta: float) -> void:
 			_player.velocity = Vector3(0.0, _player.velocity.y, 0.0)
 	if not _announced and _contact_in <= MistbornGuard.SEES_IT:
 		_announced = true
-		man.see_it_coming(_player.global_position, pewter_power if _pewter_on() else 1.0, _heavy)
+		if not _might:
+			man.see_it_coming(_player.global_position, _power, _heavy)
 	var before := smoothstep(0.0, 0.9, 1.0 - _contact_in / _windup)
 	_contact_in -= delta
 	var after := smoothstep(0.0, 0.9, 1.0 - _contact_in / _windup)
@@ -1025,7 +1068,7 @@ func _animate(key: String, contact_in := -1.0) -> void:
 
 ## Seconds before a hit in which R turns it back.
 func get_counter_window() -> float:
-	return counter_window_pewter if _pewter_on() else counter_window
+	return (counter_window_pewter if _pewter_on() or _tin_reads() else counter_window) + (READ_AHEAD if _metals().is_primed(&"tin") else 0.0)
 
 ## Shift (Mayús) with an enemy near: one step out of his way.
 func try_dodge() -> bool:
@@ -1071,18 +1114,22 @@ func slips() -> bool:
 		return false
 	slips_made += 1
 	_cooldown_left = 0.0
+	_read_blow()
 	get_tree().call_group("mistborn_sfx", "play", "whoosh", -1.0, 0.7)
 	get_tree().call_group("mistborn_world_time_controller", "hold", &"slip", 0.3, 0.8, 0.3)
 	return true
 
 ## The guard whose swing you can counter right now (icon on), or null.
 func counterable_guard() -> Node3D:
-	var window := get_counter_window()
+	return _next_blow(get_counter_window(), false)
+
+## Whose blow lands first within `window` seconds; `any`: also the one that cannot be stopped.
+func _next_blow(window: float, any: bool) -> Node3D:
 	var best: Node3D = null
 	var best_t := INF
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		var guard := g as Node3D
-		if guard == null or not guard.has_method("strike_time_to_hit") or not int(guard.get("blow")) in [MistbornGuard.Blow.WHITE, MistbornGuard.Blow.GOLD]:
+		if guard == null or not guard.has_method("strike_time_to_hit") or not any and not int(guard.get("blow")) in [MistbornGuard.Blow.WHITE, MistbornGuard.Blow.GOLD]:
 			continue
 		var t := float(guard.call("strike_time_to_hit"))
 		if t <= window and t < best_t:
@@ -1101,9 +1148,13 @@ func try_counter() -> bool:
 	counters += 1
 	_lockout_left = 0.0 if _pewter_on() else counter_recovery
 	_arms_left = 0.0 if _pewter_on() else ARMS_BUSY
-	guard.call("receive_counter", _pewter_on())
+	var strong := _metals().is_primed(&"pewter") or _pewter_on() and _metals().can_use(&"pewter", PEWTER_HEAVY)
+	if strong:
+		_metals().use(&"pewter", PEWTER_HEAVY)
+	_read_blow()
+	guard.call("receive_counter", strong)
 	_face(guard)
-	if _pewter_on():
+	if strong:
 		_animate("Cross_Head", 0.0)
 	else:
 		_animate("BLOCK")

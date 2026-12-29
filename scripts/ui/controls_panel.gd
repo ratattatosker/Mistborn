@@ -149,7 +149,7 @@ func refresh() -> void:
 		_add("V", "Puñado de monedas (5)", true)
 		_add("T", "Lanzar moneda para distraer", true)
 	elif hostile and not carrying:
-		_add("Clic izq.", ("Puñalada" if melee.get("mode") == &"daggers" else "Golpe") + " · mantén: golpe fuerte", true)
+		_add("Clic izq.", "¡Ahora! Tu Peltre lo lanza" if p.get_metals().is_primed(&"pewter") else ("Puñalada" if melee.get("mode") == &"daggers" else "Golpe") + " · mantén: golpe fuerte", true)
 		if on_floor:
 			_add("Golpe + Q · E", "En el mismo instante: lanzarlo · traerlo", true)
 	else:

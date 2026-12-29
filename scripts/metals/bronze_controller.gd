@@ -5,11 +5,13 @@ class_name MistbornBronzeController
 ## slow). Reading them is a skill that grows with the seconds spent hearing pulses:
 ## level 1 every ripple looks the same, level 2 each metal has its colour, level 3 colour
 ## and the metal's name. The skill is kept between games ("bronze_skill").
-## Copper: while you burn it, your cloud (COPPER_CLOUD m) hides whoever is inside it from
-## Bronze, yours included (Vin could not hear through a cloud until she learned to).
+## Copper: while you burn it, your cloud hides whoever is inside it, and deafens you
+## (Vin could not hear through a cloud until she learned to): lighting one puts out the other
+## (metal_reserves.gd). Director 2026-12-25: each does more right after the other was of use. Bronze
+## after your cloud hid you: every Allomancer in twice the reach, and what he burns. Copper after you
+## heard one: the Seekers on your trail lose it.
 
 const RANGE := 60.0
-const COPPER_CLOUD := 12.0
 const LEVEL_2_SECONDS := 60.0
 const LEVEL_3_SECONDS := 180.0
 const RIPPLE_SECONDS := 0.8
@@ -38,6 +40,20 @@ var _mat_cache := {}
 
 func setup(metals: MistbornMetalReserves) -> void:
 	_metals = metals
+	_metals.burn_changed.connect(_on_burn_changed)
+
+var opened_wide := 0
+func _on_burn_changed(metal: StringName, burning: bool) -> void:
+	if not burning or not metal in [&"copper", &"bronze"] or not _metals.is_primed(metal):
+		return
+	_metals.spoil(metal)
+	if metal == &"bronze":
+		opened_wide += 1
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if metal == &"copper":
+			g.lose_pulse()
+		elif g.get_burning_metal() != &"" and g.global_position.distance_to(_player.global_position) <= RANGE * 2.0:
+			_pulse(g.global_position + Vector3.UP * 1.2, g.get_burning_metal(), 3)
 
 func _ready() -> void:
 	_player = get_parent() as Node3D
@@ -47,10 +63,6 @@ func _ready() -> void:
 
 func get_level() -> int:
 	return 3 if skill >= LEVEL_3_SECONDS else (2 if skill >= LEVEL_2_SECONDS else 1)
-
-## True when `pos` is inside the player's copper cloud.
-func in_copper_cloud(pos: Vector3) -> bool:
-	return _metals != null and _metals.is_burning(&"copper") and _player.global_position.distance_to(pos) <= COPPER_CLOUD
 
 func _process(delta: float) -> void:
 	if _metals == null or not _metals.is_burning(&"bronze"):
@@ -62,10 +74,12 @@ func _process(delta: float) -> void:
 			continue
 		var metal: StringName = g.call("get_burning_metal")
 		var pos := (g as Node3D).global_position
-		if metal == &"" or pos.distance_to(_player.global_position) > RANGE or in_copper_cloud(pos):
+		if metal == &"" or pos.distance_to(_player.global_position) > RANGE:
 			_beat.erase(g)
 			continue
 		heard = true
+		if metal == &"bronze":
+			_metals.prime(&"copper")  # a Seeker: he may be listening to you
 		var left: float = _beat.get(g, 0.0) - delta
 		if left <= 0.0:
 			left = float(BEAT.get(metal, 1.0))
@@ -85,11 +99,10 @@ func _process(delta: float) -> void:
 					hud.call("show_message", "Bronce: ahora distingues %s." % ("el color de cada metal" if get_level() == 2 else "qué metal quema cada uno"), 4.0)
 
 ## One ripple: a ring that grows and fades, drawn over walls.
-func _pulse(at: Vector3, metal: StringName) -> void:
+func _pulse(at: Vector3, metal: StringName, level := get_level()) -> void:
 	pulses_heard += 1
 	if DisplayServer.get_name() == "headless":
 		return
-	var level := get_level()
 	var col: Color = COLOR.get(metal, PLAIN) if level >= 2 else PLAIN
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()

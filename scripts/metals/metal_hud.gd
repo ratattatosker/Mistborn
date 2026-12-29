@@ -96,7 +96,9 @@ func _connect() -> void:
 		if on:
 			show_message("AL LÍMITE · el Peltre te mantiene en pie", 2.5))
 	_player.get_metals().metal_ran_out.connect(func(m: StringName) -> void:
-		show_message("SIN %s" % _player.get_router().get_metal_name(m).to_upper(), 1.8))
+		var more := {&"steel": " · tira (E) y el próximo empujón es gratis", &"iron": " · empuja (Q) y el próximo tirón es gratis"}
+		show_message("SIN %s%s" % [_player.get_router().get_metal_name(m).to_upper(), more.get(m, "")], 2.6))
+	_player.get_metals().metal_primed.connect(_on_primed)
 	_player.get_router().notice.connect(func(t: String) -> void: show_message(t, 1.8))
 	_player.get_flask().notice.connect(func(t: String) -> void: show_message(t, 1.5))
 	_player.get_flask().drink_applied.connect(_on_drink)
@@ -116,6 +118,39 @@ func _connect() -> void:
 	if service != null:
 		service.rested.connect(func(n: String) -> void: show_message("DESCANSAS · %s" % n, 2.5))
 		service.discovered.connect(func(n: String) -> void: show_message("%s · G: descansar, comprar y pedir encargos" % n, 3.0))
+
+## Told a couple of times each; then the sign by the crosshair says it alone.
+const TOLD_TIMES := 2
+const PRIMED_WORDS := {
+	&"steel": "ACERO A PUNTO · empujar sale gratis", &"iron": "HIERRO A PUNTO · tirar sale gratis",
+	&"pewter": "PELTRE A PUNTO · tu próximo golpe lo lanza", &"tin": "ESTAÑO A PUNTO · verás venir el siguiente golpe",
+	&"brass": "LATÓN A PUNTO · sobre él, gratis y al instante", &"zinc": "CINC A PUNTO · sobre él, gratis y al instante",
+	&"bronze": "TU NUBE TE HA TAPADO · quema Bronce y sabrás de quién", &"copper": "UN BUSCADOR · quema Cobre y te pierde",
+}
+var _told: Dictionary[StringName, int] = {}
+func _on_primed(metal: StringName) -> void:
+	if metal == &"pewter":
+		get_tree().call_group("mistborn_sfx", "play", "pewter_on", -9.0, 1.15)
+	if _told.get(metal, 0) < TOLD_TIMES and not _player.get_metals().is_infinite(metal):
+		_told[metal] = _told.get(metal, 0) + 1
+		show_message(PRIMED_WORDS[metal], 2.5)
+
+## The sign of each primed metal beside the crosshair, where its key is: Steel (Q) on the left, Iron (E)
+## on the right, the others below. It fades as its time runs out.
+const PRIMED_AT := {&"steel": Vector2(-46.0, 0.0), &"iron": Vector2(46.0, 0.0), &"pewter": Vector2(0.0, 46.0), &"tin": Vector2(0.0, 46.0),
+	&"zinc": Vector2(-24.0, 46.0), &"brass": Vector2(24.0, 46.0), &"copper": Vector2(0.0, 46.0), &"bronze": Vector2(0.0, 46.0)}
+func _draw_primed(size: Vector2) -> void:
+	var metals := _player.get_metals()
+	for metal: StringName in _shown_primed():
+		var left := metals.get_primed_left(metal) / MistbornMetalReserves.PRIMED_SECONDS
+		draw_metal_glyph(_draw, metal, size * 0.5 + PRIMED_AT[metal], 13.0, Color(S.TINTS[metal], minf(left * 2.0, 1.0) * 0.8))
+
+func _shown_primed() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for metal: StringName in PRIMED_AT:
+		if _player.get_metals().is_primed(metal) and not _player.get_metals().is_infinite(metal):
+			out.append(metal)
+	return out
 
 func _on_drink(added: Dictionary) -> void:
 	var parts: Array[String] = []
@@ -152,7 +187,7 @@ func _process(delta: float) -> void:
 		busy = _health_paint.step(_wants_health(vitals, delta) or asked, delta) or busy
 		busy = _update_gauges(delta, asked) or busy
 		busy = _coins_paint.step((_coins_left > 0.0 or asked) and _coins_last >= 0, delta) or busy
-		busy = busy or not _player.is_on_floor() or _player.get_jump_charge() > 0.02
+		busy = busy or not _player.is_on_floor() or _player.get_jump_charge() > 0.02 or not _shown_primed().is_empty()
 	if busy or _busy:
 		_draw.queue_redraw()
 	_busy = busy
@@ -243,6 +278,7 @@ func _on_draw() -> void:
 	_draw_marks(size)
 	_draw_impact_warning(size, vitals)
 	_draw_jump_charge(size)
+	_draw_primed(size)
 	_draw_message(size)
 
 ## One line at the bottom, over a wash of ink; wrapped in the middle of the screen (one long

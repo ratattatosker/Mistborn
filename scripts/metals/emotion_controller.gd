@@ -7,6 +7,8 @@ class_name MistbornEmotionController
 ## him in a few seconds (canon: gradual) while you keep him in sight, and is lost if you do not.
 ## What it does to him is his business (`MistbornGuard.outlook`). A Seeker hears every push
 ## unless you burn Copper. The word over his head is gone: you read it in his body.
+## Director 2026-12-25: Zinc opens him to Brass, and Brass to Zinc. For a few seconds after a push takes
+## him, the other metal is free on him, takes him at once and goes further (guard.gd `outlook`).
 
 const ACTIONS: Array[Dictionary] = [
 	{"id": &"calm", "name": "Calmar", "metal": &"brass", "cost": 8.0},
@@ -32,6 +34,8 @@ var _metals: MistbornMetalReserves
 var _player: CharacterBody3D
 var _target: MistbornGuard
 var _pushed: MistbornGuard
+var _opened: MistbornGuard
+var _further := false
 var _unseen := 0.0
 
 func setup(metals: MistbornMetalReserves) -> void:
@@ -54,20 +58,30 @@ func is_ready() -> bool:
 	return router != null and router.mental and focus != null and focus.is_combat_aiming()
 
 func can_pay(index: int) -> bool:
-	return _metals != null and _metals.get_amount(ACTIONS[index]["metal"]) >= float(ACTIONS[index]["cost"])
+	return _metals != null and (is_open(index, _target) or _metals.get_amount(ACTIONS[index]["metal"]) >= float(ACTIONS[index]["cost"]))
+
+## The other metal has just taken `guard`: this push is free, at once, and goes further.
+func is_open(index: int, guard: MistbornGuard) -> bool:
+	return guard != null and guard == _opened and _metals.is_primed(ACTIONS[index]["metal"])
 
 ## Starts pushing feeling `index` (0-3) into `guard`. False (and nothing spent) if it cannot.
 func push(index: int, guard: MistbornGuard) -> bool:
 	if guard == null or not guard.can_feel():
 		return false
-	if not can_pay(index):
+	var open := is_open(index, guard)
+	if not open and _metals.get_amount(ACTIONS[index]["metal"]) < float(ACTIONS[index]["cost"]):
 		get_tree().call_group("mistborn_metal_hud", "show_message", "No te queda %s" % ("latón" if ACTIONS[index]["metal"] == &"brass" else "cinc"))
 		return false
-	_metals.consume(ACTIONS[index]["metal"], ACTIONS[index]["cost"])
+	if open:
+		_metals.spoil(ACTIONS[index]["metal"])
+	else:
+		_metals.consume(ACTIONS[index]["metal"], ACTIONS[index]["cost"])
+	_opened = null
+	_further = open
 	pushes += 1
 	action = index
 	_pushed = guard
-	charge = 0.0
+	charge = 1.0 if open else 0.0
 	_unseen = 0.0
 	_sfx("tin_on", -10.0)
 	if not _metals.is_burning(&"copper"):
@@ -82,7 +96,10 @@ func _end_push(taken: bool) -> void:
 	if taken:
 		MistbornBrushFx.play(self, MistbornBrushFx.Drawing.WAVE, guard.global_position + Vector3.UP * 1.65, 1.5, MistbornHudStyle.MIND, 0.55, MistbornBrushFx.Pose.FACE)
 		_sfx("listen_ping", -4.0)
-		guard.take_emotion(ACTIONS[action]["id"])
+		guard.take_emotion(ACTIONS[action]["id"], _further)
+		if not _further:
+			_opened = guard
+			_metals.prime(MistbornMetalReserves.PARTNER[ACTIONS[action]["metal"]])
 	push_ended.emit(taken)
 
 func _physics_process(delta: float) -> void:

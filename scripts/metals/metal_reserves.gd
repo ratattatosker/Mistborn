@@ -13,6 +13,7 @@ class_name MistbornMetalReserves
 
 signal metal_ran_out(metal: StringName)
 signal burn_changed(metal: StringName, burning: bool)
+signal metal_primed(metal: StringName)
 
 ## The eight basic metals (canonical pairs: steel/iron, pewter/tin, zinc/brass,
 ## copper/bronze). `implemented = false` metals exist in the wheel and in the
@@ -32,13 +33,20 @@ const DEFAULTS := {
 }
 
 ## Using Steel or Iron (on top of burning them): u/s while live, and u per new action.
-@export var use_rate := 1.0
-@export var press_cost := 0.5
+@export var use_rate := 3.0
+@export var press_cost := 3.0
+## Director 2026-12-25: every metal pushes you to its partner. Using one leaves the other primed for
+## PRIMED_SECONDS: its next use is free, even with none left, and does more. The same one again costs.
+const PARTNER: Dictionary[StringName, StringName] = {&"steel": &"iron", &"iron": &"steel", &"pewter": &"tin", &"tin": &"pewter",
+	&"zinc": &"brass", &"brass": &"zinc", &"copper": &"bronze", &"bronze": &"copper"}
+const PRIMED_SECONDS := 4.0
 ## Test scenes: Steel and Iron never run out (like infinite test coins).
 @export var infinite_steel_iron := false
 
 var _metals: Dictionary = {}
 var _was_using: Dictionary = {}
+var _free: Dictionary[StringName, bool] = {}  # the use going on now was primed
+var _primed: Dictionary[StringName, float] = {}
 
 func _ready() -> void:
 	for metal in DEFAULTS.keys():
@@ -89,6 +97,9 @@ func set_burning(metal: StringName, value: bool) -> bool:
 		value = false
 	if value and float(m["amount"]) <= 0.0 and not bool(m["infinite"]):
 		value = false
+	# Copper hides you and Bronze listens: inside your own cloud there is nothing to hear.
+	if value and metal in [&"copper", &"bronze"]:
+		set_burning(PARTNER[metal], false)
 	if bool(m["burning"]) != value:
 		m["burning"] = value
 		if not value:
@@ -132,17 +143,51 @@ func all_refillable_full() -> bool:
 			return false
 	return true
 
-## True when Steel/Iron (or any metal) has something left to use.
-func can_use(metal: StringName) -> bool:
-	return _metals.has(metal) and (bool(_metals[metal]["infinite"]) or float(_metals[metal]["amount"]) > 0.0)
+## True when there is enough of it for a use of `cost`, its partner left it primed, or the use that
+## is going on was free.
+func can_use(metal: StringName, cost := 0.0001) -> bool:
+	return _metals.has(metal) and (bool(_metals[metal]["infinite"]) or float(_metals[metal]["amount"]) >= cost or is_primed(metal)
+		or bool(_was_using.get(metal, false)) and bool(_free.get(metal, false)))
+
+func is_primed(metal: StringName) -> bool:
+	return _primed.get(metal, 0.0) > 0.0
+
+func get_primed_left(metal: StringName) -> float:
+	return _primed.get(metal, 0.0)
+
+func prime(metal: StringName) -> void:
+	var fresh := not is_primed(metal)
+	_primed[metal] = PRIMED_SECONDS
+	if fresh:
+		metal_primed.emit(metal)
+
+func spoil(metal: StringName) -> void:
+	_primed.erase(metal)
+
+## Pays for one use. True when it was primed: free, and it does more.
+func spend(metal: StringName, cost: float) -> bool:
+	var free := is_primed(metal)
+	_primed.erase(metal)
+	if not free:
+		consume(metal, cost)
+	return free
+
+## One whole use: pays for it and leaves its partner primed.
+func use(metal: StringName, cost: float) -> bool:
+	var free := spend(metal, cost)
+	prime(PARTNER[metal])
+	return free
 
 ## Steel/Iron use cost, called every physics step with whether the action is live.
 func charge_use(metal: StringName, using: bool, delta: float) -> void:
 	if using:
-		var cost := use_rate * delta
 		if not bool(_was_using.get(metal, false)):
-			cost += press_cost
-		consume(metal, cost)
+			_free[metal] = spend(metal, press_cost)
+		if not _free[metal]:
+			consume(metal, use_rate * delta)
+		# Its partner's time runs from the end of this use.
+		if not bool(_was_using.get(PARTNER[metal], false)):
+			prime(PARTNER[metal])
 	_was_using[metal] = using
 
 ## Discrete or extra cost (e.g. Pewter burned to heal). Returns what was paid.
@@ -168,6 +213,7 @@ func cancel_all_flares() -> void:
 		_metals[metal]["flaring"] = false
 
 func refill_all() -> void:
+	_primed.clear()
 	for metal in _metals.keys():
 		_metals[metal]["amount"] = float(_metals[metal]["capacity"])
 
@@ -180,6 +226,10 @@ func set_amount(metal: StringName, amount: float) -> void:
 		_metals[metal]["amount"] = clampf(amount, 0.0, float(_metals[metal]["capacity"]))
 
 func physics_step(delta: float) -> void:
+	for metal: StringName in _primed.keys():
+		_primed[metal] -= delta
+		if _primed[metal] <= 0.0:
+			_primed.erase(metal)
 	for metal in _metals.keys():
 		var m: Dictionary = _metals[metal]
 		if not bool(m["burning"]) or bool(m["infinite"]):
