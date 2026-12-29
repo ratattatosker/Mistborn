@@ -1013,4 +1013,6 @@ El Peltre es fuerza que se paga; el Estaño, casi gratis, pide leer al otro. Nin
 
 **Fallos encontrados y corregidos:** el Estaño se quedaba congelado al acabar un encargo o el robo, cuando el juego retira a sus guardias; con Estaño encendido, el guardia que tenías delante se veía como un fantasma blanco que tapaba sus golpes, y ahora de cerca se le ve la ropa con solo un filo claro, y el eco no se pinta sobre tu espalda ni sobre quien pelea contigo cara a cara; el puño se quedaba a 18 cm del guardia peleando sobre un bordillo; la capa no sabía quién la llevaba y no se abría al pelear.
 
+**Coste de los guardias:** la tanda los había encarecido un 4 %; ahora cuestan un 15 % menos que antes de ella, medidos a la vez en la misma máquina. Quien está lejos no hace nada entre turno y turno ni calcula sus pisadas (a más de 30 m no se le ven los pies), y los cuerpos caídos se buscan en su propio grupo (`mistborn_down`).
+
 **Fuera de esta tanda:** mando, volumen, calles con más vida y plantas bajas demasiado negras.

@@ -718,10 +718,11 @@ func _measure_ground_speed(clip: String) -> void:
 
 ## The walk `key` at a person's pace for `ground_speed` (foot_plant.gd): while a foot bears him the clip
 ## runs with the ground, and the time in the air makes up the pace. What that cannot reach, the
-## length of his step does. `fallback` is the rate when unmeasured; `way` -1 walks backwards.
+## length of his step does. `fallback` is the rate when unmeasured or too far to see his feet; `way` -1
+## walks backwards.
 func _walk_at(key: String, ground_speed: float, fallback: float, way := 1.0) -> void:
 	var clip := _clip_for_key(key)
-	if ground_speed <= 0.05 or _foot_plant == null or not _clip_steps.has(clip):
+	if ground_speed <= 0.05 or _foot_plant == null or not _foot_plant.active or not _clip_steps.has(clip):
 		_set_clip_speed(way * fallback)
 		return
 	var steps: Dictionary = _clip_steps[clip]

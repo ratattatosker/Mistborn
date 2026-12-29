@@ -32,6 +32,16 @@ func _physics_ms(frames: int) -> float:
 		total += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	return total / frames
 
+## µs a frame in the guards' own step, the least of five seconds: the computer is not always as fast
+## (2026-12-29: from 600 to 1170 with the same guards, minutes apart).
+func _guards_us() -> float:
+	var least := INF
+	for second in range(5):
+		MistbornGuard.cost_us = 0
+		await _frames(60)
+		least = minf(least, MistbornGuard.cost_us / 60.0)
+	return least
+
 func _run() -> void:
 	var settings := get_node("/root/GameSettings")
 	settings.set_value("quality", 1, false)
@@ -341,14 +351,10 @@ func _run() -> void:
 	# (whole-frame physics time in this sandbox varies by ±1 ms between runs).
 	_player.global_position = _city.SPAWN
 	await _frames(120)
-	MistbornGuard.cost_us = 0
-	await _frames(300)
-	var near_us := MistbornGuard.cost_us / 300.0
+	var near_us := await _guards_us()
 	_player.global_position = boulevard.global_position + Vector3(0, 0.2, 30)
 	await _frames(60)
-	MistbornGuard.cost_us = 0
-	await _frames(300)
-	var close_us := MistbornGuard.cost_us / 300.0
+	var close_us := await _guards_us()
 	var doing := {}
 	for g in guards:
 		doing[g.get_state()] = int(doing.get(g.get_state(), 0)) + 1

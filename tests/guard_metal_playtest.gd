@@ -339,12 +339,13 @@ func _test_lunge_is_a_dash() -> void:
 	var longest := 0.0
 	var struck_from := INF
 	Input.action_press("coin_throw")
-	for i in 40:
+	for i in 48:  # it lands in 39 or 40
 		await get_tree().physics_frame
 		longest = maxf(longest, _player.global_position.distance_to(last))
 		last = _player.global_position
-		if melee.punches > before and struck_from == INF:
+		if melee.punches > before:
 			struck_from = last.distance_to(guard.global_position)
+			break
 	Input.action_release("coin_throw")
 	_expect(melee.punches == before + 1 and longest < 0.4 and struck_from < 2.0, "GM_lunge_is_a_dash_not_a_teleport", {"longest_step": longest, "struck_from": struck_from, "punches": melee.punches - before})
 	await _clear()

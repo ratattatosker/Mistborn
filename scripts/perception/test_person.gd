@@ -133,18 +133,24 @@ func set_draw_distance(value: float) -> void:
 
 ## Time to live through in this frame, 0 when it is not his turn. An alert person never drops to the slowest pace, unless you left him far behind.
 func _step_time(real_delta: float, alert: bool) -> float:
+	_time_owed += real_delta
+	if _rests():
+		return 0.0
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		_player_ref = get_tree().get_first_node_in_group("mistborn_player") as Node3D
 	var far := _player_ref.global_position.distance_squared_to(global_position) if _player_ref != null else 0.0
 	_step_every = 1
 	if far > HALF_RATE_DISTANCE * HALF_RATE_DISTANCE:
 		_step_every = 2 if far <= FAR_DISTANCE * FAR_DISTANCE else (ALERT_FAR_FRAMES if alert and far < FORGOTTEN_DISTANCE * FORGOTTEN_DISTANCE else FAR_FRAMES)
-	_time_owed += real_delta
-	if (Engine.get_physics_frames() + _turn_offset) % _step_every != 0:
+	if _rests():
 		return 0.0
 	var owed := _time_owed
 	_time_owed = 0.0
 	return owed
+
+## Between his turns a person far from you has nothing to do, not even see how far you are.
+func _rests() -> bool:
+	return _step_every > 1 and (Engine.get_physics_frames() + _turn_offset) % _step_every != 0
 
 func get_last_heard() -> Dictionary:
 	return _last_heard

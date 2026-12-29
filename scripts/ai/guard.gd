@@ -2512,8 +2512,12 @@ func _physics_process(real_delta: float) -> void:
 	cost_us += Time.get_ticks_usec() - t0
 
 func _physics_body(real_delta: float) -> void:
-	_speech_step(real_delta)
-	_settings_left -= real_delta
+	if _rests() and not is_down() and state != &"held":
+		_time_owed += real_delta
+		return
+	var lived := real_delta + _time_owed
+	_speech_step(lived)
+	_settings_left -= lived
 	if _settings_left <= 0.0:
 		_settings_left = 0.5
 		_apply_enabled_setting()
@@ -3601,11 +3605,14 @@ func _walks_by(player: Node3D) -> bool:
 ## S-PE-05: a body on the ground is seen like a player standing still (cone, line of
 ## sight), but closer. Dead: alarm and a 45 s search 20 m wide. Unconscious: go and wake.
 func _look_for_bodies(night: bool) -> void:
+	var lying := get_tree().get_nodes_in_group("mistborn_down")
+	if lying.is_empty():
+		return
 	var sight := sight_range_night if night else sight_range_dusk
 	var eye := global_position + Vector3.UP * 1.65
 	var fwd := -global_transform.basis.z
-	for body: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
-		if body == self or not body.is_down() or body.carried or body.has_meta("found"):
+	for body: MistbornGuard in lying:
+		if body == self or body.carried or body.has_meta("found"):
 			continue
 		var at := body.global_position + Vector3.UP * 0.3
 		var to := at - eye
@@ -3676,7 +3683,7 @@ func _keenness(night: bool) -> float:
 static func player_visibility(player: CharacterBody3D) -> float:
 	# Lamps with walls in the way are dear to ask about; they look ten times a second at most.
 	var frame := Engine.get_physics_frames()
-	if frame - _vis_frame < 4:
+	if frame - _vis_frame < 6:
 		return _vis_value
 	_vis_frame = frame
 	var tree := player.get_tree()
@@ -3864,6 +3871,10 @@ func _set_state(s: StringName) -> void:
 		if state == s:
 			return
 	state = s
+	if is_down():
+		add_to_group("mistborn_down")
+	elif is_in_group("mistborn_down"):
+		remove_from_group("mistborn_down")
 	if not s in [&"combat", &"stunned", &"held"]:
 		hunt = null
 		fall_pull = 9.8
