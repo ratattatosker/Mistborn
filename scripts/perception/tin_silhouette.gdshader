@@ -59,7 +59,7 @@ void fragment() {
 		float far = smoothstep(4.0, 14.0, -VERTEX.z);
 		ALPHA = max(smoothstep(mix(0.75, 0.55, far), 0.95 - 0.05 * far, rim) * outline_alpha * mix(0.7, 1.0, far), visible_tint_alpha * far);
 	} else if (behind < himself || dot(there.xz, there.xz) < 0.3 && abs(there.y - 1.0) < 1.1) {
-		discard;
+		ALPHA = 0.0;
 	} else {
 		float rim = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 		float e = echo * echo;
