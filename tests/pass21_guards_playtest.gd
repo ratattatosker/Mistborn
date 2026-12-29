@@ -834,9 +834,18 @@ func _test_listening_and_tin() -> void:
 	g.free()
 	await _wait(0.5)
 	var gone := int(tin.get("revealed_count"))
-	var next := _guard(BASE + Vector3(0, 0, -4))
+	var next := _guard(BASE + Vector3(0, 0, 2))
 	await _wait(0.5)
 	_expect(seen == 1 and gone == 0 and tin.call("is_revealing", next), "GD20b_tin_forgets_who_is_gone", {"seen": seen, "gone": gone, "next": tin.call("is_revealing", next)})
+	# Close by he shows through walls, but not over his mate while he fights you face to face.
+	var ears: Dictionary = tin.get("_ears")
+	var calm: float = ears[next.get_instance_id()].get("sent", -1.0)
+	tin.set("_stun_immune_left", 99.0)  # his cry of alarm would deafen it
+	next.call("_enter_combat", _player)
+	next.sees_player = true
+	await _frames(3)
+	var facing: float = ears[next.get_instance_id()].get("sent", -1.0)
+	_expect(calm == 1.0 and facing == 0.0, "GD20c_no_ghost_of_who_fights_you_face_to_face", {"calm": calm, "facing": facing})
 	_metals.set_burning(&"tin", false)
 
 func _test_disable_setting() -> void:

@@ -88,6 +88,8 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
     - Pasos (caminando): se oyen hasta 75 m, cada 0,55 s.
     - Respiración (quieto): cada ~3 s, hasta 20 m; 35 m si escuchas.
     - A menos de 6 m se oye siempre: nadie te sorprende pegado a ti.
+    - De cerca lo ves con tus ojos (2026-12-29): a menos de 4 m queda solo el filo, y el tinte vuelve poco a poco hasta los
+      14 m. El eco no se pinta sobre tu propia espalda ni sobre quien pelea contigo cara a cara, para que se vean sus golpes.
     - El ruido de fondo (puentes, fundiciones) acorta esos alcances en su zona.
   - **Escuchar** = quieto en el suelo con el Estaño ardiendo, 0,35 s. Sin tecla: Ctrl es siempre el Foco.
     Escuchando, la imagen pierde algo de color y oscurece los bordes (como TLOU2) y el oído llega más lejos.

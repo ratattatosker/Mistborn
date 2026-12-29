@@ -251,6 +251,7 @@ func _update_ears(delta: float) -> void:
 	if _revealed.is_empty():
 		return
 	var origin := _player.global_position if _player != null else Vector3.ZERO
+	_material.set_shader_parameter("you", origin)
 	var listening := _player.get_node_or_null("Listening") if _player != null else null
 	var still := listening != null and bool(listening.call("is_listening"))
 	var fade := echo_fade_seconds if still or _player == null or Vector2(_player.velocity.x, _player.velocity.z).length() < 5.0 else echo_fade_running_seconds
@@ -279,7 +280,8 @@ func _update_ears(delta: float) -> void:
 				ear["age"] = 0.0
 		var echo := clampf(1.0 - float(ear["age"]) / fade, 0.0, 1.0)
 		if d <= always_hear_range and not is_stunned():
-			echo = 1.0
+			# Whoever fights you face to face has no wall before him, and his ghost over his mate hides the blow.
+			echo = 0.0 if body.get("state") == &"combat" and bool(body.get("sees_player")) else 1.0
 		# Only send while the pulse runs or the echo has visibly changed (12+ bodies × many parts).
 		var sent := float(ear.get("sent", -1.0))
 		if body.has_method("set_tin_echo") and (float(ear["age"]) < 1.0 or absf(echo - sent) > 0.03 or (echo == 0.0 and sent != 0.0)):

@@ -1011,6 +1011,6 @@ El director pidió: «quiero que me digas que le falta o lo que está mal (quita
 
 El Peltre es fuerza que se paga; el Estaño, casi gratis, pide leer al otro. Ninguno de los dos basta para las dos cosas.
 
-**Fallos encontrados y corregidos:** el Estaño dejaba de actualizarse si desaparecía alguien a quien mostraba; el puño se quedaba a 18 cm del guardia peleando sobre un bordillo; la capa no sabía quién la llevaba y no se abría al pelear.
+**Fallos encontrados y corregidos:** el Estaño se quedaba congelado al acabar un encargo o el robo, cuando el juego retira a sus guardias; con Estaño encendido, el guardia que tenías delante se veía como un fantasma blanco que tapaba sus golpes, y ahora de cerca se le ve la ropa con solo un filo claro, y el eco no se pinta sobre tu espalda ni sobre quien pelea contigo cara a cara; el puño se quedaba a 18 cm del guardia peleando sobre un bordillo; la capa no sabía quién la llevaba y no se abría al pelear.
 
 **Fuera de esta tanda:** mando, volumen, calles con más vida y plantas bajas demasiado negras.
