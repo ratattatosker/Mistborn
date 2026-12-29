@@ -148,9 +148,10 @@ func _step_time(real_delta: float, alert: bool) -> float:
 	_time_owed = 0.0
 	return owed
 
-## Between his turns a person far from you has nothing to do, not even see how far you are.
+## Between his turns a person far from you has nothing to do, not even see how far you are. Falling he
+## misses none: a fifth of a second in one step left him up to 27 cm in the ground (2026-12-29).
 func _rests() -> bool:
-	return _step_every > 1 and (Engine.get_physics_frames() + _turn_offset) % _step_every != 0
+	return _step_every > 1 and (Engine.get_physics_frames() + _turn_offset) % _step_every != 0 and is_on_floor()
 
 func get_last_heard() -> Dictionary:
 	return _last_heard

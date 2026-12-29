@@ -407,7 +407,8 @@ func _step_then(delta: float) -> bool:
 			if man.surrendered:
 				_talk += delta
 				return _talk >= TALK_SECONDS * 0.6
-			if man.leaps > 0 and man.is_on_floor() and man.global_position.distance_to(me) < TALK_RANGE:
+			# Taking off he may still touch the ground (2026-12-29): that is no landing.
+			if man.leaps > 0 and not man._leaping and man.is_on_floor() and man.global_position.distance_to(me) < TALK_RANGE:
 				man.call("_yield")
 				_gossip(1)
 			elif man.global_position.distance_to(me) > GETS_AWAY:

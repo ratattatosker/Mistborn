@@ -172,7 +172,7 @@ func _test_past_the_lamps() -> void:
 
 func _guards(on: bool) -> void:
 	get_node("/root/GameSettings").set_value("guards_enabled", on, false)
-	await _frames(3)
+	await _frames(33)  # each guard looks twice a second, and going home he calms the whole keep down
 
 ## From the counting house to the book, and up to the gallery, on your own two feet.
 func _test_on_foot() -> void:
@@ -240,7 +240,7 @@ func _test_glass() -> void:
 		await _frames(1)
 		slowest = minf(slowest, absf(_player.velocity.x))
 	_check("you_go_through_the_glass", held and glass[1].broken and _player.global_position.x < -29.0 and slowest > 9.0, [held, glass[1].broken, _player.global_position, slowest])
-	_check("and_the_whole_keep_hears_it", _zone.level == 2 and _zone.knows_mancer)
+	_check("and_the_whole_keep_hears_it", _zone.level == 2 and _zone.knows_mancer, [_zone.level, _zone.knows_mancer])
 	await _put(Vector3(-19.4, 0.1, -361.0))
 	MistbornBreakableProp.strike(get_tree(), Vector3(-27.6, 13.0, -361.4))
 	_check("a_coin_breaks_it_too", glass[2].broken and not glass[0].broken)

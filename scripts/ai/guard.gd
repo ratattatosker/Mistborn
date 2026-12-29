@@ -2512,15 +2512,14 @@ func _physics_process(real_delta: float) -> void:
 	cost_us += Time.get_ticks_usec() - t0
 
 func _physics_body(real_delta: float) -> void:
-	if _rests() and not is_down() and state != &"held":
-		_time_owed += real_delta
-		return
-	var lived := real_delta + _time_owed
-	_speech_step(lived)
-	_settings_left -= lived
+	_settings_left -= real_delta
 	if _settings_left <= 0.0:
 		_settings_left = 0.5
 		_apply_enabled_setting()
+	if _rests() and not is_down() and state != &"held":
+		_time_owed += real_delta
+		return
+	_speech_step(real_delta + _time_owed)
 	var pace := MistbornBlows.drag_rate(_drag_left)
 	_drag_left = maxf(_drag_left - real_delta * _world_scale, 0.0)
 	if is_down() and _down_anim_left > 0.0:

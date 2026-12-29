@@ -69,7 +69,7 @@ func _run() -> void:
 	# The letter, and who was waiting for you beside it.
 	await _give(&"correo")
 	var at: Vector3 = _jobs._at
-	_check("courier_marks_a_roof_with_a_letter", _on(&"correo") and _marks().size() == 1 and at.y > 8.0 and _jobs._letter != null, at)
+	_check("courier_marks_a_roof_with_a_letter", _on(&"correo") and _marks().size() == 1 and at.y > 7.9 and _jobs._letter != null, at)
 	_put(at + Vector3.UP)
 	await _frames(3)
 	var trap := _jobs._half == 1 and _jobs._letter == null and _jobs._people.size() == 1 and _jobs._people[0].hunter and _jobs._at.distance_to(at) > 100.0

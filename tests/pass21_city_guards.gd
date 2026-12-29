@@ -52,6 +52,11 @@ func _run() -> void:
 	await _frames(150)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	var guards := get_tree().get_nodes_in_group("mistborn_guard")
+	# 2026-12-29: placed far from you, some fell the last 10 cm in one long step, 27 cm into the ground.
+	var sunk := guards.map(func(g: MistbornGuard) -> float:
+		var hit := g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(g.global_position + Vector3.UP, g.global_position + Vector3.DOWN, 1))
+		return 9.0 if hit.is_empty() else snappedf((hit["position"] as Vector3).y - g.global_position.y, 0.01))
+	_check("guards_stand_on_the_ground_not_in_it", sunk.max() < 0.06, sunk.max())
 	# Demo mission: steal the ledger, get 80 m away with nobody chasing you.
 	var mission = _city.get("mission")
 	var marked: bool = mission != null and get_tree().get_nodes_in_group("mistborn_objective").size() == 1

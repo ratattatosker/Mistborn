@@ -841,11 +841,11 @@ func _test_listening_and_tin() -> void:
 	var ears: Dictionary = tin.get("_ears")
 	var calm: float = ears[next.get_instance_id()].get("sent", -1.0)
 	tin.set("_stun_immune_left", 99.0)  # his cry of alarm would deafen it
+	next.look_at(Vector3(_player.global_position.x, next.global_position.y, _player.global_position.z))
 	next.call("_enter_combat", _player)
-	next.sees_player = true
-	await _frames(3)
+	await _frames(12)  # he looks ten times a second
 	var facing: float = ears[next.get_instance_id()].get("sent", -1.0)
-	_expect(calm == 1.0 and facing == 0.0, "GD20c_no_ghost_of_who_fights_you_face_to_face", {"calm": calm, "facing": facing})
+	_expect(calm == 1.0 and next.sees_player and facing == 0.0, "GD20c_no_ghost_of_who_fights_you_face_to_face", {"calm": calm, "sees": next.sees_player, "facing": facing})
 	_metals.set_burning(&"tin", false)
 
 func _test_disable_setting() -> void:
