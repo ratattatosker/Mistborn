@@ -1000,6 +1000,7 @@ func _create_power_pose() -> void:
 	_leg_pose.setup(_animation_player)
 	_fist_reach = MistbornFistReach.new()
 	_fist_reach.name = "FistReach"
+	_fist_reach.feet = _foot_plant
 	_skeleton.add_child(_fist_reach)
 	_fist_reach.setup(_animation_player)
 

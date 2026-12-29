@@ -26,6 +26,8 @@ const HIPS_TURN := 0.5
 
 ## Who he is, for the rays that look for his ground; null: his ground is flat (guards and neighbours).
 var walker: CharacterBody3D
+## m his hips are lower than the clip has them, for the foot that stands on the lower ground.
+var sunk := 0.0
 var _legs: Array[Array] = []
 var _pelvis := -1
 var _spine := -1
@@ -93,6 +95,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _weight <= 0.0:
 		_forget()
 		if _on_ground <= 0.0:
+			sunk = 0.0
 			return
 	var ahead := Vector3.BACK
 	if _walks and _going.length_squared() > 0.1:
@@ -115,6 +118,7 @@ func _process_modification_with_delta(delta: float) -> void:
 			_find_ground(i, body * to, body.origin.y, delta)
 		goes.append(to + body.basis.inverse() * Vector3.UP * _rise[i] * _on_ground)
 	var sinks := minf(minf(_rise[0], _rise[1]), 0.0) * _on_ground
+	sunk = -sinks
 	if sinks < -0.005:
 		skeleton.set_bone_global_pose(_pelvis, skeleton.get_bone_global_pose(_pelvis).translated(body.basis.inverse() * Vector3.UP * sinks))
 	var turn := Vector3.BACK.signed_angle_to(ahead, Vector3.UP) * HIPS_TURN * _weight

@@ -626,8 +626,8 @@ func _metals() -> MistbornMetalReserves:
 ## The pair of a fight (director 2026-12-25): Tin reads and Pewter strikes. Stopping or slipping a blow
 ## with Tin lit leaves Pewter primed: whoever takes your next blow flies, and no guard helps him. A
 ## blow with Pewter leaves Tin primed: you see the next one coming. Each alone has its price.
-const PEWTER_BLOW := 3.0
-const PEWTER_HEAVY := 6.0
+const PEWTER_BLOW := 5.0
+const PEWTER_HEAVY := 9.0
 const TIN_READ := 3.0
 ## More time to stop a blow that primed Tin shows you, on top of the slower world.
 const READ_AHEAD := 0.15

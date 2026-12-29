@@ -574,8 +574,9 @@ func _test_economy() -> void:
 	_expect(guard.purse_taken and (trav.infinite_test_coins or (gained >= 8 and gained <= 15)), "FL07_a_downed_guard_s_purse_is_yours_once", {"gained": gained, "purse": guard.purse, "down": guard.is_down(), "enabled": guard._enabled, "d": guard.global_position.distance_to(_player.global_position)})
 	guard.queue_free()
 
-## S-HI-07 (director 2026-12-10): burning Steel costs 0.2 u/s, using it 1.0 u/s + 0.5 per
-## press; empty Steel does not push; the shared flask fills Steel and Iron.
+## S-HI-07: burning Steel costs 0.2 u/s and using it `use_rate` + `press_cost` per press (3 and 3 since
+## 2026-12-25, when a use became free if Iron left it primed); empty Steel does not push; the shared
+## flask fills Steel and Iron.
 func _test_steel_iron_cost() -> void:
 	_metals.set_amount(&"steel", 50.0)
 	_metals.charge_use(&"steel", false, 0.1)
@@ -594,8 +595,30 @@ func _test_steel_iron_cost() -> void:
 	_flask.set_stock(MistbornFlaskController.STEEL_IRON, 1)
 	var drank := _flask.try_drink(2)
 	await _wait(1.3)
-	_expect(absf(used - 2.5) < 0.01 and not pushed_empty and drank and _metals.get_amount(&"steel") > 99.5 and _metals.get_amount(&"iron") > 99.5,
+	_expect(absf(used - _metals.press_cost - 2.0 * _metals.use_rate) < 0.01 and not pushed_empty and drank and _metals.get_amount(&"steel") > 99.5 and _metals.get_amount(&"iron") > 99.5,
 		"ST01_steel_iron_cost_and_shared_flask", {"used": used, "pushed_empty": pushed_empty, "steel": _metals.get_amount(&"steel"), "iron": _metals.get_amount(&"iron")})
+	# The pair: a push leaves Iron primed. That pull is free, with none left too, and leaves Steel primed.
+	# Steel again after Steel costs, and the time runs out.
+	_metals.refill_all()
+	_metals.set_amount(&"iron", 0.0)
+	_metals.charge_use(&"steel", true, 0.1)
+	_metals.charge_use(&"steel", false, 0.1)
+	var left := _metals.get_amount(&"steel")
+	var pulls := _metals.can_use(&"iron", _metals.press_cost)
+	_metals.charge_use(&"iron", true, 0.5)
+	var goes_on := _metals.can_use(&"iron")
+	_metals.charge_use(&"iron", false, 0.1)
+	var over := not _metals.can_use(&"iron")
+	_metals.charge_use(&"steel", true, 0.5)
+	_metals.charge_use(&"steel", false, 0.1)
+	var free := is_equal_approx(_metals.get_amount(&"steel"), left)
+	_metals.charge_use(&"steel", true, 0.5)
+	_metals.charge_use(&"steel", false, 0.1)
+	var again := left - _metals.get_amount(&"steel")
+	var in_time := _metals.is_primed(&"iron")
+	_metals.physics_step(MistbornMetalReserves.PRIMED_SECONDS + 0.1)
+	_expect(pulls and goes_on and over and free and is_equal_approx(again, _metals.press_cost + 0.5 * _metals.use_rate) and in_time and not _metals.is_primed(&"iron"),
+		"ST01b_steel_and_iron_leave_each_other_primed", {"pulls": pulls, "goes_on": goes_on, "over": over, "free": free, "again": again, "in_time": in_time})
 	_metals.refill_all()
 
 # ======================================================================= tin

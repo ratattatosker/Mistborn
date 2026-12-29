@@ -233,12 +233,10 @@ func _update_silhouettes() -> void:
 			if body.global_position.distance_to(origin) <= range_m:
 				keep[body.get_instance_id()] = [body, _material]
 	for id in _revealed.keys():
-		var old: Node = _revealed[id][0]
-		if not is_instance_valid(old):
-			continue
 		if not keep.has(id):
-			old.call("set_tin_overlay", null)
 			_ears.erase(id)
+			if is_instance_valid(_revealed[id][0]):  # gone from the world while you saw him
+				_revealed[id][0].call("set_tin_overlay", null)
 	for id in keep.keys():
 		if not _revealed.has(id) or _revealed[id][1] != keep[id][1]:
 			keep[id][0].call("set_tin_overlay", keep[id][1])
@@ -258,9 +256,9 @@ func _update_ears(delta: float) -> void:
 	var fade := echo_fade_seconds if still or _player == null or Vector2(_player.velocity.x, _player.velocity.z).length() < 5.0 else echo_fade_running_seconds
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	for id in _revealed.keys():
-		var body := _revealed[id][0] as Node3D
-		if not is_instance_valid(body):
+		if not is_instance_valid(_revealed[id][0]):
 			continue
+		var body := _revealed[id][0] as Node3D
 		var ear: Dictionary = _ears.get(id, {})
 		if ear.is_empty():
 			ear = {"age": 99.0, "next": randf() * breath_every_seconds, "pos": body.global_position}
@@ -335,7 +333,6 @@ func _sfx(sound: String) -> void:
 
 func _exit_tree() -> void:
 	for id in _revealed.keys():
-		var old: Node = _revealed[id][0]
-		if is_instance_valid(old) and old.has_method("set_tin_overlay"):
-			old.call("set_tin_overlay", null)
+		if is_instance_valid(_revealed[id][0]) and _revealed[id][0].has_method("set_tin_overlay"):
+			_revealed[id][0].call("set_tin_overlay", null)
 	_revealed.clear()

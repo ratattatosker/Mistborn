@@ -275,7 +275,8 @@ func _test_emotions() -> void:
 		await _frames(1)
 		t += 1.0 / 60.0
 	_expect(seen and was != "patrol" and g.emotion == &"calm" and g.get_state() == &"patrol" and is_equal_approx(before - _metals.get_amount(&"brass"), 8.0) and t > 1.0 and t < 4.0, "EM02_calm_sends_a_suspicious_guard_back_to_his_round", {"seen": seen, "before": was, "state": String(g.get_state()), "seconds": t, "paid": before - _metals.get_amount(&"brass")})
-	# Lost from sight the push is lost, and the metal with it.
+	# Lost from sight the push is lost, and the metal with it. (Not the one Brass left primed: that lands at once.)
+	_metals.spoil(&"zinc")
 	await _press_mind(3)
 	var pushing := em.get_pushed() == g
 	(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(180.0, 0.0)
@@ -348,6 +349,21 @@ func _test_emotions() -> void:
 		await _wait(0.1)
 		_metals.set_burning(&"copper", false)
 	_expect(heard[true] == 0 and heard[false] == 1, "EM08_a_seeker_hears_a_push_but_not_under_copper", heard)
+	# Director 2026-12-25, the pair: fear opens him to Brass, at once, for free and further (he yields); it
+	# opens nobody else, and what Brass did then opens nothing.
+	await _reset(BASE + Vector3(0, 0.1, 8))
+	g = _guard(BASE)
+	var mate := _guard(BASE + Vector3(12, 0, 0))
+	await _aim_at(g)
+	em.push(2, g)
+	await _wait_for(func(): return em.get_pushed() == null, 6.0)
+	_metals.set_amount(&"brass", 0.0)
+	var opens := [em.is_open(3, g), em.is_open(3, mate), em.is_open(2, g)]
+	var closed := g.outlook(&"listless")
+	em.push(3, g)
+	await _frames(2)
+	_expect(opens == [true, false, false] and closed == &"waver" and em.get_pushed() == null and g.get_state() == &"surrender" and not em.is_open(2, g), "EM09_zinc_opens_him_to_brass",
+		{"opens": opens, "closed": String(closed), "state": String(g.get_state()), "chain": em.is_open(2, g)})
 	_metals.refill_all()
 
 ## The fear you leave behind (director 2026-12-23, dread.gd).
@@ -654,6 +670,28 @@ func _test_bronze_copper() -> void:
 	var shielded := not bool(em.call("is_soothed"))
 	_metals.set_burning(&"copper", false)
 	_expect(soothed and slowed > 0.99 and pulsing == &"brass" and shielded, "BC03_soother_soothes_without_slowing_copper_protects", {"soothed": soothed, "speed": slowed, "shielded": shielded, "metal": String(pulsing)})
+	# Director 2026-12-25, the pair: whoever hears a Seeker with Bronze has Copper primed, and lighting it
+	# he loses you; a Seeker who loses you in your cloud leaves Bronze primed, and it shows everyone at once.
+	await _reset(BASE + Vector3(45, 0.1, 45))
+	_box(BASE + Vector3(45, 2, 41), Vector3(30, 4, 0.5))  # he hears you and does not see you
+	seek = _guard(_player.global_position + Vector3(0, 0, -12))
+	seek.kind = &"buscador"
+	_metals.set_burning(&"pewter", true)
+	_metals.set_burning(&"bronze", true)
+	await _wait(1.6)
+	var ready := _metals.is_primed(&"copper")
+	var after := seek.get_state()
+	_metals.set_burning(&"copper", true)
+	await _frames(2)
+	var lost := seek.get_state()
+	await _wait(1.6)
+	var back := _metals.is_primed(&"bronze") and not _metals.is_burning(&"bronze")
+	var wide: int = bronze.get("opened_wide")
+	_metals.set_burning(&"bronze", true)
+	_expect(ready and after == &"investigate" and lost == &"patrol" and back and int(bronze.get("opened_wide")) == wide + 1 and not _metals.is_burning(&"copper"), "BC04_bronze_warns_copper_hides",
+		{"ready": ready, "after": String(after), "lost": String(lost), "back": back, "wide": int(bronze.get("opened_wide")) - wide})
+	_metals.stop_all_burning()
+	_metals.refill_all()
 
 func _test_coin_fan() -> void:
 	await _reset(BASE + Vector3(30, 0.1, 30))
@@ -787,6 +825,19 @@ func _test_listening_and_tin() -> void:
 	var t := await _wait_for(func(): return listening.has_trace_for(g), 5.0)
 	Input.action_release("listen")
 	_expect(t > 0.0 and g.is_in_group("tin_detectable"), "GD20_guards_are_heard_and_tin_sees_them", {"t": t})
+	# Whoever Tin was showing leaves the world: it goes on showing the rest.
+	var tin := _player.get_node("Tin")
+	_metals.set_burning(&"tin", true)
+	await _wait(0.5)
+	var seen := int(tin.get("revealed_count"))
+	_fixtures.erase(g)
+	g.free()
+	await _wait(0.5)
+	var gone := int(tin.get("revealed_count"))
+	var next := _guard(BASE + Vector3(0, 0, -4))
+	await _wait(0.5)
+	_expect(seen == 1 and gone == 0 and tin.call("is_revealing", next), "GD20b_tin_forgets_who_is_gone", {"seen": seen, "gone": gone, "next": tin.call("is_revealing", next)})
+	_metals.set_burning(&"tin", false)
 
 func _test_disable_setting() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -6))

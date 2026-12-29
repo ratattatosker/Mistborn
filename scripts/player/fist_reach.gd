@@ -10,6 +10,8 @@ const ARRIVES := 0.12
 const LEAVES := 0.18
 const MOST := 0.4  # m
 
+## His hips give way on a kerb (foot_plant.gd), and the fist must not go down with them.
+var feet: MistbornFootPlant
 var _player: AnimationPlayer
 var _clip := &""
 var _off := Vector3.ZERO
@@ -37,7 +39,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var arm: Array = _arms[MistbornBlows.about(_clip, &"hand", &"r")]
 	if weight <= 0.0 or arm.min() < 0:
 		return
-	bend(get_skeleton(), arm, get_skeleton().global_basis.inverse() * _off * weight)
+	var off := _off + Vector3.UP * (feet.sunk if feet != null and feet.active else 0.0)
+	bend(get_skeleton(), arm, get_skeleton().global_basis.inverse() * off * weight)
 
 ## Moves the wrist of `arm` (shoulder, elbow, wrist) by `by`, in the skeleton's space: the elbow stays
 ## on its side (`out` if it was straight) and the hand keeps its turn. A spot out of reach leaves the

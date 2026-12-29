@@ -18,7 +18,8 @@ func _run() -> void:
 		"_test_street_throw", "_test_street_against", "_test_club_in_hand", "_test_push_street",
 		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_one_pair_of_arms",
 		"_test_fist_touches", "_test_blow_cuts", "_test_same_beat", "_test_link_push", "_test_link_pull", "_test_brute_stands",
-		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes"])
+		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
+		"_test_pewter_and_tin"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -554,9 +555,9 @@ func _test_one_pair_of_arms() -> void:
 
 ## Waits until your blow lands, `most` seconds at most; true if it did.
 func _landed(most := 1.0) -> bool:
-	var before := _melee.punches + _melee.heavies + _melee.stabs
+	var before := _melee.punches + _melee.heavies + _melee.stabs + _melee.mights
 	var left := most
-	while left > 0.0 and _melee.punches + _melee.heavies + _melee.stabs == before:
+	while left > 0.0 and _melee.punches + _melee.heavies + _melee.stabs + _melee.mights == before:
 		await get_tree().physics_frame
 		left -= 1.0 / 60.0
 	return left > 0.0
@@ -787,3 +788,57 @@ func _test_the_click_always_strikes() -> void:
 	_expect(threw and on > 0.3 and calm and man.punches_taken == before + 1 and man.is_hostile(), "CB33_the_click_strikes_with_nobody_there_and_a_man_who_has_not_seen_you",
 		{"threw": threw, "on": on, "calm": calm, "punches": man.punches_taken - before, "state": man.state})
 	await _clear()
+
+## Director 2026-12-25, the pair of a fight: a blow stopped with Tin leaves Pewter primed, with none left
+## too; that blow of yours sends him flying and leaves Tin primed; and then the next one that comes is
+## slow. Pewter after Pewter has its price.
+func _test_pewter_and_tin() -> void:
+	var metals := _player.get_metals()
+	var man := await _duel(&"soldado", 1.6)
+	metals.refill_all()
+	metals.set_amount(&"pewter", 0.0)
+	metals.set_burning(&"tin", true)
+	man._strike_cool = 99.0
+	man._start_swing(Blow.WHITE)
+	while man.strike_time_to_hit() > 0.2:
+		await get_tree().physics_frame
+	await _press("counter")
+	await _wait(0.3)
+	var read := metals.is_primed(&"pewter") and _lost() == 0.0
+	var mights := _melee.mights
+	await _press("coin_throw")
+	var hit := await _landed()
+	var flew := hit and _melee.mights == mights + 1 and _melee.last_result == &"ko"
+	var sees := metals.is_primed(&"tin")
+	await _clear()
+	metals.set_burning(&"tin", false)
+	var other := await _duel(&"soldado", 1.6)
+	other._strike_cool = 99.0
+	metals.spoil(&"tin")
+	var window := _melee.get_counter_window()
+	metals.prime(&"tin")
+	other._start_swing(Blow.WHITE)
+	var warned := 0.0  # s before it lands at which the world waits for you (headless, only its rest runs)
+	while warned == 0.0 and other._strike_t >= 0.0:
+		await get_tree().physics_frame
+		if _melee._read_rest > 0.0:
+			warned = other.strike_time_to_hit()
+	var wider := _melee.get_counter_window() - window
+	await _clear()
+	# Two blows in a row with Pewter lit and nothing read between them.
+	man = await _duel(&"soldado", 1.4)
+	man.defends = false
+	man._strike_cool = 99.0
+	metals.refill_all()
+	metals.set_burning(&"pewter", true)
+	var before := metals.get_amount(&"pewter")
+	for i in 2:
+		await _press("coin_throw")
+		var _hit := await _landed()
+		await _wait(0.3)
+	var paid := before - metals.get_amount(&"pewter")
+	metals.set_burning(&"pewter", false)
+	metals.refill_all()
+	await _clear()
+	_expect(read and flew and sees and warned > 0.4 and wider > 0.2 and absf(paid - 2.0 * _melee.PEWTER_BLOW) < 1.5, "CB34_tin_reads_and_pewter_strikes",
+		{"read": read, "flew": flew, "result": String(_melee.last_result), "sees": sees, "warned": snappedf(warned, 0.01), "wider": snappedf(wider, 0.01), "paid": snappedf(paid, 0.1)})
