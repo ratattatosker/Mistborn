@@ -136,9 +136,9 @@ func _on_primed(metal: StringName) -> void:
 		show_message(PRIMED_WORDS[metal], 2.5)
 
 ## The sign of each primed metal beside the crosshair, where its key is: Steel (Q) on the left, Iron (E)
-## on the right, the others below. It fades as its time runs out.
+## on the right, Copper and Bronze above and the others below. It fades as its time runs out.
 const PRIMED_AT := {&"steel": Vector2(-46.0, 0.0), &"iron": Vector2(46.0, 0.0), &"pewter": Vector2(0.0, 46.0), &"tin": Vector2(0.0, 46.0),
-	&"zinc": Vector2(-24.0, 46.0), &"brass": Vector2(24.0, 46.0), &"copper": Vector2(0.0, 46.0), &"bronze": Vector2(0.0, 46.0)}
+	&"zinc": Vector2(-24.0, 46.0), &"brass": Vector2(24.0, 46.0), &"copper": Vector2(0.0, -46.0), &"bronze": Vector2(0.0, -46.0)}
 func _draw_primed(size: Vector2) -> void:
 	var metals := _player.get_metals()
 	for metal: StringName in _shown_primed():
