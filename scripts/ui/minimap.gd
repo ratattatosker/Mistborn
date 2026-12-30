@@ -213,6 +213,8 @@ func _draw_cone(n: Node3D, reach: float, half: float, col: Color) -> void:
 ## heard, a ring where the sound came from.
 func _draw_guards() -> void:
 	for id: int in sensed.marks:
+		if not is_instance_id_valid(id):
+			continue
 		var guard := instance_from_id(id) as MistbornGuard
 		var how: StringName = sensed.marks[id]["how"]
 		var place := sensed.place_of(id)

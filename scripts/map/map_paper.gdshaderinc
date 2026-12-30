@@ -23,7 +23,12 @@ float vn(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y);
 }
+// Compatibility keeps what it is given in a picture apart.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 lin(vec3 c) { return c; }
+#else
 vec3 lin(vec3 c) { c = max(c, vec3(0.0)); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+#endif
 /// A pen line `w` metres wide on each side of d = 0.
 float pen(float d, float w) { return 1.0 - smoothstep(w - px * 0.5, w + px * 0.6, d); }
 float steel_at(vec2 p) { return smoothstep(-55.0, 55.0, wave - distance(p, you.xz) + (vn(p / 26.0) - 0.5) * 46.0); }

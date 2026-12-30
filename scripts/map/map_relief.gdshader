@@ -26,7 +26,12 @@ varying vec2 half_face;
 varying vec3 foot;  // where it stands on the ground, as the camera sees it
 
 // sRGB to light without its three powers: a cubic that strays five levels of 256 at most, in the darkest ink.
+// Compatibility keeps what it is given in a picture apart.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 lin(vec3 c) { return c; }
+#else
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306 + 0.682171) + 0.012523); }
+#endif
 float mottle(vec3 p) { return smoothstep(0.30, 0.75, textureLod(brush, p.xz / 190.0 + vec2(0.3, 0.1), 0.0).r); }
 // What still stands when you fly: 0 a house, 1 a tower.
 float towers_over(float h) { return smoothstep(23.0, 26.0, h); }

@@ -1034,7 +1034,7 @@ Director: «me gustaría que mejores el dibujo de el mapa sacado de los libros. 
 - **Barras de bronce** (S-LU-13), la utilidad propia del mapa grande: pones tú el metal donde falta y luego lo vuelas. Sale de los libros. Da además un segundo motivo para subir a las torres. No se clavan donde vigilan: ninguna misión se salta con ellas.
 - **El minimapa cambia al volar** en un sondeo: río, muralla, avenidas y torres. Con Acero o Hierro solo se enciende el metal que puedes coger.
 - **Guardias en el minimapa: solo los percibidos.** Cambia la decisión del 2026-12-18 (un cono para cada guardia a menos de 70 m): ahora hay que verlos, oírlos o sentirlos. Estaño, Bronce, Acero y Hierro llenan el minimapa.
-- **Arreglado:** la zona roja no se veía en el minimapa (la tapaba el suelo de la ciudad); los refugios salen siempre en el mapa grande; los nombres no se pisan ni cruzan la muralla; el mapa dice por escrito que subir a una torre dibuja su barrio; una sola distancia al objetivo, y su marca rodea el minimapa en vez de ponerse encima.
+- **Arreglado:** la zona roja no se veía en el minimapa (la tapaba el suelo de la ciudad); los refugios salen siempre en el mapa grande; los nombres no se pisan ni cruzan la muralla; el mapa dice por escrito que subir a una torre dibuja su barrio; una sola distancia al objetivo, y su marca rodea el minimapa en vez de ponerse encima; en Compatibility los dos mapas salían demasiado oscuros.
 - **Coste** de dibujar el minimapa, comparado en la misma máquina: 17 % menos a pie y 30 % menos volando que el anterior.
 
 **Descartado por ahora:** viaje rápido entre refugios y dejar dibujados en el mapa grande los guardias espiados; el director vio las dos ideas el 23 de diciembre y no las eligió.
