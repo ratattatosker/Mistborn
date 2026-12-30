@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://da50wuroye4r7"
-path="res://.godot/imported/personajes.glb-b89219ee00a8884bfc4d30535937d521.scn"
+uid="uid://6fnjx5ugir71"
+path="res://.godot/imported/noble_m.glb-e2d1312ea44b34cc7361e173e563710d.scn"
 
 [deps]
 
-source_file="res://assets/characters/personajes.glb"
-dest_files=["res://.godot/imported/personajes.glb-b89219ee00a8884bfc4d30535937d521.scn"]
+source_file="res://assets/characters/gente/noble_m.glb"
+dest_files=["res://.godot/imported/noble_m.glb-e2d1312ea44b34cc7361e173e563710d.scn"]
 
 [params]
 

@@ -39,6 +39,7 @@ const NPC_TINTS := {
 	&"guardia": Color(0.88, 0.42, 0.36),
 }
 var npc_kind: StringName = &""
+var _pace := 1.4  # m/s: how fast his own walk goes (_choose_clothes)
 ## Colours of the poor people's cloth (multiply the painted one).
 const DYES := [Color(1.0, 1.0, 1.0), Color(0.84, 0.74, 0.70), Color(0.74, 0.80, 0.88), Color(0.92, 0.80, 0.64), Color(0.70, 0.70, 0.74)]
 
@@ -96,16 +97,28 @@ func _ready() -> void:
 	_voice_left = _rng.randf_range(12.0, 30.0)
 	call_deferred("_register")
 
-## The same person wears the same clothes every night.
+## Look, walk and pace (m/s): a gentleman with his cane, a young one showing off, ladies.
+const NOBLES := [[&"noble_h", "walkingstickright", 1.0], [&"noble_m", "monk", 0.85], [&"noble_h_sin.pardo", "strutting", 1.0], [&"noble_m.vino", "monk", 0.85], [&"noble_m.azul", "monk", 0.85]]
+
+## The same person wears the same clothes every night, and each class has its own walk (director
+## 2026-12-30): a skaa bent, looking at the ground; an errand boy in a hurry; a noble with all the time.
 func _choose_clothes() -> void:
 	var h := absi(hash(name))
+	var who: Array = [&"skaa_m" if h % 2 == 1 else &"skaa_h", "depressed", 0.95]
+	var size := 0.96 + 0.02 * float((h >> 8) % 5)
 	match npc_kind:
-		&"noble": rig.look = [&"noble_h", &"noble_m"][h % 2]
-		&"mensajero": rig.look = &"mensajero"
-		_: rig.look = [&"skaa_h1", &"skaa_m1", &"skaa_h2", &"skaa_m2"][h % 4]
+		&"noble": who = NOBLES[h % NOBLES.size()]
+		&"mensajero": who = [&"skaa_h", "rushed", 2.2]
+		_:
+			if (h >> 2) % 4 == 0:
+				who = [who[0], "old", 0.5]
+				size = 0.93
+	rig.look = who[0]
+	rig.bearing = who[1]
+	_pace = who[2]
 	if npc_kind != &"noble":
 		rig.dye = DYES[(h >> 4) % DYES.size()]
-	rig.scale = Vector3.ONE * (0.96 + 0.02 * float((h >> 8) % 5))
+	rig.scale = Vector3.ONE * size
 
 func _register() -> void:
 	_bus = get_tree().get_first_node_in_group("mistborn_sound_bus")
@@ -221,7 +234,7 @@ func _physics_process(real_delta: float) -> void:
 				rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(delta * 5.0, 1.0))
 			if _state_left <= 0.0:
 				state = &"patrol"
-	var speed: float = 3.8 if state == &"flee" else {"walk": 1.4, "run": 3.8, "crouch": 0.9}[style]
+	var speed := 3.8 if state == &"flee" else (0.9 if style == "crouch" else _pace)
 	velocity.x = move.x * speed
 	velocity.z = move.z * speed
 	if not is_on_floor():
@@ -234,7 +247,7 @@ func _physics_process(real_delta: float) -> void:
 	velocity = v
 	if move.length() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z), minf(delta * 6.0, 1.0))
-		rig.gait = &"run" if state == &"flee" else StringName(style)
+		rig.gait = &"run" if state == &"flee" else (&"crouch" if style == "crouch" else &"walk")
 	elif state == &"rummage":
 		rig.gait = &"rummage"
 	elif state == &"suspicious":

@@ -195,6 +195,8 @@ func _test_looks(guards: Array[Node], people: Array[Node]) -> void:
 	var wrong := []
 	var plain := {}  # what plain soldiers in leather carry
 	var hidden := {}
+	var ways := {}  # and how they walk
+	var hidden_ways := {}
 	var shiny := 0
 	for g: MistbornGuard in guards:
 		var look := String(g.rig.look)
@@ -203,15 +205,17 @@ func _test_looks(guards: Array[Node], people: Array[Node]) -> void:
 		if not look.begins_with(expected) or (g.rig.steel > 0.0 and not g.has_metal()):
 			wrong.append([g.name, look, g.rig.steel])
 		if g.kind == &"soldado":
+			ways[g.rig.bearing] = true
 			if g.rig.steel == 0.0:
 				plain[look.get_slice("_", 1)] = true
 			else:
 				shiny += 1
 		elif g.kind != &"matabrumas" and g.kind != &"aplacador":
 			hidden[look.get_slice("_", 1)] = g.name
+			hidden_ways[g.rig.bearing] = g.name
 	_check("N2_guards_wear_the_colours_they_serve", wrong.is_empty(), {"wrong": wrong})
-	_check("N3_an_allomancer_carries_nothing_a_soldier_does_not", hidden.size() > 0 and plain.has_all(hidden.keys()) and shiny > 0,
-		{"soldiers": plain.keys(), "allomancers": hidden, "soldiers_in_steel": shiny})
+	_check("N3_an_allomancer_carries_nothing_a_soldier_does_not", hidden.size() > 0 and plain.has_all(hidden.keys()) and ways.has_all(hidden_ways.keys()) and shiny > 0,
+		{"soldiers": plain.keys(), "allomancers": hidden, "soldiers_in_steel": shiny, "walks": ways.keys(), "their_walks": hidden_ways})
 	var clothes := {}
 	for p in people:
 		clothes[(p.get("rig") as MistbornHumanoidRig).look] = String(p.get("npc_kind"))
@@ -222,6 +226,12 @@ func _test_looks(guards: Array[Node], people: Array[Node]) -> void:
 	soldier.metal_stripped = false
 	soldier.helmet_on = true
 	soldier.call("_refresh_uniform")
+	soldier.state = &"patrol"
+	soldier.call("_carry_club")
+	var belted := soldier._belt_club.visible and not soldier._club.visible and not soldier.rig.ready_for_you
+	soldier.state = &"investigate"
+	soldier.call("_carry_club")
+	_check("N6_his_club_is_at_his_belt_until_something_worries_him", belted and soldier._club.visible and not soldier._belt_club.visible and soldier.rig.ready_for_you, {"belted": belted})
 	_check("N5_the_helmet_comes_off", bare and not String(soldier.rig.look).ends_with("_sin"), {"look": soldier.rig.look})
 	# His blow must be seen: the hand travels while the strike advances.
 	var rig := RIG.new()

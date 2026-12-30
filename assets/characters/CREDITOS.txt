@@ -1,0 +1,16 @@
+De dónde sale cada cosa de esta carpeta.
+
+andares.res
+  100STYLE, de Ian Mason, Sebastian Starke y Taku Komura.
+  https://zenodo.org/record/8127870 — CC BY 4.0 (hay que citarlos).
+  Cambios: otro esqueleto, recorte y bucle (tools/andares).
+
+gente/
+  Cuerpos y caras: malla base y rasgos de MakeHuman (MPFB 2.0.18), CC0.
+  Ropa, pelo, pintura y accesorios: hechos para este juego (tools/personajes).
+
+combate.res
+  Grabaciones 14_01, 14_02, 14_03 y 17_10 de mocap.cs.cmu.edu, creada con fondos de la NSF EIA-0196217 (tools/golpes).
+
+ual2_combat.res
+  Universal Animation Library 2, de Quaternius, CC0 (UAL2_LICENSE.txt).

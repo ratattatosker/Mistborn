@@ -809,7 +809,6 @@ func _set_sight_active(value: bool) -> void:
 			if target == null or not is_instance_valid(target):
 				continue
 			target.set_preview(false)
-			target.set_allomantic_sight_active(false)
 
 func _update_selected_distance_hint() -> void:
 	if _distance_hint_refresh_left > 0.0:
@@ -843,7 +842,6 @@ func _update_preview_state() -> void:
 	for target: MistbornTargetable in _get_targetables():
 		if target == null or not is_instance_valid(target):
 			continue
-		target.set_allomantic_sight_active(true)
 		target.set_preview(visible_ids.has(target.get_instance_id()) and target != _current_target)
 
 func _get_sight_profile_weight(target: MistbornTargetable) -> float:
@@ -877,6 +875,7 @@ func _update_sight_lines() -> void:
 		_smoothed_line_origin_initialized = false
 		if _threads.visible:
 			_threads.draw(_get_sight_origin(), {}, _camera, delta)
+		_shine_on({})
 		return
 
 	if _line_refresh_left <= 0.0:
@@ -896,6 +895,8 @@ func _update_sight_lines() -> void:
 
 	_threads.steel_metal = _action_target if is_steel_action_active() else get_cached_prediction(&"steel")
 	var wanted := {}
+	var in_fight := _fights_on_foot(delta)
+	var shining := {}
 	for target: MistbornTargetable in _sight_line_targets_cache:
 		if target == null or not is_instance_valid(target):
 			continue
@@ -908,6 +909,8 @@ func _update_sight_lines() -> void:
 			wanted[target] = [width * 0.7, sight_through_walls_alpha * 2.0 * near, 0.0, true]
 		else:
 			wanted[target] = [width, 0.42 * near, 0.0, false]
+			if in_fight:
+				shining[target] = SHINES_NEAR
 
 	# The one in use, or what Q/E would take now.
 	var highlight: MistbornTargetable = _action_target if has_active_action else null
@@ -935,7 +938,50 @@ func _update_sight_lines() -> void:
 	# or moving fast, a faint thread always tells what Q will push.
 	if preview_target != null and not wanted.has(preview_target):
 		wanted[preview_target] = [thread_thin * 1.6, 0.4, 0.0, false]
-	_threads.draw(_smoothed_line_origin, wanted, _camera, delta)
+	if highlight != null:
+		shining[highlight] = 1.0
+	elif _sight_active and _current_target != null and _current_target.selectable and _current_target.show_in_allomantic_sight:
+		shining[_current_target] = 1.0
+	_shine_on(shining)
+	_threads.draw(_smoothed_line_origin, _only_used(wanted, chosen, delta) if in_fight else wanted, _camera, delta)
+
+## In a fight the web of threads crossed everything (director 2026-12-29): the metal around you shines
+## instead, brightest the one Q or E would take, and only what you Push or Pull has a thread, which stays
+## a moment. In the air they all come back: there you live by them.
+const SHINES_NEAR := 0.4
+const THREAD_STAYS := 0.5
+const FLIES_AFTER := 0.45  # s off the ground: less is a jump, or a blow that lifts you
+var _off_ground := 0.0
+var _used_threads := {}  # metal -> [how its thread was drawn, seconds it has left]
+var _shines: Array[MistbornTargetable] = []
+
+func _fights_on_foot(delta: float) -> bool:
+	_off_ground = 0.0 if _player.is_on_floor() else _off_ground + delta
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController
+	return melee != null and melee.in_fight and _off_ground < FLIES_AFTER
+
+func _only_used(wanted: Dictionary, chosen: Dictionary, delta: float) -> Dictionary:
+	for target: Variant in _used_threads.keys():
+		_used_threads[target][1] -= delta
+		if not is_instance_valid(target) or float(_used_threads[target][1]) <= 0.0:
+			_used_threads.erase(target)
+	for target: MistbornTargetable in chosen:
+		if float(chosen[target]) != 0.0 and wanted.has(target):
+			_used_threads[target] = [wanted[target], THREAD_STAYS]
+	var shown := {}
+	for target: MistbornTargetable in _used_threads:
+		shown[target] = _used_threads[target][0]
+	return shown
+
+## Lights these metals, each this much, and puts out the ones that were lit: near, far or fallen.
+func _shine_on(metals: Dictionary) -> void:
+	for target: Variant in _shines:
+		if is_instance_valid(target) and not metals.has(target):
+			target.light(0.0)
+	_shines.clear()
+	for target: MistbornTargetable in metals:
+		target.light(metals[target])
+		_shines.append(target)
 
 func _is_aiming_a_power() -> bool:
 	var focus := _player.get_node_or_null("Focus") if _player != null else null
@@ -1699,6 +1745,10 @@ func _refresh_predictions(delta: float) -> void:
 func _refresh_predictions_now() -> void:
 	_prediction_refresh_left = PREDICTION_REFRESH_INTERVAL
 	_predicted_steel = get_predicted_action_target(&"steel")
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController
+	var man := melee.man_to_push() if melee != null and melee.in_fight else null
+	if man != null and man.has_metal():
+		_predicted_steel = man.armour  # Q is for him: he is the one who shines
 	_predicted_iron = get_predicted_action_target(&"iron")
 
 ## Cached prediction for HUD/Sight (refreshed ~16×/s).

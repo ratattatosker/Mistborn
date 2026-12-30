@@ -7,9 +7,9 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 import xatlas
-from taller import F, largo, gradiente, rampa, ruido, tela
+from taller import F, largo, gradiente, rampa, ruido
 
-LADO = 2048
+LADO = 1024
 LUZ = np.array([.28, .80, .53], F); LUZ /= np.linalg.norm(LUZ)
 FRIO, CALIDO = np.array([.80, .92, 1.20], F), np.array([1.07, 1.00, .90], F)
 
@@ -55,16 +55,6 @@ class Volumen:
         ejes = [a, (a + b) * .7071, b, (b - a) * .7071]; k = np.stack([(self.f(p + e * h) + self.f(p - e * h)) / (2 * h) for e in ejes], 1) * 3.0
         self.sigue = np.stack(ejes, 1)[np.arange(len(p)), np.abs(k).argmin(1)]; self.marca = np.ptp(k, 1)
         return p, n, k.mean(1)
-
-
-class Pano:
-    """Lo mismo en una tela: se consulta una versión densa."""
-    def __init__(self, punto, cerrada=False):
-        v, t, self.n = tela(punto, 90, 220, cerrada); self.arbol = cKDTree(v); d, i = self.arbol.query(v, 26)
-        self.a = -5.0 * np.einsum('ijk,ik->i', v[i] - v[:, None], self.n) / 25 / np.maximum(d[:, -1], 1e-4)
-
-    def mira(self, p, m):
-        i = self.arbol.query(p)[1]; self.sigue = tangentes(self.n[i])[0]; self.marca = np.abs(self.a[i]); return p, self.n[i], self.a[i]
 
 
 def tangentes(n, eje=(0, -1, 0)):
@@ -159,4 +149,4 @@ def pinta(sup, p, m, ocupa, base, tapa, semilla=0, grano=1.0, giro=.45, detalle=
 
 def guarda(ruta, img, hecho):
     i = distance_transform_edt(~hecho, return_distances=False, return_indices=True)
-    Image.fromarray((np.clip(img[i[0], i[1]], 0, 1) * 255 + .5).astype(np.uint8)).save(ruta, optimize=True)
+    Image.fromarray((np.clip(img[i[0], i[1]], 0, 1) * 255 + .5).astype(np.uint8)).save(ruta, quality=92, method=6)

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://croiuxg0odhx2"
-path.bptc="res://.godot/imported/personajes.png-1358e67f43447cefca1ec491df7677be.bptc.ctex"
+uid="uid://d2qmotetvwd52"
+path.bptc="res://.godot/imported/skaa_m.webp-13f9145ec49833ebff93cf3a430351fe.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/characters/personajes.png"
-dest_files=["res://.godot/imported/personajes.png-1358e67f43447cefca1ec491df7677be.bptc.ctex"]
+source_file="res://assets/characters/gente/skaa_m.webp"
+dest_files=["res://.godot/imported/skaa_m.webp-13f9145ec49833ebff93cf3a430351fe.bptc.ctex"]
 
 [params]
 

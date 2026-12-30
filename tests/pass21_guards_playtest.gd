@@ -817,6 +817,16 @@ func _test_indicator_hud() -> void:
 	await _frames(2)
 	# Director 2026-12-18: no "?" and no mood word over heads; the Far Cry bar is the sign.
 	_expect(g.get_node_or_null("Awareness") == null and hud.collect().size() == 1, "GD19_bar_not_question_mark_for_a_suspicious_guard", {})
+	# Director 2026-12-30: "a veces se queda incluso después de matar al guardia".
+	await _frames(int(MistbornDetectionHUD.NOTICES * 60.0) + 20)
+	g.awareness = 0.4  # he goes on looking, but has not felt you again
+	await _frames(int(MistbornDetectionHUD.NOTICES * 60.0) + 20)
+	g.awareness = 0.4
+	var searching := hud.collect().size()
+	g._knock_out(Vector3.ZERO)
+	g.hear_pulse(_player.global_position)
+	await _frames(2)
+	_expect(searching == 0 and hud.collect().is_empty(), "GD19b_the_arc_goes_when_he_no_longer_feels_you_and_never_stays_over_the_fallen", {"searching": searching, "awareness": g.awareness})
 
 func _test_listening_and_tin() -> void:
 	await _reset(BASE + Vector3(0, 0.1, 6))

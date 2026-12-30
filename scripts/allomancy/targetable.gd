@@ -1,7 +1,7 @@
 class_name MistbornTargetable
 extends Area3D
 
-const SIGHT_HIGHLIGHT_SHADER: Shader = preload("res://scripts/allomancy/allomantic_sight.gdshader")
+const SHINE: Shader = preload("res://scripts/allomancy/allomantic_sight.gdshader")
 const FORCE_MODEL = preload("res://scripts/allomancy/allomantic_force_model.gd")
 
 @export_category("Identity")
@@ -36,11 +36,12 @@ var _name_label: Label3D
 var _selected := false
 var _preview := false
 var _physical_body: PhysicsBody3D
-var _allomantic_sight_active := false
 var _distance_hint_m: float = -1.0
-var _sight_highlight_layers: Array[MeshInstance3D] = []
-var _sight_source_nodes: Array[MeshInstance3D] = []
-var _sight_highlights_initialized := false
+const LIGHTS_UP := 7.0  # per second
+static var _shine: ShaderMaterial
+var _glow := 0.0
+var _glow_wanted := 0.0
+var _shining: Array[MeshInstance3D] = []
 
 ## Every metal in the world, by square of ground: a power asks only about the ones around you.
 const SQUARE := 32.0
@@ -85,8 +86,8 @@ func _ready() -> void:
 	collision_mask = 0
 	monitoring = false
 	monitorable = true
-	# Markers and duplicated highlight meshes are expensive when hundreds of
-	# anchors exist. Build them only for the small set currently previewed/selected.
+	set_process(false)
+	# Markers are expensive when hundreds of anchors exist: built only for the few previewed or selected.
 	_set_visual_state()
 
 ## The distance at which ordinary metal would feel like this one does from `distance`. Every
@@ -118,81 +119,55 @@ func _build_marker() -> void:
 	add_child(_name_label)
 	_update_name_label_text()
 
-func _build_sight_highlight() -> void:
-	if _sight_highlights_initialized:
+## The metal itself shines (director 2026-12-30, instead of a blue copy laid over it): it moves, falls
+## and goes out with whoever carries it. 0 = out, 1 = the one Q or E would take.
+func light(amount: float) -> void:
+	_glow_wanted = amount
+	set_process(_glow != amount)
+
+func _process(delta: float) -> void:
+	_glow = move_toward(_glow, _glow_wanted, delta * LIGHTS_UP)
+	set_process(_glow != _glow_wanted)
+	if _physical_body != null and is_instance_valid(_physical_body) and _physical_body.has_method("show_metal"):
+		_physical_body.call("show_metal", _glow)  # a person: only the steel he wears, in his own paint
 		return
-	_sight_highlights_initialized = true
-	for layer in _sight_highlight_layers:
-		if layer != null and is_instance_valid(layer):
-			layer.queue_free()
-	_sight_highlight_layers.clear()
-	_sight_source_nodes.clear()
+	if _shining.is_empty():
+		_collect_shining()
+	for mesh in _shining:
+		if is_instance_valid(mesh):
+			mesh.material_overlay = _shine if _glow > 0.0 else null
+			mesh.set_instance_shader_parameter(&"lit", _glow)
+			if mesh.has_meta(&"only_shines"):
+				mesh.visible = _glow > 0.0
 
-	var source_meshes: Array[MeshInstance3D] = []
-	_collect_highlight_meshes(self, source_meshes, self)
-
-	# Some targets are metadata children of a larger visual object (e.g. a street
-	# lamp). In that case the metal geometry lives on the target's parent. Search
-	# only that immediate visual owner, while never stealing meshes belonging to a
-	# different Targetable.
-	if source_meshes.is_empty():
-		var owner := get_parent()
-		if owner != null:
-			_collect_highlight_meshes(owner, source_meshes, self)
-
-	# Last fallback: build an aura from this target's own collision geometry.
-	if source_meshes.is_empty():
-		var fallback_mesh := _build_fallback_highlight_mesh()
-		if fallback_mesh != null:
-			var fallback_instance := MeshInstance3D.new()
-			fallback_instance.mesh = fallback_mesh
-			fallback_instance.transform = Transform3D.IDENTITY
-			source_meshes.append(fallback_instance)
-
-	if source_meshes.is_empty():
-		return
-
-	# Fewer layers when an object has many pieces keeps the effect chunky and cheap.
-	var layers := [
-		{"alpha": 0.55, "glow": 2.2, "pulse": 1.6}
-	]
-	for source in source_meshes:
-		if source == null or not is_instance_valid(source) or source.mesh == null:
-			continue
-		for i in range(layers.size()):
-			var layer_def: Dictionary = layers[i]
-			var layer := MeshInstance3D.new()
-			layer.name = "AllomanticSightChakra_%d_%d" % [_sight_highlight_layers.size(), i]
-			layer.mesh = source.mesh
-			layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			layer.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-
-			var material := ShaderMaterial.new()
-			material.shader = SIGHT_HIGHLIGHT_SHADER
-			material.set_shader_parameter("sight_color", Color(0.045, 0.68, 1.0, float(layer_def["alpha"])))
-			material.set_shader_parameter("pulse_speed", float(layer_def["pulse"]))
-			material.set_shader_parameter("glow_strength", float(layer_def["glow"]))
-			layer.material_override = material
-			layer.visible = false
-			var owner := source.get_parent()
-			if owner != null and source.is_inside_tree():
-				owner.add_child(layer)
-				layer.global_transform = source.global_transform
-			else:
-				add_child(layer)
-				layer.transform = Transform3D.IDENTITY
-			_sight_highlight_layers.append(layer)
-			if source.is_inside_tree():
-				_sight_source_nodes.append(source)
-
-	set_process(false)
+func _collect_shining() -> void:
+	if _shine == null:
+		_shine = ShaderMaterial.new()
+		_shine.shader = SHINE
+	_collect_highlight_meshes(self, _shining, self)
+	# Some targets are metadata children of a larger visual object (e.g. a street lamp). In that case the
+	# metal geometry lives on the target's parent. Search only that immediate visual owner, while never
+	# stealing meshes belonging to a different Targetable.
+	if _shining.is_empty() and get_parent() != null:
+		_collect_highlight_meshes(get_parent(), _shining, self)
+	# Last fallback: the shape of its own collision, which shows only while it shines.
+	if _shining.is_empty():
+		var shape := _build_fallback_highlight_mesh()
+		if shape != null:
+			var mesh := MeshInstance3D.new()
+			mesh.mesh = shape
+			mesh.material_override = _shine
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.set_meta(&"only_shines", true)
+			add_child(mesh)
+			_shining.append(mesh)
 
 func _collect_highlight_meshes(root: Node, out: Array[MeshInstance3D], owner_target: MistbornTargetable) -> void:
 	if root == null or not is_instance_valid(root):
 		return
 	if root is MeshInstance3D and root != owner_target:
 		var mesh := root as MeshInstance3D
-		if mesh.mesh != null and not root.name.begins_with("AllomanticSightChakra_"):
+		if mesh.mesh != null and not mesh.has_meta(&"only_shines"):
 			var ancestor := mesh.get_parent()
 			var belongs_to_other_target := false
 			while ancestor != null and ancestor != owner_target:
@@ -230,35 +205,6 @@ func _build_fallback_highlight_mesh() -> Mesh:
 				cylinder.radial_segments = 32
 				return cylinder
 	return null
-
-func _process(_delta: float) -> void:
-	# Solo corre mientras alguna capa de Sight es visible (ver _set_visual_state).
-	_sync_sight_layers()
-
-func _sync_sight_layers() -> void:
-	if _sight_source_nodes.is_empty():
-		return
-	for i in range(mini(_sight_source_nodes.size(), _sight_highlight_layers.size())):
-		var source := _sight_source_nodes[i]
-		var layer := _sight_highlight_layers[i]
-		if source == null or not is_instance_valid(source) or layer == null or not is_instance_valid(layer):
-			continue
-		if not source.is_inside_tree() or not layer.is_inside_tree():
-			continue
-		layer.global_transform = source.global_transform
-		layer.scale = source.global_transform.basis.get_scale() * _get_chakra_layer_scale(layer)
-
-func _get_chakra_layer_scale(_layer: MeshInstance3D) -> Vector3:
-	# The Allomantic Sight aura is a surface phenomenon: never expand the mesh
-	# outside the object's actual silhouette. Contour intensity comes from the
-	# shader's rim term, while the interior layer remains coplanar with the source.
-	return Vector3.ONE
-
-func set_allomantic_sight_active(value: bool) -> void:
-	if _allomantic_sight_active == value:
-		return
-	_allomantic_sight_active = value
-	_set_visual_state()
 
 func set_selected(value: bool) -> void:
 	if _selected == value:
@@ -299,17 +245,6 @@ func _set_visual_state() -> void:
 	if _name_label != null:
 		_name_label.visible = show_marker and _selected
 		_update_name_label_text()
-	# Only the highlighted metal gets a surface glow; the rest are just threads.
-	var show_chakra := _allomantic_sight_active and show_in_allomantic_sight and _selected
-	if show_chakra and not _sight_highlights_initialized:
-		_build_sight_highlight()
-	if show_chakra:
-		_sync_sight_layers()
-	set_process(show_chakra)
-	for layer in _sight_highlight_layers:
-		if layer != null and is_instance_valid(layer):
-			layer.visible = show_chakra
-
 	if _marker == null:
 		return
 	if _selected:
@@ -643,7 +578,6 @@ func set_physical_body(body: PhysicsBody3D) -> void:
 	_physical_body = body
 	set_meta("allomantic_physical_body", body)
 	if is_inside_tree():
-		_build_sight_highlight()
 		_set_visual_state()
 
 func get_physical_body() -> PhysicsBody3D:

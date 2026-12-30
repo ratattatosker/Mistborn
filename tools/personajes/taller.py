@@ -123,24 +123,6 @@ def hacia_fuera(v, t):
     return t if np.einsum('ij,ij', a, np.cross(b, c)) > 0 else t[:, ::-1]
 
 
-def tela(punto, filas, cols, cerrada=False):
-    """Paño: `punto(f, c)` con f y c en 0..1 (arrays) da la cara de fuera. Devuelve vértices, caras y normales."""
-    f, c = np.meshgrid(np.linspace(0, 1, filas + 1), np.linspace(0, 1, cols + 1), indexing='ij')
-    v = np.asarray(punto(f.ravel(), c.ravel()), F); an = cols + 1
-    q = np.array([(r * an + k, r * an + k + 1, (r + 1) * an + k, (r + 1) * an + k + 1) for r in range(filas) for k in range(cols)])
-    t = np.concatenate([q[:, [0, 1, 2]], q[:, [1, 3, 2]]]); n = normales(v, t)
-    if (n[:, 0] * v[:, 0] + n[:, 2] * v[:, 2]).sum() < 0: t, n = t[:, ::-1], -n  # la cara buena mira hacia fuera del cuerpo
-    if cerrada:  # la primera y la última columna son la misma arista
-        g = np.arange(filas + 1) * an; m = n[g] + n[g + cols]; m /= np.maximum(largo(m), 1e-6)[:, None]; n[g] = n[g + cols] = m
-    return v, t, n
-
-
-def forro(v, t, n, borde, grosor=.006):
-    """La cara de dentro de un paño y su canto. `borde` = parejas de vértices del filo."""
-    m = len(v); a, b = borde.T
-    return v - n * grosor, np.concatenate([t[:, ::-1] + m, np.stack([a, a + m, b], 1), np.stack([b, a + m, b + m], 1)])
-
-
 def normales(v, t):
     n = np.zeros_like(v); c = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     for i in range(3): np.add.at(n, t[:, i], c)
@@ -150,33 +132,6 @@ def normales(v, t):
 def gradiente(f, p, e=0.004):
     g = np.stack([f(p + d) - f(p - d) for d in np.eye(3, dtype=F) * F(e)], 1)
     return g / np.maximum(largo(g), 1e-9)[:, None]
-
-
-# ---------------------------------------------------------------- pesos
-class Pesos:
-    def __init__(self, cuerpo):
-        self.c = cuerpo; self.i = {h: k for k, h in enumerate(cuerpo.huesos)}; self.arbol = cKDTree(cuerpo.v)
-
-    def copia(self, v, t=None, suaviza=3, k=10):
-        """Los del maniquí más cercano, suavizados sobre la malla nueva."""
-        d, i = self.arbol.query(v, k); w = 1.0 / (d * d + 1e-5); w /= w.sum(1, keepdims=True)
-        p = np.einsum('ij,ijk->ik', w, self.c.pesos[i])
-        if t is not None and suaviza:
-            e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); m = len(v)
-            a = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (m, m)).tocsr()
-            a = diags(1.0 / np.maximum(np.asarray(a.sum(1)).ravel(), 1)) @ a
-            for _ in range(suaviza): p = 0.5 * p + 0.5 * (a @ p)
-        return p.astype(F)
-
-    def de(self, v, **partes):
-        """Pesos a mano: hueso=valor o array."""
-        p = np.zeros((len(v), len(self.i)), F)
-        for h, x in partes.items(): p[:, self.i[h]] = np.maximum(x, 0)
-        return p / np.maximum(p.sum(1, keepdims=True), 1e-6)
-
-    def espejo(self, p):
-        o = [self.i[h[:-2] + {'_l': '_r', '_r': '_l'}[h[-2:]]] if h[-2:] in ('_l', '_r') else k for h, k in self.i.items()]
-        return p[:, o]
 
 
 def rampa(a, b, x):

@@ -14,6 +14,7 @@ instance uniform float gust : instance_index(4) = 0.0;   // 0..1, how much loose
 instance uniform float glow : instance_index(5) = 0.0;   // lanterns
 instance uniform float rim : instance_index(6) = 1.0;    // painted edge of light; more on the player
 instance uniform float ink : instance_index(7) = -10000.0;  // height the dark has climbed to
+instance uniform float felt : instance_index(8) = 0.0;  // his steel shines: Steel or Iron would take it
 
 varying vec3 world_pos;
 varying vec3 world_n;
@@ -37,4 +38,7 @@ void fragment() {
 	vec3 color = light_person(base, normalize(world_n), world_pos, eye, lamp, tone, COLOR.g * steel, rim);
 	color = inked(color, normalize(world_n), eye, tone, world_pos.y - ink);
 	ALBEDO = color_out(color + base * COLOR.r * glow);
+	// The same edge of light as allomantic_sight.gdshader.
+	float edge = pow(1.0 - abs(dot(normalize(world_n), eye)), 1.7);
+	ALBEDO += mix(vec3(0.16, 0.50, 1.0), vec3(0.72, 0.90, 1.0), edge) * (0.30 + 1.5 * edge) * clamp(0.10 + edge, 0.0, 1.0) * COLOR.g * felt;
 }

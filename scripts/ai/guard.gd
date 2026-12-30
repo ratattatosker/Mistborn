@@ -63,6 +63,7 @@ var counters_taken := 0
 ## Countered without Pewter: no cudgel, no more swings.
 var disarmed := false
 var _club: MeshInstance3D
+var _belt_club: MeshInstance3D  # the same one, hanging from his belt while nothing is the matter
 var _stagger_left := 0.0
 ## Poise (director 2026-12-16: "no me gustaría que cada ataque lo tambalee"; reference:
 ## Dark Souls / Elden Ring poise). In a fight each hit wears it down and he only staggers
@@ -138,15 +139,24 @@ func has_metal() -> bool:
 ## Director 2026-12-18 (night memory): once the keep knows an Allomancer is about, its
 ## soldiers take their metal off: no helmet, nothing for Steel or Iron to grab.
 var metal_stripped := false
+func show_metal(amount: float) -> void:
+	rig.show_metal(amount)
+
 func strip_metal() -> void:
 	if metal_stripped or not bool(_profile()["metal"]) or is_down():
 		return
 	metal_stripped = true
 	helmet_on = false
 	_refresh_uniform()
+	_offer_armour()
+
+## Steel and Iron feel him while he wears metal and stands: a man on the ground is no target (director
+## 2026-12-30: his blue light stayed on after he was dead).
+func _offer_armour() -> void:
 	if armour != null:
-		armour.selectable = false
-		armour.show_in_allomantic_sight = false
+		armour.selectable = has_metal() and not is_down()
+		armour.show_in_allomantic_sight = armour.selectable
+
 ## Sunk in the canal: never found again.
 var sunk := false
 var _light_cache := -1.0
@@ -263,20 +273,31 @@ func _ready() -> void:
 
 ## Who he serves (director 2026-12-22): the Garrison in the streets, a House inside its keep.
 var house: StringName = &"guarnicion"
-## Allomancers go hidden: each carries one small thing that some plain soldiers carry too (pouch,
-## scarf, wooden charm, bandaged knuckles), and every other soldier covers his steel with leather.
+## Allomancers go hidden: each has a way of walking and standing that some plain soldiers have too (a
+## Thug is heavy, and so is many a soldier), and every other soldier covers his steel with leather.
 ## A hint, never a proof: Bronze and the blue lines are what tells them apart.
 const CARRIES := {&"lanzamonedas": 1, &"ojo_estano": 2, &"buscador": 3, &"bruto": 4}
+## How he walks and how he stands (director 2026-12-30): the Garrison loose, bored, arms crossed; a
+## House stiff, hands behind its back.
+const GARRISON_BEARING := [["neutral", "armsfolded"], ["proud", "armsfolded"], ["neutral", "akimbo"], ["akimbo", "akimbo"], ["heavyset", "heavyset"]]
+const FACES := 3  # each uniform has these men in it
 var _uniform: StringName
 var _turn := 0  # plain soldiers take turns, so every detail is also worn by somebody harmless
 
 func _choose_clothes() -> void:
 	_turn = get_tree().get_nodes_in_group("mistborn_guard").filter(func(g: MistbornGuard) -> bool: return g.kind == &"soldado").size()
 	match kind:
-		&"matabrumas": _uniform = &"matabrumas"
-		&"aplacador": _uniform = &"noble_h"
+		&"matabrumas":
+			_uniform = StringName("matabrumas_%d" % (absi(hash(name)) % 2))
+			rig.bearing = "neutral"
+		&"aplacador":
+			_uniform = &"noble_h"
+			rig.bearing = "walkingstickright"
 		_:
-			_uniform = StringName("%s_%d" % [house, CARRIES.get(kind, _turn % 5)])
+			var sort: int = CARRIES.get(kind, _turn % 5)
+			_uniform = StringName("%s_%d" % [house, sort % FACES])
+			rig.bearing = GARRISON_BEARING[sort][0] if house == &"guarnicion" else "armsbehindback"
+			rig.stand = GARRISON_BEARING[sort][1] if house == &"guarnicion" else ""
 	rig.look = _uniform
 	rig.steel = _shine()
 
@@ -294,27 +315,26 @@ func give_uniform() -> void:
 	stripped = true
 	helmet_on = false
 	_refresh_uniform()
-	if armour != null:
-		armour.selectable = false
-		armour.show_in_allomantic_sight = false
+	_offer_armour()
 
 ## The uniform as he is now: with or without helmet, with or without steel on him.
 func _refresh_uniform() -> void:
 	if stripped:
-		rig.wear(&"skaa_h2")
+		rig.wear(&"skaa_h")
 		return
-	var bare: bool = _profile()["helmet"] and not helmet_on
+	var bare: bool = disarmed if kind == &"aplacador" else _profile()["helmet"] and not helmet_on  # a noble's cane is part of him
 	rig.steel = _shine()
 	rig.wear(StringName(String(_uniform) + "_sin") if bare else _uniform)
 
 func _dress() -> void:
 	# A cudgel and a dim lantern on the belt (it glows but casts no light: integrated graphics).
-	var noble := kind == &"aplacador"
-	_club = rig.add_painted_prop(&"hand_r", &"baston" if noble else &"porra")
+	if kind != &"aplacador":
+		_club = rig.add_painted_prop(&"hand_r", &"porra")
+		_belt_club = rig.add_painted_prop(&"hips", &"porra_cinto")
+		_carry_club()
+		rig.add_painted_prop(&"hips", &"farol", 2.2)
 	if _has_shield:
 		_shield = rig.add_painted_prop(&"hand_l", &"escudo")
-	if not noble:
-		rig.add_painted_prop(&"hips", &"farol", 2.2)
 	# Helmet, buckle and cudgel fittings: metal you can aim at like any light object.
 	if not has_metal():
 		return  # no metal: no Steel or Iron target, invisible to the blue lines
@@ -344,7 +364,7 @@ func get_view_cone() -> Dictionary:
 	return {"reach": reach, "sharp": deg_to_rad(cone_sharp_deg), "wide": deg_to_rad(cone_peripheral_deg)}
 
 func get_awareness() -> float:
-	return awareness
+	return 0.0 if is_down() else awareness
 
 func is_in_combat() -> bool:
 	return state == &"combat"
@@ -590,8 +610,7 @@ func _restore() -> void:
 		remove_meta("found")
 	_stagger_left = 0.0
 	_punch_chain = 0
-	if _club != null:
-		_club.visible = true
+	_carry_club()
 	if _shield != null:
 		_shield.visible = true
 		_has_shield = true
@@ -659,6 +678,8 @@ func lose_pulse() -> void:
 ## A Seeker feels Allomancy: he knows roughly where (±4 m) and goes to look.
 var _on_a_pulse := false
 func hear_pulse(at: Vector3) -> void:
+	if is_down():
+		return
 	bronze_alerts += 1
 	_on_a_pulse = true
 	awareness = maxf(awareness, 0.45)
@@ -724,12 +745,22 @@ func on_sound_perceived(perception: Dictionary) -> void:
 var last_dropped: MistbornLooseMetal
 func _lose_club(push := Vector3.ZERO) -> void:
 	last_dropped = null
-	var had := _club != null and _club.visible
+	if not disarmed and _club != null and has_metal():
+		var club := _club if _club.visible else _belt_club
+		last_dropped = MistbornLooseMetal.drop(self, &"porra", club.global_transform * club.mesh.get_aabb().get_center(), club.global_basis.orthonormalized(), push + Vector3.UP * 1.5)
 	disarmed = true
-	if had:
-		_club.visible = false
-		if has_metal():
-			last_dropped = MistbornLooseMetal.drop(self, &"porra", _club.global_transform * _club.mesh.get_aabb().get_center(), _club.global_basis.orthonormalized(), push + Vector3.UP * 1.5)
+	_carry_club()
+	if kind == &"aplacador":
+		_refresh_uniform()
+
+## A club in his hand is the first sign that something is wrong: until then it hangs from his belt.
+func _carry_club() -> void:
+	var drawn := not state in [&"patrol", &"pause", &"rummage"] or dread.step >= MistbornDread.Step.HUDDLED
+	rig.ready_for_you = drawn
+	if _club == null:
+		return
+	_club.visible = drawn and not disarmed
+	_belt_club.visible = not drawn and not disarmed
 
 func _lose_helmet(push: Vector3) -> void:
 	if not helmet_on:
@@ -2794,6 +2825,7 @@ func _physics_body(real_delta: float) -> void:
 	rig.fighting = state == &"combat" or (state == &"patrol" and dread.step >= MistbornDread.Step.HUDDLED)
 	rig.backwards = rig.fighting and move.dot(-global_basis.z) < -0.2
 	rig.speed = speed if move.length() > 0.01 else 0.0
+	_carry_club()
 	if _step_every >= ALERT_FAR_FRAMES:  # his body is not drawn that far away, nor his steps heard
 		return
 	# Drawn to you, he stays bent forward on his toes until he arrives.
@@ -3874,6 +3906,7 @@ func _set_state(s: StringName) -> void:
 		add_to_group("mistborn_down")
 	elif is_in_group("mistborn_down"):
 		remove_from_group("mistborn_down")
+	_offer_armour()
 	if not s in [&"combat", &"stunned", &"held"]:
 		hunt = null
 		fall_pull = 9.8

@@ -55,6 +55,7 @@ func _ready() -> void:
 	_draw = S.canvas(self, _on_draw)
 
 func _process(delta: float) -> void:
+	_watch_them(delta)
 	var any_bar := _update_bars(delta)
 	_update_discovery(delta)
 	# Redraw only while a bar or the pulse is (or was just) on screen.
@@ -122,6 +123,21 @@ func _enabled() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
 	return settings == null or bool(settings.call("get_value", "detection_indicators"))
 
+## Who is noticing you now (director 2026-12-30: "a veces se queda incluso después de matar al guardia"; it
+## was his mates, who go on searching long after they last felt you): his arc lives while he sees you or
+## grows surer, and a moment more. guard -> [how sure he was, seconds left].
+const NOTICES := 1.6
+var _notices := {}
+
+func _watch_them(delta: float) -> void:
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		var before: Array = _notices.get(g, [0.0, 0.0])
+		var a := g.get_awareness()
+		_notices[g] = [a, NOTICES if a > before[0] + 0.0005 or g.sees_player else maxf(before[1] - delta, 0.0)]
+	for g: Variant in _notices.keys():
+		if not is_instance_valid(g):
+			_notices.erase(g)
+
 ## Indicator data for tests and drawing: [{angle, fill, combat}]. The most dangerous first: one
 ## arc speaks for the men beside him, and no more than MOST_ARCS (with the bell, a whole Keep looks for you).
 func collect() -> Array:
@@ -130,11 +146,11 @@ func collect() -> Array:
 	if cam == null:
 		return out
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		if not (g as Node3D).visible:
+		if not (g as Node3D).visible or bool(g.call("is_down")):
 			continue
 		var combat := bool(g.call("is_in_combat"))
 		var a := float(g.call("get_awareness"))
-		if not combat and a < 0.12:
+		if not combat and (a < 0.12 or _notices.has(g) and _notices[g][1] <= 0.0):
 			continue
 		var local := cam.global_transform.basis.inverse() * ((g as Node3D).global_position - cam.global_position)
 		var head := (g as Node3D).global_position + Vector3.UP * 1.6

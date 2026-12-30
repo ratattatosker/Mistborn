@@ -138,7 +138,7 @@ func _physics_process(delta: float) -> void:
 		var most := 1.0 if trespass else maxf(OUTSIDE, sure)
 		sure = minf(sure + delta / SURE_SECONDS * (0.35 if man.emotion == &"calm" else 1.0), most)
 	else:
-		sure = maxf(sure - delta / FORGETS, 0.0)
+		sure = maxf(sure - delta / FORGETS, 0.0) if minds else 0.0
 	_turn(delta, minds, above, alarm)
 	_place()
 	_show(alarm)

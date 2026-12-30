@@ -84,6 +84,10 @@ var _ref_sprint_speed: float = 7.4
 var _npc_gait: StringName = &""
 ## Which club swing a guard uses (0 = Sword_Attack, 1-3 = UAL2 Sword_Regular_A/B/C).
 var npc_strike_variant := 0
+## His own way to walk and to stand while nothing is the matter (npc_ready false): any key of _resolved_clips.
+var npc_walk := "WALK"
+var npc_stand := "IDLE"
+var npc_ready := false
 ## A guard in combat stands in guard, and steps back with his walk reversed.
 var npc_fighting := false
 var npc_backwards := false
@@ -115,6 +119,9 @@ const SEARCH_PATHS := [
 ]
 const FALLBACK_LIBRARY := &"MistbornFallback"
 const BLOWS := &"blows"
+## How each kind of person walks and stands (recorded people, tools/andares): anda_X and quieto_X.
+const STROLLS := &"strolls"
+const STROLL := preload("res://assets/characters/andares.res")
 
 ## Universal Animation Library 1 Standard — the 43 clip names, exactly as authored.
 const UAL1_STANDARD_CLIPS: Array[String] = [
@@ -290,7 +297,7 @@ func _load_external_character() -> void:
 	# the first visible pose is never a jump/land/combat frame.
 	_animation_player.autoplay = ""
 	_animation_player.stop()
-	for key in ["WALK", "JOG", "SPRINT", "CROUCH_MOVING"]:
+	for key in ["WALK", "JOG", "SPRINT", "CROUCH_MOVING"] + (_strolls() if npc_mode else []):
 		_measure_ground_speed(_clip_for_key(key))
 	if _skeleton != null and _skeleton.find_bone("ball_r") >= 0:
 		_foot_plant = MistbornFootPlant.new()
@@ -465,6 +472,8 @@ func _resolve_animation_map() -> void:
 	# Blows and what they do to a man go by their own names (blows.gd).
 	for clip in MistbornBlows.LIBRARY.get_animation_list():
 		_resolved_clips[String(clip)] = StringName("%s/%s" % [BLOWS, clip])
+	for clip in STROLL.get_animation_list():
+		_resolved_clips[String(clip)] = StringName("%s/%s" % [STROLLS, clip])
 	if not npc_mode:
 		_build_flight_poses()
 
@@ -507,6 +516,9 @@ func _clip_for_key(key: String) -> StringName:
 			if not _resolved_clips.has("IDLE") or key == "IDLE":
 				return procedural
 	return &""
+
+func _strolls() -> Array:
+	return Array(STROLL.get_animation_list()).filter(func(clip: StringName) -> bool: return clip.begins_with("anda_"))
 
 func has_animation_key(key: String) -> bool:
 	return _resolved_clips.has(key)
@@ -727,9 +739,11 @@ func _walk_at(key: String, ground_speed: float, fallback: float, way := 1.0) -> 
 		return
 	var steps: Dictionary = _clip_steps[clip]
 	var length := _clip_length(key)
-	var native: float = steps["speed"]
+	var leg := _skeleton.motion_scale  # it was measured on character.glb: longer legs, longer steps
+	var native: float = steps["speed"] * leg
 	var held: float = steps["held"]
-	var cycle := 2.0 / MistbornFootPlant.pace(ground_speed)
+	# A recorded walk keeps its own rhythm: that is what makes it his.
+	var cycle := length / clampf(ground_speed / native, 0.85, 1.3) if clip.begins_with(STROLLS) else 2.0 / MistbornFootPlant.pace(ground_speed)
 	var spare := cycle * ground_speed / native - held
 	var hurry := clampf((length - held) / spare, 1.0, HURRY) if spare > 0.0 else HURRY
 	var stride := clampf(ground_speed * cycle / (native * (held + (length - held) / hurry)), 0.6, 1.6)
@@ -739,7 +753,8 @@ func _walk_at(key: String, ground_speed: float, fallback: float, way := 1.0) -> 
 	var soon := posmod(now + int(way) * 2, n)
 	now = posmod(now, n)
 	_set_clip_speed(way * ground_speed / (native * stride) * (1.0 if down[0][now] + down[1][now] + down[0][soon] + down[1][soon] > 0 else hurry))
-	_foot_plant.walk(stride, way, steps["middle"], down[0][now] > 0, down[1][now] > 0)
+	var middle: Array[float] = [steps["middle"][0] * leg, steps["middle"][1] * leg]
+	_foot_plant.walk(stride, way, middle, down[0][now] > 0, down[1][now] > 0)
 
 func _set_clip_speed(value: float) -> void:
 	if _animation_player == null:
@@ -902,8 +917,9 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 	_npc_gait = gait
 	match gait:
 		&"walk":
-			_play_key("WALK", 0.2)
-			_walk_at("WALK", speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0, -1.0 if npc_backwards else 1.0)
+			var walk := "WALK" if npc_fighting or npc_ready else npc_walk
+			_play_key(walk, 0.25)
+			_walk_at(walk, speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0, -1.0 if npc_backwards else 1.0)
 		&"run":
 			_play_key("JOG", 0.2)
 			_walk_at("JOG", speed, clampf(speed / 4.6, 0.85, 1.15) if speed > 0.05 else 1.0)
@@ -965,7 +981,7 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 			_set_clip_speed(1.0)
 		_:
 			# idle, look, alert.
-			_play_key("FIGHT_IDLE" if npc_fighting else "IDLE", 0.25)
+			_play_key("FIGHT_IDLE" if npc_fighting else (npc_stand if gait == &"idle" and not npc_ready else "IDLE"), 0.25)
 			_set_clip_speed(1.0)
 			if _foot_plant != null:
 				_foot_plant.stand()
@@ -1204,6 +1220,7 @@ func _attach_external_animation_library() -> void:
 		push_warning("Could not attach external AnimationLibrary '%s' (error %d). Check import type and humanoid retargeting." % [String(library_name), result])
 		return
 	_animation_player.add_animation_library(BLOWS, MistbornBlows.LIBRARY)
+	_animation_player.add_animation_library(STROLLS, STROLL)
 	print("ANIMATION_LIBRARY_ATTACHED | name=%s | clips=%d | root=%s" % [String(library_name), external_animation_library.get_animation_list().size(), str(model_root_path)])
 
 func _cache_animation_names() -> void:

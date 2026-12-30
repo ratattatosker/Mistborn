@@ -85,14 +85,15 @@ var _open := 0.0
 
 func _drape() -> void:
 	_rest.resize(GUIDES * NODES)
+	var tall := _skeleton.motion_scale  # measured on character.glb: he wears it at his own shoulders
 	for g in GUIDES:
 		var a := lerpf(-HALF_OPENING, HALF_OPENING, float(g) / float(GUIDES - 1))
 		a *= lerpf(1.0, OPEN_RIGHT if a < 0.0 else OPEN_LEFT, smoothstep(0.0, 1.0, _open))
 		var out := Vector3(sin(a), 0.0, -cos(a))
-		_rest[g * NODES] = Vector3(out.x * 0.13, 1.495, out.z * 0.13 - 0.02)  # under the skirt of the hood
-		_rest[g * NODES + 1] = Vector3(out.x * 0.27, 1.44 + 0.02 * absf(out.x), out.z * 0.19 - 0.02)
+		_rest[g * NODES] = Vector3(out.x * 0.13, 1.495 * tall, out.z * 0.13 - 0.02)  # under the skirt of the hood
+		_rest[g * NODES + 1] = Vector3(out.x * 0.27, 1.44 * tall + 0.02 * absf(out.x), out.z * 0.19 - 0.02)
 		for n in range(PINNED, NODES):
-			_rest[g * NODES + n] = Vector3(out.x * (0.26 + 0.02 * n), 1.43 - SEGMENT * (n - 1), out.z * (0.19 + 0.02 * n) - 0.02)
+			_rest[g * NODES + n] = Vector3(out.x * (0.26 + 0.02 * n), 1.43 * tall - SEGMENT * (n - 1), out.z * (0.19 + 0.02 * n) - 0.02)
 
 ## Hung from the shoulders, or put away under a guard's uniform (disguise.gd).
 func hang(on: bool) -> void:

@@ -23,7 +23,7 @@ func _ready() -> void:
 func _run() -> void:
 	await _set_up()
 	await PARTS.run(self, [
-		"_test_armour_is_light_metal", "_test_steel_throws_guard", "_test_iron_drags_guard",
+		"_test_armour_is_light_metal", "_test_a_fallen_man_stops_shining", "_test_steel_throws_guard", "_test_iron_drags_guard",
 		"_test_pinned_guard_moves_you", "_test_reticle_aim_without_lock", "_test_aimed_coin_zones", "_test_coin_needs_aim",
 		"_test_punch", "_test_lunge_is_a_dash", "_test_combo_extras", "_test_counter", "_test_takedowns",
 		"_test_carry_body", "_test_bodies_found", "_test_light_weight_wake", "_test_interrogation", "_test_night_memory",
@@ -62,6 +62,21 @@ func _test_armour_is_light_metal() -> void:
 	var ok := armour != null and armour.is_metallic and armour.steel_pushable and armour.iron_pullable
 	# S-AC-12 R2 (director 2026-12-10): the soldier (90 kg) is too heavy for you.
 	_expect(ok and guard.is_too_heavy() and is_equal_approx(armour.get_allomantic_mass(), 90.0), "GM1_soldier_wears_metal_and_is_too_heavy", {"mass": armour.get_allomantic_mass() if ok else -1.0})
+	await _clear()
+
+## Director 2026-12-30: "las siluetas azules se quedan después de matar al npc, y muchas veces en T-pose".
+func _test_a_fallen_man_stops_shining() -> void:
+	var guard := await _guard(BASE + Vector3(0, 0.1, -6))
+	await _reset(BASE + Vector3(0, 0.1, 0))
+	_targeting._sight_toggled = true
+	_lock(guard.armour)
+	await _wait(0.4)
+	var lit := guard.armour._glow
+	guard._knock_out(Vector3.ZERO)
+	await _wait(0.5)
+	_expect(lit > 0.0 and guard.armour._glow == 0.0 and not guard.armour.selectable, "GM1b_a_fallen_man_stops_shining", {"lit": lit, "after": guard.armour._glow})
+	_targeting._sight_toggled = false
+	_unlock()
 	await _clear()
 
 func _test_steel_throws_guard() -> void:
@@ -153,7 +168,7 @@ func _test_aimed_coin_zones() -> void:
 		guard.helmet_on = false  # bare head; the helmet is GD16c
 		Input.action_press("combat_aim")
 		await _wait(0.6)
-		var height := 1.62 if zone == &"head" else 1.15
+		var height := (guard.rig.get_bone_points()["head"] as Vector3).y + 0.12 - guard.global_position.y if zone == &"head" else 1.15
 		var seen := await _aim_at(guard, height)
 		var thrown0 := traversal.aimed_coins_thrown
 		Input.action_press("coin_throw")

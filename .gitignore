@@ -4,3 +4,4 @@ __pycache__/
 # Builds/zips del juego entregados al director (no se versionan).
 /Mistborn_*.zip
 tools/luthadel/cuerpos.f32
+tools/personajes/mpfb/

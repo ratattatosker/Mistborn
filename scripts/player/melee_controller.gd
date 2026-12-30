@@ -325,7 +325,7 @@ func _show_link(metal: StringName, man: MistbornGuard) -> void:
 
 ## Allomancy on the guard you are fighting (Q: helmet, E: cudgel; `timed`: _link).
 func try_allomantic_blow(metal: StringName, guard: Node3D = pick_target(), timed := false) -> bool:
-	if guard == null or not timed and guard.global_position.distance_to(_player.global_position) > punch_range + 0.5:
+	if guard == null or not timed and guard.global_position.distance_to(_player.global_position) > (PUSH_REACH if metal == &"steel" else punch_range + 0.5):
 		return false
 	var metals := _metals()
 	if not metals.can_use(metal, ALLOMANTIC_BLOW_COST):
@@ -375,6 +375,28 @@ var sky_blows := 0
 var _leap_guard: Node3D
 var _leap_left := 0.0
 
+## Whom Q is for in a fight: the man under your eyes (director 2026-12-29: three metres away, it took the
+## lamp behind him 13 times out of 16), or with a combo running whoever is within reach. Not with the right
+## button held, off the ground or with a metal locked: there you choose.
+const PUSH_REACH := 6.0
+const UNDER_YOUR_EYES := 0.44  # rad
+
+func man_to_push() -> MistbornGuard:
+	var cam := _camera()
+	if cam == null or _is_aiming() or not _player.is_on_floor() or bool(_player.get_node("Targeting").call("is_locked")):
+		return null
+	var best := nearest_hostile(punch_range + 0.5) as MistbornGuard if _combo_live() else null
+	var least := INF
+	if best == null:
+		for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+			var off := (-cam.global_basis.z).angle_to(g.global_position + Vector3.UP * 1.3 - cam.global_position)
+			var far := g.global_position.distance_to(_player.global_position)
+			# Of two in a row, the one before you: a metre counts as 6 degrees.
+			if off < UNDER_YOUR_EYES and off + far * 0.1 < least and g.is_hostile() and far <= PUSH_REACH and not MistbornPortcullis.between(_player, g):
+				least = off + far * 0.1
+				best = g
+	return best
+
 func push_off() -> bool:
 	_q_left = RETURN_SECONDS
 	for c in get_tree().get_nodes_in_group("mistborn_enemy_coin"):
@@ -386,10 +408,8 @@ func push_off() -> bool:
 			return true  # returns_shove throws him
 	if throw_object() or not _is_aiming() and _link(&"steel"):
 		return true
-	if _is_aiming() or not (_combo_live() or _face_to_face()):
-		return false
-	var guard := nearest_hostile(punch_range + 0.5)
-	if not try_allomantic_blow(&"steel", guard):
+	var guard := man_to_push()
+	if guard == null or not try_allomantic_blow(&"steel", guard):
 		return false
 	_lunge_guard = null  # the blow on its way is this push
 	var you := _player as MistbornPlayerController

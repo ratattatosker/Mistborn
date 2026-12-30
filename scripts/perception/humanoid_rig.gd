@@ -50,6 +50,10 @@ var look: StringName = &""
 var model_tint := Color.WHITE
 var dye := Color.WHITE  # colour of his cloth
 var steel := 1.0  # 0: his armour is painted leather
+## His way to walk and to stand (external_character.gd npc_walk and npc_stand), "" = like anybody.
+var bearing := ""
+var stand := ""
+var ready_for_you := false  # something is wrong: no more crossed arms
 var _gust := 0.0
 ## One tinted copy per (material, tint), shared by every NPC of that kind.
 static var _tinted_cache := {}
@@ -74,6 +78,9 @@ func _try_build_shared_model() -> void:
 		candidate.free()
 		return
 	_model = candidate
+	if bearing != "":
+		_model.npc_walk = "anda_" + bearing
+		_model.npc_stand = "quieto_" + (stand if stand != "" else bearing)
 	for mesh in _model.get_mesh_instances():
 		mesh.visibility_range_end = draw_distance
 		_parts.append(mesh)
@@ -188,6 +195,11 @@ func add_painted_prop(joint: StringName, prop: StringName, glow: float = 0.0) ->
 	_parts.append(mi)
 	return mi
 
+## The steel on him shines, 0..1 (targetable.gd light()).
+func show_metal(amount: float) -> void:
+	for p in _parts:
+		p.set_instance_shader_parameter(&"felt", amount)
+
 func set_tin_overlay(material: Material) -> void:
 	for p in _parts:
 		p.material_overlay = material
@@ -235,6 +247,7 @@ func advance(delta: float) -> void:
 		_model.npc_strike_variant = strike_variant
 		_model.npc_fighting = fighting
 		_model.npc_backwards = backwards
+		_model.npc_ready = ready_for_you
 		_model.drive_npc_gait(gait, speed, strike_phase, delta)
 		_model_phase = _model.get_npc_cycle_phase()
 		_phase = _model_phase

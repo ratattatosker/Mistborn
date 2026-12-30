@@ -19,9 +19,34 @@ func _run() -> void:
 		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_one_pair_of_arms",
 		"_test_fist_touches", "_test_blow_cuts", "_test_same_beat", "_test_link_push", "_test_link_pull", "_test_brute_stands",
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
-		"_test_pewter_and_tin"])
+		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+## Director 2026-12-29 ("arreglar la Q"): three metres from him, Q took the lamp behind him.
+func _test_q_is_for_the_man_you_look_at() -> void:
+	var out := {}
+	for far: float in [2.4, 3.4, 5.0]:
+		for turned: float in [0.0, 14.0]:
+			var lamp := MistbornTargetable.new()
+			lamp.position = BASE + Vector3(0.6, 2.2, -9.0)
+			_main.add_child(lamp)
+			var man := await _duel(&"soldado", far)
+			man._strike_cool = 99.0
+			(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(turned, -10.0)
+			await _wait(0.3)
+			var shown := _targeting.get_cached_prediction(&"steel") == man.armour
+			var you := _player.global_position
+			var him := man.global_position
+			var was := man._stagger_left
+			Input.action_press("steel_push")
+			await _wait(0.12)
+			Input.action_release("steel_push")
+			await _wait(0.25)
+			out["%.1f_%.0f" % [far, turned]] = [shown, man._stagger_left > was, snappedf(man.global_position.distance_to(him), 0.1), snappedf(_player.global_position.distance_to(you), 0.1)]
+			lamp.queue_free()
+			await _clear()
+	_expect(out.values().all(func(v: Array) -> bool: return v[0] and v[1] and v[2] > 0.5 and v[3] < 0.5), "CB35_q_is_for_the_man_you_look_at", {"shown_reeled_he_moved_you_moved": out})
 
 ## You at BASE + (0, 0, x) looking at -Z and a man of `kind` who fights you `away` metres ahead.
 func _duel(kind: StringName, away: float, x := 0.0) -> MistbornGuard:
