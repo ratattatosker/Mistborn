@@ -32,7 +32,7 @@ existan todos los sistemas que las llenan.
 - **Pelea.** El soldado aguanta 6 o 7 golpes. Barra de vida y de aturdimiento a pincel, solo peleando. Cada enemigo tiene su
   trabajo: escudo, rápido, fuerte y asustado. Puños y dagas rehechos golpe a golpe. Remate en el último.
 - **Pantalla limpia.** Brilla el metal en vez de dibujarse las líneas. Fuera los letreros que sobran durante la pelea.
-- **El fallo de la Q:** a tres metros de un guardia, casi siempre empuja otra cosa.
+- **El fallo de la Q:** a tres metros de un guardia casi nunca le da, y casi la mitad de las veces sales volando tú.
 - **Vuelo.** El cuerpo cambia con la velocidad y con lo bien que encadenas, la capa larga obedece al aire, y la cámara respira
   (`INVESTIGACION/09_CAMARA_DE_VUELO.md`).
 
@@ -104,12 +104,12 @@ antes.
 ## Lo que puede torcerse
 
 - **Tu portátil.** Yo solo mido por comparación, sin tarjeta gráfica. Al acabar las entregas 1, 2 y 3 hace falta tu informe de F9.
-- **Los cuerpos nuevos.** No está comprobado que encajen con las animaciones de hoy. Es lo primero que se prueba; si no encajan,
-  se arreglan los actuales y te lo digo.
+- **Los cuerpos nuevos.** Salen de la misma colección que tu personaje, así que el esqueleto debería servir. La ropa está sin
+  comprobar y es lo primero que se prueba; si no encaja, se arreglan los cuerpos de hoy y te lo digo.
 - **Las fortalezas.** Con los cantones, la Guarnición y Kredik Shaw son dieciocho interiores a mano. Es lo que más trabajo da de
   todo el plan.
-- **La descarga.** El juego pesa 25 MB, y en diciembre se acordó no pasar de 20. Con cuerpos nuevos crecerá; el tope propuesto
-  es 40.
+- **La descarga.** El juego pesa 25 MB, y en diciembre se acordó no pasar de 20. Los cuerpos nuevos ocuparán el sitio de los de
+  hoy (11 MB), pero la ciudad, la música y el andar grabado suman. Tope propuesto: 40.
 - **La música y las caras.** Puedo componer algo sencillo con sonidos hechos por código. Una orquesta o primeros planos como los
   de Arcane, no.
 
