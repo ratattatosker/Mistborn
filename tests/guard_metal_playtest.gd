@@ -201,6 +201,8 @@ func _test_punch() -> void:
 		await _reset(BASE + Vector3(-60, 0.1, 0))
 		guard.set_physics_process(false)
 		guard.call("_enter_combat", _player)
+		guard.sees_player = true  # one who has not seen you is dazed twice as fast
+		guard.rotation.y = PI  # facing you
 		guard.defends = false
 		metals.set_burning(&"pewter", pewter)
 		var states: Array[String] = []
