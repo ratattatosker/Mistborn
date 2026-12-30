@@ -5,13 +5,12 @@ from clips import *
 
 # puño, hacia dónde va la hoja y hacia dónde el codo. La izquierda la lleva del revés.
 QUIETA = {
-    "l": [0.07, 1.31, 0.40, 0.75, -0.55, -0.10, 1.0, -0.9, -0.1],
+    "l": [0.11, 1.24, 0.42, 0.55, -0.45, 0.60, 1.0, -0.9, -0.1],
     "r": [-0.19, 1.05, 0.30, 0.30, 0.42, 0.86, -0.8, -0.6, -0.5],
 }
 CAE_D = 0.13
 
 
-FILO = 0.20  # del centro del puño al medio de la hoja
 
 
 def pecho(p, r):
@@ -28,21 +27,32 @@ def brazos(p, r, t, z, claves, toca=None):
             k0 = next(k for k in c if k[0] == 0)
             va = toca[1] - norm(np.array(k0[4:7])) * FILO - k0[1:4]
             c = [[k[0], *(np.array(k[1:4]) + va * np.interp(abs(k[0]), [0.05, 0.22], [1, 0.25])), *k[4:]] for k in c]
-        k = pista(t, [[t[0], *QUIETA[s]], *c, [t[-1], *QUIETA[s]]])
+        c = [[t[0], *QUIETA[s]], *c, [t[-1], *QUIETA[s]]]
+        k = pista(t, c)
         k[:, 2] += z
         if not pega:
             k[:, :3] += baja * [0.6, 1, 0.6]
-        r = empuna(p, r, s, k[:, :3], k[:, 6:], norm(k[:, 3:6]), s == "l")
+        da = (np.exp(-((t / 0.022) ** 2)), toca[1] + np.outer(z, [0, 0, 1])) if pega else None
+        r = empuna(p, r, s, k[:, :3], k[:, 6:], pista_dir(t, [[q[0], *q[4:7]] for q in c]), s == "l", toca=da)
     return r
+
+
+def filo(p, r, s, i):
+    """el medio de la hoja de esa mano en el fotograma i"""
+    P, Q = fk(p[i : i + 1], r[i : i + 1])
+    return (P[:, K["hand_" + s]] + Q[K["hand_" + s]].apply(AGARRE[s][2] + FILO * hoja(s, s == "l")))[0]
 
 
 def quieta_dagas():
     t = tiempo(0, 1.8)
     p, r = en_guardia(t)
+    # El vaivén del boxeador, casi quieto: con una hoja en la mano se espera, no se baila
+    p, r = p[:1] + 0.35 * (p - p[:1]), funde(np.repeat(r[:1], len(t), 0), r, np.full((len(t), 1, 1), 0.35))
     r = suma(p, r, capa((AG, np.full(len(t), 1.25))), RY(np.zeros(len(t))))
     p = p - [0, CAE_D, 0]
     r = pisa(p, manos(r, 1.0, 1.0), {s: [(0, 0, PG[s])] for s in "lr"})
-    late = 0.012 * np.sin(2 * np.pi * t / 1.8)[:, None] * [0, 1, 0.4]
+    pe = pecho(p, r)
+    late = 0.012 * np.sin(2 * np.pi * t / 1.8)[:, None] * [0, 1, 0.4] + 0.7 * (pe - pe[:1])
     for s in "lr":
         q = np.array(QUIETA[s])
         r = empuna(p, r, s, q[:3] + late, q[6:], norm(q[3:6]), s == "l")
@@ -231,9 +241,10 @@ def cae_delante():
         r = empuna(p, r, s, G, [0.9 * sg, 0.3, -0.4])
     r = manos(r, 0.4, 0.4)
     p = sobre_suelo(p, r)
-    g = np.radians(-68 * SS((t - q) / 0.46))  # hacia un lado: delante estás tú
+    k = SS((t - q) / 0.46)
+    g = np.radians(-112 * k)  # hacia un lado y atrás: delante están tus pies
     c = np.array([0, 0, 0.16])
-    p, r = orienta(p - c, r, g, np.zeros((n, 2)))
+    p, r = orienta(p - c, r, g, np.outer(k, [0.0, -0.10]))
     guarda_clip("Cae_Delante", p + c, r)
 
 
@@ -341,7 +352,12 @@ def corte(nombre, toma_, W, hold, fin, A, lejos, contra, blanco, izq, der, baja=
     r = pisa(p, manos(r, 1.0, 1.0), pl)
     z = -A * (1 - SS((t + W) / (W - 0.02)))
     Tr = diana(contra, *blanco) if isinstance(blanco[0], str) else np.array(blanco)
-    r = brazos(p, r, t, z, {"l": izq, "r": der}, ("lr" if ambas else mano, np.array([-Tr[0], Tr[1], lejos - Tr[2]])))
+    toca = np.array([-Tr[0], Tr[1], lejos - Tr[2]])
+    FALLOS.clear()
+    r = brazos(p, r, t, z, {"l": izq, "r": der}, ("lr" if ambas else mano, toca))
+    falta = toca - filo(p, r, mano, i0) + [0, 0, z[i0]]
+    print("%-16s el filo queda a %.1f cm;" % (nombre, 100 * np.linalg.norm(falta)),
+        " ".join("%s: puño a %.0f cm, hoja a %.0f°, muñeca %.0f° y %.0f°, antebrazo %.0f°;" % (f[0], 100 * f[1].max(), f[2].max(), *np.abs(f[3][:, 5:]).max(0), np.abs(f[3][:, 4]).max()) for f in FALLOS))
     p = p - np.outer(z, [0, 0, 1])
     CLIPS[nombre] = (p, r)
     META[nombre] = dict(toca=float(W), lejos=float(lejos), mano=mano, diana=[float(x) for x in Tr], contra=contra, sigue=float(hold), dura=float(W + fin), anda=float(A))
@@ -350,10 +366,16 @@ def corte(nombre, toma_, W, hold, fin, A, lejos, contra, blanco, izq, der, baja=
 SUELTA = {"pelvis": (12, 0, 0), "spine_01": (0, 0, 0), "spine_02": (-15, 0, 0), "spine_03": (-26, 0, 0), "neck_01": (-20, 0, 0), "Head": (-14, 0, 0), "upperarm_l": (30, 0, 62), "lowerarm_l": (0, 0, 66), "upperarm_r": (26, 0, -62), "lowerarm_r": (0, 0, -66)}
 guardia("Golpe_Abre", 0.80, 4.4, [(SUELTA, lambda t: 1.1 * resp(t, 0.15, 5.0, 7)), (por(DOBLA, 0.35), lambda t: SS((t - 0.16) / 0.18) * (1 - SS((t - 0.46) / 0.30)))],
         [("r", 0.01, 0.14, 0.55), ("l", 0.12, 0.28, 0.95), ("r", 0.27, 0.42, 1.0)], lambda t: np.outer(resp(t, 0.15, 5, 7), [0, -0.05, -0.10]), (0.05, 0.16))
+# Al que le paras el golpe: sale con los brazos abiertos, da tres pasos y tarda en recogerse. Mientras, es tuyo.
+VAIVEN = {"spine_01": (0, 0, 5), "spine_03": (4, 7, 0), "neck_01": (6, 4, 0), "Head": (12, 9, 6)}
+TAMBALEA = {"pelvis": (4, 0, 0), "spine_02": (-3, 0, 4), "spine_03": (-8, -14, 6), "neck_01": (2, 0, 6), "Head": (8, 6, 10), "upperarm_l": (26, 0, 24), "lowerarm_l": (0, 0, 30), "upperarm_r": (4, 0, -8), "lowerarm_r": (0, 0, 34)}
+guardia("Abierto", 1.60, 2.8, [(SUELTA, lambda t: 1.1 * resp(t, 0.13, 5, 7)), (TAMBALEA, lambda t: SS((t - 0.12) / 0.25) * (1 - SS((t - 1.12) / 0.42))), (VAIVEN, lambda t: np.sin(2 * np.pi * (t - 0.2) / 1.0) * SS((t - 0.2) / 0.2) * (1 - SS((t - 1.0) / 0.3))),
+                               (por(DOBLA, 0.30), lambda t: SS((t - 0.30) / 0.25) * (1 - SS((t - 1.10) / 0.35)))],
+        [("r", 0.01, 0.16, 0.6), ("l", 0.14, 0.32, 1.0), ("r", 0.30, 0.48, 1.0)], lambda t: np.outer(SS(t / 0.05) * (1 - SS((t - 1.1) / 0.4)), [0, -0.05, -0.06]), (0.03, 0.16))
 D_ = [-0.8, -0.5, -0.4]  # codo derecho abajo y afuera
 I_ = [0.9, -0.6, -0.2]
 ALTO_D, ALTO_I = [-1, 0.1, -0.3], [1, 0.1, -0.3]  # y con el codo arriba, en los tajos
-GUARDA_I = [0.10, 1.34, 0.30, 0.75, -0.55, -0.10, *I_]
+GUARDA_I = [0.13, 1.27, 0.32, 0.55, -0.45, 0.60, *I_]
 GUARDA_D = [-0.24, 1.02, 0.16, 0.30, 0.42, 0.86, *D_]
 GDA = ("14_02", 41.27, False, "r", WG)
 GIA = ("14_02", 41.27, True, "l", WG)
@@ -374,7 +396,7 @@ corte("Tajo_Izq", GIA, 0.22, 0.12, 0.44, 0.34, 1.0, "Golpe_Izq", ("pecho", -1),
     [[-0.10, *GUARDA_D], [0.14, -0.30, 1.00, 0.08, 0.30, 0.30, 0.90, *D_]], 0.05, 26, mano="l")
 corte("Estocada", CRB, 0.24, 0.16, 0.54, 0.46, 0.98, "Golpe_Tripa", ("tripa",),
     [[-0.13, 0.20, 1.22, 0.36, 0.85, -0.40, 0.10, *I_], [0.0, 0.46, 1.08, 0.02, 0.60, -0.70, 0.30, 0.6, 0.5, -1.0], [0.16, 0.46, 1.06, 0.0, 0.60, -0.70, 0.30, 0.6, 0.5, -1.0]],
-    [[-0.15, -0.32, 1.05, -0.10, 0.05, 0.10, 1.0, *D_], [-0.06, -0.24, 1.08, 0.28, 0.05, 0.10, 1.0, *D_], [0, -0.05, 1.14, 0.72, 0.02, 0.18, 1.0, *D_],
+    [[-0.15, -0.32, 1.05, 0.05, 0.05, 0.10, 1.0, *D_], [-0.06, -0.24, 1.08, 0.28, 0.05, 0.10, 1.0, *D_], [0, -0.05, 1.14, 0.72, 0.02, 0.18, 1.0, *D_],
      [0.13, -0.04, 1.16, 0.74, 0.02, 0.24, 1.0, *D_], [0.22, -0.16, 1.12, 0.42, 0.1, 0.25, 1.0, *D_]], 0.12, 24, [(CIERRA, lambda t: 0.5 * np.where(t < 0, SS((t + 0.08) / 0.08), 1 - SS((t - 0.16) / 0.25)))], 0.20, planta={"l": (0.13, 0.46), "r": (-0.17, -0.44)})
 corte("Reves", REV, 0.22, 0.12, 0.44, 0.34, 1.0, "Golpe_Izq", ("pecho", -1),
     [[-0.10, *GUARDA_I], [0.12, 0.24, 1.26, 0.06, 0.75, -0.55, -0.20, *I_]],
@@ -399,7 +421,7 @@ corte("Las_Dos", FUE, 0.46, 0.30, 0.86, 0.60, 0.96, "Golpe_Fuerte", (0.0, 1.20, 
     [(ABRE, lambda t: 1.6 * np.exp(-(((t + 0.17) / 0.10) ** 2))), (CIERRA, lambda t: 1.2 * np.where(t < 0, SS((t + 0.05) / 0.09), 1 - SS((t - 0.30) / 0.34)))], 0.16, planta={"l": (0.16, 0.44), "r": (-0.18, -0.38)}, ambas=True)
 
 # Las dos cruzadas paran la porra a tiempo
-corte("Para_Cruz", CRA, 0.10, 0.26, 0.60, 0.10, 0.95, "Golpe_Abre", (0.0, 1.50, 0.35),
+corte("Para_Cruz", CRA, 0.10, 0.26, 0.60, 0.10, 0.95, "Abierto", (0.0, 1.50, 0.35),
     [[-0.04, 0.10, 1.38, 0.38, 0.30, -0.30, 0.60, *I_], [0, 0.06, 1.52, 0.46, -0.45, 0.10, 0.60, 0.9, -0.7, 0.0], [0.24, 0.06, 1.54, 0.42, -0.45, 0.10, 0.60, 0.9, -0.7, 0.0]],
     [[-0.04, -0.14, 1.26, 0.38, 0.30, 0.80, 0.50, *D_], [0, -0.05, 1.46, 0.46, 0.55, 0.80, 0.20, -0.9, -0.7, 0.0], [0.24, -0.05, 1.48, 0.42, 0.55, 0.80, 0.20, -0.9, -0.7, 0.0]], 0.05, 4, adel=0.04)
 
@@ -408,12 +430,12 @@ AGARRA = {"pelvis": (4, 0, 0), "spine_01": (8, 0, 0), "spine_02": (12, 0, 0), "s
 # Al que está abierto: la izquierda le coge el hombro y la derecha entra bajo las costillas
 corte("Remate_Frente", CRB, 0.20, 0.34, 0.78, 0.40, 0.66, "Muere_Frente", (0.02, 1.08, 0.16),
     [[-0.08, 0.20, 1.40, 0.36, 0.70, -0.60, -0.30, 1.0, -0.2, -0.2], [0, 0.19, 1.28, 0.44, 0.60, 0.10, -0.80, 1.0, -0.2, -0.2], [0.30, 0.19, 1.24, 0.42, 0.60, 0.10, -0.80, 1.0, -0.2, -0.2], [0.44, 0.24, 1.36, 0.52, 0.70, -0.60, 0.0, *I_]],
-    [[-0.12, -0.32, 0.88, -0.14, 0.05, 0.10, 1.0, *D_], [-0.05, -0.24, 0.90, 0.18, 0.05, 0.15, 1.0, *D_], [0, -0.05, 1.02, 0.40, 0.02, 0.40, 0.92, *D_], [0.08, -0.04, 1.10, 0.42, 0.02, 0.50, 0.86, *D_],
+    [[-0.12, -0.32, 0.92, 0.06, 0.05, 0.10, 1.0, *D_], [-0.05, -0.24, 0.92, 0.22, 0.05, 0.15, 1.0, *D_], [0, -0.05, 1.02, 0.40, 0.02, 0.40, 0.92, *D_], [0.08, -0.04, 1.10, 0.42, 0.02, 0.50, 0.86, *D_],
      [0.32, -0.04, 1.10, 0.41, 0.02, 0.50, 0.86, *D_], [0.44, -0.24, 0.98, 0.10, 0.10, 0.15, 1.0, *D_]], 0.06, 24, [(AGARRA, lambda t: np.where(t < 0, SS((t + 0.08) / 0.10), 1 - SS((t - 0.34) / 0.3)))], 0.10, planta={"l": (0.14, 0.24), "r": (-0.16, -0.40)})
 # Al que te da la espalda: le tapas la boca y entra entre las costillas
 corte("Remate_Espalda", CRB, 0.22, 0.42, 0.92, 0.36, 0.50, "Muere_Espalda", (0.07, 1.14, 0.12),
     [[-0.10, 0.30, 1.52, 0.42, 0.70, -0.60, -0.30, 1.0, -0.1, 0.2], [0, 0.05, 1.56, 0.58, 0.95, 0.10, 0.10, 1.0, -0.3, 0.1], [0.36, 0.05, 1.52, 0.50, 0.95, 0.10, 0.10, 1.0, -0.3, 0.1], [0.54, 0.22, 1.36, 0.42, 0.75, -0.55, -0.10, *I_]],
-    [[-0.12, -0.34, 1.02, -0.16, 0.05, 0.05, 1.0, *D_], [-0.05, -0.28, 1.04, 0.06, 0.05, 0.05, 1.0, *D_], [0, -0.10, 1.08, 0.22, 0.10, 0.10, 1.0, *D_], [0.36, -0.10, 1.07, 0.22, 0.10, 0.14, 1.0, *D_], [0.50, -0.28, 0.98, 0.0, 0.10, 0.15, 1.0, *D_]],
+    [[-0.12, -0.34, 1.00, 0.02, 0.05, 0.05, 1.0, *D_], [-0.05, -0.28, 1.04, 0.10, 0.05, 0.05, 1.0, *D_], [0, -0.10, 1.08, 0.22, 0.10, 0.10, 1.0, *D_], [0.36, -0.10, 1.07, 0.22, 0.10, 0.14, 1.0, *D_], [0.50, -0.28, 0.98, 0.0, 0.10, 0.15, 1.0, *D_]],
     0.02, 18, [(AGARRA, lambda t: 0.5 * np.where(t < 0, SS((t + 0.08) / 0.10), 1 - SS((t - 0.40) / 0.3)))], 0.10, planta={"l": (0.14, 0.22), "r": (-0.16, -0.34)})
 # Al que está de rodillas: por la clavícula, con la que va del revés
 corte("Remate_Rodillas", GIA, 0.26, 0.36, 0.86, 0.36, 0.66, "Cae_Delante", (-0.09, 1.04, 0.06),
@@ -461,8 +483,91 @@ def rodillazo():
 
 
 rodillazo()
-NOM.update({"Guardia_Dagas": "Blades", "Tajo_Der": "Cut_R", "Tajo_Izq": "Cut_L", "Estocada": "Thrust", "Reves": "Cut_Back", "Clavada": "Stab_Down", "Aspa": "Cut_Cross", "Golpe_Abre": "Hit_Open", "Las_Dos": "Heavy_Blades", "Para_Cruz": "Parry", "Remate_Frente": "Kill_Front", "Remate_Espalda": "Kill_Back", "Remate_Rodillas": "Kill_Kneeling", "Rodillazo": "Knee",
+
+
+def al_suelo(nombre, base, lejos, mano, blanco, inclina, izq, der):
+    """Al que está tumbado: pasas por encima de sus piernas, te dejas caer sobre una rodilla y el peso baja con el golpe"""
+    W, hold, fin, A = 0.30, 0.26, 0.96, 0.55
+    t = tiempo(-W, fin)
+    n = len(t)
+    i0 = int(round(W * 60))
+    dagas = base == "Guardia_Dagas"
+    g = [np.repeat(x[:1], n, 0) for x in CLIPS[base]]
+    b = np.where(t < 0, np.clip((t + W) / W, 0, 1) ** 1.7, 1 - SS((t - hold) / (fin - hold - 0.06)))
+    arma = np.where(t < -0.10, SS((t + W) / (W - 0.10)), 1 - SS((t + 0.10) / 0.10))  # se estira antes de caer
+    _, r = quieto(n, np.ones(n))
+    r = suma(g[0], funde(g[1], r, b[:, None, None]), capa((inclina, b), (por(ARCO, 0.55), arma), (por(DOBLA, 0.35), resp(t, 0.0, 12, 22) * (t >= 0))), RY(np.zeros(n)))
+    z = -A * (1 - SS((t + W) / (W - 0.02)))
+    p = g[0] * (1 - b[:, None]) + np.outer(b, [0, 0.475, 0.16]) - np.outer(0.03 * resp(t, 0.0, 14, 24) * (t >= 0), [0, 1, 0]) + np.outer(z, [0, 0, 1])
+    parte = {s: np.array([PG[s][0], 0.10, PG[s][1] - 0.12]) for s in "lr"}
+    fin_ = {"l": np.array([0.30, 0.085, 0.40]), "r": np.array([-0.27, 0.095, -0.12])}
+    va = {"l": (-0.95 * W, -0.05), "r": (-0.55 * W, 0.0)}
+    vuelve = {"r": (hold + 0.12, hold + 0.36), "l": (hold + 0.34, fin - 0.06)}
+    tob, cae = {}, {}
+    for s in "lr":
+        u, v = (SS((t - x[0]) / (x[1] - x[0])) for x in (va[s], vuelve[s]))
+        lomo = 0.13 * np.sin(np.pi * u) + 0.12 * np.sin(np.pi * v)
+        tob[s] = (parte[s] - [0, 0, A]) * (1 - u[:, None]) + fin_[s] * (u - v)[:, None] + parte[s] * v[:, None] + np.outer(lomo, [0.4 if s == "l" else -0.4, 1, 0])
+        cae[s] = 122 * u * (1 - v) if s == "r" else np.zeros(n)
+    r = piernas(p, r, tob, cae)
+    toca = np.array([-blanco[0], blanco[1], lejos - blanco[2]])
+    if dagas:
+        r = brazos(p, manos(r, 1.0, 1.0), t, z, {"l": izq, "r": der}, (mano, toca))
+    else:
+        r = manos(r, 0.95, 0.95)
+        for s, c in (("l", izq), ("r", der)):
+            q = [np.concatenate([[k], (fk(g[0][:1], g[1][:1])[0][0, K["hand_" + s]] + [0, 0, 0 if k > 0 else -A])]) for k in (-W, fin)]
+            G = pista(t, [q[0], *([k[0], *(toca if s == mano and k[0] == 0 else k[1:4])] for k in c), q[1]])
+            r = empuna(p, r, s, G, c[0][4:], w=np.interp(t, [-W, -W + 0.08, hold + 0.20, fin - 0.10], [0, 1, 1, 0]))
+    print("%-16s la mano queda a %.1f cm" % (nombre, 100 * np.linalg.norm(toca - (filo(p, r, mano, i0) if dagas else fk(p, r)[0][i0, K["hand_" + mano]]))))
+    CLIPS[nombre] = (p - np.outer(z, [0, 0, 1]), r)
+    META[nombre] = dict(toca=float(W), lejos=float(lejos), mano=mano, diana=[float(x) for x in blanco], contra="Golpe_Suelo", sigue=0.24, dura=float(W + fin), anda=float(A))
+
+
+ENCIMA = {"pelvis": (26, 0, 0), "spine_01": (36, -4, 0), "spine_02": (46, -8, 0), "spine_03": (54, -14, 0), "neck_01": (42, 0, 0), "Head": (44, 6, 0)}
+al_suelo("Remate_Suelo", "Guardia_Dagas", 0.44, "l", (0.0, 0.20, -0.32), ENCIMA,
+    [[-0.12, 0.20, 1.52, 0.30, 0.10, -0.60, 0.70, *ALTO_I], [-0.05, 0.14, 1.15, 0.52, 0.0, -0.85, 0.45, *ALTO_I], [0, 0.04, 0.46, 0.72, -0.02, -0.97, 0.15, *ALTO_I], [0.24, 0.04, 0.42, 0.72, -0.02, -0.97, 0.15, *ALTO_I], [0.42, 0.16, 0.90, 0.50, 0.20, -0.80, 0.40, *I_]],
+    [[-0.10, -0.24, 1.00, 0.30, 0.50, 0.30, 0.80, *D_], [0, -0.17, 0.42, 0.62, 0.95, 0.12, 0.25, *D_], [0.24, -0.17, 0.41, 0.62, 0.95, 0.12, 0.25, *D_], [0.42, -0.24, 0.80, 0.36, 0.50, 0.30, 0.80, *D_]])
+AL_CARA = {"pelvis": (32, 0, 0), "spine_01": (46, 6, 0), "spine_02": (58, 14, 0), "spine_03": (66, 24, 0), "neck_01": (50, 4, 0), "Head": (46, -4, 0)}
+al_suelo("Puño_Suelo", "Guardia_Puños", 0.22, "r", (0.0, 0.33, -0.60), AL_CARA,
+    [[-0.10, 0.20, 0.90, 0.40, 1.0, -0.2, -0.3], [0, 0.12, 0.36, 0.46, 1.0, -0.2, -0.3], [0.24, 0.12, 0.35, 0.46, 1.0, -0.2, -0.3], [0.42, 0.18, 0.80, 0.40, 1.0, -0.2, -0.3]],
+    [[-0.12, -0.34, 1.20, -0.02, -1.0, 0.4, -0.4], [-0.05, -0.28, 0.98, 0.26, -1.0, 0.4, -0.4], [0, 0.0, 0.33, 0.82, -1.0, 0.4, -0.4], [0.24, 0.0, 0.34, 0.80, -1.0, 0.4, -0.4], [0.42, -0.20, 0.80, 0.40, -1.0, 0.0, -0.4]])
+
+
+def golpe_suelo():
+    """Tumbado, el golpe le hunde el pecho: se encoge, le saltan brazos y piernas, y se queda como estaba"""
+    t = tiempo(0, 0.90)
+    n = len(t)
+    p, r = [np.repeat(x[-1:], n, 0) for x in CLIPS["Sale_Volando"]]
+    k = resp(t, 0.05, 7, 13)
+    ENCOGE = {"spine_01": (8, 0, 0), "spine_02": (12, 0, 0), "spine_03": (14, 0, 3), "neck_01": (26, 6, 0), "Head": (34, 12, 0), "thigh_l": (-26, 0, 0), "calf_l": (14, 0, 0), "thigh_r": (-16, 0, 0), "calf_r": (12, 0, 0),
+              "upperarm_l": (-20, 0, 14), "lowerarm_l": (-40, 0, 0), "upperarm_r": (-26, 0, -14), "lowerarm_r": (-34, 0, 0)}
+    r = suma(p, r, capa((ENCOGE, k)), RY(np.zeros(n)))
+    guarda_clip("Golpe_Suelo", sobre_suelo(p, r), r)
+
+
+golpe_suelo()
+NOM.update({"Remate_Suelo": "Floor_Stab", "Puño_Suelo": "Floor_Fist", "Golpe_Suelo": "Floor_Hit"})
+NOM.update({"Guardia_Dagas": "Blades", "Tajo_Der": "Cut_R", "Tajo_Izq": "Cut_L", "Estocada": "Thrust", "Reves": "Cut_Back", "Clavada": "Stab_Down", "Aspa": "Cut_Cross", "Golpe_Abre": "Hit_Open", "Abierto": "Hit_Parried", "Las_Dos": "Heavy_Blades", "Para_Cruz": "Parry", "Remate_Frente": "Kill_Front", "Remate_Espalda": "Kill_Back", "Remate_Rodillas": "Kill_Kneeling", "Rodillazo": "Knee",
             "De_Rodillas": "Dazed", "Muere_Frente": "Die_Front", "Muere_Espalda": "Die_Back", "Cae_Delante": "Fall_Front", "Cae_Atras": "Fall_Back"})
+
+
+
+def camino(n):
+    """Por dónde pasan el nacimiento y la punta de cada hoja, 120 veces por segundo y en el marco del esqueleto: con eso
+    pinta el juego la estela, igual de redonda a 30 que a 60 fps (glass_daggers.gd)"""
+    p, r = CLIPS[n]
+    P, Q = fk(p, r)
+    fino = np.arange(2 * len(p) - 1) / 2
+    for s in "lr":
+        h = K["hand_" + s]
+        puntos = [P[:, h] + Q[h].apply(AGARRE[s][2] + d * hoja(s, s == "l")) for d in (0.09, 0.31)]
+        a = [CubicSpline(np.arange(len(p)), x)(fino) for x in puntos]
+        META[n]["camino_" + s] = np.stack(a, 1).ravel().round(5).tolist()
+
+
+for n in ("Tajo_Der", "Tajo_Izq", "Estocada", "Reves", "Clavada", "Aspa", "Las_Dos", "Para_Cruz", "Remate_Frente", "Remate_Espalda", "Remate_Rodillas", "Remate_Suelo"):
+    camino(n)
 
 if __name__ == "__main__":
     guarda()

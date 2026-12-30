@@ -91,7 +91,7 @@ var npc_ready := false
 ## A guard in combat stands in guard, and steps back with his walk reversed.
 var npc_fighting := false
 var npc_backwards := false
-## What the player stands in while a fight is on ("Fists", "FIGHT_IDLE" or "").
+## What the player stands in while a fight is on ("Fists", "Blades" or "").
 var fight_stance := ""
 ## Running at the man you are about to hit (melee_controller.gd): the legs sprint at that speed.
 var rushing := false
@@ -1078,7 +1078,7 @@ func get_power_pose_weight() -> float:
 ## Play a mapped one-shot (e.g. "HIT_HEAD"). With `contact_in`, a blow is timed so that the
 ## fist arrives that many seconds from now, when the blow counts.
 func play_action(key: String, contact_in := -1.0) -> bool:
-	if not _play_key(key, 0.1 if contact_in < 0.0 else 0.06, true):
+	if not _play_key(key, 0.1 if contact_in < 0.0 else (0.06 if contact_in > 0.0 else 0.0), true):
 		return false
 	_drag_left = 0.0
 	_set_clip_speed(1.0)
@@ -1108,6 +1108,19 @@ func land_blow(key: String, seconds: float) -> void:
 ## The body almost stops for `seconds` and picks up its pace again (MistbornBlows.drag_rate).
 func drag(seconds: float) -> void:
 	_drag_left = maxf(_drag_left, seconds + MistbornBlows.DRAG_OUT)
+	if _animation_player != null:  # from this very frame: one more at full speed and the fist is past him
+		_animation_player.speed_scale = _clip_speed_base * _time_scale * MistbornBlows.drag_rate(_drag_left)
+
+## The blow (blows.gd) this body throws or takes now, or &""; the second of it it is at; and how far (m,
+## world) that hand has left its way to land on him.
+func get_blow() -> StringName:
+	return StringName(_current_key) if _action_left > 0.0 and MistbornBlows.LIBRARY.has_animation(_current_key) else &""
+
+func get_blow_second() -> float:
+	return _animation_player.current_animation_position
+
+func get_reach(blow: StringName, hand: StringName, second: float) -> Vector3:
+	return _fist_reach.at(blow, hand, second) if _fist_reach != null else Vector3.ZERO
 
 ## You walk on: what is left of a blow, or of a blow taken, is over.
 func cut_blow() -> void:

@@ -35,8 +35,14 @@ func _init() -> void:
 				clip.rotation_track_insert_key(track, i / 60.0, turns[i])
 		for key: String in one["datos"]:
 			var v: Variant = one["datos"][key]
-			clip.set_meta(key, Vector3(v[0], v[1], v[2]) if v is Array else (StringName(v) if v is String else v))
+			clip.set_meta(key, _points(v) if v is Array else (StringName(v) if v is String else v))
 		library.add_animation(StringName(one["juego"]), clip)
 	body.free()
 	print("GOLPES ", library.get_animation_list().size(), " clips, error ", ResourceSaver.save(library, OS.get_environment("SALIDA"), ResourceSaver.FLAG_COMPRESS))
 	quit()
+
+static func _points(v: Array) -> Variant:
+	var points := PackedVector3Array()
+	for i in range(0, v.size(), 3):
+		points.append(Vector3(v[i], v[i + 1], v[i + 2]))
+	return points[0] if points.size() == 1 else points

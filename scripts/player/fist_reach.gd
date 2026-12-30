@@ -33,14 +33,21 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if not _player.current_animation.ends_with("/" + _clip):
 		_clip = &""
 		return
-	var t := _player.current_animation_position - float(MistbornBlows.about(_clip, &"contact"))
-	var stays: float = MistbornBlows.about(_clip, &"stays")
-	var weight := smoothstep(-ARRIVES, 0.0, t) * (1.0 - smoothstep(stays, stays + LEAVES, t))
-	var arm: Array = _arms[MistbornBlows.about(_clip, &"hand", &"r")]
-	if weight <= 0.0 or arm.min() < 0:
+	var hand: StringName = MistbornBlows.about(_clip, &"hand", &"r")
+	var off := at(_clip, StringName("hand_" + hand), _player.current_animation_position)
+	var arm: Array = _arms[hand]
+	if off == Vector3.ZERO or arm.min() < 0:
 		return
-	var off := _off + Vector3.UP * (feet.sunk if feet != null and feet.active else 0.0)
-	bend(get_skeleton(), arm, get_skeleton().global_basis.inverse() * off * weight)
+	bend(get_skeleton(), arm, get_skeleton().global_basis.inverse() * off)
+
+## How far (m, world) that hand is off its way at that second of the blow.
+func at(clip: StringName, hand: StringName, second: float) -> Vector3:
+	if clip != _clip or not hand.ends_with(MistbornBlows.about(clip, &"hand", &"r")):
+		return Vector3.ZERO
+	var t := second - float(MistbornBlows.about(clip, &"contact"))
+	var stays: float = MistbornBlows.about(clip, &"stays")
+	var weight := smoothstep(-ARRIVES, 0.0, t) * (1.0 - smoothstep(stays, stays + LEAVES, t))
+	return (_off + Vector3.UP * (feet.sunk if feet != null and feet.active else 0.0)) * weight
 
 ## Moves the wrist of `arm` (shoulder, elbow, wrist) by `by`, in the skeleton's space: the elbow stays
 ## on its side (`out` if it was straight) and the hand keeps its turn. A spot out of reach leaves the

@@ -782,7 +782,7 @@ const OBJECT_LABELS := {&"ko": "LO TUMBA", &"guard_broken": "LE ROMPE EL ESCUDO"
 var objects_taken := 0
 
 func object_outcome(thing: MistbornLooseMetal, head: bool, returning := false) -> StringName:
-	var ready := not is_open() and (expects(&"return") if returning else _sees_blow(thing.global_position))
+	var ready := not is_open() and (expects(&"return") if returning else sees_blow(thing.global_position))
 	if ready and not returning and kind == &"lanzamonedas" and has_power():
 		return &"pushed"
 	if ready and (returning or expects(&"object")):
@@ -1168,9 +1168,9 @@ func _take_purse() -> void:
 		wallet.call("add_coins", purse)
 		purse_taken = true
 
-func _die(push := Vector3.ZERO) -> void:
+func _die(push := Vector3.ZERO, falls := &"") -> void:
 	kills += 1
-	_fall(&"dead", push)
+	_fall(&"dead", push, falls)
 	_impact_slowmo()
 
 ## Nobody else who means you harm is near him.
@@ -1202,9 +1202,9 @@ func finish_on_ground() -> void:
 	_set_state(&"dead")
 	_emit(global_position + Vector3.UP * 0.3, 6.0, &"body")
 
-func _knock_out(push := Vector3.ZERO) -> void:
+func _knock_out(push := Vector3.ZERO, falls := &"") -> void:
 	knockouts += 1
-	_fall(&"unconscious", push)
+	_fall(&"unconscious", push, falls)
 
 ## Director 2026-12-23 ("no pesa"): the blow that ends him throws his body (`push`, m/s) and it
 ## slides to a stop, or falls off the roof he stood on.
@@ -1230,7 +1230,8 @@ func _tumble(delta: float, pace: float) -> void:
 ## The last of them falls this close to you: a painted frame (ink_frame.gd).
 const DRAWN_WITHIN := 6.0
 
-func _fall(down_state: StringName, push := Vector3.ZERO) -> void:
+## `falls`: the clip in which he goes down, when the blow has one of its own (blows.gd `against`).
+func _fall(down_state: StringName, push := Vector3.ZERO, falls := &"") -> void:
 	_drop_attack_token()
 	note_trouble(get_tree(), global_position)
 	# Who did it: he remembers it if he had you clearly in view (for whoever wakes him).
@@ -1260,10 +1261,12 @@ func _fall(down_state: StringName, push := Vector3.ZERO) -> void:
 	if rig.uses_shared_model():
 		# Thrown, he flies off his feet and lands on his back; else he crumples (Death01). It plays
 		# out below while he is down.
-		var flies := push.length() > 3.0 and push.dot(global_basis.z) > 0.0
+		var flies := falls == &"" and push.length() > 3.0 and push.dot(global_basis.z) > 0.0
+		if falls != &"":
+			rig.react(falls)
 		if flies:
 			rotation.y = atan2(push.x, push.z)
-		if flies or rig.gait != &"Hit_Fly":  # already off his feet, he stays there
+		if falls == &"" and (flies or rig.gait != &"Hit_Fly"):  # already off his feet, he stays there
 			rig.react(&"Hit_Fly" if flies or rig.gait == &"getup" else &"down")
 		_down_anim_left = 3.0
 	else:
@@ -1679,7 +1682,7 @@ const SEES_IT := 0.2
 var _choice := &""
 var _choice_left := 0.0
 func see_it_coming(from: Vector3, power: float, heavy: bool) -> void:
-	if not _enabled or is_down() or not defends or not _sees_blow(from):
+	if not _enabled or is_down() or not defends or not sees_blow(from):
 		return
 	var beat := _blow_times.duplicate()
 	if not heavy:
@@ -1721,21 +1724,21 @@ func receive_punch(from: Vector3, zone: StringName, power: float, takes := &"", 
 	punches_taken += 1
 	note_trouble(get_tree(), global_position)
 	if is_kneeling():
-		_knock_out((global_position - from).normalized() * 2.0)
+		_goes_down(&"unconscious", from, &"Fall_Back")
 		return &"ko"
 	var now := Time.get_ticks_msec()
 	last_hit_ms = now
 	_blow_times.append(now)
 	if _blow_times.size() > 4:
 		_blow_times.pop_front()
-	var sees := _sees_blow(from)
+	var sees := sees_blow(from)
 	var defended := _defend(sees, zone, power)
 	if defended != &"":
 		return defended
 	return _land_punch(from, zone, power, sees, takes, closes)
 
 ## He sees a blow from `from` coming: in combat, looking your way.
-func _sees_blow(from: Vector3) -> bool:
+func sees_blow(from: Vector3) -> bool:
 	var to_you := from - global_position
 	to_you.y = 0.0
 	return state == &"combat" and sees_player and emotion != &"curiosity" and to_you.length() > 0.01 and (-global_basis.z).dot(to_you.normalized()) > 0.3
@@ -1784,7 +1787,7 @@ func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
 	punches_taken += 1
 	note_trouble(get_tree(), global_position)
 	last_hit_ms = Time.get_ticks_msec()
-	var sees := _sees_blow(from)
+	var sees := sees_blow(from)
 	var stepped := _choice_left > 0.0 and _choice == &"dodged"
 	if stepped or _choice_left <= 0.0 and sees and defends and _choose(power, true) == &"dodged":
 		if expects(&"heavy"):
@@ -1798,6 +1801,9 @@ func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
 	_defend_left = 0.0
 	_mate_covers()
 	_emit(global_position + Vector3.UP * 1.3, 12.0, &"impact")
+	if is_kneeling():
+		_goes_down(&"unconscious", from, &"Fall_Back")
+		return &"ko"
 	if finished:
 		_knock_out(Vector3.ZERO if is_floored() else (global_position - from).normalized() * (HEAVY_KO * minf(power, 1.3)))
 		return &"ko"
@@ -1810,13 +1816,30 @@ func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
 	_throw_back(from, 1.5 if _pewter() else HEAVY_THROW)
 	return &"knees" if _is_full() else (&"guard_broken" if blocking else &"staggered")
 
+## A clip in which he does not get up again.
+static func _falls_so(clip: StringName) -> bool:
+	return clip.begins_with("Die_") or clip.begins_with("Fall_")
+
+## The blow from `from` is his last, and he goes down as it left him: on his back, on his face, holding on
+## to you. Off his feet already, he stays where he lies.
+func _goes_down(down_state: StringName, from: Vector3, clip: StringName) -> void:
+	if is_floored():
+		clip = &""
+	elif clip != &"":
+		_take(clip, from)
+	var push := velocity * Vector3(1.0, 0.0, 1.0)
+	if down_state == &"dead":
+		_die(push, clip)
+	else:
+		_knock_out(push, clip)
+
 ## His body answers a blow that comes from `from`, square to it, in the very frame it lands, and
 ## gives ground.
 func _take(clip: StringName, from: Vector3) -> void:
 	var away := ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
 	if away == Vector3.ZERO:
 		away = global_basis.z
-	rotation.y = atan2(-away.x, -away.z) if clip == &"Hit_Back" else atan2(away.x, away.z)
+	rotation.y = atan2(-away.x, -away.z) if clip in [&"Hit_Back", &"Die_Back"] else atan2(away.x, away.z)
 	velocity = away * float(MistbornBlows.about(clip, &"speed"))
 	rig.react(clip)
 
@@ -1896,7 +1919,7 @@ func _answer_of_his_body(from: Vector3, sees: bool, closes: bool, takes: StringN
 			_flinch(takes, from)
 		return &"hit"
 	_cancel_swing()
-	_reel(0.9 if not sees else CLOSING_REEL, takes if takes == &"Hit_Back" else &"Hit_Reel", not sees)
+	_reel(0.9 if not sees else CLOSING_REEL, takes if takes in [&"Hit_Back", &"Hit_Open"] else &"Hit_Reel", not sees)
 	_take(_stagger_gait, from)
 	return &"staggered"
 const CLOSING_REEL := 0.7
@@ -1911,7 +1934,7 @@ func receive_stab(from: Vector3, zone: StringName, power: float, heavy := false,
 	stabs_taken += 1
 	note_trouble(get_tree(), global_position)
 	last_hit_ms = Time.get_ticks_msec()
-	var sees := _sees_blow(from)
+	var sees := sees_blow(from)
 	var open_thug := is_open() and _pewter() and not is_kneeling()
 	var ends := is_open() and not open_thug or not sees
 	var defended := &"" if heavy or is_open() or ends else _defend(sees, zone, power)
@@ -1924,7 +1947,7 @@ func receive_stab(from: Vector3, zone: StringName, power: float, heavy := false,
 		* _one_blow(power) * (OPEN_THUG if open_thug else (WHOLE_ARM if heavy else (CLOSING if closes else 1.0)))
 	health -= _max_health * cut * CUT_SHARE
 	if ends or health <= 0.0:
-		_die((global_position - from).normalized() * (2.5 if sees else 0.0))
+		_goes_down(&"dead", from, takes if _falls_so(takes) else (&"Fall_Back" if sees else &""))
 		_emit(global_position + Vector3.UP, 3.0, &"body")  # no cry: a glass blade is quiet
 		return &"kill"
 	_mate_covers()
@@ -2053,7 +2076,7 @@ func receive_might(from: Vector3) -> StringName:
 	note_trouble(get_tree(), global_position)
 	_mate_covers()
 	_choice_left = 0.0
-	daze += KO_DAZE if (is_open() or not _sees_blow(from)) and not _pewter() else MIGHT_DAZE
+	daze += KO_DAZE if (is_open() or not sees_blow(from)) and not _pewter() else MIGHT_DAZE
 	var _hit := _launch(from, &"")
 	return &"ko" if is_down() else &"guard_broken"
 
@@ -2155,7 +2178,7 @@ func _throw_back(from: Vector3, speed: float) -> void:
 
 ## You hit him at full speed: he reels back, wide open. Who expects it lets you go by.
 func lets_you_by(from: Vector3) -> bool:
-	return expects(&"slam") and not is_open() and _sees_blow(from)
+	return expects(&"slam") and not is_open() and sees_blow(from)
 
 func receive_slam(from: Vector3) -> StringName:
 	if not _enabled or is_down():
@@ -2351,7 +2374,8 @@ func receive_counter(with_pewter: bool) -> void:
 	if blow == Blow.GOLD and not _pewter():
 		_lose_club()
 	# With a mate beside him, not for long.
-	_reel(1.6 if _allies_near == 0 else 0.7, &"guard_break")
+	_reel(1.6 if _allies_near == 0 else 0.7, &"Hit_Parried")
+	_take(&"Hit_Parried", _get_player().global_position)
 	var _full := _is_full()
 const PARRY_DAZE := 30.0
 

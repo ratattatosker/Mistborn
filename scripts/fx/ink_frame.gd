@@ -94,9 +94,9 @@ func _process(_delta: float) -> void:
 			_wash_off()
 
 func _wash_off() -> void:
-	for part: MeshInstance3D in _coated:
+	for part: Variant in _coated:  # not typed: some may be gone by now
 		if is_instance_valid(part):
-			part.material_overlay = _coated[part]
+			(part as MeshInstance3D).material_overlay = _coated[part]
 	_coated.clear()
 	visible = false
 	RenderingServer.viewport_set_disable_2d(get_viewport().get_viewport_rid(), false)

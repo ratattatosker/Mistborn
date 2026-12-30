@@ -50,6 +50,7 @@ func _set_up() -> void:
 		await get_tree().process_frame
 		frames += 1
 	_targeting = _player.get_node("Targeting") as MistbornTargetingController
+	(_player.get_node("Melee") as MistbornMeleeController).set_mode(&"fists")  # you start with the daggers out; they have their own tests
 	_box(BASE + Vector3.DOWN * 0.5, Vector3(160, 1, 160))
 	await _wait(0.2)
 

@@ -21,7 +21,8 @@ func _run() -> void:
 		"_test_fist_touches", "_test_blow_cuts", "_test_same_beat", "_test_link_push", "_test_link_pull", "_test_brute_stands",
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
 		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin",
-		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear"])
+		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear",
+		"_test_daggers_cut", "_test_daggers_kill"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -824,7 +825,7 @@ func _test_link_push() -> void:
 		Input.action_press("coin_throw")
 		await _wait(0.05)
 		Input.action_release("coin_throw")
-		while _melee._lunge_guard != null and _melee._contact_in > lead:
+		while _melee._lunge_guard != null and (_melee._blow == "" or _melee._contact_in > lead):
 			await get_tree().physics_frame
 		if lead < 0.0:
 			await _wait(-lead)
@@ -1084,3 +1085,72 @@ func _test_what_you_hear() -> void:
 	_expect(well == [0.0, 0.0] and hurt[0] < 0.5 and hurt[1] > 0.6 and hurt[2] > 0.9 and hurt[3] > 0.9 and opened and ears.far < 0.05 and hud.dying < 0.05,
 		"CB43_nearly_down_the_city_is_far_but_you_hear_who_strikes", {"well": well, "hurt": hurt, "opened": opened, "after": [ears.far, hud.dying]})
 	await _clear()
+
+## The daggers (director 2026-12-30): out for the fight and away after it; six ways to cut one after the
+## other, six or seven for a man, and the stroke painted is where the blade went.
+func _test_daggers_cut() -> void:
+	_melee.set_mode(&"daggers")
+	var man := await _duel(&"soldado", 1.4)
+	man.set_physics_process(false)
+	man.defends = false
+	await _wait(0.4)
+	var glass := _melee._daggers
+	var out := [glass.drawn]
+	var ways: Array[String] = []
+	var painted: Array[float] = []
+	var astray := 0.0
+	while not man.is_down() and ways.size() < 12:
+		_melee.last_drag = 0.0
+		await _click()
+		var most := 0.0
+		for i in 60:
+			await get_tree().process_frame
+			most = maxf(most, glass.painted)
+			if _melee.last_drag > 0.0:
+				break
+		var hand: int = 1 if MistbornBlows.about(_melee._blow, &"hand", &"r") == &"l" else 0
+		var blow := _melee._body().get_blow()
+		var points: PackedVector3Array = MistbornBlows.about(blow, MistbornGlassDaggers.WAYS[MistbornGlassDaggers.HANDS[hand]], PackedVector3Array())
+		var second := _melee._body().get_blow_second()
+		if points.size() > 0:
+			var point := glass._skeleton.global_transform * points[2 * int(second * MistbornGlassDaggers.PER_SECOND) + 1] + _melee._body().get_reach(blow, MistbornGlassDaggers.HANDS[hand], second)
+			astray = maxf(astray, point.distance_to(glass._daggers[hand].global_transform * Vector3(0.0, MistbornGlassDaggers.LENGTH, 0.0)))
+		ways.append(_melee._blow)
+		painted.append(snappedf(most, 0.01))
+		await _wait(0.2)
+	await _clear()
+	_player.global_position += Vector3(0.0, 0.0, 40.0)
+	await _wait(MistbornMeleeController.DAGGERS_STAY + 1.0)
+	out.append(glass.drawn)
+	_melee.set_mode(&"fists")
+	_expect(out == [true, false] and ways.slice(0, 6) == Array(MistbornMeleeController.CUTS) and ways.size() in [6, 7, 8] and painted.min() > 0.2 and astray < 0.05,
+		"CB44_the_daggers_cut_six_ways_and_paint_where_they_went", {"out": out, "ways": ways, "painted": painted, "astray": snappedf(astray, 0.001)})
+
+## One stab for whoever is yours, and each falls his own way. The thug you only stopped is not yours yet.
+func _test_daggers_kill() -> void:
+	_melee.set_mode(&"daggers")
+	var seen := {}
+	for how: StringName in [&"stopped", &"kneeling", &"behind", &"thug"]:
+		var man := await _duel(&"bruto" if how == &"thug" else &"soldado", 1.4)
+		man._strike_cool = 99.0
+		if how == &"behind":
+			man.call("_set_state", &"patrol")
+			man.sees_player = false
+			man.set_physics_process(false)
+			man.rotation.y += PI
+		elif how == &"kneeling":
+			man.daze = 100.0
+			man.call("_is_full")
+		else:
+			man.receive_counter(false)
+		await _wait(0.25)
+		var pose := String(man.rig.gait)
+		_melee.last_drag = 0.0
+		await _click()
+		await _until(func() -> bool: return _melee.last_drag > 0.0, 1.5)
+		await _wait(0.1)
+		seen[how] = [pose, _melee._blow, String(man.get_state()) == "dead", String(man.rig.gait)]
+		await _clear()
+	_melee.set_mode(&"fists")
+	_expect(seen[&"stopped"] == ["Hit_Parried", "Kill_Front", true, "Die_Front"] and seen[&"kneeling"] == ["Dazed", "Kill_Kneeling", true, "Fall_Front"] and seen[&"behind"].slice(1) == ["Kill_Back", true, "Die_Back"] and not seen[&"thug"][2],
+		"CB45_one_stab_for_whoever_is_yours", seen)

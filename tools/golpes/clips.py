@@ -454,7 +454,7 @@ NOM = {
     "Con_Todo": "Heavy",
     "Lo_Recibes": "Catch",
 }
-DAT = {"toca": "contact", "lejos": "far", "mano": "hand", "diana": "spot", "contra": "against", "sigue": "stays", "sale": "speed"}
+DAT = {"toca": "contact", "lejos": "far", "mano": "hand", "diana": "spot", "contra": "against", "sigue": "stays", "sale": "speed", "camino_l": "way_l", "camino_r": "way_r"}
 def guarda():
     o = []
     M_ = []
