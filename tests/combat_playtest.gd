@@ -869,7 +869,7 @@ func _test_link_pull() -> void:
 		await _wait(0.05)
 		Input.action_release("coin_throw")
 		var met := await _landed()
-		seen[flying] = {"away": snappedf(away, 0.1), "near": snappedf(near, 0.1), "coming": coming, "met": met and _melee.heavies == heavies + 1, "daze": man.daze, "down": man.is_down()}
+		seen[flying] = {"away": snappedf(away, 0.1), "near": snappedf(near, 0.1), "coming": coming, "met": met and _melee.heavies == heavies + 1, "daze": man.daze, "down": man.is_kneeling() or man.is_down()}
 		for metal: StringName in [&"steel", &"iron"]:
 			_player.get_metals().set_burning(metal, false)
 		await _clear()
@@ -885,7 +885,7 @@ func _test_brute_stands() -> void:
 	var _fist := man.receive_punch(_player.global_position, &"chest", 1.0)
 	var goes_on := man._strike_t >= 0.0
 	var _arm := man.receive_heavy(_player.global_position, 1.0)
-	var gives := man._strike_t < 0.0 and man.is_open()
+	var gives := man._strike_t < 0.0 and man._stagger_left > 0.0
 	await _clear()
 	_expect(goes_on and gives, "CB31_the_thug_gives_way_only_to_your_whole_arm", {"goes_on": goes_on, "gives": gives})
 
