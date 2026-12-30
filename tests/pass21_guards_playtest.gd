@@ -355,6 +355,7 @@ func _test_emotions() -> void:
 	g = _guard(BASE)
 	var mate := _guard(BASE + Vector3(12, 0, 0))
 	await _aim_at(g)
+	g.set_physics_process(false)  # should he spot you meanwhile, he fights, and a shaken fighter yields unopened
 	em.push(2, g)
 	await _wait_for(func(): return em.get_pushed() == null, 6.0)
 	_metals.set_amount(&"brass", 0.0)
