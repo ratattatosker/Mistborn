@@ -474,7 +474,7 @@ if __name__ == "__main__":
                 **META[n]
             )
         )
-        o += [BASE.inv().apply(p).ravel(), r.ravel()]
+        o += [BASE.inv().apply(p).ravel() / B["escala"], r.ravel()]
     np.concatenate(o).astype("<f4").tofile(DATOS + "clips.bin")
     json.dump(M_, open(DATOS + "clips.json", "w"), indent=0)
     print(len(M_), "clips", sum(len(x) for x in o) * 4 // 1024, "KB")

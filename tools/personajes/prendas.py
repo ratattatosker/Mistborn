@@ -64,7 +64,7 @@ def manos(P, T, piel, caras=430, hol=0.0, desde=.86, hasta=None, nombre='manos',
     """Manos o brazos del cuerpo, cortados a escuadra; con `hol` son guantes."""
     b = P.b; f = b.f[b.g == 'body']; w = P.W[:, [IX[h] for h in H if h[:-2] in ('hand', 'lowerarm', *(('upperarm',) if desde < .5 else ())) or h.split('_')[0] in DEDOS]].sum(1); c, e = brazo(P, desde); q = esp(P.v); s = lambda p: (c - p) @ e
     if hasta: c2, e2 = brazo(P, hasta); s1 = s; s = lambda p: np.maximum(s1(p), (p - c2) @ e2)
-    f = f[(w[f] > .45).all(1) & (s(q[f].reshape(-1, 3)).reshape(-1, 4) < 0).any(1)]; v, t, n, W = P.densa('body', 1, f); v, t, n = recorta(v, t, s(esp(v)), (n,)); v = (v + nor(n) * hol).astype(F); T.pon(nombre, v, t, caras * 2, piel, densa=Densa(v, t), suaviza=0, **{**dict(dens=1.35, grano=.26, vivo=.7, siempre=True), **k})
+    f = f[(w[f] > .45).all(1) & (s(q[f].reshape(-1, 3)).reshape(-1, 4) < 0).any(1)]; v, t, n, W = P.densa('body', 1, f); v, t, n, W = recorta(v, t, s(esp(v)), (n, W)); v = (v + nor(n) * hol).astype(F); de = cKDTree(v); T.pon(nombre, v, t, caras * 2, piel, W=lambda l: W[de.query(l)[1]], densa=Densa(v, t), suaviza=0, **{**dict(dens=1.35, grano=.26, vivo=.7, siempre=True), **k})
 
 
 def calca(T, nombre, corte, aire=.006, suaviza=8, lado=.017):
