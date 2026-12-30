@@ -4,6 +4,10 @@ Pedido por el director: saber si la ciudad es lo bastante grande para las mecán
 (por si algún día hay un editor), si casas y lugares son canónicos, y para qué sirve cada uno de los dos mapas de la tecla M.
 Solo investigación: nada de esto está programado.
 
+> **Superado en parte el mismo día.** El director quiere la ciudad el doble de larga, con unas 300 casas en las que se entra, y las
+> doce fortalezas por dentro (`00_DECISIONES.md`, «Diez rondas»). El punto 1 ya no vale, y la sección 4 la sustituye
+> `08_DOS_MAPAS.md`. Las medidas y el resto del canon siguen valiendo.
+
 Medido sobre `assets/city/luthadel.json` y con el juego en marcha en el commit `4d8bb8c`. Lo que viene de la web lleva su
 fuente al final; lo que no se pudo abrir está marcado.
 
@@ -132,7 +136,7 @@ está a 134 m de su sitio.
 |---|---|---|
 | Casas | De piedra y dos pisos; bloques skaa de cinco; tejado de arcilla o madera; negras de ceniza | De piedra y tejado con ceniza. Tres plantas de media: 2,6 en los barrios pobres y 3,7 en los ricos. Más altas a propósito: una caída corta no da velocidad |
 | Kredik Shaw | Lanzas negras, unas rectas y otras retorcidas, algunas de acero, en una explanada vacía y sin muralla | Sí. 74 agujas, todas rectas |
-| Venture | Bloque con contrafuertes, vidrieras altas iluminadas desde fuera, salón largo | Sí, y es la única con interior |
+| Venture | Bloque con contrafuertes, vidrieras altas iluminadas desde fuera, salón largo | A medias. Es la única con interior, pero le faltan el tejado de bronce, la pasarela de servicio, el balcón del ala sur y el invernadero |
 | Hasting | La más alta. Torre redonda con seis alrededor, unidas por puentes colgantes, y el salón de baile arriba | La torre y las seis, sí. Faltan los puentes |
 | Lekal | Salón en forma de pirámide, con cuatro filas de balcones hacia la punta | **No.** Es una copia de Venture más pequeña. La pirámide la tienen Tekiel y Erikeller |
 | Elariel | Salón de una planta, aparte del resto, con las vidrieras en el techo | **No.** Es una copia de Hasting |

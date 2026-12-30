@@ -1054,3 +1054,81 @@ Director: «Primero quiero hacer un trailer de lo que ya tenemos. […] Luego qu
 **La moneda** pasa del tráiler al juego: «busca fanarts o canon de las monedas». La réplica oficial tiene autores, así que la nuestra es original. De cobre; en una cara, un ojo tachado a cuchillo con la pupila hueca de verdad; en la otra, la ciudad vista desde arriba.
 
 **El mapa**, investigado y sin programar nada: `07_MAPA.md`. No ampliar; llenar lo que hay. Pendiente de que el director elija qué hacer con el mapa azul, con las formas de Lekal y Elariel, con las comisarías aplacadoras y con el editor.
+
+## 2026-12-30 (2) — Diez rondas: un juego grande
+
+Cuarenta preguntas con láminas (`docs/laminas/`). **Nada de esto está programado:** el orden está en `docs/PLAN.md` y espera el visto bueno del director. Donde choque con lo anterior, manda esto.
+
+### Alcance
+
+- «quiero que el juego dure unas 20-30 horas. ten eso en cuenta para el mapa».
+- Con campaña: «pondremos una historia con misiones y progresión, como cualquier juego de historia, tendrá campaña».
+- Primero lo jugable: «no quiero más misiones ni nada de historia hasta tener todo lo jugable montado. la historia se construirá encima de lo mecánico».
+- **La escala, corregida por el director:** «creo que estás teniendo el juego demasiado pequeño. no sólo será "la noche" o "el dia". será un juego grande. basado en Assassin's creed, gta, watch dogs, etc».
+- La ciudad está «abierta pero peligrosa y la ciudad aprende de ti». El tiempo corre solo.
+- A futuro, otras ciudades: Fellise, Fadrex.
+
+### La ciudad
+
+- «quiero que sea el doble de larga. será mas honda, muchos interiores»: 3,6 km de punta a punta y unas cuatro veces más casas. Cambia el «no ampliar» de `07_MAPA.md`.
+- Gótica entera, con los mil años encima: «Que se le noten los mil años que tiene pero que las casas nobles tengan su propia arquitectura y estén impecables, como en los libros». A cada clase, la suya.
+- **Arcane es luz, color y pincelada.** Los edificios van siempre rectos: «no entiendo por que asumiste que el estilo de arcane significa que en las fotos los edificios estén un poco distorsionados».
+- Kredik Shaw: la catedral negra.
+- «Todas las [fortalezas] de los libros. Todas con el mismo cuidado por dentro. Serán impecables y ninguna igual.» Doce: las ocho de hoy más Erikell, Haught, Izenry y Geffenry. Falta también el Cantón de la Inquisición.
+- Tejados: cada uno suena distinto al pisarlo, y los une el camino de los barrenderos.
+
+### Interiores
+
+- Unas 300 puertas con algo dentro y las demás cerradas: «Nunca entras para nada». Una luz, una ventana entornada o un cartel dicen cuáles son. A mano, las doce fortalezas, los cantones, la Guarnición y Kredik Shaw; con piezas, 40 tiendas y tabernas, 60 talleres y 200 casas.
+- Debajo: la ciudad enterrada, las guaridas de bandas y los pasadizos de los nobles.
+- Dentro se juega con la luz que se apaga, con el metal que enseña lo escondido y con los escondites de la casa.
+- Tiendas: metales, ropa y arreglos; secretos; se roban de noche; baños, comida y cama.
+- **El refugio** es el taller de Clubs: al morir se vuelve ahí. Dentro se prepara la noche, se entrena en el desván, el Cobre de Clubs te tapa y se sale de tres maneras (puerta, tejado y trampilla).
+
+### El día y la gente
+
+- «haremos un ciclo de noche larga y dia corto. pero también haremos que las misiones establezcan la hora a la necesaria para esa misión». Noche 35 minutos, alba 3, día 18, anochecer 4. Dormir en el refugio salta a la noche.
+- «de día se hará todo lo que se hace en una ciudad de dia. de noche seremos mistborn (no será obligatorio, podemos ser mistborn también de día y algunas tiendas trabajarán de noche)». Preparar la noche, vestirte de otro, perderte entre la gente, y que la ciudad tenga horario.
+- Volar de día: «ahora mismo no pasará nada».
+- Carruajes, para montarse y conducir: colarte dentro, caer sobre uno en marcha, persecuciones y pasear.
+- Cuerpos nuevos de una colección libre, con ropa y pintura nuestras. Andar, grabado de personas; lo demás, a mano.
+
+### Vuelo
+
+- Cuerpo: despacio, de pie y con la capa recta; rápido, inclinado y con la capa detrás; si fallas, manoteas; si encadenas, te enderezas. **Nunca de cabeza:** «dudo bastante que en los libros caigan de cabeza».
+- Cámara: elegida por el agente a petición suya, en `09_CAMARA_DE_VUELO.md`.
+- Efectos: «pintado, pero tampoco te pases. la idea es que quede bien, no exagerado».
+
+### Pelea
+
+- «el combate aún lo siento flojo y malo. no le llega a gow Ragnarok». Medido en ese juego: un enemigo básico aguanta 6 o 7 golpes y de 5 a 8 segundos. El soldado pasa de 4 a 6 o 7.
+- Una barra de vida y otra de aturdimiento, a pincel y solo mientras peleas.
+- **Líneas azules:** «TANTAS LINEAS EN PANTALLA A LA HORA DE UN COMBATE CON UN ENEMIGO, SON INCÓMODAS». En pelea brilla el metal en lugar de dibujarse la línea; el hilo sale medio segundo al empujar y, al acabar, vuelven las líneas de volar.
+- En grupo, cada uno con su trabajo: el del escudo delante, el rápido a tu espalda, el fuerte te agarra y el asustado corre a la campana.
+- «Solo puños y dagas, no es que los hagas nuevos, es que los hagas bien».
+- Remate solo en el último de cada pelea.
+
+### Peligro
+
+- La ciudad aprende por dónde entras, con qué peleas y lo que cuentan de ti, y se la puede engañar dejando el pañuelo de otra Casa.
+- **Un Inquisidor.** Uno solo; al principio, solo huir. Oye arder tus metales y el Cobre no te esconde del todo. Cambia la decisión de 2026-12-17/18, que los dejaba fuera.
+- Nobles que se baten. Los demás enemigos nuevos: «luego veremos eso».
+- Metales que se usan poco: «todo lo que quieras siempre que lo hagas bien».
+
+### Música y mapas
+
+- «al estilo de balatro. una sola canción (en realidad, muchas pistas reproduciéndose al mismo tiempo) y que suba y baje el volumen de ciertas pistas según la situación».
+- «quiero que hagas una investigación muy profunda en busca de utilidades que buscarle a ambos mapas»: hecha, en `08_DOS_MAPAS.md`. Propuesta: fuera, tinta; dentro y debajo, azul.
+
+### Lo que vio y no eligió
+
+No se da por descartado para siempre, pero no se programa sin preguntarlo otra vez: robar para atreverte a más, quitarle barrios al Ministerio, cosas que pasan solas en la calle, un escondite que crece, las cavernas de Kredik Shaw, la casa que hace su vida por la noche, la sombra del palacio de día, y perros, ballesteros y bandas rivales.
+
+### Medido para estas rondas
+
+| Qué | Hoy | Para comparar |
+|---|---|---|
+| Cargar la ciudad de golpe | 3,7 s y 449 MB, 4006 edificios | Con cuatro veces más casas, 20,9 s y 1750 MB: habrá que cargarla por trozos |
+| Tumbar a un soldado con Peltre | 3,7 golpes, 2,5 s | Ragnarök: 6 o 7 golpes, de 5 a 8 s |
+| Hilos azules en plena pelea | De 1 a 11 según la calle, y solo uno va al guardia | — |
+| Q contra un guardia a 3 o 3,5 m | Le da 3 de 16 veces; en 7 empuja una farola o una tapa y sales volando | A menos de 2,6 m le da 22 de 24 |
