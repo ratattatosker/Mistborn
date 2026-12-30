@@ -4,7 +4,7 @@
 
 Un mundo abierto con campaña, al estilo de Assassin's Creed, GTA y Watch Dogs, de 20 a 30 horas. Primero todo lo jugable y, al
 final, un banco de misiones para montar la historia encima. Lo decidido está en `INVESTIGACION/00_DECISIONES.md` («Diez rondas»)
-y las láminas, en `laminas/`.
+y las láminas, en `laminas/` (el plan entero, en `laminas/plan.jpg`).
 
 ## De un vistazo
 
