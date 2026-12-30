@@ -519,7 +519,7 @@ def al_suelo(nombre, base, lejos, mano, blanco, inclina, izq, der):
             q = [np.concatenate([[k], (fk(g[0][:1], g[1][:1])[0][0, K["hand_" + s]] + [0, 0, 0 if k > 0 else -A])]) for k in (-W, fin)]
             G = pista(t, [q[0], *([k[0], *(toca if s == mano and k[0] == 0 else k[1:4])] for k in c), q[1]])
             r = empuna(p, r, s, G, c[0][4:], w=np.interp(t, [-W, -W + 0.08, hold + 0.20, fin - 0.10], [0, 1, 1, 0]))
-    print("%-16s la mano queda a %.1f cm" % (nombre, 100 * np.linalg.norm(toca - (filo(p, r, mano, i0) if dagas else fk(p, r)[0][i0, K["hand_" + mano]]))))
+    print("%-16s la mano queda a %.1f cm" % (nombre, 100 * np.linalg.norm(toca - (filo(p, r, mano, i0) if dagas else fk(p, r)[0][i0, K["middle_01_" + mano]]))))
     CLIPS[nombre] = (p - np.outer(z, [0, 0, 1]), r)
     META[nombre] = dict(toca=float(W), lejos=float(lejos), mano=mano, diana=[float(x) for x in blanco], contra="Golpe_Suelo", sigue=0.24, dura=float(W + fin), anda=float(A))
 

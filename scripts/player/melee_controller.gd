@@ -169,6 +169,7 @@ func _physics_process(delta: float) -> void:
 		_lunge_guard = null
 		return
 	_step_read(delta)
+	_keep_astride()
 	_fight_check -= delta
 	if _fight_check <= 0.0:
 		_fight_check = 0.2
@@ -835,6 +836,9 @@ const CLOSES := 3
 const CUTS: Array[String] = ["Cut_R", "Cut_L", "Thrust", "Cut_Back", "Stab_Down", "Cut_Cross"]
 ## One stab, and he is dead: open before you, on his knees, or never saw you.
 const KILLS: Array[String] = ["Kill_Front", "Kill_Kneeling", "Kill_Back"]
+## On your knee over a man who lies there: the glass in his chest, or the fist in his face.
+const FLOORS: Array[String] = ["Floor_Stab", "Floor_Fist"]
+const FLOOR_WINDUP := 0.3
 ## How much ink and noise each blow raises.
 const FORCE := {"Jab": 0.55, "Cross": 0.7, "Hook": 0.9}
 
@@ -843,7 +847,10 @@ const FORCE := {"Jab": 0.55, "Cross": 0.7, "Hook": 0.9}
 func _pick_blow(man: MistbornGuard) -> String:
 	if man != null and (man.is_floored() or man.is_coming()):
 		_heavy = true
-		return "SLAM" if man.is_floored() else ("Kill_Front" if mode == &"daggers" else "Catch")
+		if man.is_floored():
+			man.keep_down(FLOOR_WINDUP + 0.1)
+			return "Floor_Stab" if mode == &"daggers" else "Floor_Fist"
+		return "Kill_Front" if mode == &"daggers" else "Catch"
 	if mode == &"daggers":
 		var ends := _stab_that_ends(man)
 		return ends if ends != "" else ("Heavy_Blades" if _heavy else CUTS[(combo - 1) % CUTS.size()])
@@ -867,7 +874,7 @@ func _stab_that_ends(man: MistbornGuard) -> String:
 	return "Kill_Front" if man.about_to_fall(true, _heavy, _power) and (man.is_open() or man.is_last()) else ""
 
 func _strike(man: MistbornGuard) -> void:
-	last_zone = &"chest" if _blow in KILLS else _aimed_zone(man)
+	last_zone = &"chest" if _blow in KILLS + FLOORS else _aimed_zone(man)
 	if last_zone == &"":
 		last_zone = &"chest" if mode == &"daggers" else (&"head" if _blow.ends_with("_Head") else &"belly")
 	if _power > 1.0:
@@ -906,7 +913,7 @@ func _spot_on(man: MistbornGuard) -> Vector3:
 	return man.global_position + Vector3.UP.cross(to_you) * spot.x + Vector3.UP * spot.y + to_you * spot.z
 
 func _start_blow() -> void:
-	_windup = HEAVY_WINDUP * (0.75 if _power > 1.0 else 1.0) if _heavy and _blow not in ["Catch", "Knee"] + KILLS else (DAGGER_WINDUP if mode == &"daggers" else WINDUP)
+	_windup = FLOOR_WINDUP if _blow in FLOORS else HEAVY_WINDUP * (0.75 if _power > 1.0 else 1.0) if _heavy and _blow not in ["Catch", "Knee"] + KILLS else (DAGGER_WINDUP if mode == &"daggers" else WINDUP)
 	_contact_in = _windup
 	_announced = false
 	_cooldown_left = _windup + HEAVY_REST if _heavy else maxf(_cooldown_left, DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown)
@@ -945,6 +952,8 @@ func _step_lunge(delta: float) -> void:
 			_player.velocity = Vector3(way.x, _player.velocity.y, way.z)
 			return
 		_blow = next
+		if float(MistbornBlows.about(next, &"far", REACH)) < OFF_HIM:
+			_step_over(man)
 		_start_blow()
 		if _player.is_on_floor():
 			_player.velocity = Vector3(0.0, _player.velocity.y, 0.0)
@@ -972,6 +981,23 @@ func _step_lunge(delta: float) -> void:
 		_strike(man)
 	else:
 		combo = 0  # something stood in the way: the blow meets air
+
+## Some blows bring you closer than two bodies stand: until you step off him he does not push you away.
+const OFF_HIM := 0.7
+var _astride: MistbornGuard
+func _step_over(man: MistbornGuard) -> void:
+	_step_off()
+	_astride = man
+	_player.add_collision_exception_with(man)
+
+func _step_off() -> void:
+	if is_instance_valid(_astride):
+		_player.remove_collision_exception_with(_astride)
+	_astride = null
+
+func _keep_astride() -> void:
+	if _astride != null and _lunge_guard == null and (not is_instance_valid(_astride) or _astride.is_down() or _player.global_position.distance_to(_astride.global_position) > OFF_HIM):
+		_step_off()
 
 ## Turns the player towards `guard`; returns the flat distance to him.
 func _face(guard: Node3D) -> float:
@@ -1080,6 +1106,9 @@ func _open_cut(at: Vector3, result: StringName) -> void:
 ## Three strokes of a dry brush that go on the way of the fist, and dust, all behind the man: nothing
 ## covers the fist.
 func _strokes(at: Vector3) -> void:
+	if _blow in FLOORS:
+		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.DUST, at, 0.5, DUST, 0.34, MistbornBrushFx.Pose.FACE, Vector3.UP, Vector3.UP * 0.5, 0.6)
+		return
 	var d := ((at - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
 	var force: float = FORCE.get(_blow.get_slice("_", 0), 1.4)
 	var across := Vector3(-d.z, 0.0, d.x) * (1.0 if _blow.begins_with("Hook_L") else -1.0)

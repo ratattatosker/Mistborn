@@ -11,7 +11,6 @@ uniform float chalk = 0.0;
 uniform vec3 dark = vec3(0.007, 0.009, 0.022);
 uniform vec3 pale = vec3(0.72, 0.78, 0.86);
 uniform vec3 blood = vec3(0.50, 0.014, 0.008);
-uniform float rim = 1.0;  // how much of the edge is light: a dark body over a dark ground
 
 void vertex() {
 	// A finger closer to the eye than the painted body, whose loose cloth moves.
@@ -29,7 +28,7 @@ void fragment() {
 	} else {
 		vec3 worn = texture(paint, UV).rgb;
 		float light = smoothstep(0.03, -0.03, 0.60 + grain * 0.34 - dot(normalize(NORMAL), normalize(vec3(-0.50, 0.72, 0.42))));
-		light = max(light, rim * smoothstep(0.02, -0.02, facing - 0.26 + grain * 0.22));
+		light = max(light, smoothstep(0.02, -0.02, facing - 0.26 + grain * 0.22));
 		float cloth = red * smoothstep(0.015, 0.05, worn.r - 1.9 * max(worn.g, worn.b)) * step(-0.18, grain);
 		ALBEDO = color_out(mix(mix(dark, blood, cloth), pale, light * (1.0 - 0.75 * cloth)));
 		ALPHA = 1.0;

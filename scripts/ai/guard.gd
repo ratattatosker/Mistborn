@@ -1805,7 +1805,10 @@ func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
 		_goes_down(&"unconscious", from, &"Fall_Back")
 		return &"ko"
 	if finished:
-		_knock_out(Vector3.ZERO if is_floored() else (global_position - from).normalized() * (HEAVY_KO * minf(power, 1.3)))
+		if is_floored():
+			_goes_down(&"unconscious", from, &"")
+		else:
+			_knock_out((global_position - from).normalized() * (HEAVY_KO * minf(power, 1.3)))
 		return &"ko"
 	daze += KO_DAZE * (OPEN_THUG if open_thug else WHOLE_ARM) * _one_blow(power)
 	_cancel_swing()
@@ -1824,7 +1827,7 @@ static func _falls_so(clip: StringName) -> bool:
 ## to you. Off his feet already, he stays where he lies.
 func _goes_down(down_state: StringName, from: Vector3, clip: StringName) -> void:
 	if is_floored():
-		clip = &""
+		clip = &"Floor_Hit" if _lies() else &""
 	elif clip != &"":
 		_take(clip, from)
 	var push := velocity * Vector3(1.0, 0.0, 1.0)
@@ -2035,6 +2038,7 @@ const LAUNCH_FREE := 0.3  # s before the ground begins to stop him, with nobody 
 ## Off his feet: he lies there, and takes GET_UP seconds to rise.
 const FLOORED_REEL := 2.4
 const GET_UP := 1.5
+const LANDS := 0.3  # s of Hit_Fly before his back touches
 var launches := 0
 var _glide_left := 0.0
 
@@ -2087,6 +2091,13 @@ func is_sidestepping() -> bool:
 ## Q sent him off his feet and he has not begun to rise.
 func is_floored() -> bool:
 	return is_open() and _stagger_gait == &"Hit_Fly"
+
+## His back is on the ground, and he does not begin to rise for `seconds`: you are over him.
+func _lies() -> bool:
+	return _stagger_left <= FLOORED_REEL - LANDS
+
+func keep_down(seconds: float) -> void:
+	_stagger_left = maxf(_stagger_left, GET_UP + seconds)
 
 ## E with your fist on him, or while he flies: he comes to you on his toes, and your next blow finds
 ## him on the way.

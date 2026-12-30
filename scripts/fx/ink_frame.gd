@@ -3,25 +3,22 @@ extends MeshInstance3D
 
 ## For three frames the picture is a drawing: strokes that close in on the blow and the two bodies cut out in
 ## light, he with red (director 2026-12-30: only a parry to the instant, the last man down and a fall on
-## somebody), in the colours of the hour. Nothing reads the screen: one card over the world and a second coat
+## somebody), always in the same colours. Nothing reads the screen: one card over the world and a second coat
 ## on the bodies; what is written on the glass goes with the world. Options can turn it off (`painted_frames`).
 
 const FRAMES := 3
 const GROUP := &"mistborn_ink_frame"
 const PAPER := preload("res://scripts/fx/ink_paper.gdshader")
 const FIGURE := preload("res://scripts/fx/ink_figure.gdshader")
-## Director's own palette: white, blue black and grey at night; black, ash and red while the sun is up.
-const NIGHT := {&"ground": Vector3(0.007, 0.009, 0.022), &"stroke": Vector3(0.72, 0.78, 0.86), &"dark": Vector3(0.007, 0.009, 0.022), &"pale": Vector3(0.80, 0.85, 0.92),
-	&"blood": Vector3(0.50, 0.014, 0.008), &"rim": 1.0}
-const DAY := {&"ground": Vector3(0.40, 0.030, 0.014), &"stroke": Vector3(0.008, 0.006, 0.007), &"dark": Vector3(0.008, 0.006, 0.007), &"pale": Vector3(0.62, 0.55, 0.49),
-	&"blood": Vector3(0.62, 0.55, 0.49), &"rim": 0.0}
+## Blue black, cold white, and red only on him and on the blow, whatever the hour (director 2026-12-30).
+const COLOURS := {&"ground": Vector3(0.007, 0.009, 0.022), &"stroke": Vector3(0.72, 0.78, 0.86), &"dark": Vector3(0.007, 0.009, 0.022), &"pale": Vector3(0.80, 0.85, 0.92),
+	&"blood": Vector3(0.50, 0.014, 0.008)}
 
 ## Drawings so far (tests).
 var shown := 0
 var _left := 0
 var _coated := {}  # mesh: the coat it wore before
 var _paper: ShaderMaterial
-var colours := NIGHT
 
 func _ready() -> void:
 	add_to_group(GROUP)
@@ -49,7 +46,6 @@ func _flash(at: Vector3, you: Node, him: Node) -> void:
 	if DisplayServer.get_name() == "headless" or cam == null or cam.is_position_behind(at):
 		return
 	_wash_off()
-	colours = NIGHT if MistbornLightExposure.is_night(get_tree()) else DAY
 	_dip(_paper)
 	var size := get_viewport().get_visible_rect().size
 	_paper.set_shader_parameter(&"at", cam.unproject_position(at) / size)
@@ -84,8 +80,8 @@ func _coat(body: Node, red: float) -> void:
 		part.material_overlay = ink
 
 func _dip(ink: ShaderMaterial) -> void:
-	for what: StringName in colours:
-		ink.set_shader_parameter(what, colours[what])
+	for what: StringName in COLOURS:
+		ink.set_shader_parameter(what, COLOURS[what])
 
 func _process(_delta: float) -> void:
 	if _left > 0:

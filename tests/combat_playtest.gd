@@ -22,7 +22,7 @@ func _run() -> void:
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
 		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin",
 		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear",
-		"_test_daggers_cut", "_test_daggers_kill"])
+		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -1154,3 +1154,31 @@ func _test_daggers_kill() -> void:
 	_melee.set_mode(&"fists")
 	_expect(seen[&"stopped"] == ["Hit_Parried", "Kill_Front", true, "Die_Front"] and seen[&"kneeling"] == ["Dazed", "Kill_Kneeling", true, "Fall_Front"] and seen[&"behind"].slice(1) == ["Kill_Back", true, "Die_Back"] and not seen[&"thug"][2],
 		"CB45_one_stab_for_whoever_is_yours", seen)
+
+## Q lays him out and you finish him where he lies, however late in his fall you click: he neither rises
+## under the blow nor changes his pose for it.
+func _test_the_man_on_the_ground() -> void:
+	var seen := {}
+	for how: Array in [[&"daggers", 0.4], [&"daggers", 0.85], [&"fists", 0.4], [&"fists", 0.85]]:
+		_melee.set_mode(how[0])
+		var man := await _duel(&"soldado", 1.4)
+		man._strike_cool = 99.0
+		man.call("_launch", _player.global_position)
+		man.velocity *= 0.35
+		await _wait(how[1])
+		_melee.last_drag = 0.0
+		await _click()
+		await _until(func() -> bool: return _melee.last_drag > 0.0, 1.5)
+		var hand: Vector3 = _melee._body().get_bone_world("middle_01_l" if how[0] == &"daggers" else "middle_01_r")
+		var spot: Vector3 = _melee.call("_spot_on", man)
+		await _wait(0.6)
+		var hips: Vector3 = man.rig.get_bone_points()["pelvis"]
+		seen[how] = [_melee._blow, String(man.get_state()), String(man.rig.gait), snappedf(hand.distance_to(spot), 0.01), snappedf(hips.y - man.global_position.y, 0.01)]
+		await _clear()
+	_melee.set_mode(&"fists")
+	var good := true
+	for how: Array in seen:
+		var one: Array = seen[how]
+		var glass: bool = how[0] == &"daggers"
+		good = good and one.slice(0, 3) == (["Floor_Stab", "dead", "Floor_Hit"] if glass else ["Floor_Fist", "unconscious", "Floor_Hit"]) and one[3] < (0.35 if glass else 0.12) and one[4] < 0.3
+	_expect(good, "CB46_finished_where_he_lies", seen)
