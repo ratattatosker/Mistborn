@@ -1192,3 +1192,8 @@ Respuesta: la base sí; cuatro cosas se estorbaban, porque se aprobaron de una e
 - **Colores de la imagen pintada:** los suyos. De noche, negro azulado y blanco; de tarde, rojo, negro y ceniza. El fondo crema del principio subía el brillo de la pantalla de 0,28 a 0,69 y se quitó; con los suyos no cambia (0,30 y 0,25).
 - El peso sin Peltre solo toca arrancar, frenar y girar: nunca esquivar, saltar ni golpear.
 - **Huellas:** «Solo adorno»: nadie las sigue. **Lo que se rompe:** «Solo se rompe»: no deja metal ni avisa. La bruma no delata a quien quema metales y los faroles que se balancean no avisan a nadie; telas y humo se quedan. No volver a proponerlo sin que lo pida.
+
+## 2026-12-30 (5) — Primero, lo que sale en las fotos
+
+- «modifica el orden. lo que nos permita hacer mejores fotos promocionales va primero». `docs/PLAN.md` pasa de ocho entregas a doce bloques con el mismo contenido. Donde este documento dice «entrega 2», ahora son los bloques 3 y 6; «entrega 3», el 7.
+- La imagen pintada, siempre con los colores de noche: negro azulado, blanco frío y rojo solo en el golpe y en la ropa del guardia. Sin programar.

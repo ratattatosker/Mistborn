@@ -8,51 +8,82 @@ y las láminas, en `laminas/` (el plan entero, en `laminas/plan.jpg`).
 
 ## De un vistazo
 
-| | Entrega | Cuando esté, podrás |
+**Orden cambiado por el director el 2026-12-30:** «lo que nos permita hacer mejores fotos promocionales va primero». El contenido
+aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña el orden anterior.
+
+| | Bloque | Lo que da |
 |---|---|---|
-| 1 | Cuerpos, pelea y vuelo | Pelear y volar con gente que parece gente y sin la pantalla llena de líneas |
-| 2 | Luthadel, grande y gótica | Cruzar una ciudad el doble de larga donde cada clase tiene su casa |
-| 3 | La ciudad viva | Pasar un día entero: disfrazarte, seguir a alguien, conducir un carruaje |
-| 4 | Puertas adentro | Vivir en el taller de Clubs, comprar, robar tiendas y colarte en 300 casas |
-| 5 | Lo de abajo y las primeras fortalezas | Bajar a la ciudad enterrada y entrar en cuatro fortalezas distintas |
-| 6 | Te buscan | Huir del Inquisidor y engañar a una ciudad que aprende de ti |
-| 7 | Las demás fortalezas y tu crecimiento | Entrar en las otras ocho, en los cantones y en Kredik Shaw, y hacerte tu propio nacido de la bruma |
-| 8 | El banco de misiones | Todo lo jugable está montado: empieza la historia |
+| 1 | Pelea y vuelo | Foto: tú en el aire con la capa abierta, y un golpe de dagas |
+| 2 | Luz y calle | Foto: la calle de noche sin paredes negras, con telas, humo y charcos |
+| 3 | La ciudad gótica, por fuera | Foto: Kredik Shaw como catedral negra y las fortalezas sobre la bruma |
+| 4 | El salón de Elariel | Foto: un interior noble bajo un techo de vidrieras |
+| ★ | **Sesión de fotos** | Se publica lo hecho y se sacan las fotos |
+| 5 | Lo que se nota y no se ve | Que todo conteste a pie, el sigilo que se oye, la interfaz y la música al volar |
+| 6 | Luthadel, el doble de larga | Cruzar 3,6 km de ciudad sin esperas |
+| 7 | La ciudad viva | Pasar un día entero: disfrazarte, seguir a alguien, conducir un carruaje |
+| 8 | Puertas adentro | Vivir en el taller de Clubs, comprar, robar tiendas y colarte en 300 casas |
+| 9 | Lo de abajo y las primeras fortalezas | Bajar a la ciudad enterrada y entrar en otras tres fortalezas |
+| 10 | Te buscan | Huir del Inquisidor y engañar a una ciudad que aprende de ti |
+| 11 | Las demás fortalezas y tu crecimiento | Las otras ocho, los cantones y Kredik Shaw por dentro, y tu propio nacido de la bruma |
+| 12 | El banco de misiones | Todo lo jugable está montado: empieza la historia |
 | | La campaña | De 20 a 30 horas, con su tanda de preguntas propia |
 
-**Por qué en este orden.** Primero lo que tocas a cada segundo. Los cuerpos van antes que los golpes, porque toda animación se
-hace sobre un cuerpo y cambiarlo después obligaría a repetirla. La ciudad va antes que lo que vive en ella. La vida de la calle,
-antes que las puertas. Y las fortalezas se parten en dos: cuatro para aprender a hacerlas bien, y las otras ocho cuando ya
-existan todos los sistemas que las llenan.
+**Por qué en este orden.** Primero lo que se ve en una imagen quieta. La ciudad se parte en dos: las fachadas se rehacen al tamaño
+de hoy, porque las piezas sirven igual cuando crezca, y el doble de largo espera, porque exige cargarla por trozos y en una foto
+no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más vistoso. Detrás de las fotos, el orden de antes.
 
-## 1. Cuerpos, pelea y vuelo
+## 1. Pelea y vuelo
 
-- **Cuerpos** nuevos para ti, los guardias y los vecinos, sobre una malla libre, con ropa y pintura nuestras. Cada clase anda a
-  su manera, grabado de personas.
-- **Pelea.** El soldado aguanta 6 o 7 golpes. Barra de vida y de aturdimiento a pincel, solo peleando. Cada enemigo tiene su
-  trabajo: escudo, rápido, fuerte y asustado. Puños y dagas rehechos golpe a golpe. Remate en el último.
-- **Pantalla.** Brilla el metal en vez de dibujarse las líneas. Interfaz «Viva, a pincel»: sale lo que usas y se deshace en ceniza.
-- **Sensación de juego.** Todo lo que pulsas contesta, lo pequeño bajito y lo grande fuerte. La ciudad nota que pasas.
-- **El fallo de la Q:** a tres metros de un guardia casi nunca le da, y casi la mitad de las veces sales volando tú.
+- **Cuerpos** nuevos, cada clase con su andar. Hecho; no se les dedica más tiempo.
+- **Pelea.** Hecho: 6 o 7 golpes por soldado, barra de aturdido, papeles en grupo, la Q que da a quien miras. Falta: puños y dagas
+  con su lámina, el remate al que está en el suelo, la imagen pintada siempre con los colores de noche y medir cuánto dura.
+- **Brilla el metal** en vez de dibujarse las siluetas azules.
 - **Vuelo.** El cuerpo cambia con la velocidad y con lo bien que encadenas, la capa larga obedece al aire, y la cámara respira
-  (`INVESTIGACION/09_CAMARA_DE_VUELO.md`).
+  (`INVESTIGACION/09_CAMARA_DE_VUELO.md`). Anillo de ceniza, tu hueco en la bruma y trazos de viento.
 
-*Lista cuando* el robot tarde de 5 a 8 segundos con un soldado, la Q dé al guardia que miras a tres metros y tú digas que ya no
-es floja.
+*Listo cuando* el robot tarde de 5 a 8 segundos con un soldado y una captura en pleno vuelo se sostenga sola.
 
-## 2. Luthadel, grande y gótica
+## 2. Luz y calle
+
+- **Plantas bajas** que se lean de noche: hoy son paredes negras.
+- **El fuego de los braseros,** que hoy es una bola naranja.
+- **Telas, faroles y humo** que se mueven a tu paso; huellas, charcos y cosas que se rompen.
+
+## 3. La ciudad gótica, por fuera
+
+- Al tamaño de hoy. Edificios siempre rectos: Arcane es luz, color y pincelada.
+- **Kredik Shaw** como catedral negra.
+- **Cada clase, su casa.** Skaa negra y remendada, mercader, noble impecable. Los mil años encima.
+- **Las ocho fortalezas de hoy,** ninguna igual: Lekal en pirámide, Hasting con sus puentes en el aire.
+
+## 4. El salón de Elariel
+
+- Un salón de una planta bajo un techo de vidrieras, según los libros.
+
+## ★ Sesión de fotos
+
+- Lámina con los encuadres para que elija el director, y las fotos sin interfaz. Antes, lo de siempre: regresión, `main` y zips.
+- Hace falta el informe de F9.
+
+## 5. Lo que se nota y no se ve
+
+- **Sensación de juego a pie.** Peso según el Peltre; andar, saltar, caer y la guardia contestan; cada metal, su nota y su símbolo.
+- **Sigilo que se oye:** el mundo se calla y una cuerda se tensa. Arco nuevo.
+- **Interfaz «Viva, a pincel»:** sale lo que usas y se deshace en ceniza.
+- **La música sube** al encadenar en el aire.
+
+## 6. Luthadel, el doble de larga
 
 - **La ciudad se carga por trozos.** Es lo primero: cargarla entera, con cuatro veces más casas, tarda 21 segundos y pide 1,7 GB.
 - **El plano, el doble de largo,** 3,6 km, sin perder las calles, las puertas ni el río del mapa oficial. Más hondo: patios,
   pasajes y pisos altos.
-- **Cada clase, su casa.** Skaa negra y remendada, mercader, noble impecable. Los mil años encima.
-- **Kredik Shaw** como catedral negra. **Doce fortalezas** por fuera, ninguna igual, y el cantón que falta.
+- **Las cuatro fortalezas que faltan** por fuera (Erikell, Haught, Izenry y Geffenry) y el Cantón de la Inquisición.
 - **Tejados** que suenan distinto y el camino de los barrenderos.
 - Todo lo que ya se juega, recolocado: robo, encargos, refugios, tutorial, minimapa y hoja de tinta.
 
 *Lista cuando* vaya a 30 imágenes por segundo estables en tu portátil y se cruce volando sin esperas.
 
-## 3. La ciudad viva
+## 7. La ciudad viva
 
 - **El reloj:** noche 35 minutos, alba 3, día 18, anochecer 4. Las misiones podrán poner su hora.
 - **Gente con horario:** talleres por la mañana, nobles por la tarde, tiendas de día y de noche.
@@ -62,7 +93,7 @@ es floja.
 - **Una canción de muchas pistas** que suben y bajan según lo que pasa.
 - *A los mapas:* la esfera de las horas y las paradas de carruajes.
 
-## 4. Puertas adentro
+## 8. Puertas adentro
 
 - **El taller de Clubs,** tu casa: plano, frascos, disfraces, cama, desván para entrenar y tres salidas. Al morir vuelves ahí.
   Propuesta: las otras once hogueras de hoy se quedan como escondites pequeños, para dormir y curarte.
@@ -71,27 +102,26 @@ es floja.
 - **Sigilo de interior:** apagar la luz, esconderte, encontrar lo oculto con el metal. Es el terreno del Estaño.
 - *A los mapas:* las casas con luz y los rumores.
 
-## 5. Lo de abajo y las primeras fortalezas
+## 9. Lo de abajo y las primeras fortalezas
 
 - **La ciudad enterrada,** las guaridas de bandas y los pasadizos de los nobles.
-- **Cuatro fortalezas por dentro:** Venture rehecha según los libros, Hasting con sus puentes en el aire, Lekal en pirámide y
-  Elariel con el techo de vidrieras.
+- **Tres fortalezas por dentro:** Venture rehecha según los libros, Hasting y Lekal.
 - *A los mapas:* el azul entero, planta a planta (`INVESTIGACION/08_DOS_MAPAS.md`).
 
-## 6. Te buscan
+## 10. Te buscan
 
 - **La ciudad aprende:** pone rejas donde entras, deja el metal si abusas del Acero, cuenta cómo eres. Y se la engaña.
 - **El Inquisidor.** Uno, que oye arder tus metales. El Bronce te avisa y el Cobre te ayuda.
 - **Nobles que se baten.**
 - *A los mapas:* la mancha roja, tu rastro y las rejas nuevas.
 
-## 7. Las demás fortalezas y tu crecimiento
+## 11. Las demás fortalezas y tu crecimiento
 
 - Las otras ocho fortalezas, los cuatro cantones, la Guarnición y Kredik Shaw por dentro.
 - El árbol de habilidades, ya decidido en diciembre: una rama por pareja de metales, y no caben todas en una partida.
 - Un repaso a los ocho metales, para que ninguno se quede en el frasco.
 
-## 8. El banco de misiones
+## 12. El banco de misiones
 
 - Una misión se monta con piezas: ir, seguir, robar, escapar, escuchar, convencer, sabotear. Pone su hora, su ropa y su tiempo.
 - Diálogos escritos y escenas con el propio juego, sin voces grabadas.
@@ -104,7 +134,7 @@ antes.
 
 ## Lo que puede torcerse
 
-- **Tu portátil.** Yo solo mido por comparación, sin tarjeta gráfica. Al acabar las entregas 1, 2 y 3 hace falta tu informe de F9.
+- **Tu portátil.** Yo solo mido por comparación, sin tarjeta gráfica. Hace falta tu informe de F9 en la sesión de fotos y al acabar los bloques 6 y 7.
 - **Los cuerpos nuevos.** Salen de la misma colección que tu personaje, así que el esqueleto debería servir. La ropa está sin
   comprobar y es lo primero que se prueba; si no encaja, se arreglan los cuerpos de hoy y te lo digo.
 - **Las fortalezas.** Con los cantones, la Guarnición y Kredik Shaw son dieciocho interiores a mano. Es lo que más trabajo da de
