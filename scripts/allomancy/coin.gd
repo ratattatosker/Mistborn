@@ -25,7 +25,6 @@ var _steel_special_response_pending := false
 var _steel_special_force_ticks := 0
 var _steel_special_ground_force_ticks := 0
 var _projectile_lifetime := 0.0
-var _projectile_material: StandardMaterial3D
 var _visual_mesh: MeshInstance3D
 var _player_ref: CharacterBody3D
 var _pickup_lock_left: float = 0.0
@@ -141,23 +140,30 @@ func _build_physical_collision() -> void:
 	collision.shape = shape
 	add_child(collision)
 
+## Struck by tools/moneda: a scored eye on one side, the city on the other, a real hole for a pupil.
+const STRUCK: Mesh = preload("res://assets/props/coin.res")
+static var _struck_material: ShaderMaterial
+const THROWN := Color(1.7, 1.0, 0.1)
+const CALLED := Color(0.25, 1.2, 2.5)
+
+func _glow(color := Color.BLACK) -> void:
+	if _visual_mesh != null:
+		_visual_mesh.set_instance_shader_parameter(&"glow", Vector3(color.r, color.g, color.b))
+
 func _build_coin_visual() -> void:
 	_visual_mesh = MeshInstance3D.new()
 	_visual_mesh.name = "CoinVisual"
 	# Drawn at the size of a real coin (director 2026-12-11: the old 32 cm disc read as a
 	# plate). The collision keeps coin_radius so pickup and anchoring are unchanged.
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.022
-	mesh.bottom_radius = 0.022
-	mesh.height = 0.005
-	mesh.radial_segments = 12
-	_visual_mesh.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.88, 0.68, 0.20, 1.0)
-	material.metallic = 0.92
-	material.roughness = 0.28
-	_projectile_material = material
-	_visual_mesh.material_override = material
+	_visual_mesh.mesh = STRUCK
+	if _struck_material == null:
+		_struck_material = ShaderMaterial.new()
+		_struck_material.shader = preload("res://scripts/allomancy/coin.gdshader")
+		_struck_material.set_shader_parameter("paint", preload("res://assets/props/coin_color.png"))
+		_struck_material.set_shader_parameter("relief", preload("res://assets/props/coin_normal.png"))
+		_struck_material.set_shader_parameter("brush", preload("res://assets/paint/brush.png"))
+	_visual_mesh.material_override = _struck_material
+	_visual_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_visual_mesh.rotation_degrees.x = 8.0
 	add_child(_visual_mesh)
 	_build_streak()
@@ -248,9 +254,7 @@ func begin_return(player: MistbornPlayerController) -> void:
 	freeze = true
 	auto_collect_on_contact = false
 	_targetable.selectable = false
-	_projectile_material.emission_enabled = true
-	_projectile_material.emission = Color(0.35, 0.72, 1.0)
-	_projectile_material.emission_energy_multiplier = 2.5
+	_glow(CALLED)
 
 func _return_step(delta: float) -> void:
 	if not is_instance_valid(_home):
@@ -390,10 +394,7 @@ func begin_steel_special_drop(initial_down_speed: float = 0.0, direction: Vector
 	auto_collect_on_contact = false
 	if _targetable != null and is_instance_valid(_targetable):
 		_targetable.selectable = true
-	if _projectile_material != null:
-		_projectile_material.emission_enabled = true
-		_projectile_material.emission = Color(0.78, 0.60, 0.18, 1.0)
-		_projectile_material.emission_energy_multiplier = 3.0
+	_glow(THROWN)
 
 ## Space×2 shot: cast from `origin` along `direction` up to `max_distance` and place the
 ## coin where it hits, in the same frame. A hit on world geometry is a supported coin
@@ -584,8 +585,8 @@ func _settle_on_hit(hit: Dictionary, impact_velocity: Vector3, shot: bool) -> vo
 		freeze = shot
 		_projectile_active = false
 		set_base_gravity_scale(1.0)
-		if not _steel_special_response_pending and _projectile_material != null:
-			_projectile_material.emission_enabled = false
+		if not _steel_special_response_pending:
+			_glow()
 	elif shot and _aimed and struck != &"":
 		# Through flesh it comes out behind him, where E brings it back through him; off iron it
 		# drops in front.
@@ -633,8 +634,7 @@ func _projectile_cancel() -> void:
 		finish_steel_special_interaction()
 	else:
 		_steel_special_protected = false
-	if _projectile_material != null:
-		_projectile_material.emission_enabled = false
+	_glow()
 
 func is_grounded_on_solid() -> bool:
 	var world := get_world_3d()
@@ -667,8 +667,8 @@ func finish_steel_special_interaction() -> void:
 	_pickup_lock_left = maxf(_pickup_lock_left, 0.35)
 	# Releasing Space ends Steel force, not the coin's visibility. Keep its glow
 	# until the physical fall ends so the player can still track the released coin.
-	if _projectile_material != null and (not _projectile_active or _ground_contact):
-		_projectile_material.emission_enabled = false
+	if not _projectile_active or _ground_contact:
+		_glow()
 
 func get_debug_state() -> Dictionary:
 	var phase := "INACTIVE"
@@ -721,8 +721,7 @@ func prepare_for_pool() -> void:
 	if _targetable != null and is_instance_valid(_targetable):
 		_targetable.selectable = false
 		_targetable.set_preview(false)
-	if _projectile_material != null:
-		_projectile_material.emission_enabled = false
+	_glow()
 
 func prepare_for_world() -> void:
 	_shot = false
@@ -756,5 +755,4 @@ func prepare_for_world() -> void:
 	if _targetable != null and is_instance_valid(_targetable):
 		_targetable.selectable = true
 		_targetable.set_preview(false)
-	if _projectile_material != null:
-		_projectile_material.emission_enabled = false
+	_glow()

@@ -328,6 +328,19 @@ func _test_coin_jump() -> void:
 		t += 1.0 / 60.0
 	_release_all()
 	_expect(coin != null and t < 0.5, "P25_16_coin_falls_25m_fast", {"seconds": t})
+	# One struck mesh and one material for every coin; only the one on its way glows.
+	var pair: Array[MeshInstance3D] = []
+	for k in 2:
+		var struck := MistbornCoin.new()
+		_player.get_parent().add_child(struck)
+		pair.append(struck._visual_mesh)
+		if k == 0:
+			struck._glow(MistbornCoin.THROWN)
+	_expect(pair[0].mesh == pair[1].mesh and pair[0].material_override == pair[1].material_override
+		and pair[0].get_instance_shader_parameter(&"glow") != null and pair[1].get_instance_shader_parameter(&"glow") == null,
+		"P25_16b_coins_share_the_struck_mesh_and_glow_alone", {})
+	for mesh in pair:
+		mesh.get_parent().queue_free()
 	_expect(FORCE_MODEL.HERO_STRENGTH >= 2.5 and FORCE_MODEL.MAX_TARGET_RESPONSE_ACCELERATION >= 200.0, "P25_17_more_push_force", {"strength": FORCE_MODEL.HERO_STRENGTH})
 
 func _test_tin() -> void:

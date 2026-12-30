@@ -1038,3 +1038,19 @@ Director: «me gustaría que mejores el dibujo de el mapa sacado de los libros. 
 - **Coste** de dibujar el minimapa, comparado en la misma máquina: 17 % menos a pie y 30 % menos volando que el anterior.
 
 **Descartado por ahora:** viaje rápido entre refugios y dejar dibujados en el mapa grande los guardias espiados; el director vio las dos ideas el 23 de diciembre y no las eligió.
+
+## 2026-12-30 — Tráiler, moneda propia y el mapa a examen
+
+Director: «Primero quiero hacer un trailer de lo que ya tenemos. […] Luego quiero investigar profundamente si lo que ya tenemos (relacionado con el mapa) nos permitirá tener un buen juego».
+
+**Tráiler «La caída»**, decidido en cuatro rondas:
+
+- Un minuto, para gente de confianza: «ponle mistborn. no será público, serán personas de confianza, pero quiero que parezca profesional». Lleva «Proyecto de fans, no oficial» y no lo firma nadie. El vídeo no va al repositorio, que es público.
+- El hilo es una moneda. Se suelta desde la torre más alta al atardecer y mientras cae se hace de noche; un guardia la encuentra, echa a volar, y acaba en la mano de la que salió.
+- Tiene que dejar la pregunta «¿qué ciudad es esa?»: manda la ciudad sobre la pelea.
+- Del protagonista, solo capucha y silueta. Sin palabras hasta el título y sin música: solo la ciudad.
+- Cámara de cine a 24 imágenes por segundo y, en el vuelo, la del juego. Todo sale del juego tal como está; cómo se rueda, en `tools/trailer/LEEME.md`.
+
+**La moneda** pasa del tráiler al juego: «busca fanarts o canon de las monedas». La réplica oficial tiene autores, así que la nuestra es original. De cobre; en una cara, un ojo tachado a cuchillo con la pupila hueca de verdad; en la otra, la ciudad vista desde arriba.
+
+**El mapa**, investigado y sin programar nada: `07_MAPA.md`. No ampliar; llenar lo que hay. Pendiente de que el director elija qué hacer con el mapa azul, con las formas de Lekal y Elariel, con las comisarías aplacadoras y con el editor.

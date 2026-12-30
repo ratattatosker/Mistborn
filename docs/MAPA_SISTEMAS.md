@@ -35,7 +35,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Dirección deseada (`build_bible_intent_direction`) y puntuación por intención: `allomancy/allomantic_aim_model.gd`.
 - **Predicción de trayectorias** (único simulador): `allomancy/trajectory_model.gd`. Arco punteado y anillo de aterrizaje en pantalla: `allomancy/traversal_preview.gd`.
 - Flotar sobre varios metales: `allomancy/allomantic_hover_model.gd`.
-- Monedas: lanzamiento apuntado y gasto (`throw_aimed_coin`), `allomancy/traversal_controller.gd`; la moneda, `allomancy/coin.gd`; su trazo es un dibujo de `fx/brush_fx.gd`.
+- Monedas: lanzamiento apuntado y gasto (`throw_aimed_coin`), `allomancy/traversal_controller.gd`; la moneda, `allomancy/coin.gd` (malla y texturas en `assets/props/`, hechas con `tools/moneda/`; su brillo al ir y volver, `_glow`); su trazo es un dibujo de `fx/brush_fx.gd`.
 - Apuntado de combate (clic derecho), ayuda de apuntado (`_assist_dir`), qué hay bajo la mira (`_seen_along`; zona exacta del guardia: `on_ray` en `ai/guard.gd`): `allomancy/allomantic_focus_controller.gd`.
 - Metal con el que se puede interactuar (masa, punto de acción): `allomancy/targetable.gd`.
 
@@ -96,6 +96,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 ## Herramientas (fuera de `scripts/`)
 - Una suite con salida mínima: `tools/t.sh <suite>`. Regresión: `tools/run_regression.sh` (`JOBS=3`, de tres en tres).
 - Partida a ciegas con capturas: `tools/arnes/` (ver su `LEEME.md`).
+- Tráiler rodado dentro del juego, con su montaje y su sonido: `tools/trailer/` (`LEEME.md`); el vídeo no va al repositorio.
 - Encargos en cadena, cada uno en dos mitades (tabla `JOBS`; primera mitad `_set_up` y `_step`, giro `_turn`, segunda `_step_then`; sitios con `_street`, `_roof` y `_way_in`; llave que cuelga del cuello `_follow_the_key`, gente que cruza a oscuras `_walk_them`): `mission/night_jobs.gd`; los piden `metals/contact_shop.gd` (8) y el final del robo; mientras tanto el robo espera (`hold` en `mission/heist_mission.gd`). También se eligen en el mapa (`go_to`): cada uno espera en un barrio de su lista (`QUARTERS`, `site_of`) y empieza al llegar. Marca en pantalla: `_draw_marks` en `metals/metal_hud.gd`, para todo nodo del grupo `mistborn_objective` (con meta `job`, siempre). Prueba: `tests/jobs_playtest`.
 - Misión del libro de cuentas: contaduría con cinco entradas en `city/city_landmarks.gd` (`_build_counting_house`); rumores, objetivos, rastrillos, cazador, entrada y retos en `mission/heist_mission.gd` (`_work_portcullises`, `_post_hunter`); rastrillos (`drop`, `lift`, `bars` = se ve a través, `between` = los golpes no pasan): `mission/portcullis.gd`; puerta atrancada (solo Peltre) y reja oxidada (Hierro) en `metals/breakable_prop.gd` (`kind = "door"` y `"grate"`); `raise_alarm` en `ai/guard.gd`.
 - Cámara de Roble, la sala sin metal donde está el libro (`ROOM`, `BAYS`, `is_inside`): `city/oak_chamber.gd`; vidriera que se atraviesa: `city/great_window.gd`; lámpara que cae: `city/chandelier.gd`; las correas del libro, `_work_straps` en `mission/heist_mission.gd`. Un barril o una tapa lanzados echan abajo la puerta de servicio (`RAMS` en `metals/loose_metal.gd`). Prueba de todo el robo: `tests/keep_playtest`. Sonidos por código: `tools/gen_sfx_misiones.py`.
