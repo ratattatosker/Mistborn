@@ -946,3 +946,5 @@ func _build_venture_walls() -> void:
 		Rect2(-6.0, -324.0, 12.0, 8.0)]  # the last one: the doorstep the sentries watch
 	venture_zone.muster = [Vector3(-8.0, 0.0, -334.0), Vector3(8.0, 0.0, -334.0), Vector3(24.0, 0.0, -342.0), Vector3(-24.0, 0.0, -342.0)]
 	add_child(venture_zone)
+	for q: Array in [[16.0, -325.6, PI], [-46.4, -351.6, PI], [48.4, -351.6, PI], [47.5, -410.4, 0.0], [-46.5, -410.4, 0.0]]:
+		venture_zone.hang_bell(Vector3(q[0], 0.0, q[1]), q[2])

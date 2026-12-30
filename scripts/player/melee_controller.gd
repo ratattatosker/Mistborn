@@ -832,7 +832,9 @@ func _step_air(delta: float) -> void:
 	MistbornBreakableProp.strike(get_tree(), _player.global_position + _air * REACH + Vector3.UP * 1.3)
 	_air = Vector3.ZERO
 
-const CHAIN: Array[String] = ["Jab", "Cross", "Hook_L", "Hook_R"]
+## Left and right by turns; every third closes the chain (guard.gd CLOSING).
+const CHAIN: Array[String] = ["Jab_Head", "Cross_Body", "Hook_L_Head", "Cross_Head", "Hook_L_Body", "Hook_R_Head"]
+const CLOSES := 3
 ## How much ink and noise each blow raises.
 const FORCE := {"Jab": 0.55, "Cross": 0.7, "Hook": 0.9}
 
@@ -848,10 +850,9 @@ func _pick_blow(man: MistbornGuard) -> String:
 		return "Heavy"
 	if _charge:
 		return "Cross_Head"
-	var turn := (combo - 1) % CHAIN.size()
+	var next := CHAIN[(combo - 1) % CHAIN.size()]
 	var zone := MistbornGuard.base_zone(_aimed_zone(man)) if man != null else &""
-	var head := turn != 1 if zone == &"" else zone in [&"head", &"neck"]
-	return CHAIN[turn] + ("_Head" if head else "_Body")
+	return next if zone == &"" else next.left(-5) + ("_Head" if zone in [&"head", &"neck"] else "_Body")
 
 func _strike(man: MistbornGuard) -> void:
 	last_zone = _aimed_zone(man)
@@ -864,7 +865,7 @@ func _strike(man: MistbornGuard) -> void:
 		last_result = man.receive_might(_player.global_position)
 	elif mode == &"daggers":
 		stabs += 1
-		last_result = man.receive_stab(_player.global_position, last_zone, _power, _heavy)
+		last_result = man.receive_stab(_player.global_position, last_zone, _power, _heavy, MistbornBlows.about(_blow, &"against", &"Hit_Gut"), combo % CLOSES == 0)
 	elif _heavy:
 		heavies += 1
 		last_result = man.receive_heavy(_player.global_position, _power, _blow != "Catch")
@@ -873,13 +874,13 @@ func _strike(man: MistbornGuard) -> void:
 		last_result = man.receive_slam(_player.global_position)
 	else:
 		punches += 1
-		last_result = man.receive_punch(_player.global_position, last_zone, _power, MistbornBlows.about(_blow, &"against", &""))
+		last_result = man.receive_punch(_player.global_position, last_zone, _power, MistbornBlows.about(_blow, &"against", &""), combo % CLOSES == 0)
 	_feel(last_result, _spot_on(man), _heavy, man)
 	if last_result == &"blocked":
 		man.rig.jolt(((man.global_position - _player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized() * 0.07)
 	if last_result in [&"blocked", &"dodged"]:
 		combo = 0  # he read you: the chain is broken
-	_link_man = man if man.has_metal() and last_result in [&"hit", &"staggered", &"guard_broken"] else null
+	_link_man = man if man.has_metal() and last_result in [&"hit", &"staggered", &"guard_broken", &"knees"] else null
 	_link_left = LINK_LATE
 	if _linked != &"":
 		var metal := _linked

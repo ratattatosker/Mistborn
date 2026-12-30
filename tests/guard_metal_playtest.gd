@@ -234,8 +234,8 @@ func _test_punch() -> void:
 	var pew: Dictionary = counts[true]
 	_expect(calm_ok and int(plain["ko"]) == 1 and int(plain["kills"]) == 0 and int(plain["blows"]) >= 3 and int(plain["blows"]) <= 10, "GM10_golpes_knock_out_a_hostile_guard_and_none_on_a_calm_one", plain)
 	_expect(int(pew["ko"]) == 1 and int(pew["blows"]) < int(plain["blows"]), "GM11_with_pewter_fewer_golpes_are_enough", {"plain": plain, "pewter": pew})
-	# Zone and armour, straight on the API: a bare head is the soft spot, bare knuckles do little to a
-	# breastplate (director 2026-12-23) and Pewter's fists do; the thug shrugs.
+	# Zone and armour, straight on the API: a bare head is the soft spot, a breastplate or a helmet takes
+	# a little off; about six blows fill a soldier's bar and ten the thug's (director 2026-12-30).
 	var g2 := await _guard(BASE + Vector3(-60, 0.1, -6.0))
 	g2.set_physics_process(false)
 	var torso := g2.punch_daze(&"chest", 1.0, false)
@@ -247,7 +247,7 @@ func _test_punch() -> void:
 	var thug := g2.punch_daze(&"chest", 1.0, false)
 	g2.kind = &"soldado"
 	var strong := g2.punch_daze(&"chest", 1.6, false)
-	_expect(bare > helmed and helmed > torso and unaware > torso * 3.0 and thug < bare * 0.6 and int(ceil(100.0 / torso)) >= 10 and int(ceil(100.0 / strong)) in [3, 4, 5], "GM10b_zone_and_armour_scale_a_blow", {"torso": torso, "helmed": helmed, "bare": bare, "unaware": unaware, "thug": thug, "pewter": strong})
+	_expect(bare > helmed and strong > torso and unaware > torso * 2.0 and thug < bare * 0.6 and int(ceil(100.0 / torso)) in [6, 7] and int(ceil(100.0 / strong)) == 5, "GM10b_zone_and_armour_scale_a_blow", {"torso": torso, "helmed": helmed, "bare": bare, "unaware": unaware, "thug": thug, "pewter": strong})
 	await _clear()
 	# He defends a blow he sees coming: blocks and sidesteps, more when you hit in one beat.
 	seed(4)
@@ -418,6 +418,12 @@ func _test_combo_extras() -> void:
 		g.sees_player = true
 		g.defends = false
 		results[String(zone)] = [String(g.receive_stab(_player.global_position, zone, 1.0)), String(g.get_state()), g.disarmed]
+		if zone == &"upperarm_r":
+			var _again := g.receive_stab(_player.global_position, zone, 1.0)  # the second takes his club
+			results["upperarm_r"][2] = g.disarmed
+		elif zone == &"chest":
+			g.receive_counter(false)
+			results["open"] = String(g.receive_stab(_player.global_position, zone, 1.0))
 		await _clear()
 	var back := await _guard(BASE + Vector3(-60, 0.1, -1.6))
 	await _reset(BASE + Vector3(-60, 0.1, 0))
@@ -427,7 +433,7 @@ func _test_combo_extras() -> void:
 	Input.action_press("combat_mode_fists")
 	await _wait(0.05)
 	Input.action_release("combat_mode_fists")
-	_expect(mode_ok and melee.mode == &"fists" and results["chest"][0] == "kill" and results["head"][0] != "kill" and results["upperarm_r"][2] == true and results["unaware_leg"] == "kill", "GM30_glass_daggers_kill_through_the_guard", results)
+	_expect(mode_ok and melee.mode == &"fists" and results["chest"][0] == "hit" and results["open"] == "kill" and results["head"][0] == "hit" and results["upperarm_r"][2] == true and results["unaware_leg"] == "kill", "GM30_glass_kills_who_is_open_or_does_not_see_it", results)
 	await _clear()
 	# Allomancy mid-combo: Q throws the soldier's helmet, E tears his cudgel; nothing on a Mistkiller.
 	var soldier := await _guard(BASE + Vector3(-60, 0.1, -1.6))
@@ -706,17 +712,17 @@ func _test_enemy_types() -> void:
 	_expect(had and seeker.metal_out and not bool(seeker.call("has_power")) and spent and shot.metal_out and not bool(shot.call("_spend_coin")),
 		"GM40_enemy_allomancers_run_dry_in_a_fight", {"seeker": seeker.metal_out, "coinshot": shot.metal_out, "line": seeker.last_line})
 	await _clear()
-	# The Pewter thug does not reel from an ordinary punch, even to the head; dry, he does.
+	# The Pewter thug does not reel even from the last of your chain; dry, he does.
 	var thug := await _guard(T, &"bruto")
 	thug.defends = false
 	thug.set_physics_process(false)
 	thug.call("_enter_combat", _player)
 	thug.sees_player = true
 	var front := thug.global_position - thug.global_transform.basis.z * 1.0
-	var tough := String(thug.receive_punch(front, &"head", 1.0))
+	var tough := String(thug.receive_punch(front, &"head", 1.0, &"", true))
 	thug.call("_run_dry")
 	thug.set("_stagger_left", 0.0)
-	var weak := String(thug.receive_punch(front, &"head", 1.0))
+	var weak := String(thug.receive_punch(front, &"head", 1.0, &"", true))
 	_expect(tough == "hit" and weak == "staggered", "GM41_pewter_thug_shrugs_off_punches_until_dry", {"pewter": tough, "dry": weak})
 	await _clear()
 	# Out of reach on a low roof: the thug leaps up after you; a Coinshot Steel-jumps.

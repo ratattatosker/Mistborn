@@ -19,6 +19,8 @@ const LEVEL_NAMES := ["tranquila", "inquieta", "en alerta"]
 var rects: Array[Rect2] = []
 var level := 0
 var bells := 0
+## In a fight with several, one runs to the nearest and rings it (fight_roles.gd).
+var alarm_bells: Array[MistbornAlarmBell] = []
 ## Night memory: once a guard here has seen you use Allomancy, the soldiers take their
 ## metal off and, SUMMON_SECONDS later, a pair of Matabrumas (canon: they fight in numbers)
 ## join the patrol.
@@ -50,8 +52,25 @@ static func zone_at(tree: SceneTree, p: Vector3) -> MistbornRestrictedZone:
 static func any_zone(tree: SceneTree) -> bool:
 	return tree.get_first_node_in_group("mistborn_zone") != null
 
-## A guard of this zone reports: 1 = something is off, 2 = a fight, a body, a theft.
-func report(new_level: int, at: Vector3) -> void:
+## `yaw`: which way he faces away from the post when he pulls the rope.
+func hang_bell(at: Vector3, yaw: float) -> void:
+	var bell := MistbornAlarmBell.new()
+	bell.name = "Campana_%d" % alarm_bells.size()
+	bell.position = at
+	bell.rotation.y = yaw
+	add_child(bell)
+	alarm_bells.append(bell)
+
+func nearest_bell(p: Vector3) -> MistbornAlarmBell:
+	var best: MistbornAlarmBell = null
+	for b in alarm_bells:
+		if best == null or b.rope().distance_squared_to(p) < best.rope().distance_squared_to(p):
+			best = b
+	return best
+
+## A guard of this zone reports: 1 = something is off, 2 = a fight, a body, a theft. `bell`: the one he
+## rings with his own hand.
+func report(new_level: int, at: Vector3, bell: MistbornAlarmBell = null) -> void:
 	if new_level >= level:
 		_left = ALARM_SECONDS if new_level >= 2 else UNEASY_SECONDS
 	if new_level <= level:
@@ -59,13 +78,15 @@ func report(new_level: int, at: Vector3) -> void:
 	level = new_level
 	level_changed.emit(level)
 	if level >= 2:
-		_ring(at)
+		_ring(at, bell)
 
-func _ring(at: Vector3) -> void:
+func _ring(at: Vector3, bell: MistbornAlarmBell) -> void:
 	bells += 1
+	if bell != null:
+		bell.ring()
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 	if sfx != null:
-		sfx.call("play_at", "bell", at, 6.0)
+		sfx.call("play_at", "bell", bell.rope() if bell != null else at, 6.0)
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
 		bus.call("emit_sound", at, 60.0, &"alarm", self)

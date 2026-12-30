@@ -638,6 +638,22 @@ func _forbid(zone_name: String) -> void:
 	_zone.zone_name = zone_name
 	_zone.rects = [Rect2(_at.x - ZONE, _at.z - ZONE, ZONE * 2.0, ZONE * 2.0)]
 	_city.add_child(_zone)
+	_hang_a_bell()
+
+## Against a wall near the place, where nobody walks into it.
+func _hang_a_bell() -> void:
+	for i in 60:
+		var from := _at + Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU) * _rng.randf_range(4.0, 12.0) + Vector3.UP
+		var to := from + Vector3.FORWARD.rotated(Vector3.UP, _rng.randf() * TAU) * 6.0
+		var wall := _ray(from, to)
+		if wall.is_empty() or absf((wall["normal"] as Vector3).y) > 0.1 or not (wall["collider"] as Node).get_meta("acoustic_material", "") in ["", "stone"]:
+			continue
+		var out := (wall["normal"] as Vector3 * Vector3(1.0, 0.0, 1.0)).normalized()
+		var foot := _floor((wall["position"] as Vector3) + out * 0.35 + Vector3.UP)
+		var stands := _floor((wall["position"] as Vector3) + out * 1.3 + Vector3.UP)
+		if foot.is_finite() and stands.is_finite() and absf(foot.y - _at.y) < 0.6 and absf(stands.y - foot.y) < 0.2 and _ray(foot + Vector3.UP * 1.2, foot + Vector3.UP * 1.2 + out * 2.0).is_empty() and _ray(foot + Vector3.UP * 0.3 + out * 0.2, foot + Vector3.UP * 3.0 + out * 0.2).is_empty():
+			_zone.hang_bell(foot, atan2(out.x, out.z))
+			return
 
 func _strongbox(at: Vector3) -> void:
 	_taken = false

@@ -14,6 +14,7 @@ func _run() -> void:
 	_vitals = _player.get_vitals()
 	await PARTS.run(self, [
 		"_test_white_and_gold", "_test_red", "_test_blue", "_test_step_aside", "_test_heavy",
+		"_test_how_much_he_takes", "_test_on_his_knees", "_test_every_man_his_job", "_test_nobody_hits_you_unheard",
 		"_test_push_twice", "_test_man_into_man", "_test_fall_opens_the_fight", "_test_cover",
 		"_test_street_throw", "_test_street_against", "_test_club_in_hand", "_test_push_street",
 		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_one_pair_of_arms",
@@ -205,7 +206,7 @@ func _test_heavy() -> void:
 	man._defend_left = 5.0
 	man._defend_gait = &"block"
 	var heavy := man.receive_heavy(_player.global_position, 1.0)
-	_expect(light == &"blocked" and heavy == &"guard_broken" and man.is_open(), "CB08_the_heavy_blow_breaks_a_guard", {"light": light, "heavy": heavy})
+	_expect(light == &"blocked" and heavy == &"guard_broken" and man._stagger_left > 0.0 and not man.is_open(), "CB08_the_heavy_blow_breaks_a_guard", {"light": light, "heavy": heavy})
 	await _clear()
 	# Open him with R, keep the click down: he is out. A thug on Pewter only reels.
 	var seen := {}
@@ -233,6 +234,122 @@ func _test_heavy() -> void:
 	await _wait(0.5)
 	_expect(_melee.heavies == before and man.punches_taken == 1, "CB10_a_short_click_is_the_light_blow", {"heavies": _melee.heavies - before, "taken": man.punches_taken})
 	await _clear()
+
+## Six or seven blows for a man who sees you, ten for the thug (director 2026-12-30): fists take him to
+## his knees and glass kills him.
+func _test_how_much_he_takes() -> void:
+	var out := {}
+	for kind: StringName in [&"soldado", &"matabrumas", &"bruto"]:
+		for blade: bool in [false, true]:
+			for power: float in [1.0, _melee.pewter_power]:
+				var man := await _duel(kind, 1.5)
+				man.set_physics_process(false)
+				man.defends = false
+				man.sees_player = true
+				var blows := 0
+				while not man.is_down() and blows < 20:
+					blows += 1
+					man._stagger_left = 0.0
+					var head := &"head" if blows % 3 != 2 else &"belly"
+					var _r := man.receive_stab(_player.global_position, &"chest", power, false, &"Hit_Gut", blows % 3 == 0) if blade else man.receive_punch(_player.global_position, head, power, &"", blows % 3 == 0)
+				out["%s_%s_%.1f" % [kind, "glass" if blade else "fist", power]] = [blows, String(man.get_state()), man.knelt]
+				await _clear()
+	var good := true
+	for key: String in out:
+		var most: Array = [9, 12] if key.begins_with("bruto") else [5, 7]
+		good = good and int(out[key][0]) >= int(most[0]) and int(out[key][0]) <= int(most[1]) and out[key][1] == ("dead" if "glass" in key else "unconscious") and int(out[key][2]) == (0 if "glass" in key else 1)
+	_expect(good, "CB36_six_or_seven_blows_and_ten_the_thug", out)
+
+## His bar full: on his knees some three seconds. Any blow ends him there; left alone he gets up as new.
+func _test_on_his_knees() -> void:
+	var seen := {}
+	for how: String in ["nobody", "fist", "glass", "push", "coin"]:
+		var man := await _duel(&"soldado", 1.5)
+		man.defends = false
+		man._strike_cool = 99.0
+		man.daze = 99.0
+		var filled := man.receive_punch(_player.global_position, &"chest", 1.0)
+		await _wait(0.4)
+		var kneels := man.is_kneeling() and man.rig.gait == &"Dazed" and man.is_open()
+		match how:
+			"nobody": await _wait(2.9)
+			"fist": var _r := man.receive_punch(_player.global_position, &"head", 1.0)
+			"glass": var _r := man.receive_stab(_player.global_position, &"chest", 1.0)
+			"push": var _r := man.receive_allomantic_blow(&"steel", _player.global_position)
+			"coin": man.receive_coin_hit(60.0, Vector3(0, 0, -1), man.rig.get_bone_points()["chest"] + Vector3(0, 0, 0.2))
+		seen[how] = [String(filled), kneels, String(man.get_state()), snappedf(man.daze, 1.0)]
+		await _clear()
+	_expect(seen["nobody"] == ["knees", true, "combat", 0.0] and seen["fist"][2] == "unconscious" and seen["push"][2] == "unconscious" and seen["glass"][2] == "dead" and seen["coin"][2] == "dead"
+		and seen.values().all(func(v: Array) -> bool: return v[1]), "CB37_on_his_knees_any_blow_ends_him_and_alone_he_gets_up", seen)
+
+## Director 2026-12-30 ("cada uno, su trabajo"): the shield covers who is hurt, the quickest goes to
+## your back, the strongest breaks your guard and the most frightened runs to the bell.
+func _test_every_man_his_job() -> void:
+	var zone := MistbornRestrictedZone.new()
+	zone.rects = [Rect2(BASE.x - 40.0, BASE.z - 40.0, 80.0, 80.0)]
+	_main.add_child(zone)
+	zone.hang_bell(BASE + Vector3(9.0, 0.0, -11.0), 0.0)
+	var seen := {}
+	for stop: bool in [false, true]:
+		zone.level = 0
+		zone.bells = 0
+		var men: Array[MistbornGuard] = []
+		for kind: StringName in [&"matabrumas", &"bruto", &"soldado", &"soldado", &"soldado"]:
+			men.append(await _guard(BASE + Vector3(men.size() * 1.6 - 3.2, 0.1, -4.0), kind))
+		await _reset(BASE + Vector3(0, 0.1, 0))
+		for man in men:
+			man.look_at(_player.global_position + Vector3(0.001, 0, 0), Vector3.UP)
+			man.call("_enter_combat", _player)
+		var hurt := men[2]
+		var parts := {}
+		var between := 0.0
+		var behind := -1.0
+		var runner: MistbornGuard = null
+		var from := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - from < (6500 if not stop else 3000):
+			await get_tree().physics_frame
+			_vitals.health = _vitals.max_health
+			hurt.daze = 80.0
+			for man in men:
+				var part := MistbornFightRoles.of(man)
+				if part != &"" and not parts.has(part):
+					parts[part] = String(man.kind)
+				if part == &"bell" and runner == null:
+					runner = man
+				if part == &"flank":
+					var off := ((man.global_position - _player.global_position) * Vector3(1, 0, 1)).normalized()
+					behind = maxf(behind, off.dot(_player.get_viewport().get_camera_3d().global_basis.z))
+			var to_you := ((_player.global_position - hurt.global_position) * Vector3(1, 0, 1)).normalized()
+			if men[0].covers_mate > 0:
+				between = maxf(between, ((men[0].global_position - hurt.global_position) * Vector3(1, 0, 1)).normalized().dot(to_you))
+			if stop and runner != null and not runner.is_down():
+				runner.call("_knock_out")
+		seen["stopped" if stop else "left"] = {"parts": parts, "between": snappedf(between, 0.01), "behind": snappedf(behind, 0.01), "bells": zone.bells, "level": zone.level, "ran": runner != null and runner.bell_runs > 0}
+		await _clear()
+	zone.queue_free()
+	var left: Dictionary = seen["left"]
+	var stopped: Dictionary = seen["stopped"]
+	_expect(left["parts"].get(&"cover") == "matabrumas" and left["parts"].get(&"breaker") == "bruto" and left["parts"].get(&"bell") == "soldado" and left["parts"].get(&"flank") == "soldado", "CB38_every_man_his_job", left)
+	_expect(left["between"] > 0.8 and left["behind"] > 0.6 and left["bells"] == 1 and stopped["bells"] == 0, "CB39_he_covers_he_goes_round_and_the_bell_is_a_man_you_can_stop", seen)
+
+## Whoever you cannot see is heard first, and his first blow goes by.
+func _test_nobody_hits_you_unheard() -> void:
+	var seen := {}
+	for sky: bool in [true, false]:
+		var man := await _duel(&"soldado", 1.6)
+		man._strike_cool = 99.0
+		(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, 55.0 if sky else -10.0)
+		await _wait(0.3)
+		var lost: Array[float] = []
+		for i in 2:
+			_vitals.health = _vitals.max_health
+			man._start_swing(Blow.WHITE)
+			await _wait(1.35)
+			lost.append(snappedf(_lost(), 0.1))
+			man._strike_cool = 99.0
+		seen["unseen" if sky else "seen"] = [lost[0], lost[1], man.gone_by]
+		await _clear()
+	_expect(seen["unseen"][0] == 0.0 and seen["unseen"][1] > 0.0 and seen["unseen"][2] == 1 and seen["seen"][0] > 0.0 and seen["seen"][2] == 0, "CB40_nobody_hits_you_unheard", seen)
 
 func _press(action: String, seconds := 0.05) -> void:
 	Input.action_press(action)
@@ -424,7 +541,7 @@ func _test_street_against() -> void:
 	_melee.throw_object()
 	await _wait(0.7)
 	var taken := shot.objects_taken
-	shot._stagger_left = 2.0
+	shot._reel(2.0, &"guard_break")
 	says[1] = shot.object_outcome(barrel, false)
 	_expect(says == [&"pushed", &"ko"] and taken == 0, "CB17_a_coinshot_pushes_it_aside_unless_he_is_open", {"says": says, "taken": taken})
 	barrel.queue_free()
@@ -499,7 +616,7 @@ func _test_answers_to_your_aim() -> void:
 	await _aim_at_head(man, 0.45)
 	var raised := _middle_of(man._shield).y - rest
 	var covered := _coin_to_face(man)
-	man._stagger_left = 1.0
+	man._reel(1.0, &"guard_break")
 	var opened := _coin_to_face(man)
 	Input.action_release("combat_aim")
 	_expect(before == &"kill" and covered == &"shield" and opened == &"kill" and raised > 0.2, "CB20_the_mistkiller_raises_his_shield_when_you_aim", {"before": before, "aimed": covered, "open": opened, "raised": raised})
@@ -545,7 +662,7 @@ func _test_same_trick_twice() -> void:
 	mate.call("_enter_combat", _player)
 	man.receive_allomantic_blow(&"steel", _player.global_position)
 	var second := mate.receive_allomantic_blow(&"steel", _player.global_position)
-	mate._stagger_left = 2.0
+	mate._reel(2.0, &"guard_break")
 	mate._push_reel = 0.0
 	var opened := mate.receive_allomantic_blow(&"steel", _player.global_position)
 	_expect(second == &"braced" and opened == &"helmet", "CB23_who_saw_a_push_expects_his_unless_he_is_open", {"second": second, "open": opened})
@@ -661,7 +778,7 @@ func _test_blow_cuts() -> void:
 	await _clear()
 	_expect(hit and cut and pose.begins_with("Hit_") and gave > 0.3 and over and goes_on and lost == 0.0, "CB27_a_blow_cuts_his_and_its_weight_ends", {"hit": hit, "cut": cut, "pose": pose, "gave": gave, "over": over, "speed": player_speed, "goes_on": goes_on, "lost": lost})
 
-## Four blows at one beat: he waits for the fourth behind his club, and his answer no blow cuts.
+## Your chain of three sends him back; he waits for the fourth behind his club, and his answer no blow cuts.
 func _test_same_beat() -> void:
 	var results: Array[String] = []
 	var man := await _duel(&"soldado", 1.4)
@@ -683,7 +800,7 @@ func _test_same_beat() -> void:
 	var _through := man.receive_punch(_player.global_position, &"head", 1.0)
 	var goes_on := man._strike_t >= 0.0
 	await _clear()
-	_expect(results == ["hit", "hit", "hit", "blocked"] and answers and goes_on, "CB28_the_fourth_at_one_beat_meets_his_guard", {"results": results, "answers": answers, "goes_on": goes_on})
+	_expect(results == ["hit", "hit", "staggered", "blocked"] and answers and goes_on, "CB28_the_fourth_at_one_beat_meets_his_guard", {"results": results, "answers": answers, "goes_on": goes_on})
 
 ## Q with the instant your fist lands (a little before it is kept): off his feet, into the man
 ## behind, and he takes his time to rise. Too early it is the Push of always.
