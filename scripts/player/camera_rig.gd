@@ -385,6 +385,9 @@ func _process(delta: float) -> void:
 	_recoil *= exp(-RECOIL_DECAY * delta)
 	var aim_ease := _aim_blend * _aim_blend * (3.0 - 2.0 * _aim_blend)
 	target_fov = lerpf(target_fov, fight_fov, smoothstep(0.0, 1.0, _fight_blend))
+	var coming := Time.get_ticks_msec() < _near_until
+	_near = lerpf(_near, _near_wanted if coming else 0.0, 1.0 - exp(-(16.0 if coming else 4.0) * delta))
+	target_fov -= CLOSER_FOV * _near
 	target_fov = lerpf(target_fov, aim_fov, aim_ease) + 2.5 * _recoil
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-(fov_smoothing + 9.0 * _launch + snap) * delta))
 
@@ -439,7 +442,7 @@ func _process(delta: float) -> void:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
 	var desired_shoulder := lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
 	_fight_blend = move_toward(_fight_blend, 1.0 if melee != null and melee.in_fight else 0.0, delta / 0.6)
-	distance_bonus += fight_distance_bonus * _fight_blend
+	distance_bonus += fight_distance_bonus * _fight_blend - CLOSER * _near
 	desired_shoulder = lerpf(desired_shoulder, fight_shoulder, _fight_blend)
 	if bible and focus_ease > 0.0:
 		# S-CAM-01: over the shoulder while Focus is held (eased with the Focus blend).
@@ -493,6 +496,18 @@ const RECOIL_DECAY := 11.0
 func add_recoil(strength: float) -> void:
 	if is_bible_camera():
 		_recoil = clampf(_recoil + strength * speed_effects_scale, -1.0, 1.2)
+
+## The lens comes in for a moment and goes back by itself: whole for the last man to fall, a hand for a blow
+## you turn (director 2026-12-30). Real seconds: the world may be standing still.
+const CLOSER := 0.9  # m
+const CLOSER_FOV := 7.0
+var _near := 0.0
+var _near_wanted := 0.0
+var _near_until := 0
+func come_close(how_much: float, seconds: float) -> void:
+	if is_bible_camera():
+		_near_wanted = how_much * speed_effects_scale
+		_near_until = Time.get_ticks_msec() + int(seconds * 1000.0)
 
 func _depth_under_crosshair() -> float:
 	var from := _camera.global_position

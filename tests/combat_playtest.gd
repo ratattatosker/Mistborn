@@ -20,7 +20,8 @@ func _run() -> void:
 		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_one_pair_of_arms",
 		"_test_fist_touches", "_test_blow_cuts", "_test_same_beat", "_test_link_push", "_test_link_pull", "_test_brute_stands",
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
-		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin"])
+		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin",
+		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -61,6 +62,11 @@ func _duel(kind: StringName, away: float, x := 0.0) -> MistbornGuard:
 	man._charge_cool = 99.0
 	man._throw_cool = 99.0
 	return man
+
+func _until(so: Callable, seconds: float) -> void:
+	var from := Time.get_ticks_msec()
+	while not so.call() and Time.get_ticks_msec() - from < int(seconds * 1000.0):
+		await get_tree().physics_frame
 
 func _lost() -> float:
 	return _vitals.max_health - _vitals.health
@@ -984,3 +990,97 @@ func _test_pewter_and_tin() -> void:
 	await _clear()
 	_expect(read and flew and sees and warned > 0.4 and wider > 0.2 and absf(paid - 2.0 * _melee.PEWTER_BLOW) < 1.5, "CB34_tin_reads_and_pewter_strikes",
 		{"read": read, "flew": flew, "result": String(_melee.last_result), "sees": sees, "warned": snappedf(warned, 0.01), "wider": snappedf(wider, 0.01), "paid": snappedf(paid, 0.1)})
+
+## Director 2026-12-30 ("crece con el combo"): three frames for a blow, five for the one that closes the
+## chain, seven for the whole arm and ten for the one that floors him; the painted frame only for the great.
+func _test_it_weighs_what_it_does() -> void:
+	var ink := get_tree().get_first_node_in_group("mistborn_ink_frame") as MistbornInkFrame
+	var other := await _guard(BASE + Vector3(9.0, 0.1, -9.0), &"soldado")  # he is not the last
+	other.set_physics_process(false)
+	other.call("_enter_combat", _player)
+	var man := await _duel(&"soldado", 1.5)
+	man.set_physics_process(false)
+	man.defends = false
+	var drawn := ink.shown
+	var stood := {}
+	for turn in 3:
+		_melee.last_drag = 0.0
+		await _click()
+		await _until(func() -> bool: return _melee.last_drag > 0.0, 1.0)
+		stood[turn + 1] = snappedf(_melee.last_drag, 0.001)
+		await _wait(0.18)
+	man._stagger_left = 0.0
+	man.daze = 0.0
+	await _wait(0.8)
+	_melee.last_drag = 0.0
+	await _hold_click(0.7)
+	await _until(func() -> bool: return _melee.last_drag > 0.09, 0.6)
+	stood["heavy"] = snappedf(_melee.last_drag, 0.001)
+	await _wait(0.6)
+	man.daze = 100.0
+	man.call("_is_full")
+	_melee.last_drag = 0.0
+	await _click()
+	await _until(func() -> bool: return man.is_down(), 1.0)
+	stood["ko"] = snappedf(_melee.last_drag, 0.001)
+	_expect(stood == {1: 0.05, 2: 0.05, 3: 0.083, "heavy": 0.117, "ko": 0.167} and ink.shown == drawn, "CB41_it_stops_you_as_much_as_it_does_and_nothing_is_painted", {"stood": stood, "painted": ink.shown - drawn})
+	other.queue_free()
+	await _clear()
+
+## The last one: the lens comes in, it weighs double and the picture is painted once. A parry paints it too.
+func _test_the_last_one() -> void:
+	var ink := get_tree().get_first_node_in_group("mistborn_ink_frame") as MistbornInkFrame
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	var man := await _duel(&"soldado", 1.5)
+	man.set_physics_process(false)
+	man.daze = 100.0
+	man.call("_is_full")
+	var drawn := ink.shown
+	var far := rig._current_distance
+	_melee.last_drag = 0.0
+	await _click()
+	await _until(func() -> bool: return man.is_down(), 1.0)
+	await _wait(0.2)
+	var last := {"drag": snappedf(_melee.last_drag, 0.001), "painted": ink.shown - drawn, "closer": snappedf(far - rig._current_distance, 0.1)}
+	await _wait(1.6)
+	last["back"] = rig._near < 0.05
+	await _clear()
+	man = await _duel(&"soldado", 1.6)
+	man._strike_cool = 99.0
+	drawn = ink.shown
+	man._start_swing(Blow.WHITE)
+	await _until(func() -> bool: return man.strike_time_to_hit() < 0.15, 2.0)
+	Input.action_press("counter")
+	await _wait(0.05)
+	Input.action_release("counter")
+	last["parry"] = ink.shown - drawn
+	_expect(last["drag"] == 0.334 and last["painted"] == 1 and last["closer"] >= 0.4 and last["back"] and last["parry"] == 1, "CB42_the_last_one_weighs_double_and_is_painted", last)
+	await _clear()
+
+## Wounded the city goes far away but does not go silent, and whoever strikes from where you do not look
+## brings all of it back.
+func _test_what_you_hear() -> void:
+	var ears := get_tree().get_first_node_in_group("mistborn_ears") as MistbornEars
+	var hud := get_tree().get_first_node_in_group("mistborn_hurt_hud") as MistbornHurtHUD
+	var man := await _duel(&"soldado", 1.6)
+	man._strike_cool = 99.0
+	man.set_physics_process(false)
+	man.global_position = _player.global_position + _player.get_viewport().get_camera_3d().global_basis.z * Vector3(1, 0, 1) * 6.0
+	await _wait(0.3)
+	var well := [ears.quiet, ears.far]
+	for i in 100:
+		_vitals.health = _vitals.max_health * 0.1
+		await get_tree().physics_frame
+	var hurt := [snappedf(ears.quiet, 0.01), snappedf(ears.far, 0.01), snappedf(ears.steps, 0.01), snappedf(hud.dying, 0.01)]
+	man._start_swing(Blow.WHITE)
+	var opened := false
+	for i in 20:
+		_vitals.health = _vitals.max_health * 0.1
+		await get_tree().physics_frame
+		opened = opened or ears.far < 0.1 and ears.quiet < 0.1
+	man._cancel_swing()
+	_vitals.health = _vitals.max_health
+	await _wait(2.0)
+	_expect(well == [0.0, 0.0] and hurt[0] < 0.5 and hurt[1] > 0.6 and hurt[2] > 0.9 and hurt[3] > 0.9 and opened and ears.far < 0.05 and hud.dying < 0.05,
+		"CB43_nearly_down_the_city_is_far_but_you_hear_who_strikes", {"well": well, "hurt": hurt, "opened": opened, "after": [ears.far, hud.dying]})
+	await _clear()

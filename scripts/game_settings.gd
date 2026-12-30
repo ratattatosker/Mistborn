@@ -81,6 +81,8 @@ const DEFAULTS := {
 	"invert_y": false,
 	"fov": 60.0,
 	"speed_effects": 1.0,
+	# Director 2026-12-30: the flash of ink on the great blows; it bothers some eyes.
+	"painted_frames": true,
 	"show_perf": false,
 	# Director 2026-12-10: controls panel top right (Assassin's Creed style).
 	"show_controls": true,

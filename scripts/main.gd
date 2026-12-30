@@ -70,6 +70,7 @@ func _ready() -> void:
 	var sfx := SfxScript.new()
 	sfx.name = "Sfx"
 	add_child(sfx)
+	add_child(MistbornEars.new())
 	var refuge_service := RefugeServiceScript.new()
 	refuge_service.name = "RefugeService"
 	add_child(refuge_service)
@@ -79,6 +80,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_coin_pool()
 	add_child(MistbornBrushFx.new())
+	add_child(MistbornInkFrame.new())
 	if enable_minimap:
 		_build_minimap()
 	_build_coordinate_readout()

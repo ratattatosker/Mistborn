@@ -1173,12 +1173,24 @@ func _die(push := Vector3.ZERO) -> void:
 	_fall(&"dead", push)
 	_impact_slowmo()
 
+## Nobody else who means you harm is near him.
+func is_last() -> bool:
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		if g != self and g.is_hostile() and g.global_position.distance_to(global_position) < 20.0:
+			return false
+	return true
+
+## A blow like this one floors him, unless he stops it.
+func about_to_fall(blade: bool, heavy: bool, power: float) -> bool:
+	if is_kneeling() or is_open() and not _pewter() and (blade or heavy):
+		return true
+	return blade and health <= _max_health * CUT_SHARE * _one_blow(power) * (WHOLE_ARM if heavy else 0.9)
+
 ## 0.3 s of slow motion, only on the blow that ends the fight (director 2026-12-23: with it on
 ## every kill nothing weighed).
 func _impact_slowmo() -> void:
-	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		if g != self and bool(g.call("is_hostile")) and (g as Node3D).global_position.distance_to(global_position) < 20.0:
-			return
+	if not is_last():
+		return
 	get_tree().call_group("mistborn_world_time_controller", "hold", &"impact_slowmo", 0.25, 0.4, 0.3)
 
 ## Knocked out by hand (S-PE-04/05): down for the night; hands never kill.
@@ -1215,11 +1227,17 @@ func _tumble(delta: float, pace: float) -> void:
 	elif not is_on_floor():
 		_tumble_left = maxf(_tumble_left, 0.2)
 
+## The last of them falls this close to you: a painted frame (ink_frame.gd).
+const DRAWN_WITHIN := 6.0
+
 func _fall(down_state: StringName, push := Vector3.ZERO) -> void:
 	_drop_attack_token()
 	note_trouble(get_tree(), global_position)
 	# Who did it: he remembers it if he had you clearly in view (for whoever wakes him).
 	var p := _get_player()
+	if is_hostile() and is_last() and p != null and p.global_position.distance_to(global_position) < DRAWN_WITHIN:
+		_impact_slowmo()
+		MistbornInkFrame.flash(self, global_position + Vector3.UP * 1.3, p.get_node_or_null("Visual"), rig)
 	_saw_attacker = state == &"combat" or awareness >= 0.8
 	_attacker_seen_at = p.global_position if p != null else global_position
 	_attacker_mancer = knows_allomancer
@@ -1488,6 +1506,8 @@ func _start_swing(what: Blow, from := 0.0) -> void:
 	blow = what
 	var cam := get_viewport().get_camera_3d()
 	_out_of_your_sight = cam != null and not cam.is_position_in_frustum(global_position + Vector3.UP * 1.3)
+	if _out_of_your_sight:
+		get_tree().call_group(MistbornEars.GROUP, "listen", GOLD_WINDUP)
 	if _out_of_your_sight and not _warned_you:
 		_emit(global_position + Vector3.UP * 0.1, 15.0, &"footstep")
 		_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")

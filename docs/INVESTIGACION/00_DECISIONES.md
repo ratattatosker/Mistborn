@@ -1177,3 +1177,18 @@ No se da por descartado para siempre, pero no se programa sin preguntarlo otra v
 - **Siluetas azules:** se quedaban tras la muerte y en T-pose: «creo que tendremos que cambiar el enfoque de las siluetas azules».
 - La ciudad te nota: telas, faroles y humo; huellas y charcos; lo que golpeas se rompe. Sin cuervos, perros ni gente que señala.
 - Teclado y ratón. El mando, más adelante si lo pide.
+
+## 2026-12-30 (4) · ¿Tiene buena sinergia? (pregunta del director)
+
+> «crees genuinamente que todo lo que estás metiendo tiene buena sinergia? que nada está ahi solo porque el solo queda bonito pero no pega con todo lo demas?»
+
+Respuesta: la base sí; cuatro cosas se estorbaban, porque se aprobaron de una en una y nunca se habían probado juntas. Regla desde ahora: lo que entre te dice algo o cambia lo que haces; y antes de entregar se juega una noche con todo encendido y se propone qué sobra.
+
+- **Una señal, un significado**, y la parada conserva la imagen pintada:
+  - Silencio: casi te ven, y nada más. La parada ya no calla la calle: es una nota limpia y la imagen pintada.
+  - Casi muerto: tu corazón, sus pasos y el carboncillo, con la ciudad lejos pero no muda. A quien te ataca desde donde no miras se le oye siempre.
+  - En lo alto calla el viento; la música aguanta una nota y vuelve al caer.
+  - El símbolo de un metal se pinta donde se queda, junto a tu vida: un solo sitio.
+- **Colores de la imagen pintada:** los suyos. De noche, negro azulado y blanco; de tarde, rojo, negro y ceniza. El fondo crema del principio subía el brillo de la pantalla de 0,28 a 0,69 y se quitó; con los suyos no cambia (0,30 y 0,25).
+- El peso sin Peltre solo toca arrancar, frenar y girar: nunca esquivar, saltar ni golpear.
+- **Huellas:** «Solo adorno»: nadie las sigue. **Lo que se rompe:** «Solo se rompe»: no deja metal ni avisa. La bruma no delata a quien quema metales y los faroles que se balancean no avisan a nadie; telas y humo se quedan. No volver a proponerlo sin que lo pida.

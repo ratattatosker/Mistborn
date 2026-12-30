@@ -52,6 +52,8 @@ var finishers := 0
 ## Last blow: the zone it went to and what it did (&"hit", &"blocked", &"ko"...).
 var last_zone := &""
 var last_result := &""
+## Seconds the two of you stood still for it.
+var last_drag := 0.0
 var combo := 0
 ## &"fists" or &"daggers".
 var mode := &"fists"
@@ -500,6 +502,7 @@ func sky_blow(guard: Node3D, hard: bool) -> void:
 	sky_blows += 1
 	guard.call("fall_upon", hard, 4.0 if _pewter_on() else 10.0)
 	_feel(&"ko" if hard else &"staggered", guard.global_position + Vector3.UP * 1.2)
+	MistbornInkFrame.flash(self, guard.global_position + Vector3.UP * 1.3, _body(), (guard as MistbornGuard).rig)
 
 ## Iron asks here first on every fresh E: true when E was spent on the fight. Looking up it never
 ## is: then E takes you out of there.
@@ -899,7 +902,20 @@ func _start_blow() -> void:
 	_announced = false
 	_cooldown_left = _windup + HEAVY_REST if _heavy else maxf(_cooldown_left, DAGGER_COOLDOWN if mode == &"daggers" else punch_cooldown)
 	_animate(_blow, _windup)
+	_ends_it = _struck != null and _struck.is_hostile() and _struck.is_last() and _struck.about_to_fall(mode == &"daggers", _heavy, _power)
+	if _ends_it:
+		_lens(1.0, _windup + 0.55)
 	get_tree().call_group("mistborn_sfx", "play_at", "whoosh", _player.global_position + Vector3.UP * 1.3, -7.0 if _heavy else -13.0)
+
+## The last one, and this blow floors him (director 2026-12-30, "remate solo en el último"): the lens comes
+## in and it weighs double.
+const LAST_WEIGHS := 2.0
+var _ends_it := false
+
+func _lens(how_much: float, seconds: float) -> void:
+	var rig := _player.get_node_or_null("CameraRig") as MistbornCameraRig
+	if rig != null:
+		rig.come_close(how_much, seconds)
 
 ## You run at him if he is out of reach; then your body carries the blow and stops where the fist
 ## lands on him.
@@ -989,24 +1005,35 @@ func _try_finisher() -> bool:
 ## What one blow weighs (director 2026-12-23, of the old one: "no pesa"): [seconds everything holds
 ## still, camera shake, how far the lens jumps in].
 const WEIGHT := {&"blocked": [0.05, 0.12, 0.0], &"hit": [0.06, 0.22, 0.1], &"staggered": [0.09, 0.34, 0.3], &"kill": [0.10, 0.34, 0.3],
-	&"guard_broken": [0.13, 0.42, 0.5], &"parry": [0.13, 0.40, 0.6], &"ko": [0.15, 0.55, 0.7]}
+	&"guard_broken": [0.13, 0.42, 0.5], &"knees": [0.13, 0.42, 0.5], &"parry": [0.13, 0.30, 0.6], &"ko": [0.15, 0.55, 0.7]}
 const HEAVY_WEIGHT := 1.6
-## Your fist on a man stops only the two of you, and this long (s; measured on Ragnarök).
-const DRAG := {&"blocked": 0.03, &"hit": 0.035, &"staggered": 0.05, &"guard_broken": 0.06, &"kill": 0.05, &"ko": 0.07}
-const HEAVY_DRAG := 1.4
+## Your blow on a man stops only the two of you, and the longer the more it does (s; director 2026-12-30:
+## three frames, five the one that closes the chain, seven the whole arm, ten the one that floors him).
+const DRAG := {&"blocked": 0.03, &"hit": 0.05, &"staggered": 0.083, &"guard_broken": 0.117, &"knees": 0.117, &"kill": 0.167, &"ko": 0.167}
+const DRAG_CLOSES := 0.083
+const DRAG_HEAVY := 0.117
 
 ## Hit-stop, shake and sound for one blow (director 2026-12-18: "pausa de impacto,
 ## sacudida y sonido, reacción del cuerpo"). `man`: your own arm is on him, and it weighs on the two
 ## of you; else the whole world holds still for it, which is skipped headless.
 func _feel(result: StringName, at: Vector3, heavy := false, man: MistbornGuard = null) -> void:
 	var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
-	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "heavy_hit", &"ko": "heavy_hit", &"staggered": "heavy_hit" if heavy else "punch_heavy", &"kill": "whoosh", &"parry": "parry"}.get(result, "punch_hit") as String
-	if sfx != null:
-		sfx.call("play_at", sound, at, 0.0 if sound in ["heavy_hit", "parry"] else -2.0)
+	var sound := {&"dodged": "whoosh", &"blocked": "punch_block", &"guard_broken": "heavy_hit", &"knees": "heavy_hit", &"ko": "heavy_hit", &"staggered": "heavy_hit" if heavy else "punch_heavy", &"kill": "whoosh", &"parry": "parry"}.get(result, "punch_hit") as String
+	if result == &"parry":
+		# One clean note, like a glass (director 2026-12-30), and the picture painted.
+		get_tree().call_group("mistborn_sfx", "play", "parry_note", -3.0)
+		_lens(0.3, 0.35)
+	elif sfx != null:
+		sfx.call("play_at", sound, at, 0.0 if sound == "heavy_hit" else -2.0)
 	if result == &"dodged":
 		return
 	if man != null:
-		var seconds: float = DRAG.get(result, 0.035) * (HEAVY_DRAG if heavy else 1.0)
+		var seconds: float = DRAG.get(result, 0.05)
+		if result != &"blocked":
+			seconds = maxf(seconds, DRAG_HEAVY if heavy else (DRAG_CLOSES if combo % CLOSES == 0 else 0.0))
+		if _ends_it and result in [&"ko", &"kill"]:
+			seconds *= LAST_WEIGHS
+		last_drag = seconds
 		man.drag(seconds)
 		if _body() != null:
 			_body().land_blow(_blow, seconds)
@@ -1049,7 +1076,7 @@ func _burst(at: Vector3, result: StringName) -> void:
 		if parried:
 			MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.WAVE, spot, 1.6, Color(1.0, 0.95, 0.82, 0.7), 0.3)
 		return
-	var strong := result in [&"ko", &"staggered", &"guard_broken", &"kill"]
+	var strong := result in [&"ko", &"staggered", &"guard_broken", &"knees", &"kill"]
 	if mode == &"daggers" or result == &"kill":
 		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SLASH, spot, 1.5, Color(0.92, 0.95, 1.0, 0.75), 0.26)
 	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.HIT, spot, 1.35 if strong else 0.85, Color(1.0, 0.90, 0.78, 0.8), 0.36 if strong else 0.28)
@@ -1179,5 +1206,7 @@ func try_counter() -> bool:
 		_animate("Cross_Head", 0.0)
 	else:
 		_animate("BLOCK")
-	_feel(&"parry", guard.global_position.lerp(_player.global_position, 0.5) + Vector3.UP * 1.3)
+	var between := guard.global_position.lerp(_player.global_position, 0.5) + Vector3.UP * 1.3
+	_feel(&"parry", between)
+	MistbornInkFrame.flash(self, between, _body(), (guard as MistbornGuard).rig)
 	return true

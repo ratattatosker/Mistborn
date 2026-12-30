@@ -23,7 +23,6 @@ const WHOLE := 88.0
 
 var _player: Node3D
 var _emotions: MistbornEmotionController
-var _filter: AudioEffectLowPassFilter
 var _told := false
 
 ## Builds it at `position` with the city's own pieces. `gates`: which way each wing looks (yaw of its +X).
@@ -168,18 +167,8 @@ func _process(delta: float) -> void:
 		get_tree().call_group("mistborn_metal_hud", "show_message", "El Lord Legislador aplaca a quien se acerca. El Cobre te protege.", 6.0)
 
 func _muffle(despair: float) -> void:
-	if _filter == null:
-		_filter = AudioEffectLowPassFilter.new()
-		AudioServer.add_bus_effect(0, _filter)
-	_filter.cutoff_hz = lerpf(16000.0, 700.0, sqrt(despair))
-	AudioServer.set_bus_effect_enabled(0, _effect(), despair > 0.02)
-
-func _effect() -> int:
-	for i in AudioServer.get_bus_effect_count(0):
-		if AudioServer.get_bus_effect(0, i) == _filter:
-			return i
-	return -1
+	get_tree().call_group(MistbornEars.GROUP, "ask", &"despair", 0.0, 0.85 * sqrt(despair) if despair > 0.02 else 0.0)
 
 func _exit_tree() -> void:
-	if _filter != null:
-		AudioServer.remove_bus_effect(0, _effect())
+	if get_tree() != null:
+		_muffle(0.0)

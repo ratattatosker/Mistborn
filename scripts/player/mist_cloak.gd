@@ -118,6 +118,15 @@ func _soak(delta: float) -> void:
 	var head := (_skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone("Head"))).origin.y + 0.35
 	_stain(lerpf(_player.global_position.y - 0.15, head, _ink) if _ink > 0.0 else -10000.0)
 
+## A coat of ink with the folds it has now (ink_frame.gd).
+func drawn() -> ShaderMaterial:
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://scripts/player/mist_cloak_ink.gdshader")
+	ink.render_priority = 127
+	for what: StringName in [&"brush", &"points", &"clock", &"flutter", &"carry"]:
+		ink.set_shader_parameter(what, _material.get_shader_parameter(what))
+	return ink
+
 func _stain(height: float) -> void:
 	_material.set_shader_parameter(&"ink", height)
 	_model.set_instance_shader_parameter(&"ink", height)

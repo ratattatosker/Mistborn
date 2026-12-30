@@ -54,7 +54,7 @@ func _ready() -> void:
 		p.unit_size = 4.0
 		p.max_db = 3.0
 		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		p.bus = &"Master"
+		p.bus = MistbornEars.bus(MistbornEars.WORLD)
 		add_child(p)
 		_voices.append(p)
 
@@ -200,6 +200,7 @@ func _play_voice(kind: StringName, position: Vector3, strength: float) -> void:
 	if chosen.playing and float(chosen.get_meta("strength", 0.0)) > strength:
 		return
 	chosen.stream = stream
+	chosen.bus = MistbornEars.STEPS if kind == &"footstep" else MistbornEars.WORLD
 	chosen.global_position = position
 	chosen.volume_db = linear_to_db(clampf(0.25 + strength * 0.85, 0.05, 1.0))
 	chosen.pitch_scale = _rng.randf_range(0.92, 1.08)

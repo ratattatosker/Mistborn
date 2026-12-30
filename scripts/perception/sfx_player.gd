@@ -21,6 +21,7 @@ func _ready() -> void:
 		_players2d.append(p)
 		var q := AudioStreamPlayer3D.new()
 		q.unit_size = 6.0
+		q.bus = MistbornEars.bus(MistbornEars.WORLD)
 		add_child(q)
 		_players3d.append(q)
 

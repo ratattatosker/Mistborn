@@ -21,6 +21,7 @@ func _ready() -> void:
 		p.unit_size = radius * 0.25
 		p.max_distance = radius * 1.6
 		p.volume_db = -6.0
+		p.bus = MistbornEars.bus(MistbornEars.WORLD)
 		p.autoplay = true
 		add_child(p)
 

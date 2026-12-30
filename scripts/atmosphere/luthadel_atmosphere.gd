@@ -331,13 +331,13 @@ func _update_perception(_delta: float) -> void:
 		_mist.call("set_glare", glare)
 	_update_hurt_saturation()
 
-## Hurt: the world loses its colour below 60 % health (down to 35 % saturation at 0).
+## Hurt: below half your health the world loses its colour, all but a trace (director 2026-12-30).
 ## Free: it rides the tonemap pass that already runs.
 var hurt_saturation := 1.0
 func _update_hurt_saturation() -> void:
 	var vitals := _player_ref.get_node_or_null("Vitals") if _player_ref != null else null
 	var frac := float(vitals.call("get_health_fraction")) if vitals != null else 1.0
-	var k := 1.0 - 0.65 * clampf((0.6 - frac) / 0.6, 0.0, 1.0)
+	var k := lerpf(0.10, 1.0, smoothstep(0.10, 0.50, frac))
 	var emotions := _player_ref.get_node_or_null("Emotions") if _player_ref != null else null
 	if emotions != null:
 		k *= 1.0 - 0.8 * float(emotions.get("despair"))  # near Kredik Shaw

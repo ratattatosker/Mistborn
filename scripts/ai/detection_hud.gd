@@ -47,6 +47,7 @@ const BAR_W := 70.0
 const BAR_H := 9.0
 const BAR_SHOW_MS := 6000
 const BAR_RANGE := 30.0
+var _daze := {}
 var _chip := {}
 var bars := 0
 
@@ -178,6 +179,7 @@ func _bar_range(guard: Node) -> float:
 func _update_bars(delta: float) -> bool:
 	var now := Time.get_ticks_msec()
 	var keep := {}
+	var full := {}
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
 		if not (g as Node3D).visible or bool(g.call("is_down")):
 			continue
@@ -190,7 +192,9 @@ func _update_bars(delta: float) -> bool:
 		if now - last > 700:
 			chip = move_toward(chip, frac, delta * 0.5)
 		keep[id] = maxf(chip, frac)
+		full[id] = move_toward(float(_daze.get(id, 0.0)), clampf((g as MistbornGuard).daze / MistbornGuard.KO_DAZE, 0.0, 1.0), delta * 0.6)
 	_chip = keep
+	_daze = full
 	return not _chip.is_empty()
 
 func _draw_bars() -> void:
@@ -214,10 +218,25 @@ func _draw_bars() -> void:
 		S.stroke(_draw, p - half, p + half, BAR_H, COMBAT, 0, frac)
 		bars += 1
 		var guard := g as MistbornGuard
-		if guard.is_open():
-			var under := Vector2(0.0, 9.0)
-			S.stroke(_draw, p - half + under, p + half + under, BAR_H * 0.7, S.GOLD, 0, clampf(guard._stagger_left / 1.6, 0.0, 1.0))
+		_draw_daze(guard, p + Vector2(0.0, 9.0))
 		_draw_ask(guard, p - Vector2(0.0, 27.0))
+
+## The second bar (director 2026-12-30): every good blow adds to it, pale first and then gold. Full, he is
+## on his knees; it beats and runs out with the time you have. Open to anything, its gold is lit.
+func _draw_daze(guard: MistbornGuard, at: Vector2) -> void:
+	var half := Vector2(BAR_W * 0.5, 0.0)
+	var frac := clampf(guard.daze / MistbornGuard.KO_DAZE, 0.0, 1.0)
+	if guard.is_kneeling():
+		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.022)
+		S.stroke(_draw, at - half * 1.12, at + half * 1.12, BAR_H * (1.7 + 0.5 * beat), S.UNDER, 6)
+		S.stroke(_draw, at - half * 1.06, at + half * 1.06, BAR_H * (1.0 + 0.25 * beat), S.GOLD.lerp(Color.WHITE, 0.55 * beat), 0, guard._kneel_left / MistbornGuard.KNEELS)
+		return
+	var shown := float(_daze.get(guard.get_instance_id(), 0.0))
+	if maxf(shown, frac) < 0.02 and not guard.is_open():
+		return
+	S.stroke(_draw, at - half, at + half, BAR_H * 1.2, S.UNDER, 6)
+	S.stroke(_draw, at - half, at + half, BAR_H * 0.75, Color(1.0, 0.97, 0.86, 0.95), 0, frac)
+	S.stroke(_draw, at - half, at + half, BAR_H * 0.75, S.GOLD.lerp(Color.WHITE, 0.5) if guard.is_open() else S.GOLD, 0, minf(shown, frac))
 
 ## What his blow asks of you: the ring closes on the key as it comes, and the key lights up when it
 ## is time to press it.

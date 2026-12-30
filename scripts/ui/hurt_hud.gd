@@ -5,13 +5,15 @@ class_name MistbornHurtHUD
 ## diga que me golpearon, actualmente muero sin enterarme prácticamente").
 ##  - A blow: your head snaps away from it, time catches for an instant, a thud, and a red
 ##    stroke by the reticle on the side it came from.
-##  - Wounds: red strokes at the edges; under LOW_LIFE they beat with your heart, faster the
-##    nearer you are to falling.
+##  - Wounds: under LOW_LIFE the colour goes (luthadel_atmosphere.gd), charcoal comes in from the edges
+##    and beats with your heart, a line of chalk trembles around you, and the city goes far away behind
+##    your heart and their steps (director 2026-12-30).
 ##  - The fall: you see yourself go down and what brought you down, and the dark closes.
 ## The push-back and the stagger are the body's own business: player_vitals.gd, take_blow().
 
 const S := preload("res://scripts/ui/hud_style.gd")
 const LOW_LIFE := 0.35
+const NEARLY_DOWN := 0.12
 const MARK_SECONDS := 1.1
 const MARK_RADIUS := 84.0
 
@@ -21,7 +23,10 @@ var _draw: Control
 var marks: Array = []
 var beats := 0
 var _flash := 0.0
-var _hurt := 0.0
+var _charcoal: ColorRect
+## 0..1: how near you are to falling.
+var dying := 0.0
+var _chalk: ShaderMaterial
 var _beat := 0.0
 var _beat_left := 0.0
 ## The fall: seconds since you went down, and how dark it is.
@@ -32,6 +37,17 @@ var _busy := true
 func _ready() -> void:
 	add_to_group("mistborn_hurt_hud")
 	layer = 28  # over the rest of the HUD: the dark covers it too
+	_charcoal = ColorRect.new()
+	_charcoal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_charcoal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_charcoal.material = ShaderMaterial.new()
+	(_charcoal.material as ShaderMaterial).shader = preload("res://scripts/ui/charcoal.gdshader")
+	(_charcoal.material as ShaderMaterial).set_shader_parameter(&"brush", MistbornLooks.BRUSH)
+	_charcoal.visible = false
+	var under := CanvasLayer.new()  # what you need to read stays on top of it
+	under.layer = 0
+	add_child(under)
+	under.add_child(_charcoal)
 	_draw = S.canvas(self, _on_draw)
 
 func _connect() -> void:
@@ -58,8 +74,10 @@ func _on_struck(from: Vector3, weight: float) -> void:
 		sfx.call("play", "hurt", -5.0 + 4.0 * minf(weight, 1.5), randf_range(0.92, 1.05))
 	var rig := _player.get_node_or_null("CameraRig")
 	if rig != null and rig.has_method("add_kick"):
-		rig.call("add_kick", from, weight)
-		rig.call("add_shake", 0.35 * weight)
+		# A third of what it was: his blow shook the picture three times more than yours (2026-12-30).
+		rig.call("add_kick", from, weight / 3.0)
+		rig.call("add_shake", 0.12 * weight)
+	get_tree().call_group(MistbornEars.GROUP, "ask", &"struck", 0.0, 0.9, 0.0, 0.5, 3.0)
 	_hold_time(&"hitstop", 0.03, 0.03, 0.08)
 
 func _hold_time(id: StringName, world: float, you: float, seconds: float) -> void:
@@ -72,7 +90,7 @@ func _process(delta: float) -> void:
 	var vitals := _player.get_vitals()
 	var life := vitals.get_health_fraction()
 	_flash = maxf(_flash - delta * 1.6, 0.0)
-	_hurt = move_toward(_hurt, 1.0 - life, delta * 1.5)
+	_come_apart(smoothstep(LOW_LIFE, NEARLY_DOWN, life) if not vitals.is_fallen() else 0.0, delta)
 	_beat = maxf(_beat - delta * 2.6, 0.0)
 	for m: Array in marks:
 		m[1] -= delta
@@ -91,19 +109,42 @@ func _process(delta: float) -> void:
 				beats += 1
 				var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 				if sfx != null:
-					sfx.call("play", "heartbeat", lerpf(0.0, -8.0, life / LOW_LIFE))
-	var busy := _flash > 0.0 or _hurt > 0.01 or _dark > 0.0 or not marks.is_empty() or _down_for >= 0.0
+					sfx.call("play", "heartbeat", lerpf(3.0, -7.0, life / LOW_LIFE))
+	var busy := _flash > 0.0 or _dark > 0.0 or not marks.is_empty() or _down_for >= 0.0
 	if busy or _busy:
 		_draw.queue_redraw()
 	_busy = busy
+
+func _come_apart(want: float, delta: float) -> void:
+	dying = move_toward(dying, want, delta * 1.5)
+	get_tree().call_group(MistbornEars.GROUP, "ask", &"dying", 0.35 * dying, 0.75 * dying, dying)
+	_charcoal.visible = dying > 0.01
+	if not _charcoal.visible:
+		if _chalk != null:
+			_line_around(null)
+		return
+	var coal := _charcoal.material as ShaderMaterial
+	coal.set_shader_parameter(&"amount", clampf(dying * 0.85 + _beat * 0.15, 0.0, 1.0))
+	coal.set_shader_parameter(&"shape", _charcoal.size.x / maxf(_charcoal.size.y, 1.0))
+	if _chalk == null:
+		var chalk := ShaderMaterial.new()
+		chalk.shader = MistbornInkFrame.FIGURE
+		chalk.set_shader_parameter(&"brush", MistbornLooks.BRUSH)
+		_line_around(chalk)
+	_chalk.set_shader_parameter(&"chalk", dying)
+
+func _line_around(chalk: ShaderMaterial) -> void:
+	for part: MeshInstance3D in _player.get_node("Visual").find_children("*", "MeshInstance3D", true, false):
+		if not part is MistbornMistCloak and part.material_overlay == _chalk:
+			part.material_overlay = chalk
+	_chalk = chalk
 
 func _on_draw() -> void:
 	if _player == null:
 		return
 	var size := _draw.size
-	var amount := clampf(maxf(_hurt * 0.55 + _beat * 0.4, _flash), 0.0, 1.0)
-	if amount > 0.01:
-		S.edges(_draw, Color(lerpf(0.40, 0.62, _flash), 0.03, 0.02, 0.8 * amount))
+	if _flash > 0.01:
+		S.edges(_draw, Color(0.62, 0.03, 0.02, 0.8 * _flash))
 	var cam := get_viewport().get_camera_3d()
 	for m: Array in marks:
 		if cam == null:
