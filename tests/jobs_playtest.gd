@@ -37,6 +37,14 @@ func _give(id: StringName) -> void:
 	_jobs.start(0.0, id)
 	await _frames(3)
 
+## Over him, from where he sees you: from what he does not see he does not run.
+func _in_his_sight(man: MistbornGuard) -> void:
+	for off: Vector3 in [Vector3(2.8, 12.0, 0.0), Vector3(11.0, 6.0, 0.0), Vector3(25.0, 17.0, 0.0)]:
+		for k in 8:
+			_player.global_position = man.global_position + off.rotated(Vector3.UP, (k - 1) * TAU / 8.0)
+			if man.hunt._sees(_player, man.global_position.distance_to(_player.global_position)):
+				return
+
 func _put(at: Vector3) -> void:
 	_player.global_position = at
 	_player.velocity = Vector3.ZERO
@@ -183,7 +191,7 @@ func _run() -> void:
 	var frames := 0
 	_player.set_physics_process(false)
 	while man.coins_left > 0 and frames < 3600 and _on(&"soplon"):
-		_player.global_position = man.global_position + Vector3(2.0, 12.0, 2.0)  # where he always sees you
+		_in_his_sight(man)
 		await _frames(1)
 		frames += 1
 	var far := man.global_position.distance_to(from)
