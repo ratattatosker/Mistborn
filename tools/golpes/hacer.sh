@@ -10,5 +10,5 @@ done
 juego() { timeout 200 godot --headless --path . -s "tools/golpes/$1" 2>&1 | grep -E 'GOLPES|SCRIPT ERROR|Parse Error'; }
 juego lee_capturas.gd
 juego lee_personaje.gd
-python3 tools/golpes/clips.py
+python3 tools/golpes/dagas.py
 juego escribe.gd

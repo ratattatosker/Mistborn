@@ -455,7 +455,7 @@ NOM = {
     "Lo_Recibes": "Catch",
 }
 DAT = {"toca": "contact", "lejos": "far", "mano": "hand", "diana": "spot", "contra": "against", "sigue": "stays", "sale": "speed"}
-if __name__ == "__main__":
+def guarda():
     o = []
     M_ = []
     for n, (p, r) in CLIPS.items():
@@ -478,3 +478,7 @@ if __name__ == "__main__":
     np.concatenate(o).astype("<f4").tofile(DATOS + "clips.bin")
     json.dump(M_, open(DATOS + "clips.json", "w"), indent=0)
     print(len(M_), "clips", sum(len(x) for x in o) * 4 // 1024, "KB")
+
+
+if __name__ == "__main__":
+    guarda()

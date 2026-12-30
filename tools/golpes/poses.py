@@ -1,6 +1,8 @@
 """Postura y movimiento sobre el esqueleto: mezclar, orientar, sumar giros, pisar y alcanzar.
 TT y NF son los segundos y el número de fotogramas del clip que se está haciendo (clips.py los cambia)."""
 
+from scipy.interpolate import PchipInterpolator
+
 from esqueleto import *
 
 SS = lambda x: (lambda u: u * u * (3 - 2 * u))(np.clip(x, 0, 1))
@@ -143,4 +145,70 @@ HC = WQ[K["Head"]].inv().apply([0, 0.075, 0.02])
 GUT = WQ[K["spine_01"]].inv().apply([0, 0.10, 0.02])
 PEC = WQ[K["spine_03"]].inv().apply([0, 0.05, 0.02])
 KN = {s: WQ[K["hand_" + s]].inv().apply(WP[K["middle_01_" + s]] - WP[K["hand_" + s]]) * 0.75 for s in "lr"}
-CL = {n: carga(n) for n in ("Sword_Idle", "Hit_Knockback")}
+CL = {n: carga(n) for n in ("Sword_Idle", "Hit_Knockback", "Death01", "LayToIdle")}
+
+
+def pista(t, claves):
+    """valores que pasan por sus claves (segundo, *valor) sin pasarse de ninguna"""
+    c = np.array(claves, float)
+    return PchipInterpolator(c[:, 0], c[:, 1:], extrapolate=False)(np.clip(t, c[0, 0], c[-1, 0]))
+
+
+def _agarre(s):
+    """La mano cerrada, en su propio marco: hacia los dedos, el eje de lo que aprieta (hacia el pulgar) y su centro."""
+    P, Q = fk(np.zeros((1, 3)), manos(TQ[None]))
+    q, o = Q[K["hand_" + s]], P[0, K["hand_" + s]]
+    f = {d: np.mean([P[0, K[f"{d}_0{i}_{s}"]] for i in (1, 2, 3)], 0) for d in ("index", "middle", "ring", "pinky")}
+    dedos = norm(q.inv().apply(P[0, K["middle_01_" + s]] - o)[0])
+    eje = q.inv().apply(f["index"] - f["pinky"])[0]
+    return dedos, norm(eje - (eje @ dedos) * dedos), q.inv().apply(np.mean(list(f.values()), 0) - o)[0]
+
+
+AGARRE = {s: _agarre(s) for s in "lr"}
+CODO = {"l": np.array([0.969, 0, 0.246]), "r": np.array([0.987, 0, -0.163])}  # eje en que se dobla
+INCLINA = 45.0  # grados que la hoja cae hacia los nudillos
+MUNECA = 52.0  # y los que la muñeca se dobla, como mucho
+
+
+def hoja(s, reves=False):
+    d, e, _ = AGARRE[s]
+    a = np.radians(INCLINA)
+    return -e if reves else np.cos(a) * e + np.sin(a) * d
+
+
+def empuna(pel, rot, s, G, polo, B=None, reves=False, w=1.0, tuerce=0.6):
+    """Lleva el puño a G con el codo hacia `polo` y la hoja hacia B (del revés: sale por el meñique). La mano
+    sigue al antebrazo todo lo que la hoja deja, y el antebrazo se lleva parte del giro de la muñeca."""
+    n = len(pel)
+    P, Q = fk(pel, rot)
+    a, b, c = K["upperarm_" + s], K["lowerarm_" + s], K["hand_" + s]
+    A, l1, l2 = P[:, a], np.linalg.norm(TP[b]), np.linalg.norm(TP[c])
+    G, polo = np.broadcast_to(G, (n, 3)), np.broadcast_to(polo, (n, 3))
+    dedos, _, puno = AGARRE[s]
+    h = hoja(s, reves)
+    Qh = Q[c]
+    for _ in range(6):
+        d = G - Qh.apply(puno) - A
+        D = np.clip(np.linalg.norm(d, axis=1), 0.14, (l1 + l2) * 0.996)[:, None]
+        dh = norm(d)
+        pl = norm(polo - (polo * dh).sum(1, keepdims=True) * dh)
+        ca = np.clip((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1)
+        codo = A + dh * l1 * ca + pl * l1 * np.sqrt(1 - ca * ca)
+        fin = A + dh * D
+        nor = norm(np.cross(codo - A, fin - codo))
+        q1 = marco(codo - A, nor) * marco(TP[b], CODO[s]).inv()
+        q2 = marco(fin - codo, nor) * marco(TP[c], CODO[s]).inv()
+        Qh = q2 * R.from_quat(TQ[c]) if B is None else marco(np.broadcast_to(B, (n, 3)), fin - codo) * marco(h, dedos).inv()
+    if B is not None:
+        t = norm(TP[c])
+        g = (q2.inv() * Qh * R.from_quat(TQ[c]).inv()).as_quat()
+        gira = (2 * np.arctan2(g[:, :3] @ t, g[:, 3]) + np.pi) % (2 * np.pi) - np.pi
+        q2 = q2 * R.from_rotvec(np.outer(gira * tuerce, t))
+        v = ((q2 * R.from_quat(TQ[c])).inv() * Qh).as_rotvec()
+        m = np.linalg.norm(v, axis=1, keepdims=True)
+        Qh = q2 * R.from_quat(TQ[c]) * R.from_rotvec(v * np.minimum(1, np.radians(MUNECA) / (m + 1e-9)))
+    o = rot.copy()
+    w = np.broadcast_to(np.asarray(w, float), (n,))[:, None]
+    for h_, q in ((a, Q[PA[a]].inv() * q1), (b, q1.inv() * q2), (c, q2.inv() * Qh)):
+        o[:, h_] = mezcla(rot[:, h_], q.as_quat(), w)
+    return o

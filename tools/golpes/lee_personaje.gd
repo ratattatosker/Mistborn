@@ -3,7 +3,7 @@ extends SceneTree
 ## tiene y sirven de base a las reacciones, en un .clip cada una (60 fps). DATOS=carpeta de salida.
 ## Con los huesos del protagonista (los guardias miden un centímetro más): `escala` es lo que su cadera
 ## levanta de más, que el juego vuelve a poner al tocar el clip (character_looks.gd).
-const BASES: Array[String] = ["Sword_Idle", "ual2/Hit_Knockback"]
+const BASES: Array[String] = ["Sword_Idle", "ual2/Hit_Knockback", "Death01", "ual2/LayToIdle"]
 
 func _init() -> void:
 	_go.call_deferred()

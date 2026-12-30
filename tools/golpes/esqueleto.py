@@ -240,8 +240,8 @@ def marco(d, f):
     return R.from_matrix(np.stack([d, f, np.cross(d, f)], 2))
 
 
-def pierna(P, Q, rot, s, T, Qf):
-    """lleva el tobillo a T con el pie girado Qf (mundo)"""
+def pierna(P, Q, rot, s, T, Qf, polo=None):
+    """lleva el tobillo a T con el pie girado Qf (mundo); la rodilla mira adelante, o hacia `polo`"""
     a, b, c = K["thigh_" + s], K["calf_" + s], K["foot_" + s]
     A = P[:, a]
     l1 = np.linalg.norm(TP[b])
@@ -262,6 +262,7 @@ def pierna(P, Q, rot, s, T, Qf):
         fw - (fw * dh).sum(1, keepdims=True) * dh
     )
     q = gaussian_filter1d(q, 2.2, axis=0, mode="nearest") if len(q) > 3 else q
+    q = q if polo is None else np.broadcast_to(polo, q.shape)
     pole = norm(q - (q * dh).sum(1, keepdims=True) * dh)
     ca = np.clip((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1)
     rod = A + dh * l1 * ca + pole * l1 * np.sqrt(1 - ca * ca)
