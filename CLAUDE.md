@@ -12,7 +12,7 @@ Cada token cuenta; la potencia se conserva con lecturas precisas, no con lectura
 - **Sin relecturas.** Lo editado no se vuelve a leer para comprobarlo; lo prueba el test.
 - **Tests mínimos al iterar.** Al iterar, corre solo la suite tocada. La regresión completa, una vez por tanda y en segundo plano.
 - **Salida filtrada.** Toda orden de Godot pasa por `grep -E` o `tail` con el patrón que importa (`SCRIPT ERROR`, `FAIL`, la etiqueta de la sonda).
-- **Preguntas agrupadas.** Las dudas del director, juntas en un `AskUserQuestion` de hasta 4 preguntas, antes de programar.
+- **Preguntas agrupadas.** Las dudas del director, juntas en un `AskUserQuestion` de hasta 4 preguntas, antes de programar. Quiere confirmar cada cosa antes de que se integre, aunque ya se haya hablado.
 - **Respuestas finales cortas:** qué cambió, riesgo, lo no hecho. Sin recapitular el proceso.
 - **Subagentes solo si el director los pide.**
 

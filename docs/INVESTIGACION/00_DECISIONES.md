@@ -1132,3 +1132,48 @@ No se da por descartado para siempre, pero no se programa sin preguntarlo otra v
 | Tumbar a un soldado con Peltre | 3,7 golpes, 2,5 s | Ragnarök: 6 o 7 golpes, de 5 a 8 s |
 | Hilos azules en plena pelea | De 1 a 11 según la calle, y solo uno va al guardia | — |
 | Q contra un guardia a 3 o 3,5 m | Le da 3 de 16 veces; en 7 empuja una farola o una tapa y sales volando | A menos de 2,6 m le da 22 de 24 |
+
+## 2026-12-30 (3) — Plan aprobado y entrega 1 confirmada
+
+- El plan de ocho entregas (`docs/PLAN.md`) queda aprobado: «ya no me importa el tope. haz todo lo necesario». Sin límite de peso.
+- **Regla nueva:** «hazme preguntas cada vez que vayas a integrar algo, aunque ya lo hayamos hablado, quiero confirmarlo todo».
+
+### La gente
+
+- «deja los modelos que ya tienes hechos. nos olvidaremos de ellos por ahora»: entran los nueve cuerpos hechos (malla base de MakeHuman, CC0; ropa y pintura nuestras). Quaternius no se deja descargar por código.
+- Tú: **él**, con la cara a la vista cuando le da la luz.
+- Los justos ahora: Guarnición 3 caras, Casa Venture 3, Matabrumas 2, vecinos 4. El resto, en la entrega 3. La ropa cambia de color para disimular a los repetidos.
+- **Cada clase anda a su manera** (grabado de 100STYLE, CC BY 4.0): skaa encogido y mirando al suelo, viejo con pasos cortos, mensajero con prisa, noble erguido con bastón, noble joven presumido, dama con las manos juntas, Guarnición suelta y, parada, de brazos cruzados, Venture con las manos a la espalda, Matabrumas sin prisa. Más adelante, disfrazado, andarás como quien finges ser.
+
+### La pelea
+
+- Soldado y Matabrumas, 6 o 7 golpes; Bruto, 10. Lo que hoy tumba de una vez con metales sigue igual.
+- **Las dagas son el arma principal** (decidido por el agente a petición suya: «decide tu. inspírate en Assassin's creed supongo. o que las dagas sean el arma principal»). De frente y atento aguanta lo mismo contra la daga que contra los puños; abierto, aturdido o de espaldas, una puñalada lo mata. Los puños tumban sin matar. Cambia «letales siempre» del 2026-12-18.
+- Barra de aturdido a pincel bajo la de vida; llena, cae de rodillas tres segundos y **cualquier golpe lo tumba**; si no haces nada, se levanta y sigue.
+- En grupo **nadie te agarra**: el del escudo tapa al herido, el rápido busca tu espalda, el fuerte te rompe la guardia y el asustado corre a la campana.
+- En pelea brilla el metal y no hay líneas; al empujar, el hilo sale medio segundo. Volando, las líneas siguen.
+- A tres metros, Q empuja al guardia que miras. Remate solo en el último. Puños y dagas rehechos, con una lámina antes de meterlos.
+
+### El vuelo
+
+- Cuerpo: al empujar, de pie y con las piernas juntas; rápido, inclinado y como mucho tumbado; en lo alto, suelto un instante; al caer, los pies por delante; al tirar, un brazo guía; al aterrizar, rodillas dobladas o carrera; si fallas, manoteas.
+- Capa hasta el tobillo, de cintas sueltas. Cámara «que respira», con un ajuste para rebajarla.
+- Efectos: anillo de ceniza, tu hueco en la bruma y trazos de viento. Sin tejas que se mueven.
+
+### Sensación de juego (cuatro rondas)
+
+- **Todo contesta, y lo pequeño, bajito:** cada escalón suena más que el anterior (andar, saltar, guardia, metal, puñetazo, Acero).
+- **El peso lo decide el metal:** sin metales arrancas y frenas con peso; con Peltre, ligero y al instante; cuando se acaba, lo notas en las piernas. No es arrastre: solo se vuelve al peso de cualquiera.
+- Trucos que no se ven, los cuatro: la última gota de vida vale más, la cornisa te perdona un palmo, Q y E pulsadas un poco antes esperan al metal, y quien está fuera de la pantalla suena antes de pegar y falla el primer golpe.
+- Caer, según la altura: rodillas, mano al suelo o anillo de ceniza; con Peltre caes de pie y se raja el adoquín.
+- **El parón crece con el combo:** 3, 5, 7 y 10 fotogramas, y solo os paráis tú y él.
+- **Fotograma pintado** en blanco, negro y rojo solo en lo grande: parada justa, el último que cae y caer sobre alguien. Se puede quitar en las opciones.
+- Te pegan: el mundo suena lejos medio segundo, el cuerpo se encoge por ese lado y la cámara salta un tercio que antes; con poca vida, carboncillo; casi muerto, solo tu corazón y sus pasos.
+- Parada justa: silencio y una sola nota.
+- Encender un metal: su símbolo a pincel, un segundo, y se deshace en ceniza, con su nota.
+- Encadenar en el aire **sube la música**: viento, tambor, cuerdas y todo; al pisar se van de uno en uno y al chocar se corta. En lo alto, silencio; cuanto más subes, más lejos suena la ciudad.
+- **La interfaz ya no tiene que ser casi invisible:** «no hay por que tener una interfaz casi invisible. siempre que se haga bien». Elegida la A, «Viva, a pincel»: vida y metales que arden, juntos abajo a la izquierda; junto a la mira, el metal que se acaba y la tecla que toca; paseando, nada; con Tab, todo.
+- A punto de verte, todo a la vez: el mundo se calla, una cuerda se tensa, se nota en el guardia y sigue el arco, pero mejorado: «este no me gusta. y por cierto: se buguea, a veces se queda incluso después de matar al guardia».
+- **Siluetas azules:** se quedaban tras la muerte y en T-pose: «creo que tendremos que cambiar el enfoque de las siluetas azules».
+- La ciudad te nota: telas, faroles y humo; huellas y charcos; lo que golpeas se rompe. Sin cuervos, perros ni gente que señala.
+- Teclado y ratón. El mando, más adelante si lo pide.

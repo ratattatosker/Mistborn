@@ -1,6 +1,6 @@
 # Plan: el juego grande
 
-**Propuesto el 2026-12-30. Espera el visto bueno del director; hasta entonces no se programa nada.**
+**Aprobado por el director el 2026-12-30, sin tope de peso. Cada cosa se le pregunta otra vez antes de integrarla.**
 
 Un mundo abierto con campaña, al estilo de Assassin's Creed, GTA y Watch Dogs, de 20 a 30 horas. Primero todo lo jugable y, al
 final, un banco de misiones para montar la historia encima. Lo decidido está en `INVESTIGACION/00_DECISIONES.md` («Diez rondas»)
@@ -27,11 +27,12 @@ existan todos los sistemas que las llenan.
 
 ## 1. Cuerpos, pelea y vuelo
 
-- **Cuerpos** nuevos para guardias y vecinos, de una colección libre, con ropa y pintura nuestras. Andar grabado de personas. Tu
-  personaje no se toca: lo traes tú.
+- **Cuerpos** nuevos para ti, los guardias y los vecinos, sobre una malla libre, con ropa y pintura nuestras. Cada clase anda a
+  su manera, grabado de personas.
 - **Pelea.** El soldado aguanta 6 o 7 golpes. Barra de vida y de aturdimiento a pincel, solo peleando. Cada enemigo tiene su
   trabajo: escudo, rápido, fuerte y asustado. Puños y dagas rehechos golpe a golpe. Remate en el último.
-- **Pantalla limpia.** Brilla el metal en vez de dibujarse las líneas. Fuera los letreros que sobran durante la pelea.
+- **Pantalla.** Brilla el metal en vez de dibujarse las líneas. Interfaz «Viva, a pincel»: sale lo que usas y se deshace en ceniza.
+- **Sensación de juego.** Todo lo que pulsas contesta, lo pequeño bajito y lo grande fuerte. La ciudad nota que pasas.
 - **El fallo de la Q:** a tres metros de un guardia casi nunca le da, y casi la mitad de las veces sales volando tú.
 - **Vuelo.** El cuerpo cambia con la velocidad y con lo bien que encadenas, la capa larga obedece al aire, y la cámara respira
   (`INVESTIGACION/09_CAMARA_DE_VUELO.md`).
