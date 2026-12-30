@@ -97,6 +97,7 @@ var guards: Array[Node] = []
 ## The highest perch of each quarter: {quarter, name, top}. Standing there draws it on the map.
 var beacons: Array[Dictionary] = []
 var progress := MistbornProgress.new(self)
+var bars := MistbornBronzeBars.new(self)
 var wayfinder := MistbornWayfinder.new(self)
 var map := MistbornCityMap.new(self)
 
@@ -118,6 +119,7 @@ func _ready() -> void:
 		_build_ms, _building_count, _anchor_count, _lamp_positions.size(), _mass_instances.size(),
 		_detail_instances.size(), _prop_instances.size(), get_triangle_count()])
 	add_child(progress)
+	add_child(bars)
 	add_child(wayfinder)
 	add_child(map)
 	progress.watch()

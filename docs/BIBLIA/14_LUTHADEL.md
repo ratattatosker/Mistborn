@@ -27,19 +27,35 @@ canónico y tamaño para un buen juego teniendo en cuenta las mecánicas».
   a 88 m. Quemar Cobre lo quita. Director: «quiero que el paso lento de el lord legislador sea leve». Ni Inquisidor ni
   interior de momento.
 - **S-LU-07 — La torre de cada barrio lo dibuja.** Quince barrios, quince torres con fuego arriba y sitio para posarse. Al
-  posarte, el barrio entra en el mapa; la tinta corre desde la torre la siguiente vez que lo abres.
-- **S-LU-08 — El mapa (M).** El juego se para. A tinta, visto desde arriba; Q quema Acero y pasa a la vista de la ciudad en
-  vidrio azul con cada metal encendido, que se gira arrastrando. Rueda, acercar; clic, marcar un punto; clic en la marca,
-  quitarla. La ruta va de metal en metal con saltos al alcance de Acero y Hierro, y al volver un hilo tenue la recuerda en
-  la ciudad. Un barrio sin dibujar enseña su nombre a lápiz y su torre.
-- **S-LU-09 — El minimapa es la misma maqueta en relieve.** Rosa de los ocho metales, cada uno hacia su puerta (Estaño,
-  norte). A pie se acerca; en lo alto se aleja. Con Acero se vuelve azul. En el aire, un hilo vertical dice sobre qué estás.
+  posarte, el barrio entra en el mapa y te da dos pares de barras de bronce (S-LU-13); la tinta corre desde la torre la
+  siguiente vez que lo abres.
+- **S-LU-08 — El mapa grande (M) es para preparar.** El juego se para. Es un plano antiguo grabado a tinta, con cada casa
+  en volumen vista desde el sur. **Lo impreso lo sabe cualquiera** (muralla, río, puertas, avenidas, fortalezas, Kredik Shaw);
+  **lo escrito a mano en azul es tuyo** (refugios, barrios por dibujar con su torre rodeada, dónde estás, tu camino); **el
+  dorado es solo el objetivo**. Rueda, acercar; clic, marcar un punto o quitarlo; clic derecho, clavar o quitar barras; Q
+  quema Acero y pasa a la vista de la ciudad en vidrio azul con cada metal encendido, que se gira arrastrando. La ruta va de
+  metal en metal con saltos al alcance de Acero y Hierro, y al volver un hilo tenue la recuerda en la ciudad.
+- **S-LU-09 — El minimapa es lo que perciben tus sentidos ahora mismo**, y nada más. La ciudad en relieve con la rosa de los
+  ocho metales, cada uno hacia su puerta (Estaño, el más brillante, es el norte).
+  - *A pie* abarca 150 m, lo que alcanzan los sentidos, con los tejados y las calles.
+  - *Volando* es un sondeo de 300 m: las casas se hunden y quedan el río, la muralla, las avenidas y lo que sobresale.
+  - *Con Acero o Hierro* se vuelve azul y se enciende solo el metal que puedes coger, con un hilo hasta el elegido.
+  - *Guardias:* solo los que ves (con su cono, ámbar y luego rojo), los que oyes (un anillo donde sonó), los que sientes por
+    su coraza con Acero o Hierro (azul) y los que queman algo con Bronce (bronce). Al perderlos, la marca se queda donde
+    estaban y se apaga en seis segundos.
+  - Rayado rojo, suelo prohibido. La distancia al objetivo la dice solo la marca de la pantalla.
 - **S-LU-10 — Los encargos se eligen en el mapa.** Cada uno espera en un barrio y empieza al llegar; la vez siguiente, en
   otro. También se piden en un refugio, como antes.
 - **S-LU-11 — La partida se guarda sola:** al descansar, al dibujar un barrio, al cumplir el robo o un encargo y al cerrar.
   Vuelves en tu último refugio con lo que llevabas. «Empezar de nuevo» está en Opciones y pregunta antes.
 - **S-LU-12 — La calle vive donde estás.** Unos diez guardias y catorce vecinos se recolocan a tu alrededor, siempre donde
   no miras. Doce refugios: ninguno a más de 400 m.
+- **S-LU-13 — Barras de bronce: tu propio camino de metal.** En los libros, pares de barras clavadas marcan el camino que los
+  nacidos de la bruma vuelan entre Luthadel y Fellise. Aquí las clavas tú desde el mapa grande, y al cerrarlo ya están: en un
+  tejado, en la calle o dentro del río. Se sienten desde tan lejos como una torre (la mitad más que un metal corriente). Dos
+  pares al empezar y dos más por barrio dibujado; se quitan y se vuelven a poner cuando quieras. Ni fuera de la muralla, ni
+  en Kredik Shaw, ni donde vigilan: no abren una fortaleza. La ruta del mapa las prefiere y la partida las guarda. Medido con
+  el robot cruzando el río por lo más ancho: 25,2 m/s con barras y 20,8 sin ellas.
 
 **Medido con el robot (2026-12-24), metros por segundo de media cruzando cada barrio:** skaa 26,6; nobles 21,6; industrial
 23,6; hoteles 25,1; comercial 14,4; Puerta Vieja 20,2; Grietas 19,7; cruzar el río 26,3. Subir de la calle a la torre de cada

@@ -48,6 +48,8 @@ func _run() -> void:
 	await _towers()
 	await _refuges()
 	await _the_map()
+	await _the_bars()
+	await _what_you_sense()
 	await _the_palace()
 	await _the_river()
 	await _the_street()
@@ -134,6 +136,66 @@ func _the_map() -> void:
 	await _stand(Vector3(94.9, 0.3, -404.0), 30)
 	_check("the_mark_goes_when_you_arrive", not guide.goal.is_finite() and not guide.visible)
 
+## Your own metal, driven from the big map: on a roof, in the street or in the river, never where it would
+## open a guarded place, and the way to a mark goes by it.
+func _the_bars() -> void:
+	var bars := _city.bars
+	var guide := _city.wayfinder
+	var under := func(x: float, z: float) -> Vector3: return bars.under(Vector3(x, 250.0, z), Vector3(x, -2.0, z))
+	_city.progress.drawn = []
+	_check("two_pairs_at_first", bars.left() == 2, str(bars.left()))
+	var river: Vector3 = under.call(-353.0, -140.0)
+	var refused := []
+	for at: Vector3 in [under.call(0.0, -370.0), under.call(-61.0, -97.0), under.call(-353.0, -640.0), Vector3.INF]:
+		if bars.drive(at) == "":
+			refused.append(at)
+	_check("no_bars_where_you_must_not", refused.is_empty() and bars.spots.is_empty(), str(refused))
+	_check("bars_stand_in_the_river", bars.drive(river) == "" and is_equal_approx(river.y, LuthadelDistrict.WATER_Y) and bars.drive(river + Vector3.RIGHT * 2.0) != "", str(river))
+	await _steps(3)
+	var felt := MistbornTargetable.around(river, 3.0).filter(func(t: MistbornTargetable) -> bool: return t.carries == MistbornTargetable.MOST_CARRIES)
+	_check("and_are_felt_from_as_far_as_a_tower", felt.size() == 1, str(felt))
+	_player.global_position = under.call(-440.0, -110.0) + Vector3.UP * 0.3
+	guide.set_goal(under.call(-262.0, -165.0))
+	_check("the_way_goes_by_them", guide.path.has(river), str(guide.path))
+	var last: Vector3 = under.call(-230.0, -150.0)
+	_check("a_roof_holds_them_and_there_are_no_more", last.y > 5.0 and bars.drive(last) == "" and bars.left() == 0 and bars.drive(under.call(-291.0, -170.0)) != "", str(last))
+	bars.pull(0)
+	_check("and_back_in_your_hand", bars.left() == 1 and bars.spots == [last] and bars.get_child_count() == 1 and not guide.path.has(river), str(bars.spots))
+	bars.pull(0)
+	guide.clear()
+
+## The small map shows the guards that you see, hear or feel, and for a few seconds where you lost them.
+func _what_you_sense() -> void:
+	await _stand(LuthadelPlan.on_ground(_city.plan.site("Plaza Ahlstrom"), 0.4), 30)
+	var rig := _player.get_node("CameraRig")
+	var cam := get_viewport().get_camera_3d()
+	var metals := _player.get_metals()
+	var guard := MistbornGuard.new()
+	guard.kind = &"buscador"
+	add_child(guard)
+	guard.global_position = _player.global_position + Vector3(0.0, 0.0, -14.0)
+	guard.process_mode = Node.PROCESS_MODE_DISABLED
+	var mind := MistbornSensedGuards.new()
+	var told := []
+	for look: float in [0.0, 180.0]:
+		rig.call("set_playtest_look", look, -5.0)
+		await _steps(30)
+		mind.update(_player, cam, 1.0)
+		told.append(mind.marks.get(guard.get_instance_id(), {}).get("how", &""))
+	_check("seen_in_front_of_you", told[0] == &"seen", str(told))
+	_check("remembered_behind_you", told[1] == &"seen" and mind.clear(guard.get_instance_id()) < 1.0, str(mind.marks))
+	mind.update(_player, cam, MistbornSensedGuards.KEPT)
+	_check("and_then_forgotten", mind.marks.is_empty(), str(mind.marks))
+	var felt := []
+	for metal: StringName in [&"bronze", &"steel"]:
+		guard.kind = &"buscador" if metal == &"bronze" else &"soldado"
+		metals.set_amount(metal, 100.0)
+		metals.set_burning(metal, true)
+		felt.append(MistbornSensedGuards.sense(guard, _player, cam))
+		metals.set_burning(metal, false)
+	_check("felt_by_what_he_burns_or_wears", felt == [&"burning", &"metal"], str(felt))
+	guard.queue_free()
+
 ## He weighs on whoever comes near, a little, and Copper keeps him out.
 func _the_palace() -> void:
 	var emotions := _player.get_node("Emotions") as MistbornEmotionController
@@ -187,6 +249,7 @@ func _saving() -> void:
 	_city.jobs.times[&"duelo"] = 2
 	_city.wayfinder.set_goal(Vector3(-300.0, 1.0, 100.0))
 	_city.progress.drawn = ["Los Recovecos", "Barrio Noble"]
+	_city.bars.stand(Vector3(-353.0, LuthadelDistrict.WATER_Y, -140.0))
 	_city.progress.save()
 	_city.queue_free()
 	await _steps(4)
@@ -195,7 +258,8 @@ func _saving() -> void:
 	_check("what_you_carried_is_yours", _player.get_node("Traversal").call("get_coin_count") == 37 and _player.get_flask().get_stock(&"tin") == 1
 		and _player.get_flask().max_per_kind == room and absf(_player.get_metals().get_amount(&"steel") - 41.0) < 2.0,
 		"%s %s %s %s" % [_player.get_node("Traversal").call("get_coin_count"), _player.get_flask().stock, _player.get_flask().max_per_kind, _player.get_metals().get_amount(&"steel")])
-	_check("the_map_remembers", _city.progress.drawn == ["Los Recovecos", "Barrio Noble"] and _city.wayfinder.goal.is_equal_approx(Vector3(-300.0, 1.0, 100.0)), str(_city.progress.drawn))
+	_check("the_map_remembers", _city.progress.drawn == ["Los Recovecos", "Barrio Noble"] and _city.wayfinder.goal.is_equal_approx(Vector3(-300.0, 1.0, 100.0))
+		and _city.bars.spots.size() == 1 and _city.bars.left() == 5, "%s %s" % [_city.progress.drawn, _city.bars.spots])
 	_check("what_is_done_stays_done", _city.mission.state == &"done" and _city.jobs.times[&"duelo"] == 2)
 	_check("an_upgrade_is_found_once", get_tree().get_nodes_in_group("mistborn_upgrade").filter(func(v: MistbornMetalVial) -> bool: return v.is_available()).size() == LuthadelDistrict.UPGRADES.size() - 1)
 	# Beginning anew asks first, and asks again the next time the menu opens.

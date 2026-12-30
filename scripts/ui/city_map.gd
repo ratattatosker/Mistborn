@@ -1,46 +1,60 @@
 class_name MistbornCityMap
 extends CanvasLayer
 
-## The big map (M): Luthadel in ink on a sheet that has been folded in pockets for years, after the map
-## in the books (director 2026-12-24). Q burns Steel on it: the light runs out from where you stand, the
-## houses rise as blue glass and the metal is alight. A quarter is bare paper until you have stood on
-## its highest perch (progress.gd). A click marks a place and shows the way there from metal to metal
-## (wayfinder.gd); a click on a seal or on a note takes that job (night_jobs.gd). The game waits.
+## The big map (M): the flight you are going to make (director 2026-12-29; what is round you now is the small
+## one's, minimap.gd). Luthadel engraved house by house on a sheet folded in pockets for years, after the map
+## in the books. What is printed anyone knows; what is written by hand is yours. A quarter is bare paper until
+## you have stood on its highest perch (progress.gd). A click marks a place and shows the way there from metal
+## to metal (wayfinder.gd); the right button drives a pair of bronze bars into a roof, a street or the river,
+## and they are there when you close it (bronze_bars.gd); a click on a seal or on a note takes that job
+## (night_jobs.gd). Q burns Steel on it: the light runs out from where you stand, the houses rise as blue
+## glass and the metal is alight. The game waits.
 
 const S := preload("res://scripts/ui/hud_style.gd")
 const ROMAN := S.TITLE_FONT
 const ITALIC := S.VOICE_FONT
+## Your own hand.
+const HAND := preload("res://assets/fonts/LaBelleAurore-Regular.woff2")
 const INK := Color(0.10, 0.09, 0.12)
 const PAPER := Color(0.90, 0.87, 0.80)
 const HALO := Color(0.905, 0.872, 0.80, 0.94)
-const BLUE := Color(0.13, 0.27, 0.52)
+const BLUE := Color(0.10, 0.22, 0.50)
+const BRONZE := Color(0.62, 0.36, 0.12)
 const GOLD := Color(0.80, 0.52, 0.10)
 const RED := Color(0.62, 0.13, 0.10)
 const PALE := Color(0.93, 0.95, 0.98)
 const NIGHT := Color(0.015, 0.035, 0.075, 0.80)
 const FLAME := Color(1.0, 0.76, 0.36)
 ## Metres from top to bottom: the whole city, the nearest, and what Steel shows.
-const WHOLE := 1300.0
+const WHOLE := 1380.0
 const CLOSEST := 170.0
 const STEEL_VIEW := 640.0
-const CENTRE := Vector2(-276.0, -42.0)
+const CENTRE := Vector2(-155.0, -67.0)
 const STEEL_SECONDS := 1.5
 const INK_SECONDS := 2.6
-## Where each name is written, from the heart of its quarter (m), how big and how turned.
+## How each quarter is written: from its heart (m), how big, how turned and how bent.
 const QUARTERS: Dictionary[String, Array] = {
-	"Nidos de Ceniza": [Vector2(18.0, 0.0), 12, -0.62], "Hilera de Álamos": [Vector2(30.0, 10.0), 12, -0.20],
-	"Los Recovecos": [Vector2(20.0, 10.0), 15, -0.30], "Barrio de los Hoteles": [Vector2(6.0, 4.0), 13, 0.08],
-	"Puerta Vieja": [Vector2(-8.0, 0.0), 18, 0.10], "Barrio Comercial": [Vector2(-10.0, 60.0), 18, 0.18],
-	"Las Grietas": [Vector2(-4.0, 0.0), 15, -0.30], "Barrio Industrial": [Vector2(34.0, 26.0), 15, 0.10],
-	"Barrio de los Bloques": [Vector2(-24.0, 10.0), 12, 0.0], "Nidos de Hollín": [Vector2(60.0, 0.0), 14, 0.0],
-	"Puente del Sur": [Vector2(0.0, 8.0), 14, 0.55], "Puerta del Latón": [Vector2(0.0, 2.0), 13, 0.0],
-	"Barrio Noble": [Vector2(20.0, 74.0), 14, 0.0], "Altos de la Fuente": [Vector2(0.0, 30.0), 14, -0.12]}
-## Which way the name of each gate hangs from it (px).
-const GATES: Dictionary[String, Vector2] = {"Acero": Vector2(-46.0, -14.0), "Estaño": Vector2(0.0, -20.0),
-	"Peltre": Vector2(6.0, -18.0), "Cinc": Vector2(2.0, 24.0), "Latón": Vector2(0.0, 26.0),
-	"Cobre": Vector2(0.0, 26.0), "Bronce": Vector2(-20.0, 26.0), "Hierro": Vector2(-34.0, 26.0)}
+	"NIDOS DE\nCENIZA": ["Nidos de Ceniza", Vector2(20.0, 14.0), 13, 0.0, 0.0],
+	"HILERA DE\nÁLAMOS": ["Hilera de Álamos", Vector2(84.0, -40.0), 13, 0.0, 0.0],
+	"LOS RECOVECOS": ["Los Recovecos", Vector2(20.0, 10.0), 16, -0.18, 0.12],
+	"BARRIO DE\nLOS HOTELES": ["Barrio de los Hoteles", Vector2(6.0, 4.0), 14, 0.0, 0.0],
+	"PUERTA VIEJA": ["Puerta Vieja", Vector2(-8.0, 0.0), 19, 0.06, 0.16],
+	"BARRIO COMERCIAL": ["Barrio Comercial", Vector2(-10.0, 60.0), 18, 0.12, 0.14],
+	"LAS GRIETAS": ["Las Grietas", Vector2(-4.0, 0.0), 16, -0.16, 0.10],
+	"BARRIO\nINDUSTRIAL": ["Barrio Industrial", Vector2(34.0, 26.0), 16, 0.0, 0.0],
+	"BARRIO DE\nLOS BLOQUES": ["Barrio de los Bloques", Vector2(-24.0, 10.0), 13, 0.0, 0.0],
+	"NIDOS DE\nHOLLÍN": ["Nidos de Hollín", Vector2(60.0, 0.0), 14, 0.0, 0.0],
+	"PUENTE\nDEL SUR": ["Puente del Sur", Vector2(0.0, 8.0), 14, 0.0, 0.0],
+	"PUERTA\nDEL LATÓN": ["Puerta del Latón", Vector2(0.0, 2.0), 13, 0.0, 0.0],
+	"BARRIO\nNOBLE": ["Barrio Noble", Vector2(20.0, 74.0), 16, 0.0, 0.0],
+	"ALTOS DE\nLA FUENTE": ["Altos de la Fuente", Vector2(0.0, 30.0), 14, 0.0, 0.0]}
 const GATE_SIGNS := {"Acero": S.Sign.STEEL, "Estaño": S.Sign.TIN, "Peltre": S.Sign.PEWTER, "Cinc": S.Sign.ZINC,
 	"Latón": S.Sign.BRASS, "Cobre": S.Sign.COPPER, "Bronce": S.Sign.BRONZE, "Hierro": S.Sign.IRON}
+## Where a name looks for room, in halves of its own size: about its place, or beside the mark it goes with.
+static var ABOUT := MistbornMapLettering.rings()
+static var BESIDE := MistbornMapLettering.beside()
+## The small places worth a name from close by.
+const PLACES: Array[String] = ["Taller de Clubs", "Guarnición", "Librería de Bilmes", "Guarida de Camon", "Mercado skaa"]
 const ROSE: Array[String] = ["Estaño", "Peltre", "Cinc", "Latón", "Cobre", "Bronce", "Hierro", "Acero"]
 
 var _city: LuthadelDistrict
@@ -68,6 +82,14 @@ var _seen := []
 var _spots: Array[Dictionary] = []
 var _cards: Array[Dictionary] = []
 var _hover := {}
+var _letters := MistbornMapLettering.new()
+## The height and the quarters they were placed for, and metres in a pixel then.
+var _lettered := [0.0, 0]
+var _near := 1.0
+## A word from the map about what you have just tried, where and for how long yet.
+var _word := ""
+var _word_at := Vector2.ZERO
+var _word_left := 0.0
 
 func _init(city: LuthadelDistrict) -> void:
 	_city = city
@@ -117,6 +139,8 @@ func set_open(on: bool) -> void:
 	_steel = 0.0
 	_to_steel = false
 	_held = false
+	_word_left = 0.0
+	_lettered = [0.0, 0]
 	_seen.clear()
 	_reach.clear()
 	for quarter in _city.progress.drawn:
@@ -175,8 +199,7 @@ func _on_button(click: InputEventMouseButton) -> void:
 				_click(click.position)
 		MOUSE_BUTTON_RIGHT:
 			if click.pressed:
-				_city.wayfinder.clear()
-				_seen.clear()
+				_drive(click.position)
 
 ## Towards the cursor, so that what you point at stays under it.
 func _zoom(by: float, cursor: Vector2) -> void:
@@ -234,6 +257,22 @@ func _click(at: Vector2) -> void:
 	_sfx("pen_dot")
 	_seen.clear()
 
+## Bars where you point, or the ones you point at out again.
+func _drive(at: Vector2) -> void:
+	_find_hover(at)
+	if _hover.get("what") == &"bars":
+		_city.bars.pull(int(String(_hover["id"])))
+		_hover = {}
+	else:
+		var line := _model.sight(at / _over.size)
+		_word = _city.bars.drive(_city.bars.under(line[0], line[1]))
+		_word_at = at
+		_word_left = 0.0 if _word.is_empty() else 2.4
+	if _word_left <= 0.0:
+		_sfx("coin_clink")
+	_lettered = [0.0, 0]
+	_seen.clear()
+
 func _book_at() -> Vector3:
 	return LuthadelPlan.on_ground(_city.plan.site("Fortaleza Venture"))
 
@@ -254,6 +293,10 @@ func _process(delta: float) -> void:
 	for quarter in _reach:
 		if _reach[quarter] < 5000.0:
 			_reach[quarter] += delta * 900.0 / INK_SECONDS
+			_seen.clear()
+	if _word_left > 0.0:
+		_word_left -= delta
+		if _word_left <= 0.0:
 			_seen.clear()
 	var now := [_middle.snapped(Vector2.ONE * 0.05), snappedf(_height, 0.1), _yaw, _steel, _over.size]
 	if now == _seen:
@@ -284,10 +327,6 @@ func _on_ground(p: Vector2) -> Vector2:
 
 # ---------------------------------------------------------------- the pen
 
-## Under the column of notes nothing is written.
-func _is_covered(at: Vector2) -> bool:
-	return at.x > _over.size.x - 300.0 and at.y < 500.0
-
 func _write(words: String, at: Vector2, size: int, col: Color, face: Font = ITALIC, halo := Color.TRANSPARENT, centred := true, weight := 8) -> float:
 	var wide := face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var from := at - Vector2(wide * 0.5, 0.0) if centred else at
@@ -296,25 +335,47 @@ func _write(words: String, at: Vector2, size: int, col: Color, face: Font = ITAL
 	_over.draw_string(face, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 	return wide
 
-## A name with air between its letters, turned the way its quarter runs.
-func _spread(words: String, at: Vector2, size: int, turn: float, col: Color, halo := Color.TRANSPARENT, gap := 1.6, face: Font = ROMAN) -> void:
-	var wide: Array[float] = []
-	var total := -gap
-	for i in words.length():
-		wide.append(face.get_char_size(words.unicode_at(i), size).x)
-		total += wide[i] + gap
-	for pass_ in 2:
-		if pass_ == 0 and halo.a <= 0.0:
-			continue
-		var x := -total * 0.5
+static func _wide(words: String, face: Font, size: int, gap: float) -> float:
+	return face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + gap * maxf(words.length() - 1.0, 0.0)
+
+## A name with its middle at `at`, turned, with air between its letters and bent like a bow (radians from end to
+## end). A halo of paper keeps it clear of the houses.
+func _letter(words: String, at: Vector2, face: Font, size: int, col: Color, turn := 0.0, gap := 0.0, bend := 0.0, halo := HALO) -> void:
+	var weight := 7 + size / 5
+	var total := _wide(words, face, size, gap)
+	if gap == 0.0 and bend == 0.0:
+		_over.draw_set_transform(at, turn)
+		_write(words, Vector2(0.0, size * 0.30), size, col, face, halo, true, weight)
+		_over.draw_set_transform(Vector2.ZERO)
+		return
+	for pass_ in (2 if halo.a > 0.0 else 1):
+		var along := -total * 0.5
 		for i in words.length():
-			_over.draw_set_transform(at + Vector2(x, 0.0).rotated(turn), turn)
-			if pass_ == 0:
-				_over.draw_char_outline(face, Vector2(0.0, size * 0.32), words[i], size, 9, Color(halo, halo.a * col.a))
+			var wide := face.get_char_size(words.unicode_at(i), size).x
+			var lean := bend * (along + wide * 0.5) / total
+			var spot := Vector2(along + wide * 0.5, 0.0) if bend == 0.0 else Vector2(sin(lean), 1.0 - cos(lean)) * total / bend
+			_over.draw_set_transform(at + spot.rotated(turn), turn + lean)
+			if pass_ == 0 and halo.a > 0.0:
+				_over.draw_char_outline(face, Vector2(-wide * 0.5, size * 0.32), words[i], size, weight, Color(halo, halo.a * col.a))
 			else:
-				_over.draw_char(face, Vector2(0.0, size * 0.32), words[i], size, col)
-			x += wide[i] + gap
+				_over.draw_char(face, Vector2(-wide * 0.5, size * 0.32), words[i], size, col)
+			along += wide + gap
 	_over.draw_set_transform(Vector2.ZERO)
+
+## The same, near a place of the city, if there is room for it: how far from the place (px), or Vector2.INF.
+func _name(words: String, p: Vector2, face: Font, size: int, col: Color, ways: Array[Vector2], clearance := 0.0, turn := 0.0, gap := 0.0, bend := 0.0) -> Vector2:
+	var lines := words.split("\n")
+	var step := size * 0.96
+	var box := Vector2(0.0, step * lines.size() + absf(bend) * 40.0)
+	for line in lines:
+		box.x = maxf(box.x, _wide(line, face, size, gap))
+	var off := _letters.find("%s %s" % [words, p], p / _near, box + Vector2(6.0, 0.0), turn, ways, clearance)
+	if off.is_finite():
+		var at := _on_ground(p) + off
+		if Rect2(Vector2.ZERO, _over.size).grow(box.x).has_point(at):
+			for i in lines.size():
+				_letter(lines[i], at + Vector2(0.0, (float(i) - (lines.size() - 1) * 0.5) * step).rotated(turn), face, size, col, turn, gap, bend)
+	return off
 
 ## Drops of wax with the metal that a job asks for.
 func _seal(at: Vector2, r: float, mark: S.Sign, col := RED) -> void:
@@ -331,7 +392,7 @@ func _scrap(rect: Rect2, col: Color, turn := 0.0) -> void:
 	_over.draw_texture_rect_region(S.WASHES, Rect2(-rect.size * 0.5, rect.size), cut, col)
 	_over.draw_set_transform(Vector2.ZERO)
 
-func _spot(at: Vector2, r: float, what: StringName, id: Variant, words: String) -> void:
+func _spot(at: Vector2, r: float, what: StringName, id: StringName, words: String) -> void:
 	_spots.append({"at": at, "r": r, "what": what, "id": id, "name": words})
 
 # ---------------------------------------------------------------- what is drawn over the city
@@ -351,17 +412,15 @@ func _draw_over() -> void:
 		_draw_steel()
 
 func _draw_ink() -> void:
-	var near := _height / _over.size.y  # metres in a pixel
-	_draw_wall(near)
 	_draw_way(BLUE, PAPER)
 	_draw_names()
-	_draw_gates()
 	_draw_marks(false)
 	_over.draw_texture_rect(_dark, Rect2(Vector2.ZERO, _over.size), false, Color(0.10, 0.085, 0.09, 0.62))
 	_draw_frame()
 	_draw_title(clampf((_height - 620.0) / 300.0, 0.0, 1.0))
 	_draw_notes(INK)
-	_draw_hints([["Rueda", "acercar"], ["Clic", "marcar un punto"], [MistbornInputSetup.key_label(&"steel_push"), "quemar Acero"], [MistbornInputSetup.key_label(&"city_map"), "cerrar"]], INK, PAPER)
+	_draw_bars_left()
+	_draw_hints([["Rueda", "acercar"], ["Clic", "marcar un punto"], ["Clic derecho", "clavar barras"], [MistbornInputSetup.key_label(&"steel_push"), "quemar Acero"], [MistbornInputSetup.key_label(&"city_map"), "cerrar"]], INK, PAPER)
 	_draw_hover()
 
 func _draw_steel() -> void:
@@ -373,7 +432,7 @@ func _draw_steel() -> void:
 	for keep: Array in _city.plan.data["fuertes"]:
 		if String(keep[0]).begins_with("Fortaleza"):
 			_write_over(keep[0], LuthadelPlan.on_ground(LuthadelPlan.at(keep, 1), 84.0 if keep[0] == "Fortaleza Venture" else 62.0), 18)
-	for metal in GATES:
+	for metal: String in GATE_SIGNS:
 		var gate: Array = _city.plan.data["puertas"][metal]
 		var p := Vector3(gate[0], 44.0, gate[1])
 		if not _model.is_behind(p):
@@ -381,106 +440,156 @@ func _draw_steel() -> void:
 			S.wash(_over, at, 48.0, Color(0.01, 0.03, 0.07, 0.75))
 			S.sign_at(_over, GATE_SIGNS[metal], at, 26.0, FLAME)
 	_draw_marks(true)
-	_draw_hints([["Arrastrar", "girar"], ["Rueda", "acercar"], ["Clic", "marcar un punto"], [MistbornInputSetup.key_label(&"steel_push"), "volver a la tinta"], [MistbornInputSetup.key_label(&"city_map"), "cerrar"]], PALE, Color(0.05, 0.10, 0.18))
+	_draw_hints([["Arrastrar", "girar"], ["Rueda", "acercar"], ["Clic", "marcar un punto"], ["Clic derecho", "clavar barras"], [MistbornInputSetup.key_label(&"steel_push"), "volver a la tinta"], [MistbornInputSetup.key_label(&"city_map"), "cerrar"]], PALE, Color(0.05, 0.10, 0.18))
 	_draw_hover()
 
 func _write_over(words: String, p: Vector3, size: int) -> void:
 	if not _model.is_behind(p):
 		_write(words, _at(p) - Vector2(0.0, 10.0), size, PALE, ITALIC, NIGHT)
 
-## The wall is one thick stroke with its towers: the first thing you recognise on the sheet.
-func _draw_wall(near: float) -> void:
-	var wide := maxf(3.6, 5.0 / near)
-	for q: Array in _city.plan.data["lienzos"]:
-		_over.draw_line(_on_ground(LuthadelPlan.at(q)), _on_ground(LuthadelPlan.at(q, 2)), INK, wide, true)
-	for q: Array in _city.plan.data["torreones"]:
-		_over.draw_circle(_on_ground(LuthadelPlan.at(q)), wide * 1.15, INK, true, -1.0, true)
+## What names must keep clear of, when they are placed anew.
+func _clear_the_sheet() -> void:
+	_near = _height / _over.size.y
+	_letters.clear()
+	var plan := _city.plan
+	for q: Array in plan.data["lienzos"]:
+		_letters.block_line(LuthadelPlan.at(q) / _near, LuthadelPlan.at(q, 2) / _near, maxf(2.0, 3.0 / _near))
+	for metal in GATE_SIGNS:
+		_letters.block(LuthadelPlan.at(plan.data["puertas"][metal]) / _near, 12.0)
+	for refuge: Node3D in _city.refuges:
+		_letters.block(Vector2(refuge.global_position.x, refuge.global_position.z) / _near, 9.0)
+	for quarter in plan.quarters:
+		if quarter != "Kredik Shaw" and not _reach.has(quarter):
+			_letters.block(_lean(_half_way_up(quarter)) / _near, 15.0)
+	for job in MistbornNightJobs.JOBS:
+		_letters.block(_lean(_city.jobs.site_of(job["id"])) / _near, 12.0)
+	for spot in _city.bars.spots:
+		_letters.block(_lean(spot) / _near, 10.0)
+	_letters.block(_lean(_book_at()) / _near, 12.0)
+	if _height > WHOLE * 0.9:  # the title is over the corner of the sheet
+		_letters.block_line(Vector2(50.0, 72.0) - _over.size * 0.5 + CENTRE / _near, Vector2(226.0, 72.0) - _over.size * 0.5 + CENTRE / _near, 36.0)
+	_letters.block(_lean(_player().global_position) / _near, 16.0)
 
-func _draw_gates() -> void:
-	var gates: Dictionary = _city.plan.data["puertas"]
-	for metal in GATES:
-		var at := _on_ground(LuthadelPlan.at(gates[metal]))
-		_over.draw_circle(at, 11.0, PAPER, true, -1.0, true)
-		_over.draw_arc(at, 11.0, 0.0, TAU, 32, INK, 1.6, true)
-		S.sign_at(_over, GATE_SIGNS[metal], at, 17.0, INK)
-		var name_at := at + GATES[metal]
-		if name_at.y < 500.0:
-			name_at.x = minf(name_at.x, _over.size.x - 280.0)  # clear of the column of notes
-		_write("Puerta del " + metal, name_at, 12, INK, ITALIC, Color(0.72, 0.72, 0.71, 0.9), true, 6)
+## The great houses are not written over, except by their own names.
+func _block_the_keeps() -> void:
+	_letters.block(_city.plan.palace / _near, 78.0 / _near)
+	for keep: Array in _city.plan.data["fuertes"]:
+		_letters.block(LuthadelPlan.at(keep, 1) / _near, float(keep[3]) * 0.45 / _near)
 
-## Slides a name up or down until no tower or seal lies on it.
-func _clear_of_marks(at: Vector2, wide: float, size: float, marks: PackedVector2Array) -> Vector2:
-	for step: float in [0.0, 1.0, -1.0, 2.0, -2.0]:
-		var there := at + Vector2(0.0, step * (size * 0.5 + 8.0))
-		var free := true
-		for mark in marks:
-			free = free and (absf(mark.x - there.x) > wide * 0.5 + 10.0 or absf(mark.y - there.y) > size * 0.5 + 9.0)
-		if free:
-			return there
-	return at
+## Where a place with height falls on the sheet (m).
+static func _lean(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z - MistbornCityModel.LEAN * p.y)
+
+func _half_way_up(quarter: String) -> Vector3:
+	return _tower_of(quarter) * Vector3(1.0, 0.5, 1.0)
 
 func _draw_names() -> void:
-	var grow := clampf(pow(WHOLE / _height, 0.55), 1.0, 2.3)
+	var anew: bool = absf(_height / maxf(float(_lettered[0]), 0.1) - 1.0) > 0.06 or _lettered[1] != _reach.size()
+	if anew:
+		_lettered = [_height, _reach.size()]
+		_clear_the_sheet()
+	var grow := clampf(pow(WHOLE / _height, 0.55), 1.0, 2.2)
 	var plan := _city.plan
-	var marks := PackedVector2Array()
-	for quarter in QUARTERS:
-		if not _reach.has(quarter):
-			marks.append(_on_ground(Vector2(_tower_of(quarter).x, _tower_of(quarter).z)))
-	for job in MistbornNightJobs.JOBS:
-		marks.append(_at(_city.jobs.site_of(job["id"])))
-	for quarter in QUARTERS:
-		var how := QUARTERS[quarter]
-		var at := _on_ground(plan.quarters[quarter] + (how[0] as Vector2))
-		var size := int(float(how[1]) * grow)
-		if _is_covered(at):
-			continue
-		if _reach.has(quarter):
-			_spread(quarter.to_upper(), at, size, how[2], INK, HALO)
-		else:
-			# Not drawn yet: its name in pencil, and the tower from which it can be.
-			at = _clear_of_marks(at, ITALIC.get_string_size(quarter, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, size, marks)
-			_spread(quarter, at, size, how[2], Color(INK, 0.42), Color.TRANSPARENT, 0.4, ITALIC)
-			_draw_tower(quarter)
-	_spread("RÍO CHANNEREL", _on_ground(plan.site("Muelles") + Vector2(66.0, -58.0)), int(13.0 * grow), 1.05, Color(INK, 0.85), Color(0.74, 0.77, 0.77, 0.9), 3.5, ITALIC)
-	_write("Kredik Shaw", _on_ground(plan.palace + Vector2(0.0, 84.0)), int(22.0 * grow), INK, ITALIC, HALO, true, 10)
-	_write("la Colina de las Mil Torres", _on_ground(plan.palace + Vector2(0.0, 84.0)) + Vector2(0.0, 14.0 * grow), int(12.0 * grow), INK, ITALIC, HALO)
-	for keep: Array in plan.data["fuertes"]:
-		var canton := String(keep[0]).begins_with("Cantón")
-		var at := _on_ground(LuthadelPlan.at(keep, 1) + Vector2(0.0, float(keep[3]) * 0.62)) + Vector2(0.0, 8.0)
-		if (canton and _height > 900.0) or _is_covered(at):
-			continue
-		var size := int((12.0 if canton else 14.0) * grow)
-		var lift := Vector2(0.0, size * 0.32)  # _write takes the foot of the letters, marks are weighed from their middle
-		at = _clear_of_marks(at - lift, ITALIC.get_string_size(keep[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x, size, marks) + lift
-		_write(keep[0], at, size, INK, ITALIC, HALO)
+	var river := Color(0.10, 0.17, 0.27)
+	_name("RÍO CHANNEREL", Vector2(-381.0, -540.0), ITALIC, int(15.0 * grow), river, ABOUT, 0.0, 0.95, 3.0)
+	_name("Kredik Shaw", plan.palace + Vector2(0.0, 92.0), ITALIC, int(25.0 * grow), INK, ABOUT)
+	if anew:
+		_block_the_keeps()
+	for words in QUARTERS:
+		var how := QUARTERS[words]
+		if _reach.has(how[0]):
+			_name(words, plan.quarters[how[0]] + (how[1] as Vector2), ROMAN, int(float(how[2]) * grow), INK, ABOUT, 0.0, how[3], 1.6, how[4])
+	_draw_towers(grow)
+	_draw_gates(grow)
+	_name("Fortaleza Venture", plan.site("Fortaleza Venture") + Vector2(0.0, 46.0), ITALIC, int(15.0 * grow), INK, BESIDE)
 	if _height < 1000.0:
-		for square: Array in plan.data["plazas"]:
-			_write(square[0], _on_ground(LuthadelPlan.at(square, 1)), int(12.0 * grow), INK, ITALIC, HALO)
-		for place: String in ["Taller de Clubs", "Guarnición", "Librería de Bilmes", "Guarida de Camon", "Mercado skaa"]:
-			_write(place, _on_ground(plan.site(place)) + Vector2(0.0, 16.0), int(12.0 * grow), INK, ITALIC, HALO)
-
-## A little tower in pencil where the ink of its quarter waits for you.
-func _draw_tower(quarter: String) -> void:
-	var at := _on_ground(Vector2(_tower_of(quarter).x, _tower_of(quarter).z))
-	var over: bool = _hover.get("id") == quarter
-	var col := BLUE if over else Color(INK, 0.75)
-	_over.draw_circle(at, 10.0, Color(PAPER, 0.9), true, -1.0, true)
-	_over.draw_arc(at, 10.0, 0.0, TAU, 28, col, 1.2, true)
-	_over.draw_polyline(PackedVector2Array([at + Vector2(-3.0, 6.0), at + Vector2(-2.4, -2.0), at + Vector2(0.0, -7.0), at + Vector2(2.4, -2.0), at + Vector2(3.0, 6.0)]), col, 1.4, true)
-	_spot(at, 14.0, &"tower", quarter, "Sube a lo más alto y el barrio se dibuja")
-
-## Refuges, jobs, the book, what you marked, and you.
-func _draw_marks(standing: bool) -> void:
-	var tint := PALE if standing else INK
-	if not standing:
 		for refuge: Node3D in _city.refuges:
-			var p := Vector2(refuge.global_position.x, refuge.global_position.z)
-			if not _reach.has(_city.plan.quarter_at(p)) or _height > 1000.0:
+			_name(String(refuge.get("refuge_name")), Vector2(refuge.global_position.x, refuge.global_position.z), HAND, int(17.0 * minf(grow, 1.4)), BLUE, BESIDE, 8.0)
+		for keep: Array in plan.data["fuertes"]:
+			if keep[0] == "Fortaleza Venture":
 				continue
-			var at := _on_ground(p)
-			_over.draw_circle(at, 8.0, Color(PAPER, 0.92), true, -1.0, true)
-			_over.draw_polyline(PackedVector2Array([at + Vector2(-5.0, 0.0), at + Vector2(0.0, -5.5), at + Vector2(5.0, 0.0), at + Vector2(3.6, 0.0), at + Vector2(3.6, 5.0), at + Vector2(-3.6, 5.0), at + Vector2(-3.6, 0.0), at + Vector2(-5.0, 0.0)]), tint, 1.3, true)
-			_spot(at, 11.0, &"refuge", refuge, "Refugio · " + String(refuge.get("refuge_name")))
+			_name(keep[0], LuthadelPlan.at(keep, 1) + Vector2(0.0, float(keep[3]) * 0.6), ITALIC, int(14.0 * grow), INK, ABOUT)
+	if _height < 760.0:
+		_name("RÍO CHANNEREL", Vector2(26.0, 268.0), ITALIC, int(15.0 * grow), river, ABOUT, 0.0, 1.45, 4.0, 0.7)
+		_name("la Colina de las Mil Torres", plan.palace + Vector2(0.0, 92.0), ITALIC, int(13.0 * grow), INK, BESIDE, 13.0 * grow)
+		for square: Array in plan.data["plazas"]:
+			_name(square[0], LuthadelPlan.at(square, 1) + Vector2(0.0, float(square[3])), ITALIC, int(13.0 * grow), INK, BESIDE)
+		for place in PLACES:
+			_name(place, plan.site(place), ITALIC, int(13.0 * grow), INK, BESIDE, 6.0)
+
+## The gates by the metal they are called after, their names on the outside of the wall.
+func _draw_gates(grow: float) -> void:
+	var gates: Dictionary = _city.plan.data["puertas"]
+	for metal: String in GATE_SIGNS:
+		var p := LuthadelPlan.at(gates[metal])
+		var out := (p - CENTRE - Vector2(-200.0, 0.0)).normalized()
+		var ways: Array[Vector2] = BESIDE.duplicate()
+		ways.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.normalized().dot(out) * 8.0 - a.length() > b.normalized().dot(out) * 8.0 - b.length())
+		_name("Puerta\ndel " + metal, p, ITALIC, int(14.0 * grow), INK, ways, 11.0)
+		var at := _on_ground(p)
+		_over.draw_circle(at, 12.0, PAPER, true, -1.0, true)
+		_over.draw_arc(at, 12.0, 0.0, TAU, 32, INK, 1.6, true)
+		S.sign_at(_over, GATE_SIGNS[metal], at, 18.0, INK)
+
+## The quarters you have yet to draw: a name in your hand by the tower that shows them to you, and how.
+func _draw_towers(grow: float) -> void:
+	var waiting: Array[String] = []
+	for words in QUARTERS:
+		var quarter: String = QUARTERS[words][0]
+		if _reach.has(quarter):
+			continue
+		waiting.append(quarter)
+		var middle := _half_way_up(quarter)
+		var at := _at(middle)
+		# Ringed by hand, not quite closed.
+		var ring := PackedVector2Array()
+		for i in 25:
+			ring.append(at + Vector2.from_angle(-1.9 + TAU * 1.04 * float(i) / 24.0) * Vector2(12.5, 15.0) * (1.0 + 0.05 * float(i % 5) / 5.0 + 0.10 * float(i) / 24.0))
+		S.trail(_over, ring, 3.4 if _hover.get("id") == quarter else 2.4, BLUE, 6)
+		var broken := quarter if not words.contains("\n") else quarter.left(words.find("\n")) + "\n" + quarter.substr(words.find("\n") + 1)
+		for written: String in [broken, quarter]:  # in one line where two do not fit
+			if _name(written, _lean(middle), HAND, int(17.0 * minf(grow, 1.4)), Color(BLUE, 0.9), BESIDE, 14.0).is_finite():
+				break
+		_spot(at, 15.0, &"tower", quarter, "Sube a lo más alto y el barrio se dibuja")
+	if _reach.size() > 3:
+		return
+	# How it is done, beside the nearest of them that has room for it.
+	var me := _player().global_position
+	waiting.sort_custom(func(a: String, b: String) -> bool: return _tower_of(a).distance_squared_to(me) < _tower_of(b).distance_squared_to(me))
+	for quarter in waiting:
+		var foot := _lean(_half_way_up(quarter))
+		var off := _name("Sube a la torre\ny el barrio se dibuja", foot, HAND, 21, BLUE, BESIDE.slice(0, 16), 34.0)
+		if not off.is_finite():
+			continue
+		var at := _on_ground(foot)
+		var from := at + off * 0.62
+		var way := (at - from).normalized()
+		var to := at - way * 19.0
+		S.trail(_over, PackedVector2Array([from, (from + to) * 0.5 + way.orthogonal() * 6.0, to]), 3.0, BLUE, 6)
+		for side: float in [2.5, -2.5]:
+			S.stroke(_over, to, to + way.rotated(side) * 10.0, 2.8, BLUE, 6)
+		break
+
+## Refuges, your bars, jobs, the book, what you marked, and you.
+func _draw_marks(standing: bool) -> void:
+	for refuge: Node3D in _city.refuges:
+		var p := refuge.global_position
+		if standing and _model.is_behind(p):
+			continue
+		var at := _at(p)
+		var col := PALE if standing else BLUE
+		_over.draw_circle(at, 9.0, NIGHT if standing else PAPER, true, -1.0, true)
+		_over.draw_colored_polygon(PackedVector2Array([at + Vector2(-6.4, 0.6), at + Vector2(0.0, -6.4), at + Vector2(6.4, 0.6), at + Vector2(4.2, 0.6), at + Vector2(4.2, 5.4),
+			at + Vector2(-4.2, 5.4), at + Vector2(-4.2, 0.6)]), col)
+		_spot(at, 11.0, &"refuge", refuge.name, "Refugio · " + String(refuge.get("refuge_name")))
+	for i in _city.bars.spots.size():
+		var p := _city.bars.spots[i]
+		if standing and _model.is_behind(p):
+			continue
+		var at := _at(p)
+		_over.draw_circle(at, 9.5, NIGHT if standing else PAPER, true, -1.0, true)
+		_draw_pair(at, 1.0, FLAME if standing else BRONZE)
+		_spot(at, 12.0, &"bars", StringName(str(i)), "Tus barras · clic derecho para quitarlas")
 	if _city.mission.state != &"done":
 		var at := _at(_book_at() + Vector3.UP * (70.0 if standing else 0.0))
 		S.sign_at(_over, S.Sign.DIAMOND, at + Vector2(0.7, 1.4), 24.0, INK)
@@ -509,9 +618,14 @@ func _draw_marks(standing: bool) -> void:
 		S.wash(_over, here, 56.0, Color(0.01, 0.03, 0.07, 0.36))
 		S.sign_at(_over, S.Sign.YOU, here, 34.0, FLAME, turn)
 	else:
-		S.wash(_over, here, 50.0, Color(PAPER, 0.80))
-		S.sign_at(_over, S.Sign.YOU, here + Vector2(1.0, 1.4), 27.0, INK, turn)
-		S.sign_at(_over, S.Sign.YOU, here, 24.0, GOLD, turn)
+		_over.draw_circle(here, 17.0, Color(PAPER, 0.96), true, -1.0, true)
+		_over.draw_arc(here, 17.0, 0.0, TAU, 40, BLUE, 1.8, true)
+		S.sign_at(_over, S.Sign.YOU, here, 31.0, BLUE, turn)
+
+## A pair of bars, standing.
+func _draw_pair(at: Vector2, grow: float, col: Color) -> void:
+	for side: float in [-3.0, 3.0]:
+		_over.draw_line(at + Vector2(side, 6.0) * grow, at + Vector2(side, -6.0) * grow, col, 3.0 * grow, true)
 
 ## The way to what you marked: a leap from each metal to the next.
 func _draw_way(col: Color, under: Color) -> void:
@@ -523,12 +637,12 @@ func _draw_way(col: Color, under: Color) -> void:
 		for k in 11:
 			var t := float(k) / 10.0
 			leap.append(a.lerp(b, t) + Vector2(0.0, -a.distance_to(b) * 1.04 * t * (1.0 - t)))
-		S.trail(_over, leap, 6.5, Color(under, 0.75), 6)
-		S.trail(_over, leap, 3.2, col, 6)
+		S.trail(_over, leap, 9.0, Color(under, 0.92), 6)
+		S.trail(_over, leap, 3.8, col, 6)
 	for i in range(1, path.size() - 1):
 		var at := _at(path[i])
-		_over.draw_circle(at, 3.3, under, true, -1.0, true)
-		_over.draw_circle(at, 2.2, col, true, -1.0, true)
+		_over.draw_circle(at, 4.6, under, true, -1.0, true)
+		_over.draw_circle(at, 3.0, col, true, -1.0, true)
 
 func _draw_frame() -> void:
 	var all := _over.size
@@ -545,12 +659,10 @@ func _draw_title(a: float) -> void:
 	if a <= 0.0:
 		return
 	var ink := Color(INK, a)
-	var card := _over.size - Vector2(252.0, 152.0)
-	_scrap(Rect2(card - Vector2(14.0, 3.0), Vector2(250.0, 100.0)), Color(0.955, 0.925, 0.855, a), -0.012)
-	_spread("LUTHADEL", card + Vector2(111.0, 30.0), 29, -0.012, ink, Color.TRANSPARENT, 2.4)
-	S.stroke(_over, card + Vector2(28.0, 53.0), card + Vector2(194.0, 51.0), 3.6, Color(ink, 0.85 * a), 7, 1.0, 3.0)
-	_write("capital del Imperio Final,", card + Vector2(111.0, 67.0), 12, ink)
-	_write("bajo la bruma", card + Vector2(111.0, 80.0), 12, ink)
+	_scrap(Rect2(26.0, 32.0, 222.0, 80.0), Color(0.955, 0.925, 0.855, a), -0.010)
+	_letter("LUTHADEL", Vector2(137.0, 58.0), ROMAN, 29, ink, -0.010, 2.2, 0.0, Color.TRANSPARENT)
+	S.stroke(_over, Vector2(60.0, 77.0), Vector2(214.0, 75.5), 3.4, Color(ink, 0.85 * a), 7, 1.0, 3.0)
+	_write("capital del Imperio Final, bajo la bruma", Vector2(137.0, 94.0), 11, ink)
 	# The rose: where the letters would be, the metal of each gate.
 	var o := Vector2(126.0, _over.size.y - 158.0)
 	var r := 88.0
@@ -568,6 +680,18 @@ func _draw_title(a: float) -> void:
 			_over.draw_polyline(PackedVector2Array([o, hip + wide, tip, hip - wide, o]), ink, 0.8, true)
 	for i in ROSE.size():
 		S.sign_at(_over, GATE_SIGNS[ROSE[i]], o + Vector2.from_angle(-PI * 0.5 + TAU * float(i) / 8.0) * r * 0.97, 19.0, ink)
+
+## What you have for your own way, in your hand: the bars left, and where more come from.
+func _draw_bars_left() -> void:
+	var at := _over.size - Vector2(238.0, 178.0)
+	var left := _city.bars.left()
+	_scrap(Rect2(at - Vector2(6.0, 4.0), Vector2(218.0, 112.0)), Color(0.955, 0.925, 0.855), 0.012)
+	_write("Tu camino", at + Vector2(18.0, 32.0), 27, BLUE, HAND, Color.TRANSPARENT, false)
+	for i in mini(left, 6):
+		_draw_pair(at + Vector2(28.0 + 17.0 * i, 53.0), 1.15, BRONZE)
+	_write("+%d" % (left - 6) if left > 6 else ("no te quedan barras" if left == 0 else ""), at + Vector2(20.0 if left == 0 else 128.0, 58.0), 15, BRONZE, ITALIC, Color.TRANSPARENT, false)
+	_write("Barras de bronce: clávalas donde", at + Vector2(18.0, 80.0), 12, INK, ITALIC, Color.TRANSPARENT, false)
+	_write("falte metal. Cada torre te da dos más.", at + Vector2(18.0, 95.0), 12, INK, ITALIC, Color.TRANSPARENT, false)
 
 ## The book and the night's jobs, each on its scrap of paper; the one you are on tells you more.
 func _draw_notes(ink: Color) -> void:
@@ -628,12 +752,13 @@ func _draw_hints(hints: Array, col: Color, paper: Color) -> void:
 		x += wide[i] + 6.0
 		x += _write(hints[i][1], Vector2(x, y), 15, col, ITALIC, Color.TRANSPARENT, false) + 24.0
 
-## What the thing under the cursor is.
+## What the thing under the cursor is, or why not.
 func _draw_hover() -> void:
-	if not _hover.has("name"):
+	var words := _word if _word_left > 0.0 else String(_hover.get("name", ""))
+	if words.is_empty():
 		return
-	var at: Vector2 = _hover["at"]
-	var wide := ITALIC.get_string_size(_hover["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var at: Vector2 = _word_at if _word_left > 0.0 else _hover["at"]
+	var wide := ITALIC.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var from := Vector2(clampf(at.x, 40.0 + wide * 0.5, _over.size.x - 40.0 - wide * 0.5), at.y - 27.0)
 	_scrap(Rect2(from - Vector2(wide * 0.5 + 16.0, 16.0), Vector2(wide + 32.0, 25.0)), Color(0.965, 0.935, 0.865))
-	_write(_hover["name"], from, 14, INK)
+	_write(words, from, 14, INK)

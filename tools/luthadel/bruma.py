@@ -3,7 +3,7 @@
 nice python3 tools/luthadel/bruma.py   (después de plano.py, si cambian la muralla o el río; tarda unos minutos)
 
 mapa_bruma.png: remolinos grandes; las líneas de corriente corren en haces y se enroscan juntas.
-mapa_campo.png: R lejanía de la muralla por fuera (raíz, 0-900 m), G hondura en el agua (de -10 a 54 m).
+mapa_campo.png: R lejanía de la muralla por fuera (raíz, 0-900 m), G hondura en el agua (de -10 a 54 m). El resto, tinta.py.
 """
 
 import json
@@ -13,9 +13,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from shapely.geometry import LineString, Point, Polygon
+
 
 CIUDAD = Path(__file__).resolve().parents[2] / "assets/city"
-X0, Z0, ANCHO, ALTO = -2100.0, -1000.0, 3500.0, 1800.0  # las mismas que en scripts/map/city_map.gdshaderinc
+X0, Z0, ANCHO, ALTO = -2100.0, -1000.0, 3500.0, 1800.0  # las mismas que en scripts/map/map_sheet.gdshader
 CAMPO = 2.5  # metros por punto
 BRUMA = 1.25
 SOBRE = 3  # se dibuja más grande y se reduce
@@ -41,7 +43,30 @@ hondo = distancia(mancha(plano["agua"]))
 campo = np.zeros((*fuera.shape, 3), np.uint8)
 campo[..., 0] = np.sqrt(np.clip(fuera, 0, 900) / 900) * 255
 campo[..., 1] = np.clip((gaussian_filter(hondo, 0.8) + 10) / 64, 0, 1) * 255
+
+
+def lista(v):
+    return [(v[i], v[i + 1]) for i in range(0, len(v) - 1, 2)]
+
+
 Image.fromarray(campo).save(CIUDAD / "mapa_campo.png", optimize=True)
+
+# Los caminos que salen de las puertas hacia el resto del Imperio.
+caminos = []
+dentro_muro = Polygon(lista(plano["muro"])).buffer(0)
+for x, z, giro in plano["puertas"].values():
+    v = np.array([-math.sin(-giro), math.cos(-giro)])
+    if dentro_muro.contains(Point(x + v[0] * 30, z + v[1] * 30)):
+        v = -v
+    p, rumbo, puntos = np.array([x, z]), math.atan2(v[1], v[0]), [np.array([x, z])]
+    recto = rumbo
+    while X0 < p[0] < X0 + ANCHO and Z0 < p[1] < Z0 + ALTO:
+        p = p + 14 * np.array([math.cos(rumbo), math.sin(rumbo)])
+        rumbo += rng.normal(0, 0.055) - 0.05 * (rumbo - recto) if len(puntos) > 3 else 0
+        puntos.append(p)
+    caminos.append(LineString(puntos))
+veredas = mancha([[v for q in l.buffer(4.6).exterior.coords for v in q] for l in caminos])
+vereda = -distancia(veredas)
 
 G = 4.0
 gx, gz = np.meshgrid(X0 + np.arange(int(ANCHO / G) + 1) * G, Z0 + np.arange(int(ALTO / G) + 1) * G)
@@ -55,6 +80,11 @@ def lejos(x, z):
     return v if v.shape else float(v)
 
 
+def al_camino(p):
+    """Metros hasta el borde del camino más cercano."""
+    return float(map_coordinates(vereda, [[(p[1] - Z0) / CAMPO], [(p[0] - X0) / CAMPO]], order=1, mode="nearest")[0])
+
+
 # La corriente de fondo rodea la ciudad y se enreda lejos de ella.
 D = lejos(gx, gz)
 ruido = gaussian_filter(rng.standard_normal(D.shape), 55)
@@ -66,7 +96,7 @@ centros = []
 for _ in range(20000):
     c = np.array([rng.uniform(X0, X0 + ANCHO), rng.uniform(Z0, Z0 + ALTO)])
     r = rng.uniform(48, 120)
-    if lejos(*c) < r * 0.95 + 14:
+    if lejos(*c) < r * 0.95 + 14 or al_camino(c) < r * 0.8:
         continue
     if all(np.hypot(*(c - q[0])) > (r + q[1]) * 1.02 for q in centros):
         centros.append((c, r, rng.choice([-1, 1])))
@@ -105,7 +135,7 @@ def separacion(p):
 
 
 def en_el_papel(p):
-    return X0 + 15 < p[0] < X0 + ANCHO - 15 and Z0 + 15 < p[1] < Z0 + ALTO - 15 and lejos(*p) > 7
+    return X0 + 15 < p[0] < X0 + ANCHO - 15 and Z0 + 15 < p[1] < Z0 + ALTO - 15 and lejos(*p) > 7 and al_camino(p) > 5
 
 
 def linea(p, signo, largo):
@@ -161,5 +191,12 @@ for d, p in cola:
         if r > 1:
             x, y = t[i + 1]
             dibujo.ellipse([x - r, y - r, x + r, y + r], fill=tinta)
+for l in caminos:
+    for lado in (-4.0, 4.0):
+        borde = [(np.array(q) - [X0, Z0]) * escala for q in l.offset_curve(lado).segmentize(6).coords]
+        for i in range(len(borde) - 1):
+            if i % 17 != 16:  # la pluma se levanta
+                w = 1.7 * escala * (0.75 + 0.3 * math.sin(i * 0.31 + lado))
+                dibujo.line([tuple(borde[i]), tuple(borde[i + 1])], fill=int(255 * max(1.0 - i / 260, 0.25)), width=max(1, round(w)))
 im.resize((int(ANCHO / BRUMA), int(ALTO / BRUMA)), Image.LANCZOS).save(CIUDAD / "mapa_bruma.png", optimize=True)
 print(f"{lineas} líneas, {len(centros)} remolinos")

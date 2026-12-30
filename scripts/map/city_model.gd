@@ -12,7 +12,8 @@ const RELIEF := preload("res://scripts/map/map_relief.gdshader")
 const METALS := preload("res://scripts/map/map_metals.gdshader")
 const FIELD := preload("res://assets/city/mapa_campo.png")
 const BRUSH := preload("res://assets/paint/brush.png")
-const MIST_FILE := "res://assets/city/mapa_bruma.png"
+## Only the big map wants them: read while the city is being played, so that it opens at once.
+const SHEET_FILES: Dictionary[StringName, String] = {&"mist": "res://assets/city/mapa_bruma.png", &"engraving": "res://assets/city/mapa_tinta.png"}
 ## Same as in map_paper.gdshaderinc.
 const LEAN := 0.45
 const MOST := 16
@@ -26,8 +27,7 @@ var _city: LuthadelDistrict
 var _houses: Array[MeshInstance3D] = []
 var _ground := MeshInstance3D.new()
 var _lights: MultiMeshInstance3D
-var _ink: ShaderMaterial
-var _shadow: ShaderMaterial
+var _blue: ShaderMaterial
 var _glass: ShaderMaterial
 var _paper: ShaderMaterial
 var _metal: ShaderMaterial
@@ -59,14 +59,14 @@ func _ready() -> void:
 	_open_sky.background_mode = Environment.BG_COLOR
 	_open_sky.background_color = FAR_MIST
 	add_child(camera)
-	_ink = _paint(HOUSES)
-	_shadow = _paint(HOUSES)
-	_shadow.set_shader_parameter("shade", 1.0)
+	_blue = _paint(HOUSES)
 	_glass = _paint(GLASS)
 	_glass.render_priority = 5
+	_blue.next_pass = _glass
 	_paper = _paint(SHEET)
 	_metal = _paint(METALS)
 	_metal.render_priority = 10
+	_metal.set_shader_parameter("reach", MistbornAllomanticForceModel.START_RANGE)
 	_relief = _paint(RELIEF)
 	_relief_ground = _paint(RELIEF)
 	_relief_ground.set_shader_parameter("sheet", 1.0)
@@ -89,7 +89,9 @@ func _ready() -> void:
 	for keep: Array in plan.data["fuertes"]:
 		known.append(Vector3(keep[1], keep[2], keep[3]))
 	assert(hearts.size() <= MOST and known.size() <= MOST)
-	for paint: ShaderMaterial in [_ink, _shadow, _glass, _paper]:
+	for file: String in SHEET_FILES.values():
+		ResourceLoader.load_threaded_request(file)
+	for paint: ShaderMaterial in [_blue, _glass, _paper]:
 		paint.set_shader_parameter("quarters", hearts.size())
 		paint.set_shader_parameter("hearts", hearts)
 		paint.set_shader_parameter("landmarks", known.size())
@@ -119,7 +121,7 @@ func _light_metals() -> void:
 	for i in metals.size():
 		var much := 1.0 if metals[i].carries >= MistbornTargetable.MOST_CARRIES else 0.25
 		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, metals[i].global_position + Vector3.UP * metals[i].tall))
-		many.set_instance_custom_data(i, Color(lerpf(0.42, 3.0, much), lerpf(0.26, 1.0, much), 0.0, 0.0))
+		many.set_instance_custom_data(i, Color(lerpf(0.42, 3.0, much), lerpf(0.26, 1.0, much), metals[i].carries, 0.0))
 	_lights = MultiMeshInstance3D.new()
 	_lights.multimesh = many
 	_lights.material_override = _metal
@@ -145,7 +147,7 @@ func _draw_zones() -> void:
 		for rect: Rect2 in zone.get("rects"):
 			if all.size() < MOST:
 				all.append(Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
-	for paint: ShaderMaterial in [_paper, _relief_ground]:
+	for paint: ShaderMaterial in [_paper, _relief, _relief_ground]:
 		paint.set_shader_parameter("zones", all.size())
 		paint.set_shader_parameter("forbidden", all)
 
@@ -159,12 +161,15 @@ func give_back() -> void:
 	transparent_bg = true
 	_relief.next_pass = null
 	_dress(_relief, _relief_ground)
+	for house in _houses:
+		house.visible = true
 	_metal.set_shader_parameter("relief", 1.0)
 	_lights.visible = false
 
 ## The city around `at` seen from behind and above: `across` metres from side to side, looking along
-## `ahead`, with you a little below the middle. `metal`: how alight the metal is.
-func relief(at: Vector3, ahead: Vector2, across: float, metal: float) -> void:
+## `ahead`, with you a little below the middle. `metal`: how alight what you can reach of it is; `flight`: how
+## far the houses have sunk.
+func relief(at: Vector3, ahead: Vector2, across: float, metal: float, flight: float) -> void:
 	_draw_zones()
 	var dist := across * 1.4 + 160.0
 	var lens := across * 0.5 / dist
@@ -178,9 +183,12 @@ func relief(at: Vector3, ahead: Vector2, across: float, metal: float) -> void:
 	for paint: ShaderMaterial in [_relief, _relief_ground]:
 		paint.set_shader_parameter("px", px)
 		paint.set_shader_parameter("lens", lens)
+		paint.set_shader_parameter("flight", flight)
+		paint.set_shader_parameter("light", camera.global_basis * Vector3(-0.62, 0.35, 0.70))
 	_lights.visible = metal > 0.01
 	_metal.set_shader_parameter("px", px)
 	_metal.set_shader_parameter("glow", metal)
+	_metal.set_shader_parameter("you", at)
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 # ---------------------------------------------------------------- the big map
@@ -191,18 +199,19 @@ func take(you: Vector3) -> void:
 	camera.environment = _open_sky
 	camera.v_offset = 0.0
 	transparent_bg = false
-	if _paper.get_shader_parameter("mist") == null:
-		_paper.set_shader_parameter("mist", load(MIST_FILE))
+	for sheet in SHEET_FILES:
+		if _paper.get_shader_parameter(sheet) == null:
+			_paper.set_shader_parameter(sheet, ResourceLoader.load_threaded_get(SHEET_FILES[sheet]))
 	_zones = -1
 	_draw_zones()
-	_dress(_ink, _paper)
+	_dress(_blue, _paper)
 	_metal.set_shader_parameter("relief", 0.0)
 	_metal.set_shader_parameter("glow", 1.0)
-	for paint: ShaderMaterial in [_ink, _shadow, _glass, _paper, _metal]:
+	for paint: ShaderMaterial in [_blue, _glass, _paper, _metal]:
 		paint.set_shader_parameter("you", you)
 
 func ink(inked: Array[Vector3]) -> void:
-	for paint: ShaderMaterial in [_ink, _shadow, _glass, _paper]:
+	for paint: ShaderMaterial in [_blue, _glass, _paper]:
 		paint.set_shader_parameter("inked", inked)
 
 ## Looks at `middle` (x, z) with `height` metres from top to bottom. `steel` 0 = the sheet from above,
@@ -216,11 +225,12 @@ func look(middle: Vector2, height: float, yaw: float, steel: float, wave: float)
 	camera.near = maxf(1.0, dist - 1500.0)
 	camera.far = dist + 5000.0
 	camera.transform = Transform3D(around, Vector3(middle.x, 0.0, middle.y) + around.z * dist)
-	for paint: ShaderMaterial in [_ink, _shadow, _glass, _paper, _metal]:
+	for paint: ShaderMaterial in [_blue, _glass, _paper, _metal]:
 		paint.set_shader_parameter("px", height / float(size.y))
 		paint.set_shader_parameter("rise", steel)
 		paint.set_shader_parameter("wave", wave)
-	_ink.next_pass = _glass if steel > 0.0 else _shadow
+	for house in _houses:
+		house.visible = steel > 0.0  # on the paper they are part of the drawing
 	_lights.visible = wave > -100.0
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -232,6 +242,15 @@ func on_view(p: Vector3) -> Vector2:
 
 func is_behind(p: Vector3) -> bool:
 	return camera.is_position_behind(p)
+
+## From where to where one looks through a point of the view (0 to 1), in the city itself: on paper the houses
+## lean, so that a click on a roof goes down to that roof.
+func sight(view: Vector2) -> PackedVector3Array:
+	if rise > 0.5:
+		var from := camera.project_ray_origin(view * Vector2(size))
+		return PackedVector3Array([from, from + camera.project_ray_normal(view * Vector2(size)) * 5000.0])
+	var foot := ground_at(view)
+	return PackedVector3Array([Vector3(foot.x, 250.0, foot.y + LEAN * 250.0), Vector3(foot.x, -2.0, foot.y - LEAN * 2.0)])
 
 ## The ground under a point of the view (0 to 1).
 func ground_at(view: Vector2) -> Vector2:

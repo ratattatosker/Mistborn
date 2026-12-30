@@ -2,9 +2,9 @@ class_name MistbornProgress
 extends Node
 
 ## What is left of one night for the next (director 2026-12-24: "la partida se guarda"): the quarters
-## drawn on the map, the last refuge, what you carry, the book and the jobs. It writes itself when you
-## rest, when you draw a quarter, when the book or a job is done and when the game is closed; nothing to
-## press. You come back at the last refuge. Runs without a screen (tests) neither read nor write, unless
+## drawn on the map, the bars you have driven, the last refuge, what you carry, the book and the jobs. It
+## writes itself when you rest, when you draw a quarter, when you drive or pull a bar, when the book or a
+## job is done and when the game is closed; nothing to press. You come back at the last refuge. Runs without a screen (tests) neither read nor write, unless
 ## they give a `file` of their own before the city is built.
 
 const FILE := "user://partida.json"
@@ -27,6 +27,7 @@ func _init(city: LuthadelDistrict) -> void:
 func watch() -> void:
 	_city.mission.finished.connect(func(_told: Dictionary) -> void: save())
 	_city.jobs.job_done.connect(func(_id: StringName, _seconds: float) -> void: save())
+	_city.bars.changed.connect(save)
 	var service := get_tree().get_first_node_in_group("mistborn_refuge_service") as MistbornRefugeService
 	if service != null:
 		service.rested.connect(func(_at: String) -> void: save())
@@ -84,6 +85,7 @@ func save() -> void:
 		"rumors": _city.mission.rumors_heard,
 		"jobs": _city.jobs.times,
 		"goal": [goal.x, goal.y, goal.z] if goal.is_finite() else [],
+		"bars": _city.bars.spots.map(func(at: Vector3) -> Array: return [at.x, at.y, at.z]),
 	}
 	# Written aside and then put in place, so that a cut halfway never loses the game before it.
 	var out := FileAccess.open(file + ".tmp", FileAccess.WRITE)
@@ -128,6 +130,8 @@ func restore() -> bool:
 	var times: Dictionary = told.get("jobs", {})
 	for id: String in times:
 		_city.jobs.times[StringName(id)] = int(times[id])
+	for at: Array in told.get("bars", []):
+		_city.bars.stand(Vector3(at[0], at[1], at[2]))
 	var goal: Array = told.get("goal", [])
 	if goal.size() == 3:
 		_city.wayfinder.set_goal(Vector3(goal[0], goal[1], goal[2]))

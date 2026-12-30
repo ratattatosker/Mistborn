@@ -199,7 +199,7 @@ func _minimap_ms() -> float:
 	var times := PackedFloat32Array()
 	var left := effect_seconds
 	while left > 0.0 and is_inside_tree():
-		model.relief(_camera.global_position, Vector2(ahead.x, ahead.z).normalized(), 175.0, 0.0)
+		model.relief(_camera.global_position, Vector2(ahead.x, ahead.z).normalized(), MistbornMinimap.NEAR, 0.0, 0.0)
 		await get_tree().process_frame
 		left -= get_process_delta_time()
 		times.append(RenderingServer.viewport_get_measured_render_time_gpu(picture))

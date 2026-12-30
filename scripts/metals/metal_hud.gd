@@ -327,6 +327,9 @@ func _draw_objective() -> void:
 func _shown_marks() -> Array[Node]:
 	return get_tree().get_nodes_in_group("mistborn_objective").filter(func(n: Node) -> bool: return n.has_meta(&"job") or _objective_paint.alpha > 0.0)
 
+## The corner of the small map (main.gd): the marks go round it.
+const MAP_CORNER := Vector2(258.0, 262.0)
+
 ## A gold diamond with the distance; a point at the edge of the screen while it is out of view.
 func _draw_marks(size: Vector2) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -341,10 +344,14 @@ func _draw_marks(size: Vector2) -> void:
 		var gold := Color(S.GOLD, a)
 		var local := cam.global_transform.affine_inverse() * mark.global_position
 		var from_middle := cam.unproject_position(mark.global_position) - size * 0.5
-		var out := local.z >= 0.0 or absf(from_middle.x) > room.x or absf(from_middle.y) > room.y
+		var over_map := MAP_CORNER - Vector2(size.x * 0.5 + from_middle.x, size.y * 0.5 - from_middle.y)
+		var out := local.z >= 0.0 or absf(from_middle.x) > room.x or absf(from_middle.y) > room.y or minf(over_map.x, over_map.y) > 0.0
 		if out:
 			var way := Vector2(local.x, -local.y).normalized() if local.z >= 0.0 else from_middle.normalized()
 			from_middle = way * minf(room.x / maxf(absf(way.x), 0.001), room.y / maxf(absf(way.y), 0.001))
+			over_map = MAP_CORNER - Vector2(size.x * 0.5 + from_middle.x, size.y * 0.5 - from_middle.y)
+			if minf(over_map.x, over_map.y) > 0.0:
+				from_middle += Vector2(over_map.x, 0.0) if over_map.x < over_map.y else Vector2(0.0, -over_map.y)
 			S.sign_at(_draw, S.Sign.POINT, size * 0.5 + from_middle, 24.0, Color(S.SHADOW, a), way.angle())
 			S.sign_at(_draw, S.Sign.POINT, size * 0.5 + from_middle, 20.0, gold, way.angle())
 		else:

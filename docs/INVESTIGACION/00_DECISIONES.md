@@ -1016,3 +1016,25 @@ El Peltre es fuerza que se paga; el Estaño, casi gratis, pide leer al otro. Nin
 **Coste de los guardias:** la tanda los había encarecido un 4 %; ahora cuestan un 10 % menos que antes de ella, medidos a la vez en la misma máquina. Quien está lejos no hace nada entre turno y turno, salvo si está cayendo, ni calcula sus pisadas (a más de 30 m no se le ven los pies), y los cuerpos caídos se buscan en su propio grupo (`mistborn_down`).
 
 **Fuera de esta tanda:** mando, volumen, calles con más vida y plantas bajas demasiado negras.
+
+## 2026-12-29 y 30 — Un papel para cada mapa
+
+Director: «me gustaría que mejores el dibujo de el mapa sacado de los libros. y que les busques una utilidad a ambos (el minimapa tendrá la esperada) porque los veo redundantes. mejora de paso eso que dices». Y al día siguiente: «me gusta el concepto de el mapa dibujado en 3d, solo que la manera en la que lo implementaste, no».
+
+**El reparto:**
+
+| | Minimapa | Mapa grande (M) |
+|---|---|---|
+| Responde a | ¿Qué hay a mi alrededor ahora? | ¿Por dónde voy a ir? |
+| Enseña | Lo que perciben tus sentidos, y nada más | La ciudad entera, quieta |
+| Lo que haces en él | Nada: se mira de reojo | Marcas, eliges encargo y clavas barras de bronce |
+
+- **El dibujo.** Sigue siendo 3D, pero deja de ser una maqueta de cajas grises: cada casa se dibuja en volumen con plumilla, como un plano antiguo grabado a vista de pájaro. Se calcula una vez fuera del juego (`tools/luthadel/tinta.py`), así que abrirlo cuesta lo mismo que antes. Q sigue levantando la ciudad en vidrio azul.
+- **Tres tintas.** Negra e impresa, lo que cualquiera sabe; azul y a mano, lo tuyo; dorada, solo el objetivo. En el minimapa el dorado también queda solo para el objetivo.
+- **Barras de bronce** (S-LU-13), la utilidad propia del mapa grande: pones tú el metal donde falta y luego lo vuelas. Sale de los libros. Da además un segundo motivo para subir a las torres. No se clavan donde vigilan: ninguna misión se salta con ellas.
+- **El minimapa cambia al volar** en un sondeo: río, muralla, avenidas y torres. Con Acero o Hierro solo se enciende el metal que puedes coger.
+- **Guardias en el minimapa: solo los percibidos.** Cambia la decisión del 2026-12-18 (un cono para cada guardia a menos de 70 m): ahora hay que verlos, oírlos o sentirlos. Estaño, Bronce, Acero y Hierro llenan el minimapa.
+- **Arreglado:** la zona roja no se veía en el minimapa (la tapaba el suelo de la ciudad); los refugios salen siempre en el mapa grande; los nombres no se pisan ni cruzan la muralla; el mapa dice por escrito que subir a una torre dibuja su barrio; una sola distancia al objetivo, y su marca rodea el minimapa en vez de ponerse encima.
+- **Coste** de dibujar el minimapa, comparado en la misma máquina: 17 % menos a pie y 30 % menos volando que el anterior.
+
+**Descartado por ahora:** viaje rápido entre refugios y dejar dibujados en el mapa grande los guardias espiados; el director vio las dos ideas el 23 de diciembre y no las eligió.

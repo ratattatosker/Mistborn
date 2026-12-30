@@ -27,6 +27,7 @@ func _init(city: LuthadelDistrict) -> void:
 func _ready() -> void:
 	name = "Wayfinder"
 	MistbornMetalThreads.string_on(self, AHEAD)
+	_city.bars.changed.connect(find_way)
 
 func set_goal(at: Vector3) -> void:
 	goal = at
@@ -43,6 +44,7 @@ func find_way() -> void:
 		return
 	if _route == null:
 		_route = MistbornMetalRoute.new(_city.get_metals())  # built the first time you mark something
+	_route.set_bars(_city.bars.spots)
 	path = _route.way(player.global_position, goal)
 	_next = 1
 
