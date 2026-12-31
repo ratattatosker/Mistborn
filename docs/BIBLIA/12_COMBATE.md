@@ -9,6 +9,14 @@ Un enemigo **abierto** se tambalea. Solo entonces vale todo contra él: el golpe
 más lejos y ninguna moneda se le escapa. Lo abren: parar a tiempo, una moneda en la pierna o el brazo, un objeto, tu
 moneda al volver, su propia embestida fallida y otro guardia lanzado contra él.
 
+**Cuánto aguanta** (director, 2026-12-30). De frente y atento, un soldado o un Matabrumas aguanta 6 o 7 golpes; un Bruto, 10.
+Bajo la barra de vida, otra a pincel mide lo aturdido que está: llena, cae de rodillas tres segundos y cualquier golpe acaba
+con él. Si no haces nada, se levanta y sigue.
+
+**Las dagas son el arma principal** (teclas: 1, puños; 2, dagas). Contra uno atento valen lo mismo que los puños. Abierto,
+aturdido o de espaldas, una puñalada lo mata. El Bruto parado a tiempo no muere de una, porque quema Peltre: pierde más o
+menos un tercio de la vida; de rodillas o por la espalda, sí. Los puños tumban sin matar.
+
 ## S-CO-02 — Avisos de color
 El aro sobre su cabeza dice qué te pide el golpe. Se cierra al llegar.
 
@@ -27,6 +35,9 @@ Una flecha en el borde señala a quien ataca fuera de la cámara.
 - Los que pelean contigo aprenden tu compás juntos: da igual a cuál le pegues.
 - Con el golpe fuerte cargado no puedes parar: solo apartarte.
 - Por eso, **sin metales puedes con uno**. Con dos te juegas la vida.
+- **En grupo, cada uno a lo suyo** (2026-12-30): el del escudo tapa al herido, el rápido busca tu espalda, el fuerte te rompe
+  la guardia y el asustado corre a la campana. Nadie te agarra.
+- A quien te ataca desde donde no miras se le oye siempre, y su primer golpe falla.
 
 ## S-CO-04 — Golpes
 - Clic: golpe rápido, a 0,2 s. Encadena directo, cruzado, gancho de izquierda y gancho de derecha, a la cara o al cuerpo
@@ -40,8 +51,13 @@ Una flecha en el borde señala a quien ataca fuera de la cámara.
   se para con R. Con Peltre se cubre igual, pero no responde.
 - Clic mantenido: golpe fuerte (0,42 s de carga), que rompe la guardia y remata al abierto. El que cae sale volando.
 - Un segundo golpe fuerte seguido no lo pilla: se aparta y responde. Con Peltre no le da tiempo.
-- **El peso.** Los dos os frenáis de 0,03 a 0,05 s al tocar, y hasta 0,10 s en los fuertes. Él cambia de postura en
-  0,02 s y la aguanta de 0,2 a 0,4 s. Son los tiempos medidos en Ragnarök.
+- **El peso.** El parón crece con el combo: 3, 5, 7 y 10 fotogramas, y solo os paráis tú y él. Él cambia de postura en
+  0,02 s y la aguanta de 0,2 a 0,4 s, como en Ragnarök.
+- **Con dagas,** seis cortes: de derecha, de izquierda, estocada, de revés, hacia abajo y en cruz. Al que está en el suelo,
+  rodilla en tierra y la hoja al pecho; con los puños, a la cara. El remate, solo en el último de la pelea.
+- **Imagen pintada** en negro azulado, blanco frío y rojo, solo en tres momentos: la parada justa, el último que cae y caer del
+  cielo sobre alguien. Se quita en Opciones.
+- **La parada justa** suena a una sola nota limpia. No calla la calle: el silencio significa que están a punto de verte.
 
 ## S-CO-05 — Monedas, como el hacha de Kratos
 - Clic derecho apunta, clic izquierdo lanza, E las trae de vuelta. La que vuelve hiere por la espalda y abre.
@@ -69,7 +85,8 @@ Cubos, tapas, barriles con aros, cascos y porras: todo metal suelto es un arma.
 - Hay unos 870 por la ciudad: junto a cuatro de cada diez faroles, en pozos, puestos, patios y puestos de guardia.
 
 ## S-CO-07 — Q sobre la gente
-- Q lanza al que tienes delante. Si choca con otro, caen los dos; contra una pared, queda sin sentido.
+- Q lanza al que miras, a tres metros o menos. En la pelea se enciende el metal que lleva encima y no hay líneas; el hilo
+  sale medio segundo al empujar. Si choca con otro, caen los dos; contra una pared, queda sin sentido.
 - El mismo truco dos veces no sirve (S-CO-11): él y los que lo vieron se plantan durante 8 s, y entonces sales despedido tú.
   Es también una forma de salir de un corro. Abierto, vuela igual.
 
@@ -124,5 +141,15 @@ Con los metales por parejas (2026-12-29):
 | Lanzar siempre el mismo cubo | tres soldados | 0 de 9 | | 0 | |
 | Alternar trucos | tres soldados | 13 de 13 | 10,3 s | 71 | |
 | Parar y golpear con Estaño | dos Brutos | 9 de 18 | 8,2 s | 7 | 3 de Estaño |
+
+Con dagas (2026-12-31):
+
+| Cómo pelea | Contra | Resultado |
+|---|---|---|
+| Cortar sin pensar, sin metales | un soldado | 4,6 s; cuesta de 11 a 44 puntos de vida |
+| Parar a tiempo y cortar, sin metales | un soldado | 2,7 s |
+| Puños, sin metales | un soldado | 4,2 s |
+| Sin metales | tres soldados | gana 4 de 6 |
+| Con Peltre | tres soldados | gana siempre, en 4,9 s |
 
 Pruebas: `tests/combat_playtest.gd` (CB01–CB34).

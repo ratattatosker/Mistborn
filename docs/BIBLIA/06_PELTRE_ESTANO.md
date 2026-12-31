@@ -79,6 +79,7 @@ Pilares: P06, P09. Referencias: R17, R24, R25, R26, R32, R40.
   decisión anterior del director; el canon dice que la bruma sigue ahí, ≈ 0,35). Sustituye al ajuste de
   accesibilidad ×0,35. Las personas a la vista, hasta 60 m, llevan un contorno **blanco cálido (#F2E6C8)**
   con un 18 % de tinte; **nunca a través de paredes** sin escuchar; el azul queda solo para el metal.
+  Los muertos no se dibujan (2026-12-31). El director la aprobó blanca: azul significa metal y blanco, oído.
   Lectura de la ciudad para planear rutas (P06). Aprobado por el director el 2026-12-09.
 - **S-ES-02 — El Estaño oye; escuchar es quedarse quieto (director, 2026-12-16; sustituye a la versión con Ctrl del 2026-12-09).**
   Canon: el Estaño no ve a través de las paredes, **oye** (Vin espía conversaciones; Fantasma oye latidos y pasos).

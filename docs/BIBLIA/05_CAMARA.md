@@ -7,14 +7,15 @@ Pilares: P05, P06. Referencias: R01, R04, R18, R19. Problemas: V06–V10.
   (director): el Foco de combate (clic der.) usa FOV absoluto de 30° y 2,2 m; el Foco de travesía (Ctrl)
   conserva la cámara de travesía (S-AC-02).
 - **S-CAM-02 — Encuadre.** Personaje en el tercio inferior izquierdo/derecho, nunca más
-  del 12 % del área de pantalla. Distancia base 4,5 m; 7–9 m a alta velocidad.
+  del 12 % del área de pantalla. Distancia base 4,5 m; 7,2 m a toda velocidad. En vuelo la cámara respira: en cada
+  empujón sales tú y ella llega después (`docs/INVESTIGACION/09_CAMARA_DE_VUELO.md`).
 - **S-CAM-03 — Mirar hacia la trayectoria.** La cámara se orienta suavemente hacia el
   vector velocidad (look-ahead, R18), no hacia el metal empujado. Al subir en vertical,
   la cámara se aleja y se eleva mirando ligeramente hacia abajo: se ve el punto de
   partida y lo que hay alrededor. El jugador puede tomar el control en cualquier momento;
   la autoorientación vuelve tras 1,5 s sin ratón.
-- **S-CAM-04 — Velocidad.** FOV 70° parado → 85–90° a velocidad máxima (curva suave);
-  partículas de bruma que pasan cerca (parallax) y viento como indicadores (la capa se quitó el 2026-12-09).
+- **S-CAM-04 — Velocidad.** FOV vertical de 60° parado a 72° a toda velocidad (curva suave); el viento,
+  unos pocos trazos finos en los bordes y la capa dicen lo rápido que vas.
   Nunca cambiar FOV de golpe.
 - **S-CAM-05 — Nunca negro.** Colisión de cámara con esfera + desvanecido de
   geometría que tapa; la bruma se calcula con densidad limitada cerca de la cámara.
