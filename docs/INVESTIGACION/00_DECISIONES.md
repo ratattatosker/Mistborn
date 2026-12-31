@@ -1327,3 +1327,15 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Dormir:** mantener G en un refugio; de día hasta la noche y de noche hasta el alba.
 - **Sonido del día:** murmullo según la gente que tengas cerca, cascos, ruedas y escobas.
 - **Medido por software, sin tarjeta gráfica:** cien personas cuestan 0,23 ms de cálculo por imagen; dibujarlas, entre un 8 % y un 35 % más en calidad alta y hasta un 12 % en baja (70 personas). En el portátil del director, sin medir.
+
+## 2026-12-31 (12) — Prueba de combate de cero y arreglos que vienen
+
+- **Combate:** «el combate se siente horrible. quiero hacer que se parezca lo más posible al de god of war Ragnarok». Se rehace de cero en una prueba aparte: «no solo se trata de animaciones. sino de pesos, game feel, aguante de los enemigos, cantidad de enemigos que te atacan, cámara, todo». Con las animaciones que ya hay. No entra en el juego hasta que le guste. Está en `prueba_combate/`.
+- **Destello de impacto:** «debería ser sólo en el último enemigo de una pelea». Se quita del golpe del cielo y de la parada justa. Pendiente en el juego; en la prueba ya es así.
+- **Encargos:** alguien de la banda te espera en el sitio, con marca en el mapa y sobre la cabeza; te acercas, pulsas una tecla y empieza. A cualquier hora: dejan de cambiar la hora (sustituye a lo dicho en la sección 11). Pendiente.
+- **Pasar el tiempo:** en cualquier sitio donde nadie te persiga ni te vea te sientas y eliges alba, mediodía, anochecer o medianoche; el cielo corre a la vista. Pendiente.
+- **Paredes:** solo te agarras si mantienes Espacio; correr por la pared al llegar rápido sigue igual. Pendiente.
+- **Tirar con E:** no se toca hasta que enseñe dónde falla.
+- **Personaje en 3D a partir de su hoja:** para después.
+- **Rendimiento:** «el juego ya va fluido, no hace falta mejorar eso por ahora».
+- **Ciudad:** «me sigue pareciendo demasiado pequeña»; hay que pensar en cómo mejorarla en general y en mejores formas de entrar en los sitios. Para después de la prueba y los arreglos.
