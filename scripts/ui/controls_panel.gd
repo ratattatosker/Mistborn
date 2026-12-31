@@ -85,6 +85,8 @@ func slots() -> Array[Dictionary]:
 		out[Slot.BODY] = _row(&"body", MistbornMetalHUD.sentence_case(f), over.get(f, ""), S.Sign.HOOK, GOLD)
 	elif g != "":
 		out[Slot.BODY] = _row(&"rest", g, "", S.Sign.HOOK, GOLD)
+	elif _can_sleep():
+		out[Slot.BODY] = _row(&"rest", "Mantén:", "dormir hasta " + ("el alba" if MistbornDayClock.of(get_tree()).is_night() else "la noche"), S.Sign.HOOK, INK)
 	if bool(body.call("is_carrying")):
 		return out  # both arms are taken: no metal, no jump, no run
 	var hands := _player.get_node("Melee") as MistbornMeleeController
@@ -116,6 +118,8 @@ func slots() -> Array[Dictionary]:
 		# The blow that cannot be stopped: the way out is your feet.
 		var run: bool = not stoppable and hands._next_blow(hands.get_counter_window(), true) != null
 		out[Slot.FEET] = _row(&"sprint", "¡Esquivar", "el golpe!", S.Sign.STEPS, GOLD) if run else _row(&"sprint", "Esquivar", "", S.Sign.STEPS, INK)
+	elif _player.can_stroll():
+		out[Slot.FEET] = _row(&"crouch", "Andar", "con ellos", S.Sign.STEPS, INK)
 	elif air and coins and metals.can_use(&"steel"):
 		out[Slot.FEET] = _row(&"jump", "Moneda", "bajo los pies", S.Sign.COIN, INK, " ×2")
 
@@ -139,6 +143,11 @@ func slots() -> Array[Dictionary]:
 		elif pull != null:
 			out[Slot.IRON] = _row(&"iron_pull", "Tirar", ("de " + thing_name(pull)).replace("de el ", "del ").replace("de al ", "del "), S.Sign.IRON, S.METAL)
 	return out
+
+func _can_sleep() -> bool:
+	var time := MistbornDayClock.of(get_tree())
+	var service := get_tree().get_first_node_in_group("mistborn_refuge_service") as MistbornRefugeService
+	return time != null and time.running and service != null and service.refuge_at(_player.global_position) != null
 
 func _step(delta: float) -> void:
 	var y := 0.0

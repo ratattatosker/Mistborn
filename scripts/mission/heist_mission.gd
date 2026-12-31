@@ -298,6 +298,7 @@ func _track_entry(p: Vector3) -> void:
 	if _is_inside(p):
 		if entry == &"":
 			entry = _last_zone
+			MistbornDayClock.of(get_tree()).need_night()
 			_set_checkpoint(p)
 			if rumors_heard == 0:
 				_mark(true)

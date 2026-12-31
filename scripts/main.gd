@@ -122,9 +122,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_coordinate_layer.visible = not _coordinate_layer.visible
 		MistbornTargetable.debug_world_markers = _coordinate_layer.visible
 	if event.is_action_pressed("toggle_ambience"):
-		var gs := get_node_or_null("/root/GameSettings")
-		if gs != null:
-			gs.set_value("ambience", 1 - int(gs.get_value("ambience")))
+		# On to the next part of the day.
+		var clock := MistbornDayClock.of(get_tree())
+		if clock.running:
+			clock.rush(MistbornDayClock.STARTS[(clock.part + 1) % 4], 4.0)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("toggle_renderer"):

@@ -155,7 +155,7 @@ func _build_help() -> void:
 		"Aro lleno  el metal aguanta y te mueves tú · Aro roto  vuela él · Aspa  no se puede · Círculo en el suelo  dónde caes",
 		"",
 		"SISTEMA",
-		"Esc  opciones y tutorial · F1  esta ficha · F10  atardecer / noche de bruma",
+		"Esc  opciones y tutorial · F1  esta ficha · F10  adelanta la hora",
 		"5  «esto no me gusta»: anota los últimos 5 segundos, con foto, para pegarlo en el chat",
 		"Desarrollo: F3 rendimiento · F4 flotación · F5 reiniciar · F7 calidad · F8 renderer · F9 benchmark",
 	])

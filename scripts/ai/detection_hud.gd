@@ -102,9 +102,7 @@ func _discovered() -> void:
 		if wav == null:
 			return
 		wav = wav.duplicate() as AudioStreamWAV
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = wav.data.size() / 2
+		MistbornSfxPlayer.go_round(wav)
 		_drums = AudioStreamPlayer.new()
 		_drums.stream = wav
 		add_child(_drums)

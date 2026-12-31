@@ -169,7 +169,10 @@ func confirm_wheel() -> void:
 	if not _wheel_open:
 		return
 	var choice := _hover if _flask_hover < 0 else &""
-	_close_wheel(choice != &"")
+	var outfit := _outfit_hover
+	_close_wheel(choice != &"" or outfit >= 0)
+	if outfit >= 0:
+		(_player.get_node("Wardrobe") as MistbornWardrobe).wear(outfit)
 	if choice != &"":
 		select_metal(choice, true)
 		_toggle_selected()
@@ -182,6 +185,8 @@ func _close_wheel(committed: bool) -> void:
 	if not _wheel_open:
 		return
 	_wheel_open = false
+	page = 0
+	_outfit_hover = -1
 	_hover = &""
 	_flask_hover = -1
 	_actions_held_at_open.clear()
@@ -224,12 +229,34 @@ func drink_flask_slot(slot: int) -> bool:
 	var flask := _player.get_node_or_null("Flask") if _player != null else null
 	return flask != null and bool(flask.call("try_drink", slot))
 
+## The second page of the wheel (director 2026-12-31, as in Red Dead Redemption 2): what you wear.
+var page := 0
+var _outfit_hover := -1
+
+func turn_page() -> void:
+	page = 1 - page
+	_hover = &""
+	_flask_hover = -1
+	_outfit_hover = -1
+
+func get_outfit_hover() -> int:
+	return _outfit_hover
+
+## Centre angle of an outfit, as sector_angle().
+static func outfit_angle(outfit: int) -> float:
+	return float(outfit) * TAU / float(MistbornWardrobe.NAMES.size())
+
 func set_hover_from_screen(screen_pos: Vector2) -> void:
 	if not _wheel_open:
 		return
 	var vp := get_viewport()
 	var center := vp.get_visible_rect().size * 0.5
 	_flask_hover = -1
+	if page == 1:
+		var d := screen_pos - center
+		var n := MistbornWardrobe.NAMES.size()
+		_outfit_hover = -1 if d.length() < dead_zone_px else posmod(roundi(atan2(d.x, -d.y) / (TAU / float(n))), n)
+		return
 	for slot in range(3):
 		if screen_pos.distance_to(flask_slot_position(slot, center)) <= FLASK_HIT_RADIUS:
 			_flask_hover = slot
@@ -269,6 +296,8 @@ func _input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _flask_hover >= 0:
 			drink_flask_slot(_flask_hover)
+		elif mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			turn_page()
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:

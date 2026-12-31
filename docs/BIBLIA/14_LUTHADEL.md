@@ -50,6 +50,11 @@ canónico y tamaño para un buen juego teniendo en cuenta las mecánicas».
   Vuelves en tu último refugio con lo que llevabas. «Empezar de nuevo» está en Opciones y pregunta antes.
 - **S-LU-12 — La calle vive donde estás.** Unos diez guardias y catorce vecinos se recolocan a tu alrededor, siempre donde
   no miras. Doce refugios: ninguno a más de 400 m.
+- **S-LU-14 — El tiempo corre.** Un día entero dura una hora: alba 3 minutos, día 18, anochecer 4 y noche 35. Empezar un encargo
+  trae la noche en unos segundos, pero el reloj no se para: si tardas mucho, amanece. En un refugio, mantener G es dormir.
+- **S-LU-15 — De día, la calle es de la gente.** Hasta cien personas a tu alrededor: van a las fraguas al alba, compran, comen a
+  mediodía y vuelven a casa por la tarde. Al subir la bruma se van. Las cuadrillas barren la ceniza en los barrios ricos; en los skaa se
+  queda. Carros por la mañana y carruajes nobles de noche; se paran si te cruzas.
 - **S-LU-13 — Barras de bronce: tu propio camino de metal.** En los libros, pares de barras clavadas marcan el camino que los
   nacidos de la bruma vuelan entre Luthadel y Fellise. Aquí las clavas tú desde el mapa grande, y al cerrarlo ya están: en un
   tejado, en la calle o dentro del río. Se sienten desde tan lejos como una torre (la mitad más que un metal corriente). Dos

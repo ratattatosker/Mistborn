@@ -65,6 +65,7 @@ static func heard(what: Node, at: Vector3) -> void:
 	tree.call_group("mistborn_sfx", "play_at", "window_break", at, 4.0)
 	tree.call_group("mistborn_sound_bus", "emit_sound", at, NOISE, &"glass", what)
 	tree.call_group("mistborn_test_person", "take_fright", at)
+	tree.call_group("mistborn_crowd", "take_fright", at)
 	MistbornGuard.note_altered(tree, at)
 	var zone := MistbornRestrictedZone.zone_at(tree, at)
 	if zone != null:

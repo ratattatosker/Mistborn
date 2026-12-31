@@ -670,6 +670,7 @@ func _draw_title(a: float) -> void:
 	if a <= 0.0:
 		return
 	var ink := Color(INK, a)
+	MistbornDayDial.draw(_over, Vector2(_over.size.x - 138.0, _over.size.y - 212.0), 46.0, MistbornDayClock.of(get_tree()), ink)
 	_scrap(Rect2(26.0, 32.0, 222.0, 80.0), Color(0.955, 0.925, 0.855, a), -0.010)
 	_letter("LUTHADEL", Vector2(137.0, 58.0), ROMAN, 29, ink, -0.010, 2.2, 0.0, Color.TRANSPARENT)
 	S.stroke(_over, Vector2(60.0, 77.0), Vector2(214.0, 75.5), 3.4, Color(ink, 0.85 * a), 7, 1.0, 3.0)

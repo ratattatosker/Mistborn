@@ -37,6 +37,7 @@ var _metals: MistbornMetalReserves
 var _draw: Control
 var _open_anim := 0.0
 var _last_hover: StringName = &""
+var _leaf := 0.0  # 0 the metals, 1 what you wear
 
 func _ready() -> void:
 	layer = 60
@@ -54,8 +55,10 @@ func _process(delta: float) -> void:
 				_router.wheel_closed.connect(func(c: bool) -> void: _sfx("wheel_close" if c else "metal_off"))
 	var open := _router != null and _router.is_wheel_open()
 	_open_anim = move_toward(_open_anim, 1.0 if open else 0.0, delta / 0.09)
-	if open and _router.get_hover() != _last_hover:
-		_last_hover = _router.get_hover()
+	_leaf = move_toward(_leaf, float(_router.page) if open else 0.0, delta / 0.12)
+	var under: StringName = &"" if not open else (_router.get_hover() if _router.page == 0 else StringName(str(_router.get_outfit_hover())))
+	if open and under != _last_hover:
+		_last_hover = under
 		if _last_hover != &"":
 			_sfx("wheel_tick")
 	_draw.visible = _open_anim > 0.001
@@ -84,6 +87,18 @@ func _on_draw() -> void:
 	var city := Transform2D(0.0, Vector2.ONE * r * 0.47, 0.0, center)
 	S.trail(_draw, city * WALL, 3.5, Color(S.INK, 0.17 * k), 2)
 	S.trail(_draw, city * RIVER, 8.0, Color(S.INK, 0.10 * k), 4)
+	# The hour on one side; on the other, the other page.
+	var side := Vector2(r + 122.0, 0.0)
+	S.wash(_draw, center - side, 210.0, Color(S.UNDER, 0.75 * k))
+	MistbornDayDial.draw(_draw, center - side + Vector2(0.0, 22.0), 56.0, MistbornDayClock.of(get_tree()), Color(S.INK, 0.9 * k))
+	S.wash(_draw, center + side, 210.0, Color(S.UNDER, 0.75 * k))
+	_draw_garment(1, center + side + Vector2(0.0, -16.0), 26.0, Color(S.INK, 0.8 * k)) if _router.page == 0 else S.sign_at(_draw, S.Sign.STEEL, center + side + Vector2(0.0, -16.0), 56.0, Color(S.METAL, 0.9 * k))
+	_centred("Ropa" if _router.page == 0 else "Metales", center + side + Vector2(0.0, 32.0), 18, Color(S.INK, 0.9 * k), S.TITLE_FONT)
+	_centred("gira la rueda del ratón", center + side + Vector2(0.0, 48.0), 12, Color(S.INK, 0.65 * k))
+	if _leaf > 0.5:
+		_draw_clothes(center, r, k * (_leaf * 2.0 - 1.0))
+		return
+	k *= 1.0 - _leaf * 2.0
 	var hover := _router.get_hover()
 	for metal in MistbornAllomancyRouter.WHEEL_ORDER:
 		var angle := _router.sector_angle(metal) - PI * 0.5
@@ -116,6 +131,56 @@ func _on_draw() -> void:
 	if _router.is_steel_iron(focus) or focus == &"tin":
 		_centred("Ctrl en el suelo: escuchar" if focus == &"tin" else "Ctrl: Foco", center + Vector2(0.0, 49.0), 12, Color(S.INK, 0.60 * k))
 	_draw_flasks(center, k)
+
+## Second page: the cloak, plain clothes, the uniform of a guard.
+func _draw_clothes(center: Vector2, r: float, k: float) -> void:
+	var closet := _router.get_parent().get_node("Wardrobe") as MistbornWardrobe
+	var hover := _router.get_outfit_hover()
+	var n := MistbornWardrobe.NAMES.size()
+	for i in n:
+		var angle := MistbornAllomancyRouter.outfit_angle(i) - PI * 0.5
+		var half := PI / float(n) - 0.09
+		var marked := hover == i
+		var tint: Color = [S.VEIL, S.INK, S.BODY][i]
+		var can := closet.can_wear(i)
+		if marked:
+			S.arc(_draw, center, r * 0.70, angle - half, angle + half, r * 0.60, Color(tint, 0.20 * k), 7)
+		S.arc(_draw, center, r, angle - half, angle + half, 12.0, Color(tint, (0.9 if can else 0.25) * k), 1)
+		if closet.current() == i:
+			S.arc(_draw, center, r + 15.0, angle - half + 0.08, angle + half - 0.08, 8.0, Color(S.GOLD, 0.9 * k), 3)
+		var at := center + Vector2.from_angle(angle) * r * 0.66
+		_draw_garment(i, at + Vector2(0.0, -r * 0.06), r * (0.20 if marked else 0.18), Color(tint, (1.0 if can else 0.4) * k))
+		_centred(MistbornWardrobe.NAMES[i], at + Vector2(0.0, r * 0.185), 20, Color(S.INK, (1.0 if marked else 0.86) * (1.0 if can else 0.5) * k), S.TITLE_FONT)
+	var focus := hover if hover >= 0 else int(closet.current())
+	_centred(MistbornWardrobe.NAMES[focus], center + Vector2(0.0, -8.0), 28, Color(S.INK, k), S.TITLE_FONT)
+	_centred(MistbornWardrobe.DESCRIPTION[focus], center + Vector2(0.0, 13.0), 16, Color(S.INK, 0.86 * k), S.TITLE_FONT)
+	var does := "la llevas puesta" if focus == closet.current() else ("Suelta Tab: ponértela" if closet.can_wear(focus) else "se lo quitas a un guardia, con G")
+	_centred(does, center + Vector2(0.0, 33.0), 12, Color(S.INK, 0.60 * k))
+
+## Each garment in a few strokes, `h` from the middle to the edge.
+func _draw_garment(which: int, at: Vector2, h: float, col: Color) -> void:
+	var line := func(points: Array[Vector2], width: float, row: int) -> void:
+		var path := PackedVector2Array()
+		for p in points:
+			path.append(at + p * h)
+		S.trail(_draw, path, width, col, row)
+	match which:
+		0:  # the hood and the ribbons
+			line.call([Vector2(-0.34, -0.42), Vector2(-0.22, -0.88), Vector2(0.0, -1.0), Vector2(0.22, -0.88), Vector2(0.34, -0.42)] as Array[Vector2], 7.0, 1)
+			for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+				line.call([Vector2(x * 0.32, -0.36), Vector2(x * 0.55, 0.25), Vector2(x * 0.82 + 0.05, 0.95 - 0.12 * absf(x))] as Array[Vector2], 7.5, 2 + int(absf(x) * 2.0))
+		1:  # shirt and waistcoat
+			line.call([Vector2(-0.30, -0.85), Vector2(-0.85, -0.55), Vector2(-0.95, 0.20)] as Array[Vector2], 7.0, 1)
+			line.call([Vector2(0.30, -0.85), Vector2(0.85, -0.55), Vector2(0.95, 0.20)] as Array[Vector2], 7.0, 2)
+			line.call([Vector2(-0.52, -0.35), Vector2(-0.50, 0.90), Vector2(0.50, 0.90), Vector2(0.52, -0.35)] as Array[Vector2], 7.0, 3)
+			line.call([Vector2(-0.30, -0.85), Vector2(0.0, -0.25), Vector2(0.30, -0.85)] as Array[Vector2], 6.0, 4)
+			line.call([Vector2(0.0, -0.25), Vector2(0.0, 0.85)] as Array[Vector2], 5.0, 1)
+		2:  # the helmet
+			line.call([Vector2(-0.72, 0.30), Vector2(-0.68, -0.45), Vector2(0.0, -0.95), Vector2(0.68, -0.45), Vector2(0.72, 0.30)] as Array[Vector2], 8.0, 1)
+			line.call([Vector2(-1.0, 0.34), Vector2(1.0, 0.34)] as Array[Vector2], 8.0, 2)
+			line.call([Vector2(0.0, -0.9), Vector2(0.0, 0.85)] as Array[Vector2], 6.0, 3)
+			line.call([Vector2(-0.62, 0.40), Vector2(-0.50, 0.95)] as Array[Vector2], 6.0, 4)
+			line.call([Vector2(0.62, 0.40), Vector2(0.50, 0.95)] as Array[Vector2], 6.0, 1)
 
 ## S-PE-06: three flask slots under the ring; mark one and press R or click to drink.
 func _draw_flasks(center: Vector2, k: float) -> void:

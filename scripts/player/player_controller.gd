@@ -16,6 +16,7 @@ const LISTENING = preload("res://scripts/perception/listening_controller.gd")
 const MELEE = preload("res://scripts/player/melee_controller.gd")
 const BODY = preload("res://scripts/player/body_controller.gd")
 const DISGUISE = preload("res://scripts/player/disguise.gd")
+const WARDROBE = preload("res://scripts/player/wardrobe.gd")
 
 signal movement_state_changed(state: String)
 ## A foot has reached dry ground: where, on what slope and which way (street_touch.gd).
@@ -24,6 +25,7 @@ signal stepped(at: Vector3, normal: Vector3, way: Vector3)
 @export var walk_speed: float = 4.6
 @export var sprint_speed: float = 7.4
 @export var crouch_speed: float = 2.5
+@export var stroll_speed: float = 1.2
 ## Director 2026-12-23 ("fluido"): running answers at once. Turning round took a second.
 @export var ground_acceleration: float = 45.0
 @export var ground_deceleration: float = 40.0
@@ -196,6 +198,9 @@ var _traversal: MistbornTraversalController
 var _focus: MistbornAllomanticFocusController
 var _body: MistbornBodyController
 var _disguise: MistbornDisguise
+var _wardrobe: MistbornWardrobe
+## Amid the people of the street, C walks at their pace instead of crouching.
+var _strolling := false
 var _collision_shape: CollisionShape3D
 var _visual: Node3D
 
@@ -300,6 +305,7 @@ func _build_body_systems() -> void:
 	_ensure_child("Melee", MELEE)
 	_body = _ensure_child("Body", BODY) as MistbornBodyController
 	_disguise = _ensure_child("Disguise", DISGUISE) as MistbornDisguise
+	_wardrobe = _ensure_child("Wardrobe", WARDROBE) as MistbornWardrobe
 
 func _ensure_child(child_name: String, script: GDScript) -> Node:
 	var node := get_node_or_null(child_name)
@@ -1218,7 +1224,9 @@ func _update_horizontal_movement(delta: float) -> void:
 		sprinting = false
 	if _body_blocks_sprint_and_jump() or (_listening != null and _listening.is_listening()):
 		sprinting = false
-	if _is_crouching:
+	if _strolling:
+		speed = stroll_speed
+	elif _is_crouching:
 		speed = crouch_speed
 	elif sprinting:
 		speed = sprint_speed * (_pewter.get_sprint_multiplier() if _pewter != null else 1.0)
@@ -1383,6 +1391,9 @@ func is_perched() -> bool:
 
 func _update_crouch() -> void:
 	var want_crouch := Input.is_action_pressed("crouch")
+	_strolling = want_crouch and not _is_crouching and can_stroll()
+	if _strolling:
+		return
 	if _perched:
 		var moving := Input.get_vector("move_left", "move_right", "move_forward", "move_backward").length() > 0.1
 		if moving or Input.is_action_pressed("jump") or Input.is_action_pressed("crouch"):
@@ -1530,6 +1541,14 @@ func set_camera_occlusion_fade(alpha: float) -> void:
 	var clamped_alpha: float = clampf(alpha, 0.2, 1.0)
 	if _visual.has_method("set_fade_alpha"):
 		_visual.call("set_fade_alpha", clamped_alpha)
+
+## People enough around you to pass for one of them, by day and in plain clothes.
+func can_stroll() -> bool:
+	if not _wardrobe.is_plain() or not is_on_floor():
+		return false
+	var crowd := get_tree().get_first_node_in_group("mistborn_crowd") as MistbornCrowd
+	# Once among them, one who steps aside does not leave you out.
+	return crowd != null and crowd.company(global_position) >= (MistbornCrowd.HIDE_COUNT - (1 if _strolling else 0))
 
 func is_crouching() -> bool:
 	return _is_crouching

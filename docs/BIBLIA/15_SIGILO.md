@@ -24,8 +24,17 @@ Sin iconos ni barras. La tinta te sube desde los pies cuanto más escondido est�
 ropa y el filo.
 
 ## S-SI-04 — La sombra avisa
-Cada cuerpo proyecta la suya, larga, huyendo del farol, del sol o de la luna. Si ves tu sombra, te da la luz. En el aire es
+Cada cuerpo proyecta la suya, larga, huyendo del farol o del sol. Si ves tu sombra, te da la luz. En el aire es
 una mancha que marca dónde vas a caer.
+
+## S-SI-05 — De día, uno más
+Sin la capa y quieto o andando despacio entre tres personas o más, los guardias dejan de fijarse en ti, también si te buscan. En
+plena pelea, no. Con C andas a su paso. Si los asustas, el corrillo se deshace y te quedas a la vista.
+
+## S-SI-06 — La capa te delata
+Solo la llevan los nacidos de la bruma. De noche te la pones sola y ningún guardia te busca las cosquillas, ni aunque te vea volar,
+mientras no ataques, no entres donde no debes y no cargues un cuerpo. De día, el soldado raso igual, pero Buscadores y Matabrumas te
+dan el alto, y con ella no te escondes entre la gente.
 
 Medido, segundos hasta que un soldado te da el alto, a oscuras y agachado: a 3 m, de 0,4 a 0,8; a 5 m, de 1,2 a nunca; a 12 m,
 de 2,5 a nunca. Pruebas: `GM22` en `tests/guard_metal_playtest.gd` y `GD06b` en `tests/pass21_guards_playtest.gd`.

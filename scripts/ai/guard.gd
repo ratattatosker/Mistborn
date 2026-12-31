@@ -2427,8 +2427,13 @@ func _may_challenge(player: Node3D) -> bool:
 		return true
 	if Time.get_ticks_msec() - _trouble_ms < TROUBLE_MS:
 		return true
+	# The cloak says what you are, and nobody wants trouble with one of the Mistborn, not even if he sees you
+	# fly. Only by day, when you should not be out, those who are paid to hunt you.
+	var cloaked := _closet != null and _closet.current() == MistbornWardrobe.Outfit.CAPE
+	if cloaked and _closet.is_daylight() and (kind == &"matabrumas" or bool(_profile().get("bronze", false))):
+		return true
 	var visual := player.get_node_or_null("Visual")
-	if visual != null and visual.has_method("get_power_pose_weight") and float(visual.call("get_power_pose_weight")) > 0.3:
+	if not cloaked and visual != null and visual.has_method("get_power_pose_weight") and float(visual.call("get_power_pose_weight")) > 0.3:
 		knows_allomancer = true
 		return true
 	var body := player.get_node_or_null("Body")
@@ -3906,6 +3911,9 @@ func _sense(dt: float) -> void:
 				if gain <= 0.0:
 					sees_player = false  # one of his own
 					_nod(dist)
+			if state != &"combat" and _crowd != null and _crowd.hides(player):
+				gain = 0.0
+				sees_player = false  # one more in the street
 			if not _may_challenge(player):
 				gain = 0.0  # canon: outside the zone a Mistborn is left alone unless he makes trouble
 	if sees_player:
@@ -3968,6 +3976,9 @@ const GREETINGS: Array[String] = ["Buenas noches.", "Noche tranquila.", "Qué fr
 var _nod_cool := 0.0
 ## What you pass for (disguise.gd); looked up with the player.
 var _cover: MistbornDisguise
+var _closet: MistbornWardrobe
+## The people of the street by day (crowd.gd), who hide you.
+var _crowd: MistbornCrowd
 
 ## A word to the comrade he takes you for.
 func _nod(dist: float) -> void:
@@ -4318,6 +4329,8 @@ func _get_player() -> CharacterBody3D:
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("mistborn_player") as CharacterBody3D
 		_cover = _player.get_node_or_null("Disguise") as MistbornDisguise if _player != null else null
+		_closet = _player.get_node_or_null("Wardrobe") as MistbornWardrobe if _player != null else null
+		_crowd = get_tree().get_first_node_in_group("mistborn_crowd") as MistbornCrowd
 	return _player
 
 func _is_player_down(player: Node) -> bool:

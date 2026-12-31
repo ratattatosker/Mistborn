@@ -1315,3 +1315,15 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - «Sí, mételo».
 - La sombra del atardecer, un poco más clara que en las láminas, para que se distingan la madera y el suelo. La noche no cambia.
 - La calidad con la que arranca el juego no se toca. Primero bonito; la optimización de todo el juego sigue pendiente.
+
+## 2026-12-31 (11) — El día y su gente
+
+- **Encargos y hora:** «se pone la hora necesaria para empezar la misión pero el reloj no se para. si tardas mucho amanece». Un encargo empieza cuando lo eliges en el mapa o en el libro y llegas al sitio; el robo, al entrar en la fortaleza. Al acabar uno, el siguiente llega solo mientras sea de noche; de día, no.
+- **La capa:** «puedes elegir ponerla o quitarla. de noche se pondrá automáticamente y ciertos guardias no harán nada si te ven con ella hasta que los ataques o algo asi». Concretado: de día el soldado raso no hace nada, Buscadores y Matabrumas te dan el alto, y con ella no te escondes en un corrillo. «de noche con la capa tampoco deben hacerte nada»: ni aunque te vean usar metales; siguen contando el ataque, la zona vigilada, el cuerpo a cuestas y los cazadores que ya te persiguen.
+- **Segunda rueda** «al estilo de red dead redemption 2»: con Tab abierta, la rueda del ratón pasa de metales a ropa. Más vestimenta irá ahí.
+- **Hablar con la gente:** «todo lo de las interacciones con npc se quedará para un futuro plan de IA avanzada».
+- **Carruajes:** que circulen ya, con caballo de una colección libre (enseñado y aprobado). Conducirlos, en el bloque de la ciudad viva.
+- **La hora** se ve en el mapa y en la rueda, y una línea la dice al amanecer, a mediodía y al caer la noche.
+- **Dormir:** mantener G en un refugio; de día hasta la noche y de noche hasta el alba.
+- **Sonido del día:** murmullo según la gente que tengas cerca, cascos, ruedas y escobas.
+- **Medido por software, sin tarjeta gráfica:** cien personas cuestan 0,23 ms de cálculo por imagen; dibujarlas, entre un 8 % y un 35 % más en calidad alta y hasta un 12 % en baja (70 personas). En el portátil del director, sin medir.

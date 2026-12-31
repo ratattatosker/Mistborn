@@ -168,9 +168,7 @@ func _show(look: StringName, dye: Color, steel: float) -> void:
 		if MistbornLooks.wear(mesh, look):
 			mesh.set_instance_shader_parameter(&"dye", dye)
 			mesh.set_instance_shader_parameter(&"steel", steel)
-	var cloak := visual.find_child("MistCloak", true, false) as MistbornMistCloak
-	if cloak != null:
-		cloak.hang(not is_worn())
+	(_player.get_node("Wardrobe") as MistbornWardrobe).show_cape()
 
 func _tell(text: String) -> void:
 	get_tree().call_group("mistborn_metal_hud", "show_message", text, 4.0)

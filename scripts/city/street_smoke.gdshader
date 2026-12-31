@@ -8,6 +8,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 uniform sampler2D sheet : filter_linear_mipmap;
 uniform vec4 path[8];
 uniform bool path_open = false;
+uniform float forges = 1.0;  // how hard they burn at this hour (street_ash.gd)
 
 varying flat float cover;
 varying flat vec3 around;
@@ -37,7 +38,7 @@ void vertex() {
 	vec2 corner = mat2(vec2(cos(roll), sin(roll)), vec2(-sin(roll), cos(roll))) * VERTEX.xy * grown;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(place + INV_VIEW_MATRIX[0].xyz * corner.x + INV_VIEW_MATRIX[1].xyz * corner.y, 1.0)).xyz;
 	UV = (UV + vec2(2.0 + floor(age * 4.99), INSTANCE_CUSTOM.w)) / 8.0;
-	cover = smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.45, 1.0, age)) * (1.0 - open * 0.8);
+	cover = smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.45, 1.0, age)) * (1.0 - open * 0.8) * forges;
 	around = paint_sky * 0.8 + paint_ground * 0.35 + paint_sun * 0.22;
 }
 

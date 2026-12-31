@@ -3,8 +3,8 @@ extends Node3D
 
 ## The light of Luthadel, painted like Arcane (director 2026-12-22).
 ##
-##  - Two palettes. Dusk: black, ash and red. Night: white mist, blue-black and dark grey,
-##    with the lamps as the only warm colour.
+##  - Three palettes. Day: a grey and reddish sky with smoke. Dusk: black, ash and red. Night: white
+##    mist, blue-black and dark grey, with the lamps as the only warm colour.
 ##  - The city lights itself (city_painted.gdshader): this node hands every painted shader
 ##    the same sun, ambient and lamp light through global uniforms (`paint_*`).
 ##  - No pass is drawn over the finished image: strokes and edges are on the surfaces, the
@@ -12,7 +12,8 @@ extends Node3D
 ##  - The sky is one painted quad at the far plane, without a sky cubemap.
 ##  - Nightfall: the game opens at dusk with ash falling under a red sun; then the last light
 ##    climbs the walls, the lamps light up in a wave from the keep and the mist rises from the
-##    streets. One clock (`_show`) paints every moment between both palettes.
+##    streets. `_show` paints every moment, from broad day (-1) to closed night (1); what time it is,
+##    day_clock.gd.
 
 const PALETTES: Array[Dictionary] = [
 	{
@@ -36,13 +37,24 @@ const PALETTES: Array[Dictionary] = [
 		"lamp": Color(1.0, 0.78, 0.55), "lamp_energy": 1.45, "wet": 1.0,
 		"glow": Vector3(0.85, 1.25, 0.14),
 	},
+	{
+		"sky_top": Color(0.40, 0.325, 0.31), "sky_low": Color(0.74, 0.58, 0.52), "spread": 0.75, "cover": 0.05,
+		"cloud_dark": Color(0.36, 0.295, 0.285), "cloud_lit": Color(0.80, 0.62, 0.56), "sun_glow": 0.16,
+		"sun": Color(1.0, 0.73, 0.62), "sun_energy": 1.9, "sun_rotation": Vector3(-56.0, -68.5, 0.0),
+		"above": Color(0.60, 0.555, 0.56), "below": Color(0.45, 0.38, 0.36), "ambient": 2.5,
+		"mist": Color(0.50, 0.42, 0.40),
+		"lamp": Color(1.0, 0.66, 0.38), "lamp_energy": 0.7, "wet": 0.0,
+		"glow": Vector3(0.95, 0.55, 0.03),
+	},
 ]
-const ASH_SECONDS := 13.0        # dusk with ash before the sun starts to sink
+const ASH_SECONDS := 13.0        # the game opens: dusk with ash before the sun starts to sink
 const NIGHTFALL_SECONDS := 16.0
 const SUN_GONE := 0.5            # shares of nightfall: the moon takes over from the sun
 const NIGHT_STARTS := 0.6        # guards, Tin and exposure count it as night
 const LAMPS_FROM := Vector2(0.0, -340.0)  # the keep lights up first
 const GRADE_STEPS := 8
+
+const DAY_FOG := Color(0.56, 0.45, 0.42)
 
 @export_category("Dusk fog")
 @export var fog_color: Color = Color(0.215, 0.115, 0.105)
@@ -66,6 +78,7 @@ const CLOUDS := preload("res://assets/paint/clouds.png")
 const MIST_SCRIPT := preload("res://scripts/atmosphere/mist_volume.gd")
 const AMBIENCE_DUSK := 0
 const AMBIENCE_MIST := 1
+const BROAD_DAY := 2
 var ambience := AMBIENCE_DUSK
 var _mist: Node3D
 var _preset: Dictionary = {}
@@ -73,8 +86,9 @@ var _base_exposure := 1.0
 var _tin_level := -1
 var _tin_ambient := 1.0
 var _tin_fog := 1.0
-var _clock := INF                # seconds of nightfall; negative while only ash falls
-var _moment := 0.0               # 0 dusk .. 1 night
+var clock := MistbornDayClock.new()
+var _moment := 0.0               # -1 day .. 0 dusk .. 1 night
+var _repaint := 0.0
 var _sunline := -50.0
 var _sun_energy := 0.0
 var _look: Dictionary = {}       # palette of this moment
@@ -86,6 +100,8 @@ var _city_ref: Node
 
 func _ready() -> void:
 	add_to_group("quality_aware")
+	clock.name = "DayClock"
+	add_child(clock)
 	_build_environment()
 	_build_lights()
 	_build_sky()
@@ -107,9 +123,12 @@ func _build_sky() -> void:
 	add_child(mi)
 
 func _process(delta: float) -> void:
-	if _clock < NIGHTFALL_SECONDS:
-		_clock += minf(delta, 0.1)  # a loading hitch does not skip the sunset
-		_show(clampf(_clock / NIGHTFALL_SECONDS, 0.0, 1.0))
+	if clock.step(delta):
+		# The sun crosses the sky in twenty minutes: five times a second is plenty, unless it hurries.
+		_repaint -= delta
+		if (_repaint <= 0.0 or clock.is_rushing()) and (_moment < 1.0 or MistbornDayClock.moment_at(clock.hour) < 1.0):
+			_repaint = 0.2
+			_show(MistbornDayClock.moment_at(clock.hour))
 	_cloth_clock = fmod(_cloth_clock + delta, 3600.0)
 	RenderingServer.global_shader_parameter_set("paint_clock", _cloth_clock)
 	_update_perception(delta)
@@ -159,19 +178,24 @@ func _on_settings_changed() -> void:
 	if settings == null:
 		return
 	var wanted := int(settings.get_value("ambience"))
-	if wanted != (AMBIENCE_MIST if _clock < NIGHTFALL_SECONDS else ambience):
+	if wanted != (AMBIENCE_MIST if clock.running else ambience):
 		set_ambience(wanted)
 
-## The opening of the game: dusk with ash, then night. With the option at fixed dusk, nothing.
-func start_nightfall() -> void:
-	if ambience == AMBIENCE_DUSK:
+## With the option at fixed dusk, time does not run.
+func start_time(hour: float) -> void:
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings != null and int(settings.get_value("ambience")) == AMBIENCE_DUSK:
 		return
-	set_ambience(AMBIENCE_DUSK)
-	_clock = -ASH_SECONDS
+	clock.start(hour)
+	_show(MistbornDayClock.moment_at(hour))
+
+## The opening of the game: dusk with ash, then a quick night.
+func start_nightfall() -> void:
+	start_time(MistbornDayClock.STARTS[MistbornDayClock.Part.DUSK])
+	clock.rush(MistbornDayClock.STARTS[MistbornDayClock.Part.NIGHT], NIGHTFALL_SECONDS, ASH_SECONDS)
 
 func finish_nightfall() -> void:
-	if _clock < NIGHTFALL_SECONDS:
-		set_ambience(AMBIENCE_MIST)
+	set_ambience(AMBIENCE_MIST)
 
 func get_ambience() -> int:
 	return ambience
@@ -183,7 +207,7 @@ func get_mist() -> Node3D:
 	return _mist
 
 func set_ambience(value: int) -> void:
-	_clock = INF
+	clock.running = false
 	_moment = 0.0 if value == AMBIENCE_DUSK else 1.0
 	_apply_ambience_state()
 
@@ -203,26 +227,28 @@ func _set_night(night: bool) -> void:
 		city.call("set_night_mode", night)
 	_tin_level = -1
 
-## Paints moment `t` of nightfall. The mist pass owns all fog at night (environment fog off),
-## so nothing is fogged twice.
+## Paints moment `t`. The mist pass owns all fog at night (environment fog off), so nothing is fogged twice.
 func _show(t: float) -> void:
 	_moment = t
 	if (t >= NIGHT_STARTS) != (ambience == AMBIENCE_MIST):
 		_set_night(t >= NIGHT_STARTS)
-	var k := smoothstep(0.05, 0.70, t)
-	for key: String in PALETTES[AMBIENCE_MIST]:
-		_look[key] = lerp(PALETTES[AMBIENCE_DUSK][key], PALETTES[AMBIENCE_MIST][key], k)
+	var k := smoothstep(0.05, 0.70, t) if t > 0.0 else smoothstep(0.0, 1.0, -t)
+	var towards := PALETTES[AMBIENCE_MIST if t > 0.0 else BROAD_DAY]
+	for key: String in towards:
+		_look[key] = lerp(PALETTES[AMBIENCE_DUSK][key], towards[key], k)
 	var moon := t >= SUN_GONE
-	var source := PALETTES[AMBIENCE_MIST if moon else AMBIENCE_DUSK]
-	_look["sun"] = source["sun"]
-	_look["sun_energy"] = float(source["sun_energy"]) * (smoothstep(SUN_GONE, 1.0, t) if moon else 1.0 - smoothstep(0.38, SUN_GONE, t))
-	_sun.light_color = source["sun"]
+	if t > 0.0:
+		var source := PALETTES[AMBIENCE_MIST if moon else AMBIENCE_DUSK]
+		_look["sun"] = source["sun"]
+		_look["sun_energy"] = float(source["sun_energy"]) * (smoothstep(SUN_GONE, 1.0, t) if moon else 1.0 - smoothstep(0.38, SUN_GONE, t))
+	_sun.light_color = _look["sun"]
 	_sun.shadow_enabled = not moon
-	_sun.rotation_degrees = source["sun_rotation"]
-	if not moon:
-		_sun.rotation_degrees.x += 28.0 * smoothstep(0.0, SUN_GONE, t)
+	var hour := clock.hour if clock.running else MistbornDayClock.STARTS[MistbornDayClock.Part.DUSK]
+	_sun.rotation_degrees = PALETTES[AMBIENCE_MIST]["sun_rotation"] if moon else MistbornDayClock.sun_at(hour)
 	# A low sun only reaches the upper floors; as it sinks, its light climbs and leaves.
-	_sunline = -50.0 if moon else lerpf(9.0, 100.0, pow(t / SUN_GONE, 1.7))
+	_sunline = -50.0
+	if not moon:
+		_sunline = lerpf(9.0, 100.0, pow(t / SUN_GONE, 1.7)) if t > 0.0 else lerpf(9.0, -50.0, smoothstep(0.0, 0.5, -t))
 	RenderingServer.global_shader_parameter_set("paint_sunline", _sunline)
 	var lamps := 1e5 if t >= 1.0 else pow(maxf(t - 0.22, 0.0) / 0.38, 2.0) * 1300.0
 	RenderingServer.global_shader_parameter_set("paint_wave", Vector3(LAMPS_FROM.x, LAMPS_FROM.y, lamps))
@@ -242,7 +268,8 @@ func _show(t: float) -> void:
 	env.ambient_light_color = _look["above"]
 	env.ambient_light_energy = float(_look["ambient"]) * _tin_ambient
 	env.tonemap_exposure = _base_exposure
-	env.adjustment_color_correction = _grades[roundi(k * (GRADE_STEPS - 1))]
+	env.adjustment_color_correction = _grades[roundi(k * (GRADE_STEPS - 1)) if t > 0.0 else 0]
+	env.fog_light_color = fog_color.lerp(DAY_FOG, smoothstep(0.0, 1.0, -t))
 	var glow: Vector3 = _look["glow"]
 	env.glow_hdr_threshold = glow.x
 	env.glow_intensity = glow.y

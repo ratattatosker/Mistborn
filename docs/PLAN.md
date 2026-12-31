@@ -70,8 +70,9 @@ no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más v
 - **1, hecha el 2026-12-31.** Cada barrio con su pared, su tejado y su suelo; tinta fuerte; sombras del sol y de los faroles; las
   plazas con su símbolo, Cuatropozos, el Channerel negro, las calles con cosas, los tajos a tinta y la capa sin pinchos. Lámina:
   `laminas/antes_ahora.jpg`.
-- **2, lo siguiente.** El horario de la ciudad, hasta cien personas en corrillos donde esconderse, cuadrillas que barren la ceniza y
-  comedores llenos. Se mide en el portátil del director.
+- **2, hecha el 2026-12-31.** El tiempo corre: alba, día, anochecer y noche. Hasta cien personas en corrillos donde esconderse,
+  mercado, comedores, mendigos, cuadrillas que barren la ceniza, carros y carruajes. La capa se pone y se quita en la segunda página
+  de la rueda. Falta medirlo en el portátil del director. Lámina: `laminas/dia_y_gente.jpg`.
 - Las fotos promocionales salen de las láminas de cada entrega. `HOJA_DE_RUTA_FOTOS.md` está aparcada.
 
 ## 5. Lo que se nota y no se ve

@@ -11,6 +11,7 @@ GODOT="${1:-${GODOT:-godot}}"
 LOG_DIR="${LOG_DIR:-$(mktemp -d)}"
 mkdir -p "$LOG_DIR" || exit 1
 SCENE_SUITES=(
+	tests/pass26_day_playtest
 	tests/pass25_feedback_playtest
 	tests/city_small_jumps_playtest
 	tests/bible_steel_iron_playtest

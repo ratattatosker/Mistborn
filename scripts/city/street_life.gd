@@ -25,6 +25,8 @@ var city: LuthadelDistrict
 var watch: Array[MistbornGuard] = []
 var neighbours: Array[CharacterBody3D] = []
 var moves := 0
+var crowd := MistbornCrowd.new()
+var carriages := MistbornCarriages.new()
 var _groups: Array[Array] = []
 var _manned: Array[int] = []       # post of each group, or -1
 var _beats: Array[Dictionary] = []  # {style, points, middle, reach}
@@ -57,6 +59,14 @@ func _ready() -> void:
 			neighbours.append(person)
 			city.test_people.append(person)
 			_add(person, [] as Array[CharacterBody3D])
+	crowd.name = "Crowd"
+	crowd.city = city
+	crowd.life = self
+	add_child(crowd)
+	carriages.name = "Carriages"
+	carriages.city = city
+	carriages.life = self
+	add_child(carriages)
 
 func _add(who: CharacterBody3D, group: Array[CharacterBody3D]) -> void:
 	if group.is_empty():
@@ -135,11 +145,11 @@ func _settle(index: int, hidden: bool) -> void:
 
 ## A turn round the block that starts within reach of `here`, either way round. If something stands
 ## in the way, the clear stretch, there and back.
-func _walk_from(points: PackedVector2Array, here: Vector2, guard: bool) -> Array[Vector3]:
+func _walk_from(points: PackedVector2Array, here: Vector2, guard: bool, near := NEAR, far := FAR) -> Array[Vector3]:
 	var n := points.size()
 	var first := _rng.randi_range(0, n - 1)
 	var away := points[first].distance_to(here)
-	if away < NEAR or away > FAR:
+	if away < near or away > far:
 		return []
 	var step := 1 if _rng.randf() < 0.5 else -1
 	var walk: Array[Vector3] = [LuthadelPlan.on_ground(points[first], 0.1)]

@@ -139,7 +139,7 @@ func go_to(id: StringName) -> void:
 	job = JOBS[_next]
 	_wait = 0.0
 	_mark(self, site_of(id) + Vector3.UP * 14.0)
-	_tell(job["title"], "En %s. En tu mapa está el camino." % place_of(id))
+	_tell(job["title"], "En %s. Empieza al llegar: en tu mapa está el camino." % place_of(id))
 
 func is_on(id: StringName) -> bool:
 	return stage != Stage.OFF and JOBS[_next]["id"] == id
@@ -192,6 +192,11 @@ func _physics_process(delta: float) -> void:
 	if stage == Stage.WAITING:
 		_wait -= delta
 		if _wait <= 0.0 and not _city.mission.showing:
+			var time := MistbornDayClock.of(get_tree())
+			if time.running and not time.is_night():  # they do not follow one another into the day
+				stop()
+				_say("Se acabó la noche. Los demás encargos esperan en el mapa", 4.0)
+				return
 			_open()
 		return
 	_seconds += delta
@@ -215,6 +220,7 @@ func _open() -> void:
 		_wait = 0.5
 		return
 	stage = Stage.ON
+	MistbornDayClock.of(get_tree()).need_night()
 	_city.wayfinder.clear()
 	_half = 0
 	_seconds = 0.0

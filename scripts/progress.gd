@@ -58,6 +58,9 @@ func _player() -> MistbornPlayerController:
 static func _purse(player: Node) -> MistbornTraversalController:
 	return player.get_node("Traversal") as MistbornTraversalController
 
+## What time it was (day_clock.gd).
+var hour := MistbornDayClock.STARTS[MistbornDayClock.Part.NIGHT]
+
 func save() -> void:
 	var player := _player()
 	if file == "" or _spoiled or player == null or not _city.is_inside_tree():
@@ -85,6 +88,7 @@ func save() -> void:
 		"rumors": _city.mission.rumors_heard,
 		"jobs": _city.jobs.times,
 		"goal": [goal.x, goal.y, goal.z] if goal.is_finite() else [],
+		"hour": MistbornDayClock.of(get_tree()).hour,
 		"bars": _city.bars.spots.map(func(at: Vector3) -> Array: return [at.x, at.y, at.z]),
 	}
 	# Written aside and then put in place, so that a cut halfway never loses the game before it.
@@ -126,6 +130,7 @@ func restore() -> bool:
 	for vial: MistbornMetalVial in get_tree().get_nodes_in_group("mistborn_upgrade"):
 		if (told.get("found", []) as Array).has(String(vial.name)):
 			vial.take_away()
+	hour = clampf(float(told.get("hour", hour)), 0.0, MistbornDayClock.WHOLE)
 	_city.mission.take_up(bool(told.get("book", false)), int(told.get("rumors", 0)))
 	var times: Dictionary = told.get("jobs", {})
 	for id: String in times:

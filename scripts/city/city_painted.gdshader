@@ -67,6 +67,12 @@ const float ASH_SHEET = 12.0;
 
 // R whose ground it is · G ash that stays · B m to the middle of the street / 12 · A m to a house / 6
 uniform sampler2D ground : filter_linear, repeat_disable;
+// The ash of today (street_ash.gd): what has fallen, what had when each place was swept, and what the
+// crews out of sight have done.
+uniform sampler2D swept : filter_linear, repeat_disable, hint_default_white;
+uniform float ash_fallen = 0.0;
+uniform float ash_done = 0.0;
+uniform bool moves = false;  // on wheels: the strokes go with it (street_carriages.gd)
 
 const vec2 LAMP_CENTER = vec2(-358.0, -98.0);
 const float LAMP_SPAN = 1704.0;
@@ -151,10 +157,17 @@ void fragment() {
 	float dist = length(VERTEX);
 	float deck = step(0.7, an.y);    // streets and roofs; the rest are walls
 	float level = step(0.97, an.y);
-	float run = an.x > an.z ? world_pos.z : world_pos.x;
+	vec3 spot = world_pos;
+	vec3 side_on = n;
+	if (moves) {
+		mat3 back = transpose(mat3(MODEL_MATRIX));
+		spot = back * (world_pos - MODEL_MATRIX[3].xyz);
+		side_on = back * n;
+	}
+	float run = abs(side_on.x) > abs(side_on.z) ? spot.z : spot.x;
 	// Every plane slides its sheet of strokes, so the 5 m pattern never lines up.
-	float plane = dot(world_pos, n);
-	vec2 sheet = mix(vec2(run, world_pos.y), world_pos.xz, deck) + 2.0 * vec2(sin(plane * 1.7), cos(plane * 2.3));
+	float plane = dot(spot, side_on);
+	vec2 sheet = mix(vec2(run, spot.y), spot.xz, deck) + 2.0 * vec2(sin(plane * 1.7), cos(plane * 2.3));
 	vec4 b = texture(brush, sheet * 0.2, -0.7);
 	// Far away the same strokes 6 times larger: they stay visible and the 5 m sheet never tiles.
 	vec4 wide = texture(brush, sheet * 0.031 + 0.37);
@@ -272,7 +285,9 @@ void fragment() {
 			float middle = soil.b * 12.0;
 			float walked = 1.0 - smoothstep(0.7, 1.9, middle + tone * 1.6);
 			float heap = 1.0 - smoothstep(0.2, 1.5, soil.a * 6.0 + tone * 0.8);
-			float cover = soil.g * (1.0 - 0.55 * walked) + heap * (0.12 + 0.5 * soil.g);
+			float today = max(ash_fallen - max(textureLod(swept, (world_pos.xz - LAMP_CENTER) / LAMP_SPAN + 0.5, 0.0).r, ash_done), 0.0);
+			float lies = max(soil.g, today * 0.8);
+			float cover = lies * (1.0 - 0.55 * walked) + heap * (0.12 + 0.5 * lies);
 			ash = smoothstep(-0.05, 0.07, cover * 0.85 - drift + (0.5 - skin.a) * 0.12) * mix(1.0, 0.85, paint_wet);
 			if (sheet_of == 9.0) {
 				// Two ruts, a cart wide.

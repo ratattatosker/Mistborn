@@ -61,10 +61,7 @@ func _make_loop(id: String) -> AudioStreamPlayer:
 	if source == null:
 		return null
 	var stream := source.duplicate() as AudioStreamWAV
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_begin = 0
-	# 16-bit mono PCM: two bytes per frame.
-	stream.loop_end = int(stream.data.size() / 2) if stream.format == AudioStreamWAV.FORMAT_16_BITS else stream.data.size()
+	MistbornSfxPlayer.go_round(stream)
 	var player := AudioStreamPlayer.new()
 	player.stream = stream
 	player.volume_db = -80.0

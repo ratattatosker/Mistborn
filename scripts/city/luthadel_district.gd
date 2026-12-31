@@ -67,6 +67,7 @@ var mission: MistbornHeistMission
 ## The night's jobs, given at any refuge or once the ledger is out.
 var jobs: MistbornNightJobs
 var street_touch: MistbornStreetTouch
+var ash := MistbornStreetAsh.new()
 var plan: LuthadelPlan
 var _water_material: ShaderMaterial
 var _light_pool: Array[OmniLight3D] = []
@@ -138,9 +139,13 @@ func _ready() -> void:
 		var rig := _player.get_node_or_null("CameraRig")
 		if rig != null and rig.has_method("reset_for_playtest"):
 			rig.call("reset_for_playtest", rad_to_deg(START_YAW))
-		# The game opens at dusk (not the tutorial, nor headless runs).
-		if DisplayServer.get_name() != "headless" and bool(_main.get("play_intro")) and not came_back:
-			(_main.get_node("LuthadelAtmosphere") as LuthadelAtmosphere).start_nightfall()
+		# The game opens at dusk, and from then on time runs (not in the tutorial, nor in headless runs).
+		if DisplayServer.get_name() != "headless" and bool(_main.get("play_intro")):
+			var air := _main.get_node("LuthadelAtmosphere") as LuthadelAtmosphere
+			if came_back:
+				air.start_time(progress.hour)
+			else:
+				air.start_nightfall()
 	var settings := get_node_or_null("/root/GameSettings")
 	apply_quality(settings.get_preset() if settings != null else {})
 
@@ -237,6 +242,9 @@ func build() -> void:
 	street_touch.name = "StreetTouch"
 	add_child(street_touch)
 	street_touch.setup(_material, _fires, _smokes, _lamp_positions)
+	ash.name = "StreetAsh"
+	add_child(ash)
+	ash.setup(_material, street_touch._smoke_paint)
 	add_child(MistbornStreetRats.new())
 
 func _make_materials() -> void:
@@ -645,6 +653,7 @@ func apply_quality(preset: Dictionary) -> void:
 	for mi in _prop_instances:
 		mi.visibility_range_end = minf(float(preset["prop_range"]), budget.z)
 	var people_range := get_people_draw_distance()
+	get_tree().call_group("mistborn_crowd", "set_quality", int(preset.get("crowd", 100)), people_range)
 	for person in test_people:
 		if is_instance_valid(person) and person.has_method("set_draw_distance"):
 			person.call("set_draw_distance", people_range)

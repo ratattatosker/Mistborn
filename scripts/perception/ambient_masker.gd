@@ -13,15 +13,7 @@ func _ready() -> void:
 	add_to_group("mistborn_ambient_masker")
 	call_deferred("_register")
 	if loop_sound != "" and ResourceLoader.exists("res://assets/audio/%s.wav" % loop_sound) and DisplayServer.get_name() != "headless":
-		var p := AudioStreamPlayer3D.new()
-		var stream: AudioStreamWAV = load("res://assets/audio/%s.wav" % loop_sound)
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_end = stream.data.size() / 2
-		p.stream = stream
-		p.unit_size = radius * 0.25
-		p.max_distance = radius * 1.6
-		p.volume_db = -6.0
-		p.bus = MistbornEars.bus(MistbornEars.WORLD)
+		var p := MistbornSfxPlayer.looping(loop_sound, radius * 0.25, radius * 1.6, -6.0)
 		p.autoplay = true
 		add_child(p)
 

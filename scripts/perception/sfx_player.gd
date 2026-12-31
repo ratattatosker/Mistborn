@@ -31,6 +31,23 @@ func _stream(id: String) -> AudioStream:
 		_streams[id] = load(path) if ResourceLoader.exists(path) else null
 	return _streams[id]
 
+## The data is compressed, so its size does not say where it ends.
+static func go_round(stream: AudioStreamWAV) -> void:
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = roundi(stream.get_length() * float(stream.mix_rate))
+
+## A player for a sound that goes round (water, a murmur, hooves). Add it to the scene and play it.
+static func looping(id: String, unit: float, reach: float, volume_db: float) -> AudioStreamPlayer3D:
+	var stream := load("res://assets/audio/%s.wav" % id) as AudioStreamWAV
+	go_round(stream)
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.unit_size = unit
+	p.max_distance = reach
+	p.volume_db = volume_db
+	p.bus = MistbornEars.bus(MistbornEars.WORLD)
+	return p
+
 func play(id: String, volume_db: float = -4.0, pitch: float = 1.0) -> void:
 	played.append(id)
 	if played.size() > 32:
