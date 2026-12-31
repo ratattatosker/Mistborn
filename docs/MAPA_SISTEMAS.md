@@ -65,7 +65,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - **Mapa grande = tu vuelo, preparado** (M; Q lo pasa a la vista de Acero; clic marca, clic derecho clava barras; encargos a la derecha; `QUARTERS`, `GATE_SIGNS` y `PLACES` = rótulos): `ui/city_map.gd`. Dónde cabe cada nombre sin pisar nada: `ui/map_lettering.gd`. La lámina: `assets/city/mapa_tinta.png`, de `tools/luthadel/tinta.py`.
 - Barras de bronce (dónde se clavan, cuántas quedan, su metal, guardado): `map/bronze_bars.gd`; la ruta las prefiere (`set_bars` en `map/metal_route.gd`).
 - Ruta de metal en metal (`way`, `LEAP`): `map/metal_route.gd`. La marca, su ruta y el hilo tenue en la ciudad (`set_goal`, `find_way`, `arrived`): `map/wayfinder.gd`.
-- Panel de teclas: `ui/controls_panel.gd`. Opciones: `ui/options_menu.gd` (valores por defecto en `game_settings.gd`). Estilo y colores: `ui/hud_style.gd`.
+- Menú de las teclas que hacen algo ahora: `ui/controls_panel.gd` (`slots()` dice qué hace cada una y a qué; `thing_name()` nombra el metal). Opciones: `ui/options_menu.gd` (valores por defecto en `game_settings.gd`). Estilo y colores: `ui/hud_style.gd`.
 - Teclas: `input_setup.gd`.
 
 ## Mundo

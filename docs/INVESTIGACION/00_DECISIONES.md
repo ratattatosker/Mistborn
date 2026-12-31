@@ -1254,7 +1254,7 @@ Lo elegido en la ronda de sensación («Telas, faroles y humo», «Huellas y cha
 Tras una partida con todo encendido, el director decidió qué se queda:
 
 - **Cartel del tutorial al empezar:** fuera («está bien quitarlo»). El tutorial sigue en Esc → Tutorial.
-- **Lista de teclas:** se queda y se mejora («puede mejorarse, pero lo quiero. es un menú contextual»).
+- **Lista de teclas:** se queda y se mejora («puede mejorarse, pero lo quiero. es un menú contextual»). Aprobada la versión en lista en la que «aparecen las teclas que hacen algo en ese momento»: dice qué y a qué, con el símbolo y el color de cada metal (S-UI-10). Paseando se ven, más apagadas.
 - **Texto largo del encargo:** «puede aparecer de vez en cuando», y tiene que haber «un lugar donde estén todos los encargos». Sale al cambiar lo que toca hacer y nunca en plena pelea. El lugar es el mapa (M), a la derecha: el encargo en curso dice allí lo que toca hacer ahora.
 - **Nombres de sitio:** «sólo estarán cuando entres al sitio». Se repiten cada vez que entras, salvo si solo has salido un momento (menos de un minuto) o estás peleando.
 - **Capa:** se queda como está.

@@ -861,38 +861,56 @@ func _aim_at(guard: MistbornGuard, height: float) -> StringName:
 
 # ------------------------------------------------------------------ helpers
 
-## Director 2026-12-10: Assassin's-Creed-style controls panel; F row follows the real state.
+## Director 2026-12-10 and 2026-12-31: the menu says what each key does here and now, and to what.
 func _test_controls_panel() -> void:
-	var panel := _main.get_node_or_null("ControlsPanel") as MistbornControlsPanel
+	var panel := _main.get_node("ControlsPanel") as MistbornControlsPanel
 	var metals := _player.get_node("Metals") as MistbornMetalReserves
 	metals.set_burning(&"pewter", false)
 	await _reset(BASE + Vector3(45, 0.1, 30))
-	panel.refresh()
-	var free_f := _row(panel, "F")
-	# 2026-12-10: only what is useful now and differs from the basics is drawn.
-	var free_shown := panel.get_shown_rows().size() if panel != null else -1
+	var free := _says(panel)
 	var guard := await _guard(BASE + Vector3(45, 0.1, -1.2))
 	guard.set_physics_process(false)
 	await _reset(BASE + Vector3(45, 0.1, 0))
-	panel.refresh()
-	var guard_f := _row(panel, "F")
+	var behind := _says(panel)
 	await _tap(&"body")
 	await _wait(2.0)
-	panel.refresh()
-	var body_f := _row(panel, "F")
+	var body := _says(panel)
 	await _tap(&"body")
 	await _wait(0.9)
-	panel.refresh()
-	var carry_f := _row(panel, "F")
-	var carry_shown := panel.get_shown_rows().size() if panel != null else -1
-	var carry_shift := _row(panel, "Shift")
+	var carry := _says(panel)
 	await _tap(&"body")
 	await _wait(0.5)
 	await _clear()
-	_expect(panel != null and not bool(free_f[2]) and String(guard_f[1]) == "Derribar" and String(body_f[1]) == "Coger" and String(carry_f[1]) == "Soltar" and not bool(carry_shift[2]),
-		"GM26_controls_panel_follows_the_situation", {"free": free_f, "guard": guard_f, "body": body_f, "carry": carry_f, "shift": carry_shift})
-	_expect(free_shown == 0 and carry_shown >= 1 and carry_shown <= 5 and MistbornMetalHUD.sentence_case("SIN ESTAÑO · Plaza") == "Sin estaño · Plaza",
-		"GM27_minimal_hud_shows_only_what_changes", {"free": free_shown, "carry": carry_shown})
+	_expect(free[Slot.BODY] == "" and free[Slot.HAND] == "" and behind[Slot.BODY] == "F Derribar sin ruido" and body[Slot.BODY] == "F Coger el cuerpo",
+		"GM26_controls_panel_follows_the_situation", {"free": free, "behind": behind, "body": body})
+	_expect(carry == ["", "", "", "", "", "F Soltar el cuerpo"] and MistbornMetalHUD.sentence_case("SIN ESTAÑO · Plaza") == "Sin estaño · Plaza",
+		"GM27_keys_that_do_nothing_are_not_there", {"carry": carry})
+	# In a fight: his club while he has it and you have Iron, him once he has lost it.
+	guard = await _guard(BASE + Vector3(45, 0.1, -1.8))
+	await _reset(BASE + Vector3(45, 0.1, 0))
+	guard.call("_enter_combat", _player)
+	guard.set_physics_process(false)
+	await _wait(0.2)
+	metals.refill_all()
+	var fight := _says(panel)
+	guard.disarmed = true
+	var bare := _says(panel)
+	guard.disarmed = false
+	metals.set_amount(&"iron", 0.0)
+	var dry := _says(panel)
+	metals.refill_all()
+	await _clear()
+	_expect(fight[Slot.HAND] == "Clic izq. Golpear" and fight[Slot.GUARD] == "R Cubrirte" and fight[Slot.IRON] == "E Quitarle la porra" and fight[Slot.FEET] == "Shift Esquivar"
+		and bare[Slot.IRON] == "E Atraer al guardia" and dry[Slot.IRON] == "", "GM27b_in_a_fight_it_names_what_you_take", {"fight": fight, "bare": bare, "dry": dry})
+
+const Slot := MistbornControlsPanel.Slot
+
+## Each row of the menu as it reads.
+func _says(panel: MistbornControlsPanel) -> Array[String]:
+	var out: Array[String] = []
+	for row in panel.slots():
+		out.append("" if row.is_empty() else ("%s %s %s" % [row["key"], row["verb"], row["thing"]]).strip_edges())
+	return out
 
 ## S-PE-05: carrying a body next to a bin, F hides it there; hidden bodies are never found.
 func _test_body_bin() -> void:
@@ -918,14 +936,6 @@ func _test_body_bin() -> void:
 		"GM28_body_hidden_in_bin", {"prompt": prompt, "hidden": hidden, "room": bin.has_room()})
 	bin.queue_free()
 	await _clear()
-
-func _row(panel: MistbornControlsPanel, key: String) -> Array:
-	if panel == null:
-		return ["", "", false, false]
-	for r in panel.get_rows():
-		if String(r[0]) == key:
-			return r
-	return ["", "", false, false]
 
 func _guard(position: Vector3, kind: StringName = &"soldado") -> MistbornGuard:
 	var guard := GUARD.new() as MistbornGuard

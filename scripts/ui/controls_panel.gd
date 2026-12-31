@@ -1,227 +1,182 @@
 class_name MistbornControlsPanel
 extends CanvasLayer
 
-## Controls panel, top right, in the style of Assassin's Creed (director 2026-12-10).
-## Reads what each key does RIGHT NOW from the real game state 10 times a second, but
-## draws only what is useful now and differs from the basics (2-5 rows, no box): the
-## basics (correr, saltar, empujar/tirar, apuntar, agacharse, rueda) live in the tutorial
-## and the pause screen. New rows come in bright and settle to dim after a few seconds.
-## Profile (Shift): a small footsteps icon in the corner, gold while running.
-## Option "show_controls" (Opciones) turns it off.
+## The keys that do something here and now, top right (director 2026-12-10 and 2026-12-31: a
+## contextual menu, one key to each part of the body). Each row says what would happen and to what
+## ("Empujar la farola", "Quitarle la porra"), with the sign and the colour of what moves it. A key
+## that would do nothing is not there. A row is bright for three seconds when it changes, then
+## dims; gold is what asks to be pressed now. Option "show_controls" (Opciones) turns it off.
 
 const S := preload("res://scripts/ui/hud_style.gd")
 const INK := MistbornHudStyle.INK
 const GOLD := MistbornHudStyle.GOLD
-const ROW_H := 24.0
-const MARGIN := 24.0
-## What each key does when nothing special is going on (not drawn).
-const BASICS := {"Shift": "Correr", "Espacio": "Saltar", "Q · E": "Empujar · tirar del metal",
-	"Clic der.": "Apuntar", "C": "Agacharse", "Tab": "Rueda · metales y frascos", "M": "Mapa de Luthadel"}
-## Seconds a row stays bright after it appears or changes.
-const FRESH_SECONDS := 4.0
-## A row you have had before your eyes this long is learned and no longer drawn (director
-## 2026-12-22: an almost invisible interface). Keys that offer something here and now stay.
-const LEARN_SECONDS := 12.0
-const OFFERS: Array[String] = ["F", "G", "R"]
-var _learned := {}
+const RED := Color(1.0, 0.47, 0.38, 0.95)
+const BRIGHT_SECONDS := 3.0
+const DIM := 0.72
+const ROW_H := 37.0
+const REFRESH := 0.05
+
+## Always in this order, so that you learn where to look.
+enum Slot { HAND, GUARD, STEEL, IRON, FEET, BODY }
+const SLOTS := 6
 
 var _draw: Control
-var _player: Node
-var _rows: Array = []  # [key, action, active, changed]
-var _high := false
+var _player: MistbornPlayerController
 var _t := 0.0
-## key -> [action text, seconds shown] for the rows currently drawn.
-var _seen: Dictionary = {}
-
-## Times the "Escuchar" row shows before it is learned.
-const LISTEN_HINT_USES := 3
-var _listen_uses := 0
-var _was_listening := false
+var _now: Array[Dictionary] = [{}, {}, {}, {}, {}, {}]
+## What each place is drawing: the last thing it said, while it fades.
+var _shown: Array[Dictionary] = [{}, {}, {}, {}, {}, {}]
+var _paints: Array[MistbornHudStyle.Paint] = []
+var _ages: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _ys: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _downs: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 func _ready() -> void:
 	layer = 26
 	_draw = S.canvas(self, _on_draw)
-
-func _process(delta: float) -> void:
-	_t -= delta
-	if _t > 0.0:
-		return
-	_t = 0.1
-	refresh()
-	var shown := {}
-	for row in get_shown_rows():
-		var key := String(row[0])
-		var prev: Array = _seen.get(key, ["", 0.0])
-		_seen[key] = [String(row[1]), 0.0 if prev[0] != String(row[1]) else float(prev[1]) + 0.1]
-		shown[key] = true
-		_learned[row[1]] = float(_learned.get(row[1], 0.0)) + 0.1
-	for key in _seen.keys().duplicate():
-		if not shown.has(key):
-			_seen.erase(key)
-	_draw.queue_redraw()
+	for i in SLOTS:
+		_paints.append(MistbornHudStyle.Paint.new())
 
 func is_shown() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
 	return settings == null or bool(settings.call("get_value", "show_controls"))
 
-## Rows as [key, action, active, changed_by_high_profile] (tests and drawing).
-func get_rows() -> Array:
-	return _rows
+func _process(delta: float) -> void:
+	_draw.visible = is_shown()
+	if not _draw.visible:
+		return
+	_t -= delta
+	if _t <= 0.0:
+		_t = REFRESH
+		_now = slots()
+	_step(delta)
+	_draw.queue_redraw()
 
-## Rows actually drawn now: active and different from the basics (tests).
-func get_shown_rows() -> Array:
-	var out: Array = []
-	for row in _rows:
-		if bool(row[2]) and BASICS.get(String(row[4]), "") != String(row[1]) and (row[4] in OFFERS or float(_learned.get(row[1], 0.0)) < LEARN_SECONDS):
-			out.append(row)
+## "la farola", "el cubo", "al guardia": as it reads after a verb.
+static func thing_name(target: MistbornTargetable) -> String:
+	var first := target.display_name.get_slice(" ", 0)
+	match first:
+		"Armadura":
+			return "al guardia"
+		"Remate":
+			return "el pináculo"  # in a fight that word is something else
+		"Tus":
+			return "tus barras"
+	if first.ends_with("s"):
+		return "las " + first.to_lower()
+	return ("la " if first.ends_with("a") or first in ["Base", "Torre"] else "el ") + first.to_lower()
+
+func _row(input: StringName, verb: String, thing: String, sign_: S.Sign, col: Color, times := "") -> Dictionary:
+	return {"key": MistbornInputSetup.key_label(input) + times, "input": input, "verb": verb, "thing": thing, "sign": sign_, "col": col}
+
+## What each part of you would do now, by Slot; an empty one does nothing.
+## Each: {key, input, verb, thing, sign, col}.
+func slots() -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{}, {}, {}, {}, {}, {}]
+	if not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
+		if _player == null:
+			return out
+	var body := _player.get_node("Body")
+	var f := String(body.call("get_prompt")).replace("F · ", "")
+	var g := String(_player.get_node("Disguise").call("get_prompt"))
+	if f != "":
+		var over := {"DERRIBAR": "sin ruido", "COGER": "el cuerpo", "ESCONDER": "el cuerpo", "SOLTAR": "el cuerpo", "LANZAR": "el cuerpo"}
+		out[Slot.BODY] = _row(&"body", MistbornMetalHUD.sentence_case(f), over.get(f, ""), S.Sign.HOOK, GOLD)
+	elif g != "":
+		out[Slot.BODY] = _row(&"rest", g, "", S.Sign.HOOK, GOLD)
+	if bool(body.call("is_carrying")):
+		return out  # both arms are taken: no metal, no jump, no run
+	var hands := _player.get_node("Melee") as MistbornMeleeController
+	var targeting := _player.get_node("Targeting") as MistbornTargetingController
+	var purse := _player.get_node_or_null("Traversal")
+	var coins: bool = purse != null and int(purse.call("get_coin_count")) > 0
+	var metals := _player.get_metals()
+	var air := not _player.is_on_floor()
+	var foe := hands.nearest_hostile(8.0) as MistbornGuard
+	var aiming := bool(_player.get_node("Focus").call("is_combat_aiming"))
+	var mind := aiming and bool(_player.get_node("Allomancy").get("mental"))  # then the clicks are 1-4: pair_hud.gd
+
+	if hands.in_hand != null:
+		out[Slot.HAND] = _row(&"coin_throw", "Lanzar", thing_name(hands.in_hand.metal), S.Sign.COIN, RED)
+	elif mind:
+		if coins:
+			out[Slot.HAND] = _row(&"coin_toss", "Lanzar", "una moneda lejos", S.Sign.COIN, INK)
+	elif aiming:
+		if coins:
+			out[Slot.HAND] = _row(&"coin_throw", "Lanzar", "una moneda", S.Sign.COIN, RED)
+	elif foe != null:
+		if metals.is_primed(&"pewter"):
+			out[Slot.HAND] = _row(&"coin_throw", "Golpear", "con todo el Peltre", S.Sign.DAB, GOLD)
+		else:
+			out[Slot.HAND] = _row(&"coin_throw", "Apuñalar" if hands.mode == &"daggers" else "Golpear", "", S.Sign.CROSS, RED)
+	if foe != null and not air and not aiming:
+		var stoppable := hands.counterable_guard() != null
+		out[Slot.GUARD] = _row(&"counter", "¡Parar", "el golpe!", S.Sign.RING, GOLD) if stoppable else _row(&"counter", "Cubrirte", "", S.Sign.RING, RED)
+		# The blow that cannot be stopped: the way out is your feet.
+		var run: bool = not stoppable and hands._next_blow(hands.get_counter_window(), true) != null
+		out[Slot.FEET] = _row(&"sprint", "¡Esquivar", "el golpe!", S.Sign.STEPS, GOLD) if run else _row(&"sprint", "Esquivar", "", S.Sign.STEPS, INK)
+	elif air and coins and metals.can_use(&"steel"):
+		out[Slot.FEET] = _row(&"jump", "Moneda", "bajo los pies", S.Sign.COIN, INK, " ×2")
+
+	if metals.can_use(&"steel"):
+		var man := hands.man_to_push() if hands.in_fight else null
+		var push := targeting.get_cached_prediction(&"steel")
+		if man != null and man.has_metal():
+			out[Slot.STEEL] = _row(&"steel_push", "Lanzar", "al guardia", S.Sign.STEEL, S.METAL)
+		elif push != null:
+			out[Slot.STEEL] = _row(&"steel_push", "Empujar", thing_name(push), S.Sign.STEEL, S.METAL)
+	if metals.can_use(&"iron"):
+		var pull := targeting.get_cached_prediction(&"iron")
+		var near := hands.nearest_hostile(hands.punch_range + 0.5) as MistbornGuard if not air and not aiming else null
+		if (foe != null or aiming) and hands.thing_to_call() != null:
+			out[Slot.IRON] = _row(&"iron_pull", "Traer", "lo que lanzaste", S.Sign.IRON, S.METAL)
+		elif (foe != null or aiming) and not hands.coins_in_reach().is_empty():
+			out[Slot.IRON] = _row(&"iron_pull", "Traer", "tus monedas", S.Sign.IRON, S.METAL)
+		elif near != null and near.has_metal():
+			out[Slot.IRON] = _row(&"iron_pull", "Atraer", "al guardia", S.Sign.IRON, S.METAL) if near.disarmed else \
+				_row(&"iron_pull", "Quitarle", "el bastón" if near.kind == &"aplacador" else "la porra", S.Sign.IRON, S.METAL)
+		elif pull != null:
+			out[Slot.IRON] = _row(&"iron_pull", "Tirar", ("de " + thing_name(pull)).replace("de el ", "del ").replace("de al ", "del "), S.Sign.IRON, S.METAL)
 	return out
 
-func is_high_profile() -> bool:
-	return _high
-
-func refresh() -> void:
-	if _player == null or not is_instance_valid(_player):
-		_player = get_tree().get_first_node_in_group("mistborn_player")
-	_rows = []
-	if _player == null:
-		return
-	var p := _player as CharacterBody3D
-	var body := p.get_node_or_null("Body")
-	var melee := p.get_node_or_null("Melee")
-	var focus := p.get_node_or_null("Focus")
-	var metals := p.get_node_or_null("Metals")
-	var pewter_on := metals != null and bool(metals.call("is_burning", &"pewter"))
-	var tin_on := metals != null and bool(metals.call("is_burning", &"tin"))
-	var listening_node := p.get_node_or_null("Listening")
-	var listening := listening_node != null and bool(listening_node.call("is_listening"))
-	if listening and not _was_listening:
-		_listen_uses += 1
-	_was_listening = listening
-	var on_floor := p.is_on_floor()
-	var aiming := focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming"))
-	# With Brass and Zinc in hand the keys are 1-4, on their own tab (pair_hud.gd).
-	var mind := aiming and bool(p.get_node("Allomancy").get("mental"))
-	var carrying := body != null and bool(body.call("is_carrying"))
-	var f_prompt: String = String(body.call("get_prompt")) if body != null else ""
-	var hostile := melee != null and melee.call("nearest_hostile", 8.0) != null
-	var counter := melee != null and melee.call("counterable_guard") != null
-	var crouching := p.has_method("is_crouching") and bool(p.call("is_crouching"))
-	var moving := Vector3(p.velocity.x, 0.0, p.velocity.z).length() > 0.5
-	_high = on_floor and moving and Input.is_action_pressed("sprint") and not carrying
-
-	# Shift: the only thing it changes is how loud you are (S-PE-02 steps: 18 m, 24 m flat out).
-	if carrying:
-		_add("Shift", "No se corre con un cuerpo", false)
-	elif not on_floor:
-		_add("Shift", "Pasar por encima de muros", true)
-	else:
-		_add("Shift", "Esquivar (adonde te mueves) · mantén: correr" if hostile else "Correr", true)
-	# Space.
-	if carrying:
-		_add("Espacio", "No se salta con un cuerpo", false)
-	elif on_floor:
-		_add("Espacio", "Saltar", true)
-	else:
-		_add("Espacio", "×2: moneda abajo y empuje", true)
-	# Q / E.
-	var hands := melee as MistbornMeleeController
-	var coins_out: bool = hands != null and (not hands.coins_in_reach().is_empty() or hands.thing_to_call() != null)
-	if carrying:
-		_add("Q · E", "Empujar · tirar del metal", false)
-	elif aiming and not mind:
-		_add("Q · E", "Empujar · traer lo que lanzaste" if coins_out else "Empujar · tirar de la pieza", true)
-	elif on_floor and hostile:
-		_add("Q · E", "Despedirlo y saltar al siguiente · " + ("traer lo que lanzaste" if coins_out else "quitarle la porra"), true)
-	else:
-		_add("Q · E", "Empujar · tirar del metal" if on_floor else "Rebotar (al cerrarse el aro) · caer hacia el metal", true)
-	# Right click.
-	if aiming:
-		_add("Clic der.", "Soltar: dejar de apuntar", true)
-	else:
-		_add("Clic der.", "Apuntar (tiempo lento)" if not on_floor else ("Apuntar para lanzar" if carrying else "Apuntar"), true)
-	# Left click.
-	if hands != null and hands.in_hand != null:
-		_add("Clic izq.", "Lanzar lo que sostienes", true)
-	elif mind:
-		_add("T", "Lanzar moneda para distraer", true)
-	elif aiming and not carrying:
-		_add("Clic izq.", "Lanzar moneda (a la cabeza mata)", true)
-		_add("V", "Puñado de monedas (5)", true)
-		_add("T", "Lanzar moneda para distraer", true)
-	elif hostile and not carrying:
-		_add("Clic izq.", "¡Ahora! Tu Peltre lo lanza" if p.get_metals().is_primed(&"pewter") else ("Puñalada" if melee.get("mode") == &"daggers" else "Golpe") + " · mantén: golpe fuerte", true)
-		if on_floor:
-			_add("Golpe + Q · E", "En el mismo instante: lanzarlo · traerlo", true)
-	else:
-		_add("Clic izq.", "—", false)
-	# F, the body key: what it would do now.
-	var f_text := ""
-	if f_prompt != "":
-		f_text = MistbornMetalHUD.sentence_case(f_prompt.replace("F · ", ""))
-	_add("F", f_text if f_text != "" else "—", f_text != "")
-	# G, a guard's uniform.
-	var g_text := String(p.get_node("Disguise").call("get_prompt"))
-	_add("G", g_text, g_text != "")
-	# R.
-	_add("R", "¡Parar!" if counter else "Mantén: cubrirte · justo a tiempo: parar", counter or hostile)
-	# C.
-	if carrying:
-		_add("C", "Agacharse", false)
-	elif not on_floor:
-		_add("C", "Picado: más caída, más rebote", true)
-	elif crouching:
-		_add("C", "Agachado · mantén + Espacio: salto cargado" if pewter_on else "Agachado · la sombra te cubre", true)
-	else:
-		_add("C", "Agacharse", true)
-	# Ctrl.
-	if not on_floor:
-		_add("Ctrl", "Foco: elegir ancla", true)
-	elif tin_on and _listen_uses < LISTEN_HINT_USES:
-		# Director 2026-12-16: listening is standing still with Tin; taught a few times.
-		_add("Quieto", "Escuchar: oyes más lejos", true)
-	_add("Tab", "Rueda · metales y frascos", true)
-	if get_tree().has_group("mistborn_city_map"):
-		_add("M", "Mapa de Luthadel", true)
-
-## S-UI-08: the panel shows the key bound now, not the default.
-const KEY_ACTIONS := {"Shift": "sprint", "Espacio": "jump", "Clic der.": "combat_aim", "Clic izq.": "coin_throw",
-	"F": "body", "G": "rest", "R": "counter", "C": "crouch", "Ctrl": "allomantic_focus", "Tab": "metal_wheel", "M": "city_map"}
-
-func _add(key: String, action: String, active: bool, changed: bool = false) -> void:
-	var default_key := key
-	if key.ends_with("Q · E"):
-		key = key.replace("Q · E", "%s · %s" % [MistbornInputSetup.key_label(&"steel_push"), MistbornInputSetup.key_label(&"iron_pull")])
-	elif KEY_ACTIONS.has(key):
-		key = MistbornInputSetup.key_label(StringName(KEY_ACTIONS[key]))
-	_rows.append([key, action, active, changed, default_key])
+func _step(delta: float) -> void:
+	var y := 0.0
+	for i in SLOTS:
+		var row := _now[i]
+		var on := not row.is_empty()
+		if on:
+			if _shown[i].is_empty() or row["verb"] + row["thing"] != _shown[i]["verb"] + _shown[i]["thing"]:
+				_paints[i].painted = 0.25
+				_ages[i] = 0.0
+			_shown[i] = row
+			_ys[i] = y if _paints[i].alpha <= 0.0 else lerpf(_ys[i], y, minf(delta * 14.0, 1.0))
+			y += ROW_H
+		_ages[i] += delta
+		_paints[i].step(on, delta)
+		_downs[i] = move_toward(_downs[i], 1.0 if on and Input.is_action_pressed(row["input"]) else 0.0, delta / 0.08)
 
 func _on_draw() -> void:
-	if _rows.is_empty() or not is_shown():
-		return
-	var right := _draw.size.x - MARGIN
-	var y := MARGIN + 6.0
-	_draw_profile_icon(Vector2(right - 10.0, y + 4.0))
-	y += 30.0
-	for row in get_shown_rows():
-		var key: String = row[0]
-		var changed: bool = row[3]
-		var age := float(_seen.get(key, ["", 0.0])[1])
-		var a := lerpf(1.0, 0.5, clampf((age - FRESH_SECONDS) / 1.0, 0.0, 1.0))
-		var col := Color(GOLD if changed else INK, a)
-		var action := String(row[1])
-		var aw := S.text_width(action, 14)
-		var kw := S.text_width(key, 11) + 12.0
-		# Right-aligned: "action  [key]".
-		var key_rect := Rect2(right - kw, y - 13.0, kw, 18.0)
-		# The key is a dab of light paint with the letter in ink.
-		S.stroke(_draw, Vector2(key_rect.position.x - 3.0, y - 4.0), Vector2(key_rect.end.x + 3.0, y - 4.0), 25.0, Color(col, a * 0.9), 6, 1.0, 0.3)
-		_draw.draw_string(S.font(), Vector2(key_rect.position.x + 6.0, y), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.05, 0.05, 0.07, a))
-		S.text(_draw, Vector2(key_rect.position.x - 10.0 - aw, y + 1.0), action, 14, col)
-		y += ROW_H
-
-## Two footprints: dim when walking (low profile), gold with sound arcs when running.
-func _draw_profile_icon(c: Vector2) -> void:
-	S.sign_at(_draw, S.Sign.STEPS, c, 26.0, Color(GOLD) if _high else Color(INK, 0.45))
-	if _high:
-		for r: float in [11.0, 16.0]:
-			S.arc(_draw, c + Vector2(6.0, -2.0), r, -0.8, 0.8, 6.0, Color(GOLD, 0.7), 1)
+	var right := _draw.size.x - 34.0
+	for i in SLOTS:
+		var a := _paints[i].alpha
+		if a <= 0.0:
+			continue
+		var row := _shown[i]
+		var full := a * (1.0 if row["col"] == GOLD else lerpf(1.0, DIM, clampf(_ages[i] - BRIGHT_SECONDS, 0.0, 1.0)))
+		var y := 44.0 + _ys[i]
+		var press := _downs[i]
+		var key_w := maxf(S.text_width(row["key"], 14) + 16.0, 30.0)
+		var thing_w := 0.0 if row["thing"] == "" else S.text_width(row["thing"], 17, S.VOICE_FONT) + 6.0
+		var verb_w := S.text_width(row["verb"], 21, S.TITLE_FONT)
+		var x := right - key_w - 38.0 - thing_w - verb_w
+		S.stroke(_draw, Vector2(x - 24.0, y), Vector2(right + 6.0, y), 42.0, Color(S.UNDER, 0.55 * full), 7, _paints[i].painted)
+		# The key, a dab of light paint: held down, it fills with the colour of what it moves.
+		var swell := 7.0 - press * 2.5
+		_draw.draw_texture_rect_region(S.WASHES, Rect2(right - key_w - swell, y - 15.0 - swell + press * 1.5, key_w + swell * 2.0, 30.0 + swell * 2.0),
+			Rect2(0.0, 0.0, 512.0, 512.0), Color(INK.lerp(row["col"], press), full))
+		_draw.draw_string(S.font(), Vector2(right - key_w, y + 5.0 + press * 1.5), row["key"], HORIZONTAL_ALIGNMENT_CENTER, key_w, 14, Color(0.05, 0.05, 0.07, full))
+		S.sign_at(_draw, row["sign"], Vector2(right - key_w - 20.0, y), 23.0 + press * 4.0, Color(row["col"], full))
+		S.text(_draw, Vector2(x, y + 7.0), row["verb"], 21, Color(GOLD if row["col"] == GOLD else INK, full), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.TITLE_FONT)
+		if thing_w > 0.0:
+			S.text(_draw, Vector2(x + verb_w + 6.0, y + 7.0), row["thing"], 17, Color(row["col"], full * 0.95), HORIZONTAL_ALIGNMENT_LEFT, -1.0, S.VOICE_FONT)

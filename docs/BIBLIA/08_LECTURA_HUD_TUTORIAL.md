@@ -39,12 +39,13 @@ Pilares: P06, P10. Problemas: V11–V14.
   A saltar; B agacharse (apuntando: cancelar); X cuerpo; Y golpe y, con icono, contraataque; L3 correr; R3 fijar. Cruceta arriba mantener =
   rueda (stick der. elige; frasco marcado + X = beber). Zona muerta 0,2 en sticks y 0,1 en
   gatillos.
-- **S-UI-10 — Panel de controles, estilo Assassin's Creed (director 2026-12-10, hecho).** Arriba a la derecha, qué hace
-  cada tecla **ahora**, leído del estado real 10 veces por segundo: nada cerca, guardia desprevenido (F derribar),
-  cuerpo en el suelo (F coger), cargando (F soltar; Shift y Espacio atenuados), apuntando (clic izq. moneda, F lanzar
-  con Peltre), en el aire (Ctrl Foco, F derribo aéreo), combate (clic izq. golpe, R contraataque con el icono).
-  Perfil bajo / alto: Shift mantenido moviéndote; lo que cambia sale en dorado (hoy solo el ruido de los pasos,
-  18–24 m). Una fila vista 12 s en total se da por aprendida y ya no se dibuja; F, G y R salen siempre (2026-12-23). Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
+- **S-UI-10 — Menú de las teclas (director 2026-12-10, rehecho 2026-12-31).** Arriba a la derecha, solo las teclas que
+  hacen algo **en ese momento**. Seis sitios, siempre en el mismo orden: tu mano (clic), tu guardia (R), Acero (Q),
+  Hierro (E), tus pies (Shift; Espacio ×2 en el aire) y lo que tienes delante (F, G). Cada fila dice qué pasaría y a
+  qué («Empujar la farola», «Quitarle la porra»), con el símbolo y el color de lo que lo mueve: azul metal, rojo pelea,
+  blanco cuerpo, dorado lo que pide pulsarse ya («¡Parar el golpe!», «¡Esquivar el golpe!», «Derribar sin ruido»).
+  Pulsada, la tecla se llena de ese color. Clara tres segundos al cambiar; luego, más apagada. Lo que no sirve no sale:
+  sin Hierro no hay E, y con un cuerpo a cuestas solo queda F. Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
 - **S-UI-11 — Minimapa 3D, estilo Watch Dogs (director 2026-12-10).** Sustituido por el plano a tinta de S-UI-13.
 - **S-UI-13 — Interfaz casi invisible, a pincel (director 2026-12-22, hecho).** Manda sobre todo este capítulo; lo que
   no menciona sigue como en S-UI-12.
