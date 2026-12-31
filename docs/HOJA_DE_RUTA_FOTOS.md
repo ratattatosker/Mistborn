@@ -1,5 +1,8 @@
 # Hoja de ruta: buenas imágenes promocionales
 
+**Aparcada el mismo día.** Las fotos saldrán de las láminas de cada entrega. Lo que manda es «El aspecto nuevo» en
+`INVESTIGACION/00_DECISIONES.md`; de aquí sigue sirviendo la lista de fallos.
+
 Pedida por el director el 2026-12-31. Sale de repasar una a una las catorce fotos entregadas ese día. **Nada de esto está empezado,
 salvo lo que se indica.** Los fallos, con recortes de las propias fotos, están en `laminas/fallos_fotos.jpg`; el número entre
 corchetes es el del recorte.

@@ -17,7 +17,8 @@ aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña
 | 2 ✔ | Luz y calle | Foto: la calle de noche sin paredes negras, con telas, humo y charcos |
 | 3 ✔ | La ciudad gótica, por fuera | Foto: Kredik Shaw como catedral negra y las fortalezas sobre la bruma |
 | 4 ✔ | El salón de Elariel | Foto: un interior noble bajo un techo de vidrieras |
-| ★ | **Sesión de fotos** | Se publica lo hecho y se sacan las fotos |
+| ★ 1 | **El aspecto nuevo** | Piedra real, tinta y luz a pinceladas en toda la ciudad; suelos, plazas y calles llenas |
+| ★ 2 | **El día y su gente** | Un día entero con cien personas, cuadrillas que barren la ceniza y corrillos donde esconderse |
 | 5 | Lo que se nota y no se ve | Que todo conteste a pie, el sigilo que se oye, la interfaz y la música al volar |
 | 6 | Luthadel, el doble de larga | Cruzar 3,6 km de ciudad sin esperas |
 | 7 | La ciudad viva | Pasar un día entero: disfrazarte, seguir a alguien, conducir un carruaje |
@@ -28,6 +29,9 @@ aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña
 | 12 | El banco de misiones | Todo lo jugable está montado: empieza la historia |
 | ◌ | **Optimizarlo todo** | Pendiente, sin fecha: que el juego cargue antes, vaya más suelto y tenga un código más limpio |
 | | La campaña | De 20 a 30 horas, con su tanda de preguntas propia |
+
+**Los dos bloques con estrella** los decidió el director el 2026-12-31 y van antes que nada (`INVESTIGACION/00_DECISIONES.md`, «El aspecto
+nuevo»). Sustituyen a la sesión de fotos.
 
 **Por qué en este orden.** Primero lo que se ve en una imagen quieta. La ciudad se parte en dos: las fachadas se rehacen al tamaño
 de hoy, porque las piezas sirven igual cuando crezca, y el doble de largo espera, porque exige cargarla por trozos y en una foto

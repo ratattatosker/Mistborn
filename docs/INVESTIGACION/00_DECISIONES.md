@@ -1272,3 +1272,41 @@ Tras una partida con todo encendido, el director decidió qué se queda:
 - **La luz no es prioridad:** «la luz actualmente no me importa mucho, es algo que no se notara mucho en las fotos, ya que no es un juego con buenos gráficos». La fase 2 de `docs/HOJA_DE_RUTA_FOTOS.md` se descarta.
 - **Las cruces de los tejados se quedan,** aunque no sean del canon: «me parecen un buen agregado, me gustan».
 - Quiere todo lo de las fotos **en una sola entrega**.
+
+## 2026-12-31 (10) — El aspecto nuevo: piedra real, tinta y luz a pinceladas
+
+Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero microgestionar todo lo que haras y cambiaras». Meta: «llegar al nivel de far cry 3». Láminas: `laminas/graficos.jpg`, `bordes.jpg`, `paredes.jpg`, `suelos.jpg`, `madera.jpg`. **Esto sustituye a la decisión (9) sobre la luz.**
+
+**El estilo**
+- **Rumbo:** «una mezcla entre realismo, borderlands y arcane»: texturas de piedra real, borde de tinta y luz que cae a escalones con el filo de un pincel. Sombras de verdad.
+- **Bordes:** fuertes, negros. A todo, y más gruesos en personas y en el metal que se puede empujar o tirar; al quemar Acero o Hierro el metal brilla en azul, como ya hacía.
+- **Sol:** rojo apagado, del mismo tono que el cielo. **Día:** cielo gris rojizo y claro, sol rojo visible y humo de las fraguas.
+- **Noche:** sin luna. La bruma da un resplandor azulado suave y sin sombras; las sombras salen de faroles, ventanas y antorchas.
+- **Personajes:** no se tocan. «me parece que se te da muy mal modificar cualquier cosa que tenga que ver con los personajes». Solo llevan el borde.
+- **Capa:** «arregla los pinchos, no me importa que tape la cabeza».
+- **Pelea:** cada corte deja un trazo de tinta, blanco con borde negro, que se rompe al acabar; chispas y polvo, igual.
+- **Rendimiento:** «actualmente en mi portátil el juego va a 60 (antes de la ciudad nueva) asi que primero concéntrate en que se vea bonito».
+
+**Los materiales** (Poly Haven, CC0)
+
+| | Paredes | Tejado | Suelo |
+|---|---|---|---|
+| Nobles, fortalezas, Kredik Shaw | sillar liso (`medieval_blocks_03`) | teja gruesa (`grey_roof_01`) | losa grande (`stone_pavers`) |
+| Muralla y zócalos de fortaleza | sillar rústico (`sandstone_blocks_05`) | | |
+| Comerciantes | ladrillo grande (`brick_wall_001`) | teja pequeña (`roof_tiles_14`) | adoquín gastado con surcos de carro (`cobblestone_05`) |
+| Skaa | tabla con clavos (`medieval_wood`): «las casas de los skaa son de madera» | tablilla (`roof_slates_02`) | adoquín roto en barro, sin verde (`cobblestone_large_01`) |
+| Industria | | | tierra con escoria (`stony_dirt_path`), con rejas y chapas de hierro que sirven de anclaje |
+
+**Las calles**
+- **Plazas:** en las de Peltre, Bronce, Latón, Cinc y Estaño, su símbolo en piedra y metal, tan grande que se lee desde el aire. En las demás, la rosa de Luthadel, anillos y surcos de carro.
+- **Encrucijada Cuatropozos:** la que se llamaba Plaza de los Recovecos, nombre nuestro. Es el cruce con mucho paso más cercano a la guarida de Camon, que en el libro pide limosna tres calles al oeste. Cuatro pozos, fuente de cobre con la estatua del Lord Legislador y mendigos.
+- **En la calle:** puestos, carros y barriles; suciedad y vida; obras del Lord Legislador; rampas y cubos para echar la ceniza al Channerel; comedores de obreros; carros con barrotes y comisarías aplacadoras, de momento solo como edificios y objetos. Ropa tendida, toldos y cables: no los marcó.
+- **Ceniza:** cae hasta que aparece la bruma. Donde se espera limpieza la barren cuadrillas; donde no, tapa casi todo el suelo, con caminos pisados en el centro y montones contra las casas. No cambia la velocidad ni el sigilo.
+- **Agua:** negra, con costras de ceniza y los faroles reflejados a pinceladas.
+
+**El día** (segunda entrega)
+- **Horario:** alba, los skaa van a las fraguas; mañana, cuadrillas, mercado y carros; mediodía, comedores llenos y nobles de paseo; tarde, vuelta a casa; anochecer, faroles y bruma; noche, guardias y carruajes a los bailes.
+- **Gente:** «nos basaremos en Assassin's Creed Black Flag». Hasta 100 personas alrededor, en corrillos de tres a seis; metido en uno y andando despacio, los guardias dejan de fijarse. Se mide en el portátil y, si no puede, se baja.
+- **Cuadrillas:** limpian de verdad la ceniza. Solo se ve.
+
+**Entregas:** dos. La primera, piedra, suelos, plazas, objetos de la calle, tinta, luz, noche, agua, efectos y capa. La segunda, el día y su gente. No hay sesión de fotos aparte: «las imágenes promocionales las sacaré de las imágenes que siempre me vas dando».
