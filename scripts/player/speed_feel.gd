@@ -12,8 +12,9 @@ extends Node3D
 @export_range(10.0, 60.0, 1.0) var wind_full_speed: float = 42.0
 @export_range(-60.0, 0.0, 1.0) var wind_min_db: float = -38.0
 @export_range(-30.0, 6.0, 1.0) var wind_max_db: float = -6.0
-@export_range(4.0, 30.0, 0.5) var strokes_start_speed: float = 11.0
-@export_range(16, 400, 4) var strokes_amount: int = 90
+## Four or five thin ones in sight, at the edges, and only when you go very fast (director 2026-12-30).
+@export_range(4.0, 30.0, 0.5) var strokes_start_speed: float = 20.0
+@export_range(16, 400, 4) var strokes_amount: int = 36
 @export_range(-40.0, 0.0, 1.0) var hum_db: float = -14.0
 
 var _player: MistbornPlayerController
@@ -110,7 +111,7 @@ func _process(delta: float) -> void:
 		elif _wind.playing:
 			_wind.stop()
 	# Air drawn around the camera: the shader wraps it, here only speed and strength.
-	var want := sqrt(clampf((speed - strokes_start_speed) / 28.0, 0.0, 1.0)) if on else 0.0
+	var want := sqrt(clampf((speed - strokes_start_speed) / 18.0, 0.0, 1.0)) if on else 0.0
 	_strokes_level = move_toward(_strokes_level, want, delta * 3.0)
 	_air = _air.lerp(_player.velocity, 1.0 - exp(-10.0 * delta)) if on else Vector3.ZERO
 	_strokes.visible = _strokes_level > 0.01

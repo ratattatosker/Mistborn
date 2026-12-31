@@ -84,6 +84,17 @@ static func splash(from: Node, at: Vector3, strength: float) -> void:
 		play(from, Drawing.DUST if i % 2 == 0 else Drawing.DUST_B, at + away * 0.3 + Vector3.UP * 0.25, 0.5 * strength, foam, 0.45,
 			Pose.FACE, Vector3.UP, away * 1.2 * strength + Vector3.UP * 2.2 * strength, 0.6)
 
+## The ash opens under a push: a wave and a low ring of it rolling out along the ground.
+static func ring(from: Node, at: Vector3, normal: Vector3, strength: float) -> void:
+	var dust := Color(0.42, 0.41, 0.41, 0.0)
+	play(from, Drawing.WAVE, at + normal * 0.05, 3.4 * strength, dust, 0.35, Pose.FLAT, normal)
+	var side := normal.cross(Vector3.FORWARD if absf(normal.z) < 0.9 else Vector3.RIGHT).normalized()
+	var turn := randf() * TAU
+	for i in range(14):
+		var away := side.rotated(normal, turn + TAU * float(i) / 14.0 + randf_range(-0.12, 0.12))
+		play(from, Drawing.DUST if i % 2 == 0 else Drawing.DUST_B, at + away * randf_range(0.6, 0.9) * strength + normal * 0.15, randf_range(0.7, 1.1) * strength, dust,
+			randf_range(0.8, 1.1), Pose.FACE, normal, away * randf_range(3.2, 4.4) * strength + normal * 0.25, 0.9)
+
 ## A hard landing: a wave on the ground and five puffs rolling away from the feet.
 static func land(from: Node, at: Vector3, strength: float) -> void:
 	var dust := Color(0.80, 0.77, 0.74, 0.0)

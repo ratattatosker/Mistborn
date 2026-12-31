@@ -98,10 +98,11 @@ func _run() -> void:
 		player.velocity = player.global_basis * Vector3(0.0, 0.0, -28.0)
 		camera.call("_process", 0.25)
 		var coast_fov: float = camera_node.fov
-		var lead: float = float(camera.get_debug_state().get("look_ahead_distance", 0.0))
+		var behind: Vector3 = camera.get_debug_state()["left_behind"]
 		# Pass 15 comfort camera: smaller (vertical) FOV range and a gentler look-ahead.
 		_expect(coast_fov > camera.base_fov + 2.0 and coast_fov <= camera.high_speed_fov + camera.power_kick_fov_degrees + 0.5, "camera FOV remains speed-driven during airborne coasting after power release")
-		_expect(lead > 0.20, "camera adds velocity look-ahead without changing player velocity")
+		# Director 2026-12-30: you leave first and the camera comes after.
+		_expect(behind.z > 0.5 and behind.z <= 2.6, "the camera is left behind by a push without changing player velocity")
 		var velocity_before_reset := player.velocity
 		camera.reset_for_playtest()
 		_expect(player.velocity.is_equal_approx(velocity_before_reset), "camera framing never modifies traversal velocity")

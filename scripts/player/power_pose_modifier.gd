@@ -11,8 +11,6 @@ extends SkeletonModifier3D
 ## Runs as a SkeletonModifier3D, i.e. after the AnimationPlayer has posed the skeleton,
 ## and blends with SkeletonModifier3D.influence. Only arm/hand bones are touched.
 
-const LEG_TOKENS := ["thigh", "upleg", "up_leg", "calf", "shin", "lowerleg", "lower_leg", "leg", "knee", "foot", "toe", "ball"]
-const CLIP_LEGS := ["Crouch_Idle"]
 const ARM_TOKENS := ["clavicle", "shoulder", "upperarm", "upper_arm", "lowerarm", "lower_arm", "forearm", "arm", "hand", "finger", "thumb", "index", "middle", "ring", "pinky"]
 const CLIP_DOWN := ["Pistol_Aim_Down", "Spell_Simple_Idle"]
 const CLIP_LEVEL := ["Pistol_Aim_Neutral", "Spell_Simple_Idle"]
@@ -25,7 +23,7 @@ const SHIELD_UP := {"upperarm_l": Vector3(0.0, -25.0, 0.0), "lowerarm_l": Vector
 @export_range(0.02, 0.8, 0.01) var blend_out_seconds: float = 0.25
 @export_range(0.0, 1.0, 0.05) var max_influence: float = 0.9
 
-## "arms" (aim clips, by metal direction), "legs" (knees tucked: Crouch_Idle legs) or "shield"
+## "arms" (aim clips, by metal direction) or "shield"
 ## (the left arm only, up before his face).
 var bone_group: String = "arms"
 var _player: AnimationPlayer
@@ -47,9 +45,7 @@ func setup(animation_player: AnimationPlayer) -> void:
 		return
 	for slot in ["down", "level", "up"]:
 		var options: Array = CLIP_DOWN if slot == "down" else (CLIP_UP if slot == "up" else CLIP_LEVEL)
-		if bone_group == "legs":
-			options = CLIP_LEGS
-		elif bone_group == "shield":
+		if bone_group == "shield":
 			options = CLIP_SHIELD
 		for clip in options:
 			var found := _find_clip(String(clip))
@@ -84,13 +80,6 @@ func _is_arm_bone(bone_name: String) -> bool:
 	if lower.contains("spine") or lower.contains("neck") or lower.contains("head"):
 		return false
 	if bone_group == "shield" and not lower.ends_with("_l"):
-		return false
-	if bone_group == "legs":
-		if lower.contains("hip") or lower.contains("pelvis") or lower.contains("root"):
-			return false
-		for token in LEG_TOKENS:
-			if lower.contains(token):
-				return true
 		return false
 	for token in ARM_TOKENS:
 		if lower.contains(token):

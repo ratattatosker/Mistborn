@@ -276,6 +276,7 @@ func _build_body_systems() -> void:
 		_vitals.name = "Vitals"
 		add_child(_vitals)
 	_vitals.setup(_pewter, _metals)
+	_vitals.struck.connect(func(_from: Vector3, _weight: float) -> void: fumble())
 	_mantle = get_node_or_null("Mantle") as MistbornLedgeMantle
 	if _mantle == null:
 		_mantle = MANTLE.new()
@@ -363,6 +364,7 @@ func _body_blocks_sprint_and_jump() -> bool:
 
 ## Pass 20: Pewter strength against the world. Breakables decide if they break;
 ## heavy carts are pushed at a speed that grows with strength².
+const FUMBLE_CRASH := 9.0
 func _handle_body_impacts(delta: float) -> void:
 	var strength := _pewter.get_strength_multiplier() if _pewter != null else 1.0
 	for i in range(get_slide_collision_count()):
@@ -372,6 +374,8 @@ func _handle_body_impacts(delta: float) -> void:
 			continue
 		var normal := col.get_normal()
 		var impact := maxf(-_pre_move_velocity.dot(normal), 0.0)
+		if impact > FUMBLE_CRASH and absf(normal.y) < 0.5 and not is_on_floor():
+			fumble()
 		if collider.has_method("on_player_impact"):
 			collider.call("on_player_impact", impact, strength, normal, self)
 		elif collider is RigidBody3D and (collider as Node).is_in_group("mistborn_heavy_pushable") and collider.has_method("push_from_player"):
@@ -904,6 +908,7 @@ func take_shove(from: Vector3, speed: float) -> void:
 	for metal: String in ["Steel", "Iron"]:
 		get_node(metal).call("interrupt_for_mantle")
 	_launch(away * speed * 0.7 + Vector3.DOWN * SHOVE_DROP)
+	fumble()
 
 ## ...and his Push turned to your use: where you were going, faster, and up.
 const RIDE_GAIN := 7.0
@@ -1469,8 +1474,9 @@ func _update_post_move_state() -> void:
 var _flight_body := MistbornFlightBody.new()
 var _wall_offset := Vector3.ZERO
 
-func somersault() -> void:
-	_flight_body.flip()
+## It went wrong in the air: he flails until he gets hold of a metal again.
+func fumble() -> void:
+	_flight_body.flail()
 
 func _feed_power_pose() -> void:
 	var kind := StringName("")
@@ -1500,12 +1506,12 @@ func _feed_power_pose() -> void:
 		out = _wall_grab.get_wall_normal()
 		_flight_body.run_on(_visual.global_basis.inverse() * out, _wall_grab.get_run_lean(), step)
 	else:
-		_flight_body.step(Vector3.ZERO if climbing else velocity, flying, is_diving(), kind == &"iron", soon, step)
+		_flight_body.step(Vector3.ZERO if climbing else velocity, flying, is_diving(), kind, soon, step)
 	# He leans around his hips: moved out, it is the soles that touch the wall.
 	_wall_offset = _wall_offset.lerp(out * maxf(sin(_flight_body.get_tilt()) * 0.95 - capsule_radius, 0.0), 1.0 - exp(-16.0 * step))
 	_visual.global_position = global_position + _wall_offset + Vector3.UP * _step_lag
 	_visual.set("flight_pose", _flight_body.pose)
-	_visual.call("set_body_lean", _flight_body.get_pitch(), _flight_body.bank, _flight_body.turn)
+	_visual.call("set_body_lean", _flight_body.lean, _flight_body.bank, _flight_body.turn)
 
 func _connect_visual_animation() -> void:
 	return

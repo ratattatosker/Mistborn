@@ -23,6 +23,12 @@ var _push_origin := Vector3.ZERO
 var _was_pushing := false
 var _density_scale := 1.0
 var _rise := 1.0
+## The gap you leave in the mist (director 2026-12-30): where you were every PATH_EVERY s, closing in PATH_CLOSES.
+const PATH_EVERY := 0.28
+const PATH_CLOSES := 1.9
+const PATH_SPEEDS := [7.0, 15.0]
+var _path := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+var _path_left := 0.0
 var _room := AABB()
 var _city_ref: Node
 var _clock := 0.0
@@ -150,5 +156,23 @@ func _process(delta: float) -> void:
 		_was_pushing = pushing
 		_material.set_shader_parameter("swirl_center", player.global_position + Vector3.UP * 1.2)
 		_material.set_shader_parameter("swirl_strength", _swirl)
+		_leave_a_gap(player.global_position + Vector3.UP, player.velocity.length(), delta)
 	_push_t += delta
 	_material.set_shader_parameter("push_wave", Vector4(_push_origin.x, _push_origin.y, _push_origin.z, _push_t if _push_t < 1.4 else 0.0))
+
+func _leave_a_gap(here: Vector3, speed: float, delta: float) -> void:
+	_path_left -= delta
+	var open := false
+	for i in range(1, _path.size()):
+		_path[i].w = maxf(_path[i].w - delta / PATH_CLOSES, 0.0)
+		open = open or _path[i].w > 0.0
+	if _path_left <= 0.0:
+		_path_left = PATH_EVERY
+		for i in range(_path.size() - 1, 0, -1):
+			_path[i] = _path[i - 1]
+	if _path[1].w > 0.0 and here.distance_squared_to(Vector3(_path[1].x, _path[1].y, _path[1].z)) > 900.0:
+		_path.fill(Vector4.ZERO)  # moved by the game, not by flying
+	_path[0] = Vector4(here.x, here.y, here.z, smoothstep(PATH_SPEEDS[0], PATH_SPEEDS[1], speed))
+	_material.set_shader_parameter("path_open", open)
+	if open:
+		_material.set_shader_parameter("path", _path)

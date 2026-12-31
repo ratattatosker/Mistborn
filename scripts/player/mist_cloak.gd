@@ -8,7 +8,7 @@ const SHADER := preload("res://scripts/player/mist_cloak.gdshader")
 const GUIDES := 14
 const NODES := 7
 const PINNED := 2
-const SEGMENT := 0.235
+const SEGMENT := 0.28  # down to the ankle (director 2026-12-30)
 const GRAVITY := 22.0
 const DRAG := 2.4
 ## How far above the horizontal each loose node may rise: in a fall the cloak opens like an umbrella.
@@ -16,7 +16,10 @@ const RISE := [-0.15, 0.0, 0.15, 0.3, 0.45]
 const STIFFNESS := 14.0  # how fast a strip stops swinging against the one above it
 const HALF_OPENING := deg_to_rad(148.0)  # measured from the back: the cloak is open in front
 const TELEPORT := 3.0
-const SLACK := 0.04
+## Sewn only at the shoulders, every strip goes its own way: how far from its place each node may
+## drift (m), and how hard the air it cuts through shakes it.
+const SLACK := 0.07
+const GUST := 0.9
 const TRUNK_HALF := 0.26
 const MIN_STEP := 0.006
 ## Body the cloth rests on: bone, next bone, radius, side (-1 right, 1 left, 0 both).
@@ -123,7 +126,7 @@ func drawn() -> ShaderMaterial:
 	var ink := ShaderMaterial.new()
 	ink.shader = preload("res://scripts/player/mist_cloak_ink.gdshader")
 	ink.render_priority = 127
-	for what: StringName in [&"brush", &"points", &"clock", &"flutter", &"carry"]:
+	for what: StringName in [&"brush", &"points", &"clock", &"flutter", &"carry", &"gathered"]:
 		ink.set_shader_parameter(what, _material.get_shader_parameter(what))
 	return ink
 
@@ -150,6 +153,7 @@ func _process(delta: float) -> void:
 	if _open != wide:
 		_open = move_toward(_open, wide, dt / OPENS_IN)
 		_drape()
+		_material.set_shader_parameter(&"gathered", smoothstep(0.0, 1.0, _open))
 	step(dt)
 
 ## Where the rest pose of the chest has gone, in the world.
@@ -180,14 +184,18 @@ func step(dt: float) -> void:
 	var ratio := dt / _last_dt  # frames of uneven length keep the same velocity
 	if dt > 0.0:
 		_last_dt = dt
-	var pull := breeze * (1.0 - damp) * dt + Vector3.DOWN * GRAVITY * dt * dt
+	# At the top of a leap it weighs next to nothing for an instant, and floats.
+	var climb := _player.velocity.y if _player != null else 0.0
+	var weight := 1.0 if _player == null or _player.is_on_floor() else lerpf(0.25, 1.0, smoothstep(2.0, 9.0, absf(climb)))
+	var pull := breeze * (1.0 - damp) * dt + Vector3.DOWN * GRAVITY * weight * dt * dt
+	var shake := (_player.velocity.length() if _player != null else 0.0) * GUST * DRAG * dt * dt
 	var right := (chest.basis.x * Vector3(1.0, 0.0, 1.0)).normalized()
 	var middle := chest * Vector3(0.0, 1.3, 0.0)  # the chest itself: the feet of the rest pose swing away when he bends
 	var up := chest.basis.y.normalized()
 	# Head down, the cloth trails towards the feet: "above" is then where the head points.
 	var trail := up.lerp(Vector3.UP, smoothstep(0.1, 0.7, up.y)).normalized()
 	# Falling fast, it streams up behind you instead of opening like an umbrella.
-	var stream := smoothstep(7.0, 18.0, -_player.velocity.y) if _player != null else 0.0
+	var stream := smoothstep(7.0, 18.0, -climb)
 	for g in GUIDES:
 		var side := signf(_rest[g * NODES + 1].x)
 		var out := chest.basis * (_rest[g * NODES + 1] * Vector3(1.0, 0.0, 1.0)).normalized()
@@ -204,7 +212,8 @@ func step(dt: float) -> void:
 				continue
 			var p := old
 			if dt > 0.0:
-				p += above.lerp((old - _prev[i]) * ratio, stiff) * damp + pull
+				var wave := _clock * 9.0 - float(n) * 1.5 + float(g) * 2.4
+				p += above.lerp((old - _prev[i]) * ratio, stiff) * damp + pull + Vector3(sin(wave), cos(wave * 0.7), sin(wave * 1.3 + 1.0)) * shake * float(n) / float(NODES)
 			_prev[i] = old
 			var parent := _pos[i - 1]
 			p = parent + (p - parent).normalized() * SEGMENT
@@ -250,7 +259,7 @@ func step(dt: float) -> void:
 			var top := up if n == PINNED else trail  # the first one lies on the shoulder
 			var rise := dir.dot(top) - float(RISE[n - PINNED]) - 0.5 * stream
 			if rise > 0.0:
-				dir = (dir + (away * (1.0 - 0.7 * stream) - top) * rise).normalized()
+				dir = (dir + (away * (1.0 - 0.45 * stream) - top) * rise).normalized()
 			p = parent + dir * SEGMENT
 			p.y = maxf(p.y, floor_y)
 			_pos[i] = p
@@ -271,24 +280,26 @@ func _strips() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1789
 	var last := float(GUIDES - 1)
-	_ribbon(st, last * 0.5, last * 0.5, last * 0.5, 0.0, 2.3, 26, 6, -0.008, -1.0)
+	_ribbon(st, last * 0.5, last * 0.5, 0.0, 2.3, 26, 6, -0.008, -1.0)
 	for layer in 2:
-		var count := 30 - layer * 5
-		var half := last / float(count) * 0.5
+		var count := 22 - layer * 7
 		for k in count:
-			var center := (float(k) + 0.5) * half * 2.0
+			var center := (float(k) + 0.5) * last / float(count)
 			var top := 1.9 if layer == 1 else rng.randf_range(0.15, 0.8)
 			var depth := -0.025 if layer == 1 else 0.004 * float(1 + k % 2)
-			_ribbon(st, center, half * rng.randf_range(1.0, 1.25), half * rng.randf_range(0.25, 0.7), top, rng.randf_range(4.9, 6.0), 2, 11, depth, rng.randf())
+			_ribbon(st, center, rng.randf_range(0.062, 0.095), top, rng.randf_range(5.1, 6.0), 2, 12, depth, rng.randf())
 	return st.commit()
 
-static func _ribbon(st: SurfaceTool, center: float, half_top: float, half_end: float, t0: float, t1: float, cols: int, rows: int, depth: float, seed_value: float) -> void:
+## A strip keeps its own width (`half`, in m) wherever the guides go; the yoke spans `half` guides.
+static func _ribbon(st: SurfaceTool, center: float, half: float, t0: float, t1: float, cols: int, rows: int, depth: float, seed_value: float) -> void:
+	var yoke := seed_value < 0.0
 	var at := func(c: int, r: int) -> void:
 		var v := float(r) / float(rows)
-		var half := lerpf(half_top, half_end, v * v)
-		st.set_uv(Vector2(clampf(center + lerpf(-half, half, float(c) / float(cols)), 0.0, float(GUIDES - 1)), lerpf(t0, t1, v)))
+		var across := lerpf(-1.0, 1.0, float(c) / float(cols))
+		st.set_uv(Vector2(clampf(center + (across * half if yoke else 0.0), 0.0, float(GUIDES - 1)), lerpf(t0, t1, v)))
 		st.set_uv2(Vector2(seed_value, depth))
-		st.add_vertex(Vector3(float(c), float(r), 0.0))
+		# Whole down to its last quarter, and then a torn point.
+		st.add_vertex(Vector3(across, half * (0.85 + 0.35 * sin(minf(v * 2.2, 1.0) * PI * 0.5)) * (1.0 - 0.93 * smoothstep(0.72, 1.0, v)), 0.0))
 	for r in rows:
 		for c in cols:
 			for q: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:

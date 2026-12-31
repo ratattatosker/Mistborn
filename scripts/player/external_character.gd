@@ -103,7 +103,6 @@ var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
 var _clip_speed_base: float = 1.0
 var _power_pose: MistbornPowerPoseModifier
-var _leg_pose: MistbornPowerPoseModifier
 ## Clip of the body in allomantic flight (MistbornFlightBody.POSES), "" when it is not flying.
 var flight_pose := ""
 var _heavy_landing_request := 0.0
@@ -1010,11 +1009,6 @@ func _create_power_pose() -> void:
 	_power_pose.setup(_animation_player)
 	if not _power_pose.has_pose_clips():
 		print("POWER_POSE | no aim/spell clips found: arms stay on the body animation")
-	_leg_pose = MistbornPowerPoseModifier.new()
-	_leg_pose.name = "LegPose"
-	_leg_pose.bone_group = "legs"
-	_skeleton.add_child(_leg_pose)
-	_leg_pose.setup(_animation_player)
 	_fist_reach = MistbornFistReach.new()
 	_fist_reach.name = "FistReach"
 	_fist_reach.feet = _foot_plant
@@ -1038,11 +1032,8 @@ func raise_shield(up: bool) -> void:
 func set_power_pose(kind: StringName, vertical: float) -> void:
 	if _power_pose != null and is_instance_valid(_power_pose):
 		_power_pose.set_power(kind, vertical)
-	# Pushing a metal/coin below you: knees tucked over it (P07 "piernas hacia la moneda").
-	if _leg_pose != null and is_instance_valid(_leg_pose):
-		_leg_pose.set_power(&"steel" if kind == &"steel" and vertical <= -0.5 and not _was_grounded else &"", vertical)
 
-## Whole-body attitude, radians, around the hips: forward (head first beyond a quarter turn), over
+## Whole-body attitude, radians, around the hips: forward, over
 ## to the left, and turned to the left. MistbornFlightBody decides it.
 func set_body_lean(forward: float, left: float, turned: float) -> void:
 	if _model_facing_root == null or not is_instance_valid(_model_facing_root):

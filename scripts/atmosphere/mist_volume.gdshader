@@ -49,6 +49,9 @@ uniform vec3 swirl_center = vec3(0.0);
 uniform float swirl_strength = 0.0;     // 0..1 while burning metals
 uniform float swirl_radius = 6.0;
 uniform vec4 push_wave = vec4(0.0);     // xyz origin, w seconds since the push
+// The way you have just come through it: points of your path (w: how open the gap still is, 0 closed).
+uniform vec4 path[8];
+uniform bool path_open = false;
 uniform float glare = 0.0;              // Tin flare looking at a lamp
 // Bible S-CAM-05: mist density is limited right at the camera, so a wisp or the
 // camera sitting inside a dense patch never fills the screen (no white/black frames).
@@ -114,6 +117,32 @@ vec2 mist_density(vec3 p) {
 		dens *= 1.0 - 0.7 * exp(-dr * dr / 6.0) * (1.0 - push_wave.w / 1.4);
 	}
 	return vec2(dens * density_scale, clamp(n, 0.0, 1.0));
+}
+
+// How much of the mist on this ray your body has cleared, 0..1: worked out from how near the ray passes
+// to your path, because eight steps would miss a gap this narrow. Taller than wide, like you.
+float cleared(vec3 cam, vec3 ray, float seen) {
+	const vec3 TALL = vec3(1.0, 0.55, 1.0);
+	vec3 r = ray * TALL;
+	float rr = dot(r, r);
+	float gap = 0.0;
+	for (int i = 0; i < 7; i++) {
+		float open = min(path[i].w, path[i + 1].w);
+		if (open <= 0.0) {
+			continue;
+		}
+		vec3 a = (path[i].xyz - cam) * TALL;
+		vec3 b = (path[i + 1].xyz - path[i].xyz) * TALL;
+		float bb = max(dot(b, b), 0.001);
+		float rb = dot(r, b);
+		float along = clamp((rb * dot(a, r) - rr * dot(a, b)) / max(rr * bb - rb * rb, 0.001), 0.0, 1.0);
+		vec3 near = a + b * along;
+		float t = max(dot(near, r) / rr, 0.0);
+		float off = length(near - r * t);
+		float wide = mix(2.1, 1.0, open);  // it spreads as it closes
+		gap = max(gap, open * (1.0 - smoothstep(wide * 0.35, wide, off)) * step(t, seen + 1.0) * smoothstep(1.0, 4.0, t));
+	}
+	return gap;
 }
 
 vec3 in_scatter(vec3 p, vec3 ray, float wisp) {
@@ -192,6 +221,11 @@ void fragment() {
 			float a = 1.0 - exp(-density * density_scale * h * 0.75 * far_len);
 			acc += T * a * color_in(mist_color.rgb) * mist_brightness * mix(0.9, sea_light, smoothstep(1.0, 20.0, max(y0, y1)));
 			T *= 1.0 - a;
+		}
+		if (path_open) {
+			float gap = 0.75 * cleared(cam, ray, scene_d);
+			acc *= 1.0 - gap;
+			T = 1.0 - (1.0 - T) * (1.0 - gap);
 		}
 		// The moon glows through the mist (forward scattering).
 		float md = max(dot(ray, paint_sun_dir), 0.0);

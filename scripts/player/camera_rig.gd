@@ -91,11 +91,29 @@ const FIGHT_TURN_RATE := 0.8
 @export_category("Biblia S-CAM")
 ## -1: follow Player.bible_controls · 0: classic Pass 15 camera · 1: bible camera.
 @export_range(-1, 1, 1) var bible_camera_override: int = -1
-## S-CAM-02: 4.5 m at rest, up to ~7.5 m at full speed (character stays small).
 @export_range(3.0, 7.0, 0.1) var bible_base_distance: float = 4.5
-@export_range(4.5, 10.0, 0.1) var bible_high_speed_distance: float = 7.5
-## S-CAM-03: extra pull-back while rising fast (you see where you left from).
-@export_range(0.0, 3.0, 0.1) var bible_rise_distance_bonus: float = 1.2
+## In the air the camera breathes (director 2026-12-30, docs/INVESTIGACION/09_CAMARA_DE_VUELO.md): one gear
+## moves distance, lens and shoulder together with your speed, quick to open and slow to close, and the
+## shoulder keeps the crosshair free of your body.
+const FLIGHT_SPEEDS := [8.0, 34.0]
+const FLIGHT_DISTANCE := 7.2
+const FLIGHT_FOV := 12.0
+const FLIGHT_SHOULDER := 1.15
+const GEAR_OPENS := 4.0
+const GEAR_CLOSES := 0.9
+## You leave first and it comes after: how late it feels your speed (per second), the metres it stays
+## behind for each m/s it has not felt yet, and how far at the most.
+const FEELS := 3.2
+const STAYS := 0.13
+const STAYS_LEAST := Vector3(-0.6, -2.4, -0.6)
+const STAYS_MOST := Vector3(0.6, 1.6, 2.6)
+## Skimming roofs or streets it comes down with you, and it tilts a little into a turn.
+const SKIM := 0.75
+const TILT := deg_to_rad(3.0)
+var _gear := 0.0
+var _behind := Vector3.ZERO
+var _skim := 0.0
+var _dip := 0.0
 ## S-CAM-03: seconds without moving the mouse before the camera turns toward the
 ## direction of travel (in the air only). Any mouse move hands control back at once.
 @export_range(0.3, 5.0, 0.1) var bible_auto_orient_delay: float = 1.0
@@ -214,20 +232,40 @@ func add_launch(strength: float) -> void:
 	if is_bible_camera():
 		_launch = maxf(_launch, strength)
 
-## The pivot follows your speed a little late, so a hard push moves you across the frame before
-## the camera catches up (director 2026-12-23: the camera must sell the force).
-@export_range(0.0, 1.5, 0.05) var lag_max: float = 0.9
 var _felt_velocity := Vector3.ZERO
 
-func _lag(velocity: Vector3, delta: float) -> Vector3:
-	_felt_velocity = _felt_velocity.lerp(velocity, 1.0 - exp(-6.0 * delta))
-	var lag := ((_felt_velocity - velocity) * 0.05 * speed_effects_scale).limit_length(lag_max)
-	if lag.length() < 0.1 or _player == null or not is_bible_camera():
-		return lag if is_bible_camera() else Vector3.ZERO
-	var heart := _player.global_position + Vector3.UP * follow_height
-	var q := PhysicsRayQueryParameters3D.create(heart, heart + lag * 1.4, 1, [_player.get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return lag if hit.is_empty() else lag * maxf(heart.distance_to(hit["position"]) / (lag.length() * 1.4) - 0.3, 0.0)
+## Everything the flight does to the camera, eased. `calm` 0..1: how much of it an aim or a fight takes away.
+func _breathe(velocity: Vector3, moving: bool, calm: float, delta: float) -> void:
+	if _player.global_position.distance_to(_was_at) > velocity.length() * delta + 4.0:
+		_rest_the_flight()  # moved by the game (a respawn), not by flying
+	_was_at = _player.global_position
+	_felt_velocity = _felt_velocity.lerp(velocity, 1.0 - exp(-FEELS * delta))
+	var late := global_basis.inverse() * (_felt_velocity - velocity)
+	_behind = _behind.lerp((late * STAYS).clamp(STAYS_LEAST, STAYS_MOST) * calm * speed_effects_scale, 1.0 - exp(-11.0 * delta))
+	var skims := 0.0
+	var along := Vector2(velocity.x, velocity.z).length()
+	if moving and along > 12.0:
+		var from := _player.global_position + Vector3.UP * 0.5
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 7.5, 1, [_player.get_rid()]))
+		if not hit.is_empty():
+			skims = (1.0 - smoothstep(2.0, 7.0, from.distance_to(hit["position"]) - 0.5)) * smoothstep(12.0, 24.0, along)
+	_skim = lerpf(_skim, skims * SKIM * calm * speed_effects_scale, 1.0 - exp(-4.0 * delta))
+	var tilts := clampf(late.x / 11.0, -1.0, 1.0) * TILT * calm * speed_effects_scale if moving else 0.0
+	rotation.z = lerpf(rotation.z, tilts, 1.0 - exp(-3.5 * delta))
+	_dip *= exp(-9.0 * delta)
+
+var _was_at := Vector3.ZERO
+func _rest_the_flight() -> void:
+	_gear = 0.0
+	_behind = Vector3.ZERO
+	_felt_velocity = _player.velocity if _player != null else Vector3.ZERO
+	_skim = 0.0
+	_dip = 0.0
+
+## A landing is one short nod, by how hard you come down (0..1).
+func add_landing(strength: float) -> void:
+	if is_bible_camera():
+		_dip = maxf(_dip, 0.32 * strength * speed_effects_scale)
 
 func get_shake_trauma() -> float:
 	return _shake_trauma
@@ -338,7 +376,7 @@ func _process(delta: float) -> void:
 		_fall_time += delta
 	else:
 		_fall_time = 0.0
-	if bible and _player != null and not _player.is_on_floor() and not _is_look_locked_for_playtest() and not _is_focus_active() and _mouse_idle_time >= bible_auto_orient_delay:
+	if bible and _player != null and not _player.is_on_floor() and not _is_look_locked_for_playtest() and not _is_focus_active() and not allomancy_active and _mouse_idle_time >= bible_auto_orient_delay:
 		var k := minf(bible_auto_orient_rate * delta, 1.0)
 		if velocity_dir.length_squared() > 0.001 and horizontal_speed > 4.0:
 			var cam_dir := -global_transform.basis.z
@@ -369,8 +407,14 @@ func _process(delta: float) -> void:
 		target_fov = lerpf(base_fov, sprint_fov, clampf((horizontal_speed - 5.6) / 1.8, 0.0, 1.0) * speed_effects_scale)
 	_power_kick = lerpf(_power_kick, _power_kick_target, 1.0 - exp(-power_kick_smoothing * delta))
 	_launch *= exp(-3.5 * delta)
-	target_fov += 8.0 * _launch * speed_effects_scale
-	target_fov += _power_kick * clampf(total_speed / maxf(speed_fov_start_threshold, 1.0), 0.0, 1.0) * speed_effects_scale
+	if bible:
+		var gear := smoothstep(FLIGHT_SPEEDS[0], FLIGHT_SPEEDS[1], total_speed) if motion_framing_active else 0.0
+		_gear = lerpf(_gear, gear, 1.0 - exp(-(GEAR_OPENS if gear > _gear else GEAR_CLOSES) * delta))
+		if motion_framing_active or _gear > 0.02:
+			target_fov = maxf(target_fov if not motion_framing_active else 0.0, base_fov + FLIGHT_FOV * _gear * speed_effects_scale)
+		target_fov += 4.0 * _launch * speed_effects_scale
+	else:
+		target_fov += _power_kick * clampf(total_speed / maxf(speed_fov_start_threshold, 1.0), 0.0, 1.0) * speed_effects_scale
 
 	var focus_now := _is_focus_active()
 	_focus_blend = move_toward(_focus_blend, 1.0 if focus_now else 0.0, delta / 0.18)
@@ -395,7 +439,7 @@ func _process(delta: float) -> void:
 	var lens_was := _camera.position
 	# ---- Vertical framing (small and slow) ------------------------------------------
 	var desired_follow_height := follow_height
-	if motion_framing_active and vertical_framing_amount > 0.0:
+	if motion_framing_active and vertical_framing_amount > 0.0 and not bible:
 		if vertical_speed > 2.0:
 			desired_follow_height += clampf((vertical_speed - 2.0) / 22.0, 0.0, 1.0) * vertical_framing_amount
 		elif vertical_speed < -2.0:
@@ -407,40 +451,38 @@ func _process(delta: float) -> void:
 
 	# ---- Look-ahead (tiny; large lateral pivot drift reads as the world sliding) -------
 	var desired_look_ahead := Vector3.ZERO
-	if motion_framing_active and _player != null and horizontal_speed > look_ahead_start_speed:
+	if motion_framing_active and _player != null and horizontal_speed > look_ahead_start_speed and not bible:
 		var travel_ratio := smoothstep(look_ahead_start_speed, maxf(look_ahead_full_speed, look_ahead_start_speed + 0.01), horizontal_speed)
 		var local_travel := _player.global_basis.inverse() * velocity_dir
 		local_travel.y = 0.0
 		if local_travel.length_squared() > 0.001:
 			desired_look_ahead = local_travel.normalized() * look_ahead_max_distance * travel_ratio * speed_effects_scale
 	_look_ahead_local = _look_ahead_local.lerp(desired_look_ahead, 1.0 - exp(-look_ahead_smoothing * delta))
-	var lag := _player.global_basis.inverse() * _lag(velocity, delta) if _player != null else Vector3.ZERO
-	position.x = _look_ahead_local.x + lag.x
-	position.y += lag.y
-	position.z = _look_ahead_local.z + lag.z
+	if bible and _player != null:
+		_breathe(velocity, motion_framing_active, (1.0 - aim_ease) * (1.0 - focus_ease) * (1.0 - _fight_blend), delta)
+	position.x = _look_ahead_local.x
+	position.y -= _skim + _dip
+	position.z = _look_ahead_local.z
 
 	# ---- Roll (off by default) ---------------------------------------------------------
 	var desired_roll := 0.0
 	if enable_camera_roll and motion_framing_active and _player != null:
 		var local_velocity := global_transform.basis.inverse() * velocity
 		desired_roll = clampf(-local_velocity.x / 40.0, -max_camera_roll, max_camera_roll)
-	rotation.z = lerpf(rotation.z, desired_roll, 1.0 - exp(-6.0 * delta))
+	if not bible:
+		rotation.z = lerpf(rotation.z, desired_roll, 1.0 - exp(-6.0 * delta))
 
 	# ---- Distance + shoulder ---------------------------------------------------------
 	var distance_bonus := 0.0
 	var base_distance := camera_distance
 	if bible:
-		# S-CAM-02: small character at speed; S-CAM-03: pull back while rising.
 		base_distance = bible_base_distance
-		if motion_framing_active:
-			distance_bonus = (bible_high_speed_distance - bible_base_distance) * smoothstep(0.0, 1.0, speed_ratio)
-			if vertical_speed > 6.0:
-				distance_bonus += bible_rise_distance_bonus * clampf((vertical_speed - 6.0) / 12.0, 0.0, 1.0)
+		distance_bonus = (FLIGHT_DISTANCE - bible_base_distance) * _gear * speed_effects_scale
 	elif motion_framing_active:
 		distance_bonus = traversal_distance_bonus * speed_ratio
 		if total_speed > 14.0:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
-	var desired_shoulder := lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
+	var desired_shoulder := lerpf(shoulder_offset, FLIGHT_SHOULDER, _gear) if bible else lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
 	_fight_blend = move_toward(_fight_blend, 1.0 if melee != null and melee.in_fight else 0.0, delta / 0.6)
 	distance_bonus += fight_distance_bonus * _fight_blend - CLOSER * _near
 	desired_shoulder = lerpf(desired_shoulder, fight_shoulder, _fight_blend)
@@ -454,7 +496,7 @@ func _process(delta: float) -> void:
 		distance_bonus = lerpf(full_aim_distance, aim_distance, aim_ease) - base_distance
 		desired_shoulder = lerpf(desired_shoulder, aim_shoulder, aim_ease)
 	_current_shoulder = lerpf(_current_shoulder, desired_shoulder, 1.0 - exp(-(3.0 + snap) * delta))
-	var desired_distance := _solve_camera_distance(base_distance + distance_bonus, _current_shoulder)
+	var desired_distance := _solve_camera_distance(base_distance + distance_bonus + _behind.z, Vector2(_current_shoulder + _behind.x, _behind.y))
 	# Pull in fast when something blocks the camera; ease back out slowly.
 	var distance_rate := distance_smoothing * (3.0 if desired_distance < _current_distance else 1.0) + snap
 	_current_distance = lerpf(_current_distance, desired_distance, 1.0 - exp(-distance_rate * delta))
@@ -463,7 +505,7 @@ func _process(delta: float) -> void:
 		shoulder_scale = lerpf(shoulder_scale, 1.0, focus_ease)
 	if aim_ease > 0.0:
 		shoulder_scale = lerpf(shoulder_scale, 1.0, aim_ease)
-	_camera.position = Vector3(_current_shoulder * shoulder_scale, 0.0, _current_distance + RECOIL_BACK * _recoil)
+	_camera.position = Vector3((_current_shoulder + _behind.x) * shoulder_scale, _behind.y * shoulder_scale, _current_distance + RECOIL_BACK * _recoil)
 	if snap > 0.0:
 		_keep_crosshair(pivot_was, lens_was)
 	# S-AC-08 shake: smooth pseudo-noise offset in the lens plane, decays in real time.
@@ -542,11 +584,11 @@ func _is_combat_aiming() -> bool:
 	var focus := _player.get_node_or_null("Focus")
 	return focus != null and focus.has_method("is_combat_aiming") and bool(focus.call("is_combat_aiming"))
 
-func _solve_camera_distance(desired_distance: float = -1.0, shoulder: float = 0.0) -> float:
+func _solve_camera_distance(desired_distance: float = -1.0, aside := Vector2.ZERO) -> float:
 	if desired_distance <= 0.0:
 		desired_distance = camera_distance
 	var from := global_position
-	var to := global_position + global_transform.basis * Vector3(shoulder, 0.0, desired_distance)
+	var to := global_position + global_transform.basis * Vector3(aside.x, aside.y, desired_distance)
 	var params := PhysicsRayQueryParameters3D.create(from, to)
 	params.collision_mask = 1
 	params.collide_with_areas = false
@@ -588,6 +630,7 @@ func reset_for_playtest(yaw_deg: float = 0.0, pitch_deg: float = -12.0) -> void:
 	_mouse_idle_time = 0.0
 	_fall_time = 0.0
 	_look_ahead_local = Vector3.ZERO
+	_rest_the_flight()
 	_motion_framing_active = false
 	_power_kick = 0.0
 	_power_kick_target = 0.0
@@ -661,6 +704,7 @@ func get_debug_state() -> Dictionary:
 		"shoulder": _current_shoulder,
 		"look_ahead_local": _look_ahead_local,
 		"look_ahead_distance": _look_ahead_local.length(),
+		"left_behind": _behind,
 		"motion_framing_active": _motion_framing_active,
 		"mouse_captured": _mouse_capture
 	}

@@ -358,6 +358,8 @@ func physics_step(delta: float) -> void:
 			return
 		if not _is_valid_target(initial_target):
 			_last_step_reason = "REARM_SEARCHING" if rearm else "NO_VALID_INITIAL_TARGET"
+			if not rearm:
+				_player.fumble()
 			_stop()
 			return
 		# Something loose that would not hold you flies where you send it (director 2026-12-23).

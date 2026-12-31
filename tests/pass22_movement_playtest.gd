@@ -79,6 +79,7 @@ func _run() -> void:
 	await _test_mantle_while_power_held()
 	await _test_iron_arrival()
 	_test_flight_air_control()
+	_test_never_head_first()
 	await _test_fluid_ground()
 	_test_mouse_bindings()
 	await _test_click_that_grabs_mouse_does_not_push()
@@ -519,6 +520,28 @@ func _place_on_reticle(target: MistbornTargetable, distance: float, offset: floa
 	var metrics: Dictionary = _targeting.call("_screen_metrics", target.get_allomantic_visual_point())
 	return float(metrics.get("normalized", -1.0))
 
+## Director 2026-12-30: upright on a push, lying flat at the most, falling feet first; flailing when
+## it goes wrong and until he gets hold of a metal.
+func _test_never_head_first() -> void:
+	var most := 0.0
+	var falling := 0.0
+	for metal: StringName in [&"", &"steel", &"iron"]:
+		for along: float in [0.0, 12.0, 24.0, 44.0]:
+			for up: float in [-44.0, -20.0, -6.0, 0.0, 8.0, 30.0]:
+				var body := MistbornFlightBody.new()
+				for i in 90:
+					body.step(Vector3(0.0, up, -along), true, false, metal, INF, 1.0 / 60.0)
+					most = maxf(most, absf(body.lean))
+				if metal == &"" and up <= -20.0 and along <= 12.0:
+					falling = maxf(falling, body.lean)
+	var man := MistbornFlightBody.new()
+	man.flail()
+	man.step(Vector3(0.0, -6.0, -9.0), true, false, &"", INF, 1.0 / 60.0)
+	var flails := man.is_flailing() and man.pose.begins_with("FLY_FLAIL")
+	man.step(Vector3(0.0, 6.0, -9.0), true, false, &"steel", INF, 1.0 / 60.0)
+	_expect(most <= MistbornFlightBody.LEANS + 0.05 and falling < 0.3, "V1_never_head_first_and_he_falls_on_his_feet", {"most_deg": rad_to_deg(most), "falling_deg": rad_to_deg(falling)})
+	_expect(flails and not man.is_flailing(), "V2_he_flails_until_a_metal_holds_him", {"flails": flails, "after": man.pose})
+
 func _test_explicit_steel_pick() -> void:
 	await _clear_anchors()
 	await _reset(BASE + Vector3(35, 0.1, -35), 0.0, 0.0)
@@ -800,6 +823,7 @@ func _reset(position: Vector3, yaw_deg: float, pitch_deg: float) -> void:
 	_player.velocity = Vector3.ZERO
 	var rig := _player.get_node("CameraRig") as MistbornCameraRig
 	rig.set_playtest_look(yaw_deg, pitch_deg)
+	rig.call("_rest_the_flight")  # it comes after you: do not carry the last test's flight into this one
 	_metals.set_amount(&"pewter", 100.0)
 	_metals.set_burning(&"pewter", false)
 	_pewter.set("_was_burning", false)

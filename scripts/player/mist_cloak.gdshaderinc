@@ -8,6 +8,7 @@ uniform vec4 cloth : source_color = vec4(0.15, 0.155, 0.18, 1.0);
 uniform vec4 edge : source_color = vec4(0.38, 0.40, 0.46, 1.0);
 uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
 uniform float flutter = 0.0;
+uniform float gathered = 0.0;  // thrown back over the shoulders, for a fight
 uniform float ink = -10000.0;
 uniform float clock = 0.0;
 uniform vec3 carry = vec3(0.0);
@@ -37,12 +38,20 @@ vec3 sheet(float s, float t) {
 
 void vertex() {
 	strip = step(0.0, UV2.x);
-	side = strip * (VERTEX.x - 1.0);
+	side = strip * VERTEX.x;
+	float wide = VERTEX.y * (1.0 - 0.5 * gathered);
 	vec3 p = sheet(UV.x, UV.y);
 	float s0 = clamp(UV.x, 0.4, float(GUIDES) - 1.4);
 	vec3 across = sheet(s0 + 0.4, UV.y) - sheet(s0 - 0.4, UV.y);
 	float t0 = clamp(UV.y, 0.15, float(NODES) - 1.15);
 	vec3 down = sheet(UV.x, t0 + 0.15) - sheet(UV.x, t0 - 0.15);
+	down = normalize(down + vec3(0.0, -0.0001, 0.0));
+	// A strip hangs flat from where it is sewn and turns on itself towards the hem.
+	vec3 sewn = normalize(sheet(s0 + 0.4, 1.0) - sheet(s0 - 0.4, 1.0) + vec3(0.0001));
+	vec3 flat_on = normalize(sewn - down * dot(sewn, down) + vec3(0.0001));
+	float turned = (fract(UV2.x * 17.3) - 0.5) * 2.4 * UV.y / float(NODES - 1);
+	across = mix(across, flat_on * cos(turned) + cross(down, flat_on) * sin(turned), strip);
+	p += across * side * wide;
 	vec3 n = cross(across, down);
 	n = length(n) > 0.00001 ? normalize(n) : vec3(0.0, 1.0, 0.0);
 	seed = UV2.x;

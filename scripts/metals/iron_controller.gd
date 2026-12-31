@@ -148,6 +148,7 @@ func physics_step(delta: float) -> void:
 		if not _is_valid_target(initial_target):
 			if not rearm:
 				rejected_presses += 1
+				_player.fumble()
 				var sfx := get_tree().get_first_node_in_group("mistborn_sfx")
 				if sfx != null:
 					sfx.call("play", "metal_off", -8.0, 1.7)

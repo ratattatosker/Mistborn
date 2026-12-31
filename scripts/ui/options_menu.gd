@@ -137,7 +137,7 @@ func _build() -> void:
 	_slider_row(box, "mouse_sensitivity", "Sensibilidad del ratón", 0.02, 0.30, 0.005)
 	_check_row(box, "invert_y", "Invertir eje Y")
 	_slider_row(box, "fov", "Campo de visión (vertical)", 50.0, 75.0, 1.0)
-	_slider_row(box, "speed_effects", "Efectos de velocidad", 0.0, 1.0, 0.05)
+	_slider_row(box, "speed_effects", "Movimiento de la cámara al volar", 0.0, 1.0, 0.05)
 	_check_row(box, "painted_frames", "Fotograma pintado en los golpes grandes (es un destello)")
 
 	_slider_row(box, "aim_sensitivity", "Sensibilidad al apuntar (×)", 0.25, 4.0, 0.05)

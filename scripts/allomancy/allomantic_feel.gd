@@ -82,7 +82,7 @@ func _on_coin_landing_parry(impact_speed: float) -> void:
 			hit_stop_count += 1
 
 ## A push that turned the fall into a launch (director 2026-12-23). At the right moment (`streak`
-## over 0) it is gold, it rings a note higher each time and you somersault; early, it is only wind.
+## over 0) it is gold and it rings a note higher each time; early, it is only wind.
 func _on_bounced(at: Vector3, streak: int, share: float) -> void:
 	if _player == null or not _player.bible_controls or share < 0.15:
 		return
@@ -92,8 +92,7 @@ func _on_bounced(at: Vector3, streak: int, share: float) -> void:
 	if _rig != null:
 		_rig.add_launch(share * (1.0 if streak > 0 else 0.6))
 	var feet := _player.global_position
-	if feet.y - at.y < 3.0:
-		MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.WAVE, at + Vector3.UP * 0.05, 2.4 * share, Color(0.80, 0.77, 0.74, 0.0), 0.4, MistbornBrushFx.Pose.FLAT)
+	_ring_of_ash(share)
 	if streak == 0:
 		return
 	perfect_feedback_count += 1
@@ -101,7 +100,6 @@ func _on_bounced(at: Vector3, streak: int, share: float) -> void:
 		sfx.call("play", "bounce_note", -7.0, NOTES[mini(streak, NOTES.size()) - 1])
 	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.PUSH, feet + Vector3.UP * 0.4, 3.4, GOLD, 0.45, MistbornBrushFx.Pose.FLAT, _player.velocity.normalized(), Vector3.ZERO, 1.2)
 	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.SPARKS, at, 1.6, GOLD, 0.4)
-	_player.somersault()
 	if hit_stop_enabled:
 		var authority := _world_time()
 		if authority != null:
@@ -136,7 +134,18 @@ func _on_rebounded(at: Vector3, normal: Vector3, just: bool) -> void:
 	if _rig != null:
 		_rig.add_launch(0.7)
 	MistbornBrushFx.play(_player, MistbornBrushFx.Drawing.PUSH, at + normal * 0.4, 2.8, GOLD, 0.45, MistbornBrushFx.Pose.FLAT, normal, Vector3.ZERO, 1.2)
-	_player.somersault()
+
+## Close to a street or a roof your push opens the ash on it in a ring, wider the harder you leave (0..1).
+const RING_REACH := 6.0
+var ring_count := 0
+func _ring_of_ash(strength: float) -> void:
+	var feet := _player.global_position + Vector3.UP * 0.3
+	var hit := _player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(feet, feet + Vector3.DOWN * RING_REACH, 1, [_player.get_rid()]))
+	if hit.is_empty():
+		return
+	ring_count += 1
+	var near := 1.0 - 0.6 * feet.distance_to(hit["position"]) / RING_REACH
+	MistbornBrushFx.ring(_player, hit["position"], hit["normal"], (0.5 + strength) * near)
 
 func _process(delta: float) -> void:
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
@@ -163,7 +172,7 @@ func _track_landing() -> void:
 		_last_air_vy = _player.velocity.y
 		return
 	if _was_airborne and -_last_air_vy > landing_shake_speed:
-		_rig.add_shake(landing_shake * clampf(-_last_air_vy / landing_shake_speed - 0.5, 0.5, 2.0))
+		_rig.add_landing(clampf(-_last_air_vy / landing_shake_speed - 0.5, 0.4, 1.0))
 		MistbornBrushFx.land(_player, _player.global_position, clampf(-_last_air_vy / landing_shake_speed, 1.0, 2.5))
 		dust_count += 1
 	_was_airborne = false
@@ -188,6 +197,8 @@ func _on_power_used(target: MistbornTargetable, power: StringName) -> void:
 	var strength := clampf(FORCE_MODEL.range_factor(target.felt_distance(distance)), 0.0, 1.0)
 	if _rig != null:
 		_rig.add_shake(shake_on_anchor * (0.4 + 0.6 * strength))
+	if power == &"steel" and _player.is_on_floor():
+		_ring_of_ash(strength)
 	if hit_stop_enabled and _cooldown_left <= 0.0:
 		var authority := _world_time()
 		if authority != null:
