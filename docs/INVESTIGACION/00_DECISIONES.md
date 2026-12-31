@@ -1212,3 +1212,15 @@ Respuesta: la base sí; cuatro cosas se estorbaban, porque se aprobaron de una e
 - **Capa:** acaba a 12 cm del suelo (antes, 35). Cintas de 12 a 19 cm, enteras hasta el último cuarto. En la pelea se estrechan a la mitad y se recogen.
 - **Cámara:** la de `09_CAMARA_DE_VUELO.md`, tal cual. Medido en la ciudad: el personaje va al 43 % del ancho. La estela azul se queda.
 - **Efectos:** anillo de ceniza (a menos de 6 m del suelo), hueco en la bruma (se cierra en 1,9 s) y trazos de viento (antes, 90 desde 11 m/s; ahora, 36 finos repartidos alrededor desde 20 m/s, de los que se ven cuatro o cinco).
+
+## 2026-12-31 (3) — Luz y calle, hecho
+
+Lo elegido en la ronda de sensación («Telas, faroles y humo», «Huellas y charcos», «Lo que golpeas se rompe») y los dos defectos que se le habían contado (plantas bajas negras y bola naranja de los braseros).
+
+- **Plantas bajas:** el muro de abajo ya no es tres veces más oscuro que el de arriba; tiene zócalo, umbral, ventanas con reja o contraventana y toldos en las tiendas. El adoquín devuelve luz al pie de las casas.
+- **Fuego** pintado en braseros y refugios; **humo** en una de cada cuatro casas y en todas las fábricas.
+- **A tu paso** se levantan toldos, ropa tendida y estandartes, y el farol se balancea con su luz (27 cm como mucho, unos segundos).
+- **Huellas** claras en la ceniza, que se borran solas; **ondas** en los charcos.
+- **Lo que se rompe:** cajas y mostradores, si les cae encima un guardia lanzado. Los pedazos se quedan hasta que te alejas 60 m. No dejan metal ni avisan a nadie.
+- **De noche en el aire** el personaje se veía casi negro: conserva la tinta, que dice que estás a oscuras, con un filo de luna más ancho.
+- Coste: 2,47 millones de triángulos en toda la ciudad (antes 2,11) y 420 mallas pequeñas más; el tiempo de levantarla no cambia (4,8 s). Sin medir en el equipo del director.

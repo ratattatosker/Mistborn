@@ -68,6 +68,7 @@ const TINTS := {
 var mission: MistbornHeistMission
 ## The night's jobs, given at any refuge or once the ledger is out.
 var jobs: MistbornNightJobs
+var street_touch: MistbornStreetTouch
 var plan: LuthadelPlan
 var _water_material: ShaderMaterial
 var _light_pool: Array[OmniLight3D] = []
@@ -230,6 +231,10 @@ func build() -> void:
 	_build_people()
 	_commit_meshes()
 	_build_light_pool()
+	street_touch = MistbornStreetTouch.new()
+	street_touch.name = "StreetTouch"
+	add_child(street_touch)
+	street_touch.setup(_material, _fires, _smokes, _lamp_positions)
 
 func _make_materials() -> void:
 	var ripples := NoiseTexture2D.new()

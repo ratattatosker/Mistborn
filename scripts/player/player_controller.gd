@@ -18,6 +18,8 @@ const BODY = preload("res://scripts/player/body_controller.gd")
 const DISGUISE = preload("res://scripts/player/disguise.gd")
 
 signal movement_state_changed(state: String)
+## A foot has reached dry ground: where, on what slope and which way (street_touch.gd).
+signal stepped(at: Vector3, normal: Vector3, way: Vector3)
 @export_category("Ground Movement")
 @export var walk_speed: float = 4.6
 @export var sprint_speed: float = 7.4
@@ -399,6 +401,8 @@ func _emit_footsteps(delta: float) -> void:
 	var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 	if bus != null:
 		bus.call("emit_sound", global_position + Vector3.UP * 0.1, maxf(loudness, WADING_NOISE) if wading else loudness, &"splash" if wading else &"footstep", self)
+	if not wading:
+		stepped.emit(global_position, get_floor_normal(), velocity)
 	if wading:
 		MistbornBrushFx.splash(self, Vector3(global_position.x, LuthadelDistrict.WATER_Y, global_position.z), 0.6)
 

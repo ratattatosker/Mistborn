@@ -36,6 +36,7 @@ uniform float edge_width = 0.05;     // metres of painted light on the edges
 uniform float edge_strength = 0.8;
 uniform float soot_strength = 0.55;
 uniform float base_grime = 0.35;
+uniform float street_bounce = 2.6;
 uniform float masonry_strength = 0.55;
 uniform vec3 brick_color : source_color = vec3(0.55, 0.27, 0.19);
 uniform float brick_patch = 0.62;
@@ -51,6 +52,10 @@ uniform float timber = 0.0;          // 1: inside a noble house, boards instead 
 const vec2 LAMP_CENTER = vec2(-358.0, -98.0);
 const float LAMP_SPAN = 1704.0;
 const float LAMP_REACH = 10.0;
+
+uniform vec4 path[8];                 // where the player has just flown (street_touch.gd)
+uniform bool path_open = false;
+uniform vec4 swing[3];                // lanterns that swing: x, z of the lamp and how far it is now
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -68,6 +73,26 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	face = vec4(UV, abs(UV));
+	vec3 moved = vec3(0.0);
+	if (COLOR.a > 0.87 && COLOR.a < 0.975) {
+		// Cloth: it breathes with the wind and flies when you go by.
+		float loose = clamp((COLOR.a - 0.88) / 0.08, 0.0, 1.0);
+		moved = vec3(sin(TIME * 1.7 + world_pos.x * 0.7 + world_pos.y), sin(TIME * 2.3 + world_pos.x) * 0.3, cos(TIME * 1.4 + world_pos.z * 0.7 + world_pos.y)) * 0.06;
+		if (path_open) {
+			for (int i = 0; i < 8; i++) {
+				vec3 away = world_pos - path[i].xyz;
+				float gust = path[i].w * exp(-dot(away, away) / 20.0);
+				moved += (normalize(away + vec3(0.001)) * 0.8 + vec3(sin(TIME * 15.0 + world_pos.y * 4.0), 0.4, cos(TIME * 13.0 + world_pos.x * 4.0)) * 0.3) * gust;
+			}
+		}
+		moved = moved * loose * min(1.0, 0.75 / (length(moved) + 0.001));
+	} else if (abs(COLOR.a - 0.72) < 0.03 || abs(COLOR.a - 0.40) < 0.03) {
+		for (int i = 0; i < 3; i++) {
+			moved.xz += swing[i].zw * step(distance(world_pos.xz, swing[i].xy), 1.3);
+		}
+	}
+	VERTEX += moved;
+	world_pos += moved;
 	COLOR.rgb = to_linear(COLOR.rgb);
 }
 
@@ -102,6 +127,12 @@ void fragment() {
 	vec3 to_lamp = vec3((lm.gb * 2.0 - 1.0) * LAMP_REACH, lm.a * 64.0 - world_pos.y).xzy;
 	float awake = 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(world_pos.xz, paint_wave.xy));
 	float reach = lm.r * 1.5 * exp(-to_lamp.y * to_lamp.y * 0.02) * awake;
+	// A lantern that swings drags its light, longer than itself: it hangs high.
+	for (int i = 0; i < 3; i++) {
+		float mine = step(distance(world_pos.xz + to_lamp.xz, swing[i].xy), 2.5);
+		reach *= 1.0 + mine * dot(normalize(-to_lamp.xz + vec2(0.001)), swing[i].zw) * 1.6;
+		to_lamp.xz += swing[i].zw * mine * 6.0;
+	}
 	vec3 lamp_dir = normalize(to_lamp + vec3(0.0, 0.01, 0.0));
 
 	float gloss = 0.0;
@@ -114,7 +145,11 @@ void fragment() {
 		float drift = big * 0.6 + b.a * 0.4 + tone * 0.10;
 		float ash = 0.0;
 		base *= mix(vec3(1.0), mix(color_in(patch_cool), color_in(patch_warm), clamp(0.5 + (b.g - 0.5) * 1.6 + (big - 0.5) * 1.8, 0.0, 1.0)), hue_strength);
-		if (timber > 0.5) {
+		if (kind < 0.975) {
+			// Cloth: long folds and a worn weave.
+			float fold = sin((world_pos.x + world_pos.z) * 7.0 + b.g * 3.0 + sin(TIME * 1.1 + world_pos.y) * 0.6);
+			base *= 0.86 + 0.20 * fold + (wide.r - 0.5) * 0.5;
+		} else if (timber > 0.5) {
 			// Boards along the longer side of each face, every one with its tone and its grain.
 			vec2 q = half_size.x > half_size.y ? face.yx : face.xy;
 			float board = q.x / 0.24;
@@ -199,6 +234,8 @@ void fragment() {
 	float near_lamp = dot(n, lamp_dir) + tone * 0.6;
 	float pool = reach * (smoothstep(-0.1, 0.2, near_lamp) * 0.45 + smoothstep(0.35, 0.6, near_lamp) * 0.55);
 	vec3 light = mix(paint_ground, paint_sky, n.y * 0.5 + 0.5) + paint_sun * lit + paint_lamp * pool;
+	// Wet cobbles throw the sky back at the foot of the walls: the street never drowns in black.
+	light += paint_sky * (0.4 + 0.6 * paint_wet) * (1.0 - deck) * exp(-max(world_pos.y, 0.0) * 0.24) * street_bounce;
 	vec3 rim_light = light + paint_sky + paint_lamp * reach * 0.5;
 
 	if (kind < 0.85) {

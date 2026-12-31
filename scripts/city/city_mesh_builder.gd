@@ -21,6 +21,12 @@ const KIND_PAINT := 1.0
 const KIND_METAL := 0.66
 const KIND_GLOW := 0.33
 const KIND_GLASS := 0.16
+## The same glow and iron, hanging: a lantern that swings when you brush past it.
+const KIND_SWING_GLOW := 0.40
+const KIND_SWING_METAL := 0.72
+## Cloth: from CLOTH_TIED (held) to CLOTH_FREE (it flies), in the alpha of each vertex.
+const CLOTH_TIED := 0.88
+const CLOTH_FREE := 0.96
 
 var verts := PackedVector3Array()
 var normals := PackedVector3Array()
@@ -113,6 +119,18 @@ func wall_piece(center: Vector3, right: Vector3, half_w: float, half_h: float, n
 	var r := right * half_w
 	var u := Vector3.UP * half_h
 	_rect(center - r - u, center + r - u, center + r + u, center - r + u, n, _col(color, KIND_PAINT, low), _col(color, KIND_PAINT, up), 0.0, 0.0)
+
+## Cloth with two faces from the edge a-b along `drop`, in `rows`; `loose` 0..1: how free it is at
+## the edge it hangs from and at the other.
+func cloth(a: Vector3, b: Vector3, drop: Vector3, rows: int, color: Color, loose := Vector2(0.0, 1.0)) -> void:
+	var n := (b - a).cross(drop).normalized()
+	for r in range(rows):
+		var from := float(r) / float(rows)
+		var to := float(r + 1) / float(rows)
+		var top := _col(color, lerpf(CLOTH_TIED, CLOTH_FREE, lerpf(loose.x, loose.y, from)), 1.0 - 0.12 * from)
+		var low := _col(color, lerpf(CLOTH_TIED, CLOTH_FREE, lerpf(loose.x, loose.y, to)), 1.0 - 0.12 * to)
+		for face: float in [1.0, -1.0]:
+			_rect(a + drop * to, b + drop * to, b + drop * from, a + drop * from, n * face, low, top, 0.0, 0.0)
 
 ## `edges` false: the piece continues in its neighbour (streets), so no edge is painted.
 func flat_rect(center: Vector3, half_x: float, half_z: float, color: Color, kind: float = KIND_PAINT, edges: bool = true) -> void:

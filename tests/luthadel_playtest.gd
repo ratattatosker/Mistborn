@@ -53,6 +53,7 @@ func _run() -> void:
 	await _the_palace()
 	await _the_river()
 	await _the_street()
+	await _what_you_touch()
 	await _saving()
 	MistbornProgress.forget()
 	print("LUTHADEL_RESULT | failed=%d" % _failed)
@@ -166,7 +167,7 @@ func _the_bars() -> void:
 
 ## The small map shows the guards that you see, hear or feel, and for a few seconds where you lost them.
 func _what_you_sense() -> void:
-	await _stand(LuthadelPlan.on_ground(_city.plan.site("Plaza Ahlstrom"), 0.4), 30)
+	await _stand(LuthadelDistrict.SPAWN, 30)  # beside the obelisk: its site is the middle of the stone
 	var rig := _player.get_node("CameraRig")
 	var cam := get_viewport().get_camera_3d()
 	var metals := _player.get_metals()
@@ -234,6 +235,29 @@ func _the_street() -> void:
 		if near < before / 3:
 			few.append("%s: %d de %d" % [quarter, near, before])
 	_check("people_wherever_you_go", few.is_empty() and life.neighbours.size() == before, str(few))
+
+## Pictures only, but they have to answer: prints, a lantern that swings, a stall that breaks and mends.
+func _what_you_touch() -> void:
+	var touch := _city.street_touch
+	await _stand(Vector3(104.0, 0.1, -415.0))
+	var steps := touch.prints + touch.splashes
+	Input.action_press("move_forward")
+	await _steps(90)
+	Input.action_release("move_forward")
+	_check("your_steps_leave_a_mark", touch.prints + touch.splashes >= steps + 2, "%d y %d" % [touch.prints, touch.splashes])
+	var lamp := _city.get_lamp_positions()[0]
+	touch._brush_past(lamp + Vector3.LEFT, Vector3.RIGHT * 15.0)
+	await _steps(10)
+	var swung: float = (touch._swings[0]["at"] as Vector2).x if touch._swings.size() == 1 else 0.0
+	await _steps(600)
+	_check("a_lantern_swings_and_stops", swung > 0.05 and touch._swings.is_empty(), "%.2f" % swung)
+	var stall: MistbornStreetSmash = _city.find_children("*", "MistbornStreetSmash", true, false)[0]
+	await _stand(stall.global_position + Vector3(3.0, 0.2, 0.0), 4)
+	stall.smash(_player)
+	await _steps(30)
+	var broke := stall.broken and not stall.look.visible and stall._pieces.size() == MistbornStreetSmash.PIECES
+	await _stand(stall.global_position + Vector3(120.0, 40.0, 0.0), 4)
+	_check("what_breaks_stays_until_you_leave", broke and not stall.broken and stall._pieces.is_empty())
 
 func _saving() -> void:
 	_player.get_node("Traversal").call("set_coin_count", 37)

@@ -6,11 +6,13 @@ class_name MistbornRefuge
 ## metal reserves refilled, Pewter drag cleared, route supplies reset, and this
 ## becomes the place you get up after dying. Discovering one shows its name.
 
+const BUILDER := preload("res://scripts/city/city_mesh_builder.gd")
+
 @export var refuge_name: String = "Refugio"
 @export var radius: float = 3.5
 
 var _fire: OmniLight3D
-var _flame_mat: StandardMaterial3D
+var _flames: MultiMeshInstance3D
 var _t := 0.0
 var lit := false
 
@@ -28,57 +30,23 @@ func set_lit(value: bool) -> void:
 	lit = value
 	if _fire != null:
 		_fire.light_energy = 2.4 if lit else 1.1
+		_flames.scale = Vector3.ONE * (0.8 if lit else 0.55)
 
 func _build() -> void:
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.16, 0.16, 0.17)
-	iron.metallic = 0.4
-	iron.roughness = 0.5
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.42, 0.40, 0.37)
-	var base := MeshInstance3D.new()
-	var base_mesh := CylinderMesh.new()
-	base_mesh.top_radius = 0.9
-	base_mesh.bottom_radius = 1.1
-	base_mesh.height = 0.4
-	base.mesh = base_mesh
-	base.material_override = stone
-	base.position = Vector3.UP * 0.2
-	add_child(base)
-	var bowl := MeshInstance3D.new()
-	var bowl_mesh := CylinderMesh.new()
-	bowl_mesh.top_radius = 0.6
-	bowl_mesh.bottom_radius = 0.25
-	bowl_mesh.height = 0.5
-	bowl.mesh = bowl_mesh
-	bowl.material_override = iron
-	bowl.position = Vector3.UP * 1.15
-	add_child(bowl)
+	var build: CityMeshBuilder = BUILDER.new()
+	build.cylinder(Vector3.ZERO, 1.1, 0.9, 0.4, 14, Color(0.44, 0.42, 0.39))
+	build.cylinder(Vector3.UP * 0.9, 0.25, 0.6, 0.5, 12, Color(0.19, 0.19, 0.21), BUILDER.KIND_METAL)
+	build.cylinder(Vector3.UP * 1.36, 0.52, 0.46, 0.07, 10, Color(0.62, 0.16, 0.05), BUILDER.KIND_GLOW)
 	for i in range(3):
-		var leg := MeshInstance3D.new()
-		var leg_mesh := CylinderMesh.new()
-		leg_mesh.top_radius = 0.05
-		leg_mesh.bottom_radius = 0.06
-		leg_mesh.height = 0.8
-		leg.mesh = leg_mesh
-		leg.material_override = iron
-		var a := TAU * float(i) / 3.0
-		leg.position = Vector3(cos(a) * 0.3, 0.75, sin(a) * 0.3)
-		add_child(leg)
-	var flame := MeshInstance3D.new()
-	var flame_mesh := SphereMesh.new()
-	flame_mesh.radius = 0.42
-	flame_mesh.height = 0.6
-	flame.mesh = flame_mesh
-	_flame_mat = StandardMaterial3D.new()
-	_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_flame_mat.albedo_color = Color(1.0, 0.55, 0.22)
-	_flame_mat.emission_enabled = true
-	_flame_mat.emission = Color(1.0, 0.5, 0.18)
-	_flame_mat.emission_energy_multiplier = 3.0
-	flame.material_override = _flame_mat
-	flame.position = Vector3.UP * 1.5
-	add_child(flame)
+		build.cylinder(Vector3(0.3, 0.38, 0.0).rotated(Vector3.UP, TAU * float(i) / 3.0), 0.06, 0.05, 0.62, 6, Color(0.19, 0.19, 0.21), BUILDER.KIND_METAL, false)
+	var stand := MeshInstance3D.new()
+	stand.mesh = build.commit(BUILDER.painted_material())
+	stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stand)
+	_flames = MistbornStreetTouch.fire_cards(PackedVector3Array([Vector3.ZERO]), 1.0)
+	_flames.position = Vector3.UP * 1.42
+	_flames.scale = Vector3.ONE * (0.8 if lit else 0.55)
+	add_child(_flames)
 	_fire = OmniLight3D.new()
 	_fire.light_color = Color(1.0, 0.62, 0.32)
 	_fire.light_energy = 1.1
@@ -101,4 +69,3 @@ func _process(delta: float) -> void:
 	if _fire != null:
 		var base := 2.4 if lit else 1.1
 		_fire.light_energy = base * (0.9 + 0.1 * sin(_t * 11.0) + 0.05 * sin(_t * 23.0))
-		_flame_mat.emission_energy_multiplier = 3.0 * (0.9 + 0.12 * sin(_t * 9.0))

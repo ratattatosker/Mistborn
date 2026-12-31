@@ -19,6 +19,7 @@ const KIND_PAINT := BUILDER.KIND_PAINT
 const KIND_METAL := BUILDER.KIND_METAL
 const KIND_GLOW := BUILDER.KIND_GLOW
 const KIND_GLASS := BUILDER.KIND_GLASS
+const SMASH := preload("res://scripts/city/street_smash.gd")
 
 const IRON := Color(0.19, 0.19, 0.21)
 const IRON_RUST := Color(0.30, 0.20, 0.15)
@@ -43,6 +44,9 @@ var _lamp_positions: PackedVector3Array = PackedVector3Array()
 var _anchor_count := 0
 var _building_count := 0
 var _vial_count := 0
+## Fires of the braziers, and mouths of the chimneys that smoke with their radius (street_touch.gd).
+var _fires: PackedVector3Array = PackedVector3Array()
+var _smokes: PackedVector4Array = PackedVector4Array()
 ## Body bins to place once the city is in the tree.
 var _bin_spots: Array[Vector3] = []
 
@@ -313,7 +317,8 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 	var fh: float = style["floor_h"]
 	var height := fh * float(floors) + 0.4
 	var wall: Color = _vary(_pick(style["walls"])) * tint
-	var base_col: Color = _vary(style["base"]) * tint
+	# A darker foot, but of the same stone: three times darker, the street was black walls at night.
+	var base_col: Color = (_vary(style["base"]) * tint).lerp(wall, 0.5)
 	var roof_col: Color = _vary(_pick(style["roofs"])) * tint
 	var trim: Color = style["trim"]
 	var mass := _mass_at(c)
@@ -349,6 +354,8 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 				var chimney := top + rb.x * (ww * _rng.randf_range(0.18, 0.34) * (1.0 if _rng.randf() < 0.5 else -1.0)) + rb.z * (dd * 0.12) + Vector3.UP * (rise * 0.6)
 				var stack := Vector3(0.9, rise * 1.2 + 1.2, 0.9)
 				detail.box(chimney, stack, _vary(style["base"]), KIND_PAINT, ry)
+				if posmod(hash(Vector3i(chimney.round())), 100) < 26:
+					_smokes.append(Vector4(chimney.x, chimney.y + stack.y * 0.5, chimney.z, 0.45))
 				_col_box(chimney, stack, rb)
 			if metal:
 				_roof_metal(top + Vector3.UP * rise, ry, kind, detail)
@@ -464,18 +471,23 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 	var win: Vector2 = style["win"]
 	var door_bay := bays / 2
 	var fy := atan2(-n.x, -n.z)
+	if not yard:
+		_plinth(face, n, right, fw, -fw * 0.5 + spacing * (float(door_bay) + 0.5) if is_front else INF, trim, detail, fy)
 	for f in range(floors):
 		for i in range(bays):
 			var off := -fw * 0.5 + spacing * (float(i) + 0.5)
 			if f == 0:
-				if not is_front:
+				if yard:
 					break
-				if i == door_bay:
+				if not is_front:
+					_street_window(face + right * off, n, right, style, detail, fy)
+				elif i == door_bay:
 					var door := face + right * off + Vector3.UP * 1.25
 					detail.wall_rect(door + n * 0.05, right, 0.75, 1.35, n, trim)
 					detail.wall_rect(door + n * 0.08, right, 0.6, 1.2, n, _vary(WOOD))
 				elif _rng.randf() < float(style["shops"]):
-					var shop := face + right * off + Vector3.UP * 1.5
+					var shop := face + right * off + Vector3.UP * 1.72
+					_shop_awning(face + right * off, n, right, minf(spacing * 0.42, 1.6) + 0.1, detail)
 					detail.wall_rect(shop + n * 0.05, right, minf(spacing * 0.42, 1.6), 1.1, n, trim)
 					var lit_shop := _rng.randf() < float(style["lit"]) * 1.6
 					detail.wall_rect(shop + n * 0.08, right, minf(spacing * 0.36, 1.4), 0.95, n, _window_color(lit_shop), KIND_GLOW if lit_shop else KIND_GLASS)
@@ -485,6 +497,8 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 						var sign_col := Color(trim.r * 0.8 + 0.12, trim.g * 0.6 + 0.05, trim.b * 0.5, 1.0)
 						detail.box(sp + n * 0.5 + Vector3.UP * 3.25, Vector3(0.05, 0.05, 1.0), IRON, KIND_PAINT, fy)
 						detail.box(sp + n * 0.6 + Vector3.UP * 2.85, Vector3(0.07, 0.6, 0.75), sign_col * (0.75 + _rng.randf() * 0.5), KIND_PAINT, fy, 0.9, false)
+				else:
+					_street_window(face + right * off, n, right, style, detail, fy)
 				continue
 			var center := face + right * off + Vector3.UP * (fh * float(f) + fh * 0.56)
 			var lit := _rng.randf() < float(style["lit"])
@@ -504,6 +518,8 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 				detail.box(bc + n * 0.37 + Vector3.UP * 0.9, Vector3(bw, 0.05, 0.05), IRON, KIND_PAINT, fy)
 				for k in range(int(bw / 0.22) + 1):
 					detail.box(bc + n * 0.37 + right * (-bw * 0.5 + 0.22 * float(k)) + Vector3.UP * 0.45, Vector3(0.03, 0.85, 0.03), IRON, KIND_PAINT, fy)
+			if f < 3 and float(style["shops"]) == 0.0 and bool(style["shutters"]) and posmod(hash(Vector3i((center * 7.0).round())), 100) < 16:
+				_washing(center - Vector3.UP * (win.y * 0.5 + 0.32), n, right, spacing, detail, fy)
 			if bool(style["shutters"]) and not lit and _rng.randf() < 0.35:
 				for side: float in [-1.0, 1.0]:
 					detail.wall_rect(center + right * (side * (win.x * 0.5 + 0.34)) + n * 0.06, right, 0.27, win.y * 0.5, n, _vary(WOOD))
@@ -518,6 +534,63 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 		detail.box(pp + Vector3.UP * (height * 0.5 - 0.2), Vector3(0.12, height - 0.4, 0.12), IRON, KIND_PAINT, fy)
 		detail.box(pp + Vector3.UP * (height - 0.55), Vector3(0.28, 0.3, 0.28), IRON, KIND_PAINT, fy)
 	detail.box(face + n * 0.18 + Vector3.UP * (height - 0.2), Vector3(fw + 0.4, 0.36, 0.38), trim, KIND_PAINT, fy, 0.95)
+
+## Canvas over about half of the shop windows. By position, not by _rng.
+func _shop_awning(at: Vector3, n: Vector3, right: Vector3, half: float, detail: CityMeshBuilder) -> void:
+	var pick := posmod(hash(Vector3i((at * 9.0).round())), 100)
+	if pick >= 55:
+		return
+	var tint: Color = [Color(0.44, 0.13, 0.11), Color(0.24, 0.27, 0.31), Color(0.42, 0.36, 0.27)][pick % 3]
+	var a := at - right * half + n * 0.06 + Vector3.UP * 3.05
+	var out := n * 1.05 + Vector3.DOWN * 0.4
+	detail.cloth(a, a + right * (half * 2.0), out, 1, tint, Vector2(0.0, 0.25))
+	detail.cloth(a + out, a + out + right * (half * 2.0), Vector3.DOWN * 0.3, 1, tint * 0.9, Vector2(0.25, 0.8))
+
+## The skaa dry their clothes out of the window, grey with ash before they are dry.
+func _washing(at: Vector3, n: Vector3, right: Vector3, spacing: float, detail: CityMeshBuilder, fy: float) -> void:
+	var line := at + n * 0.6
+	detail.box(line, Vector3(spacing * 0.9, 0.02, 0.02), IRON, KIND_PAINT, fy, 1.0)
+	for side: float in [-1.0, 1.0]:
+		detail.box(at + right * (side * spacing * 0.44) + n * 0.3, Vector3(0.04, 0.04, 0.6), WOOD, KIND_PAINT, fy)
+	var left := -spacing * 0.40
+	var k := 0
+	while left < spacing * 0.30:
+		var pick := posmod(hash(Vector3i((at * 7.0).round()) + Vector3i(k, 0, 0)), 100)
+		var wide := 0.34 + 0.004 * float(pick)
+		var grey: Color = [Color(0.50, 0.47, 0.42), Color(0.36, 0.33, 0.30), Color(0.42, 0.30, 0.25), Color(0.33, 0.36, 0.40)][pick % 4]
+		detail.cloth(line + right * left, line + right * (left + wide), Vector3.DOWN * (0.5 + 0.004 * float(pick)), 2, grey)
+		left += wide + 0.10 + 0.002 * float(pick)
+		k += 1
+
+## A course of large stones at the foot of a street wall, open where the door is.
+func _plinth(face: Vector3, n: Vector3, right: Vector3, fw: float, door: float, trim: Color, detail: CityMeshBuilder, fy: float) -> void:
+	var ends: Array[Vector2] = [Vector2(-fw * 0.5, fw * 0.5)]
+	if door != INF:
+		ends = [Vector2(-fw * 0.5, door - 0.8), Vector2(door + 0.8, fw * 0.5)]
+		detail.box(face + right * door + n * 0.2 + Vector3.UP * 0.06, Vector3(1.9, 0.12, 0.4), trim, KIND_PAINT, fy)
+	for part in ends:
+		if part.y - part.x > 0.2:
+			detail.box(face + right * ((part.x + part.y) * 0.5) + n * 0.05 + Vector3.UP * 0.35, Vector3(part.y - part.x, 0.7, 0.1), trim.darkened(0.3), KIND_PAINT, fy, 0.7)
+
+## A window within reach of the street: barred or shuttered, now and then with someone awake behind.
+## By position, not by _rng, so the rest of the city stays as it is.
+func _street_window(at: Vector3, n: Vector3, right: Vector3, style: Dictionary, detail: CityMeshBuilder, fy: float) -> void:
+	var pick := posmod(hash(Vector3i((at * 10.0).round())), 100)
+	if pick >= 82:
+		return
+	var trim: Color = style["trim"]
+	var half := Vector2(float(style["win"].x) * 0.5, 0.62)
+	var c := at + Vector3.UP * 1.95
+	var lit := pick < int(float(style["lit"]) * 90.0)
+	detail.wall_rect(c + n * 0.04, right, half.x + 0.13, half.y + 0.13, n, trim)
+	detail.box(c - Vector3.UP * (half.y + 0.17) + n * 0.1, Vector3(half.x * 2.0 + 0.4, 0.1, 0.22), trim, KIND_PAINT, fy, 0.9, false)
+	if not lit and pick >= 50:
+		for side: float in [-0.5, 0.5]:
+			detail.wall_rect(c + right * (side * half.x) + n * 0.06, right, half.x * 0.48, half.y, n, WOOD * (0.8 + 0.005 * float(pick)))
+		return
+	detail.wall_rect(c + n * 0.06, right, half.x, half.y, n, Color(1.0, 0.64 + 0.002 * float(pick), 0.36) if lit else Color(0.11, 0.12, 0.14), KIND_GLOW if lit else KIND_GLASS)
+	for k in range(-1, 2):
+		detail.wall_rect(c + right * (half.x * 0.5 * float(k)) + n * 0.1, right, 0.02, half.y + 0.05, n, IRON)
 
 ## A noble house's tower: `rise` metres over the eaves at `foot`, with a spire felt from far away, so
 ## that you cross their quarter from one to the next in a single leap.
@@ -585,8 +658,8 @@ func _wall_lantern(p: Vector3, n: Vector3) -> void:
 	var detail := _detail_at(p)
 	var yaw := atan2(-n.x, -n.z)
 	detail.box(p + n * 0.35, Vector3(0.12, 0.12, 0.7), IRON, KIND_METAL, yaw, 0.82, false)
-	detail.box(p + n * 0.7 + Vector3.DOWN * 0.3, Vector3(0.42, 0.55, 0.42), LANTERN, KIND_GLOW, yaw, 0.82, false)
-	detail.pyramid(p + n * 0.7, yaw, 0.55, 0.55, 0.3, IRON, KIND_METAL)
+	detail.box(p + n * 0.7 + Vector3.DOWN * 0.3, Vector3(0.42, 0.55, 0.42), LANTERN, BUILDER.KIND_SWING_GLOW, yaw, 0.82, false)
+	detail.pyramid(p + n * 0.7, yaw, 0.55, 0.55, 0.3, IRON, BUILDER.KIND_SWING_METAL)
 	_new_anchor("Farol", "Farol de pared", p + n * 0.6, Vector3(0.7, 0.9, 1.0), Vector3(0.45, 0.6, 0.8))
 	_lamp_positions.append(p + n * 0.7 + Vector3.DOWN * 0.4)
 
@@ -628,6 +701,7 @@ func _smokestack(base: Vector3, height: float, thick := 2.8) -> void:
 		_new_anchor("Banda", "Banda de la chimenea", base + Vector3.UP * y, Vector3(r + 0.25, 0.9, 0), Vector3.ZERO, true)
 		y += 9.0
 	detail.cylinder(base + Vector3.UP * (height - 0.2), r1 + 0.35, r1 + 0.35, 0.5, 12, IRON, KIND_METAL)
+	_smokes.append(Vector4(base.x, base.y + height, base.z, r1))
 	_new_anchor("Corona", "Corona de la chimenea", base + Vector3.UP * (height + 0.1), Vector3(r1 + 0.45, 0.8, 0), Vector3.ZERO, true)
 
 func _crane(base: Vector3, yaw: float, height: float) -> void:
@@ -673,13 +747,20 @@ func _crates(p: Vector3) -> void:
 	var props := _props_at(p)
 	var yaw := _rng.randf_range(0.0, PI)
 	var size := _rng.randf_range(0.9, 1.5)
-	props.box(p + Vector3.UP * (size * 0.5), Vector3.ONE * size, _vary(Color(0.42, 0.32, 0.22)), KIND_PAINT, yaw, 0.75)
-	_col_box(p + Vector3.UP * (size * 0.5), Vector3.ONE * size, Basis(Vector3.UP, yaw))
+	var boxes: Array[Array] = [[Vector3.UP * (size * 0.5), Vector3.ONE * size, yaw, _vary(Color(0.42, 0.32, 0.22))]]
 	if _rng.randf() < 0.5:
 		var q := p + Vector3(size * 0.9, 0, _rng.randf_range(-0.4, 0.4))
 		_loose(&"barril", q)
 	if _rng.randf() < 0.4:
-		props.box(p + Vector3(0, size + 0.35, 0), Vector3(0.7, 0.7, 0.7), _vary(Color(0.46, 0.36, 0.25)), KIND_PAINT, yaw + 0.4)
+		boxes.append([Vector3(0, size + 0.35, 0), Vector3(0.7, 0.7, 0.7), yaw + 0.4, _vary(Color(0.46, 0.36, 0.25))])
+	_smashable(p, boxes)
+
+func _smashable(p: Vector3, boxes: Array[Array]) -> void:
+	var thing: MistbornStreetSmash = SMASH.new()
+	thing.position = p
+	thing.setup(_material, boxes)
+	_collision_root.add_child(thing)
+	_prop_instances.append(thing.look)
 
 func _lamp(p: Vector3, arm_dir: Vector3) -> void:
 	var detail := _detail_at(p)
@@ -688,8 +769,8 @@ func _lamp(p: Vector3, arm_dir: Vector3) -> void:
 	detail.cylinder(p + Vector3.UP * 0.7, 0.13, 0.08, 5.6, 6, IRON, KIND_METAL, false)
 	var head := p + Vector3.UP * 6.3 + arm_dir * 0.9
 	detail.box(p + Vector3.UP * 6.25 + arm_dir * 0.45, Vector3(0.14, 0.14, 0.95), IRON, KIND_METAL, yaw, 0.82, false)
-	detail.box(head + Vector3.DOWN * 0.3, Vector3(0.55, 0.62, 0.55), LANTERN, KIND_GLOW, yaw, 0.82, false)
-	detail.pyramid(head + Vector3.UP * 0.02, yaw, 0.75, 0.75, 0.38, IRON, KIND_METAL)
+	detail.box(head + Vector3.DOWN * 0.3, Vector3(0.55, 0.62, 0.55), LANTERN, BUILDER.KIND_SWING_GLOW, yaw, 0.82, false)
+	detail.pyramid(head + Vector3.UP * 0.02, yaw, 0.75, 0.75, 0.38, IRON, BUILDER.KIND_SWING_METAL)
 	_new_anchor("Farola", "Farola", head + Vector3.DOWN * 0.15, Vector3(0.9, 1.0, 0.9), Vector3(0.6, 0.7, 0.6)).post_foot = p + Vector3.UP * 0.3
 	_col_box(p + Vector3.UP * 3.2, Vector3(0.28, 6.4, 0.28))
 	_loose_by_lamp(p, arm_dir)
@@ -703,9 +784,17 @@ func _stall(p: Vector3, yaw: float) -> void:
 		props.box(p + b * corner + Vector3.UP * 1.4, Vector3(0.12, 2.8, 0.12), IRON, KIND_METAL, yaw)
 	props.box(p + Vector3.UP * 2.85, Vector3(4.8, 0.1, 3.6), IRON, KIND_METAL, yaw)
 	var cloth := Color(0.46, 0.20, 0.16) if _rng.randf() < 0.5 else Color(0.30, 0.34, 0.38)
-	props.gable(p + Vector3.UP * 2.9, yaw, 5.0, 3.8, 0.9, _vary(cloth), _vary(cloth))
-	props.box(p + Vector3.UP * 0.5 + b.z * 0.6, Vector3(4.0, 1.0, 1.0), _vary(WOOD), KIND_PAINT, yaw)
-	_col_box(p + Vector3.UP * 0.5 + b.z * 0.6, Vector3(4.0, 1.0, 1.0), b)
+	var tints: Array[Color] = [_vary(cloth), _vary(cloth).lerp(Color(0.62, 0.58, 0.50), 0.55)]
+	# Striped canvas over the frame, with a valance all round that the wind moves.
+	for side: float in [-1.0, 1.0]:
+		for k in range(6):
+			var from := p + b * Vector3(-2.5 + 5.0 * float(k) / 6.0, 3.8, 0.0)
+			var to := from + b.x * (5.0 / 6.0)
+			var slope := b.z * (side * 1.9) + Vector3.DOWN * 0.9
+			props.cloth(from, to, slope, 1, tints[k % 2], Vector2(0.0, 0.25))
+			props.cloth(from + slope, to + slope, Vector3.DOWN * 0.42, 1, tints[k % 2], Vector2(0.25, 0.8))
+	props.box(p + Vector3.UP * 3.8, Vector3(5.0, 0.07, 0.07), IRON, KIND_METAL, yaw)
+	_smashable(p, [[Vector3.UP * 0.5 + b.z * 0.6, Vector3(4.0, 1.0, 1.0), yaw, _vary(WOOD)]] as Array[Array])
 	_new_anchor("Puesto", "Armazón del puesto", p + Vector3.UP * 2.6, Vector3(4.8, 0.6, 3.6), Vector3.ZERO, false, yaw)
 	_loose(&"barril", p + b * Vector3(2.75, 0.0, 0.6))
 	_loose(&"cubo", p + b * Vector3(-1.4, 1.0, 0.6))

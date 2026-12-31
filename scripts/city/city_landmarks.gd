@@ -55,7 +55,8 @@ func _brazier(p: Vector3) -> void:
 	var mass := _mass_at(p)
 	mass.cylinder(p, 0.25, 0.25, 1.4, 6, IRON, KIND_METAL)
 	mass.cylinder(p + Vector3.UP * 1.4, 0.3, 0.75, 0.5, 8, IRON, KIND_METAL)
-	mass.cylinder(p + Vector3.UP * 1.75, 0.55, 0.55, 0.1, 8, Color(1.0, 0.55, 0.25), KIND_GLOW)
+	mass.cylinder(p + Vector3.UP * 1.75, 0.55, 0.55, 0.1, 8, Color(0.62, 0.16, 0.05), KIND_GLOW)
+	_fires.append(p + Vector3.UP * 1.8)
 	_new_anchor("Brasero", "Brasero de hierro", p + Vector3.UP * 1.2, Vector3(1.4, 2.0, 1.4), Vector3(0.6, 1.9, 0.6))
 	_lamp_positions.append(p + Vector3.UP * 2.6)
 
@@ -928,7 +929,9 @@ func _build_venture_walls() -> void:
 		var outward := Vector3(signf(w[0]), 0.0, 0.0) if w[3] > w[2] else Vector3(0.0, 0.0, -1.0 if w[1] < -400.0 else 1.0)
 		for i in range(int(length / 20.0)):
 			var bc := c + along * (-length * 0.5 + 10.0 + 20.0 * float(i)) + outward * (minf(w[2], w[3]) * 0.5 + 0.06) + Vector3.UP * 1.2
-			detail.box(bc, (along * 1.3 + Vector3.UP * 3.2 + outward * 0.06).abs(), Color(0.42, 0.07, 0.07), KIND_PAINT)
+			var rod := bc + Vector3.UP * 1.6 + outward * 0.35
+			detail.box(rod, (along * 1.6 + Vector3.UP * 0.07 + outward * 0.07).abs(), IRON, KIND_METAL)
+			detail.cloth(rod - along * 0.65, rod + along * 0.65, Vector3.DOWN * 3.2, 5, Color(0.42, 0.07, 0.07))
 	# Over the drain and the postern the wall goes on above the opening.
 	for o in [[-42.0, -350.0, 2.8, 2.0, 2.8], [-30.2, -412.0, 1.6, 2.0, 2.6]]:
 		var oc := Vector3(o[0], o[4] + (h - o[4]) * 0.5, o[1])

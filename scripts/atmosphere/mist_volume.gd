@@ -160,6 +160,13 @@ func _process(delta: float) -> void:
 	_push_t += delta
 	_material.set_shader_parameter("push_wave", Vector4(_push_origin.x, _push_origin.y, _push_origin.z, _push_t if _push_t < 1.4 else 0.0))
 
+## Where you have just flown, newest first (w: 1 open, 0 closed); empty when all has closed.
+func get_open_path() -> PackedVector4Array:
+	for p in _path:
+		if p.w > 0.0:
+			return _path
+	return PackedVector4Array()
+
 func _leave_a_gap(here: Vector3, speed: float, delta: float) -> void:
 	_path_left -= delta
 	var open := false

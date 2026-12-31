@@ -1221,11 +1221,19 @@ func _tumble(delta: float, pace: float) -> void:
 	var v := velocity
 	velocity *= _world_scale * pace
 	move_and_slide()
+	_break_what_he_hits()
 	velocity = Vector3.ZERO if is_on_wall() and is_on_floor() else v
 	if is_on_floor() and flat.length() < 0.1:
 		_tumble_left = 0.0
 	elif not is_on_floor():
 		_tumble_left = maxf(_tumble_left, 0.2)
+
+## Crates and stalls do not stop a thrown body: they break (street_smash.gd). Doors and grilles hold.
+func _break_what_he_hits() -> void:
+	for i in get_slide_collision_count():
+		var thing := get_slide_collision(i).get_collider() as Node
+		if thing != null and absf(get_slide_collision(i).get_normal().y) < 0.5 and thing.has_method("smash") and not (thing.has_method("is_too_heavy") and thing.call("is_too_heavy")):
+			thing.call("smash", self)
 
 ## The last of them falls this close to you: a painted frame (ink_frame.gd).
 const DRAWN_WITHIN := 6.0
@@ -2232,6 +2240,7 @@ func _crash_step(v: Vector3) -> void:
 		if absf(wall.y) < 0.5 and -v.dot(wall) >= CRASH_SPEED:
 			_thrown = false
 			wall_crashes += 1
+			_break_what_he_hits()
 			_emit(global_position + Vector3.UP * 1.3, 14.0, &"impact")
 			MistbornBrushFx.play(self, MistbornBrushFx.Drawing.DUST, get_slide_collision(i).get_position() + Vector3.UP * 0.6, 1.6, Color(0.80, 0.77, 0.74, 0.0), 0.7, MistbornBrushFx.Pose.FACE, Vector3.UP, wall * 2.0, 0.6)
 			get_tree().call_group("mistborn_sfx", "play_at", "punch_heavy", global_position + Vector3.UP * 1.3, 0.0)
