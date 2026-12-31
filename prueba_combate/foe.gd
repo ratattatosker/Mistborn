@@ -4,16 +4,15 @@ extends Fighter
 ## of a pair, winds up his whole body and has its ring. Times taken from Ragnarök's raiders.
 
 ## clip, where in it he begins, when it lands, seconds of warning, where he is free again; metres he covers,
-## how near you must be; life; its colour: none (white) = stop it or parry it, gold = only parry, red = get out.
+## how near you must be; life; its kind: none or heavy = the guard stops it and, in time, parries it (a gold ring); red = get out.
 const ATTACKS := {
 	&"cut": {clip = &"u/Sword_Regular_A", from = 0.0, hits = [0.25], warn = 0.75, out = 0.43, after = 0.70, reach = 1.75, life = 10.0, kind = &""},
 	&"pair": {clip = &"u/Sword_Regular_Combo", from = 0.0, hits = [0.26, 0.73], warn = 0.75, out = 1.0, after = 0.70, reach = 1.75, life = 8.0, kind = &""},
-	&"crush": {clip = &"Sword_Attack", from = 0.05, hits = [0.40], warn = 0.95, out = 0.85, after = 0.80, reach = 1.85, life = 16.0, kind = &"gold"},
+	&"crush": {clip = &"Sword_Attack", from = 0.05, hits = [0.40], warn = 0.95, out = 0.85, after = 0.80, reach = 1.85, life = 16.0, kind = &"heavy"},
 	&"slam": {clip = &"u/Sword_Heavy_Combo", from = 2.0, hits = [2.60], warn = 1.10, out = 3.25, after = 0.9, reach = 1.95, life = 22.0, kind = &"red"}}
 const SNAP := 0.10     # s of clip before the blow lands that go at full speed
 const LOADS := 0.32    # share of the warning in which the club goes back; the rest he holds it there
 const BETWEEN := 0.72  # s between the two blows of a pair
-const COMMITS := 0.20  # s before a white blow lands in which nothing light stops it any more
 const BEARS := 5       # blows in a row before he answers
 const WALK := 1.5
 const RUN := 3.7
@@ -117,16 +116,15 @@ func begin(what: StringName, unseen: bool) -> void:
 	play(attack.clip, 0.10, attack.from)
 	game.sound("guard_swing", global_position + Vector3.UP * 1.4, -5.0, 0.8)
 	if unseen:
-		game.sound("guard_shout", global_position + Vector3.UP * 1.6, -3.0, randf_range(0.95, 1.1))
-	if attack.kind != &"":
-		game.sound("warn_gold" if attack.kind == &"gold" else "warn_red", global_position + Vector3.UP * 1.4, -4.0)
+		game.sound("guard_shout", global_position + Vector3.UP * 1.6, 5.0, randf_range(0.95, 1.1))
+	game.sound("warn_red" if attack.kind == &"red" else "warn_gold", global_position + Vector3.UP * 1.4, -4.0 if attack.kind != &"" else -9.0)
 
 func _strike(delta: float, you: You) -> void:
 	var now := second()
 	var there := to(you)
 	if _hits < attack.hits.size():
 		var next: float = attack.hits[_hits]
-		var warn: float = attack.warn * (1.35 if behind else 1.0)
+		var warn: float = attack.warn * (1.5 if behind else 1.0)
 		var from: float = attack.from
 		if _hits > 0:
 			warn = BETWEEN
@@ -155,7 +153,6 @@ func _strike(delta: float, you: You) -> void:
 			_hits += 1
 			_since = at
 			left = 9.0
-			broke = 0.14
 			_swing(you)
 		return
 	if at - _since < delta * 1.5:
@@ -240,8 +237,8 @@ func struck(by: You, blow: Dictionary) -> void:
 	if state in [&"down", &"rise"]:
 		pose.kick(way.rotated(Vector3.UP, -yaw), blow.shake * 0.5)
 		return
-	# A coloured ring is not cut short by a light blow, nor a white one that is already coming down.
-	if state == &"attack" and _hits < attack.hits.size() and (attack.kind != &"" or left < COMMITS) and (not blow.heavy or attack.kind == &"red"):
+	# While there is a ring, a light blow hurts him but does not stop him; a heavy one does, unless it is red.
+	if state == &"attack" and _hits < attack.hits.size() and (not blow.heavy or attack.kind == &"red"):
 		pose.kick(way.rotated(Vector3.UP, -yaw), blow.shake * 0.6)
 		return
 	if _taken > BEARS and blow.life < 15.0 and balance < 100.0:
@@ -269,6 +266,7 @@ func _die(way: Vector3, blow: Dictionary) -> void:
 	collision_mask = 1
 	pose.turn = 0.0
 	yaw = atan2(-way.x, -way.z)
+	var last: bool = game.foes().is_empty()  # the drawing catches him already bent by the blow
 	match blow.get("kill", &""):
 		&"Floor_Fist":
 			play(&"c/Floor_Hit", 0.03, 0.04)
@@ -276,9 +274,9 @@ func _die(way: Vector3, blow: Dictionary) -> void:
 			play(&"c/Die_Front", 0.16, 0.55)  # he was on his knees: he does not stand up to die
 			knock(way, 0.25, blow.shake)
 		_:
-			play(&"c/Die_Back" if blow.heavy else &"c/Die_Front", 0.04)
-			if blow.heavy:
-				throw(way, 2.6, 4.0, blow.shake)
+			play(&"c/Die_Back" if blow.heavy or last else &"c/Die_Front", 0.0 if last else 0.04, 0.16 if last else 0.0)
+			if blow.heavy or last:
+				throw(way, 3.6 if last else 2.6, 4.6 if last else 4.0, blow.shake)
 			else:
 				knock(way, 1.1, blow.shake)
 	game.fell(self)

@@ -11,13 +11,14 @@ const BREATH := {1: Vector2(0.5, 1.1), 2: Vector2(0.6, 1.2), 3: Vector2(0.6, 1.2
 var you: You
 var cam: FightCam
 var hud: Control
-var ink: MistbornInkFrame
+var ink: InkCut
 var round_now := 0
 var over := false
 var most_at_once := 0  # attackers together, for the test
 var _foes: Array[Foe] = []
 var _wait := 2.0
 var _slow_left := 0.0
+var _after := 0.0  # s of slow fall that follow
 var _players: Array[AudioStreamPlayer3D] = []
 var _next_player := 0
 var _sounds := {}
@@ -25,14 +26,14 @@ var _drift := 0.0
 var _clear := 0.0
 var _called: Foe
 var _called_for := 0.0
-var _ink_left := 0.0
-var _ink_clock := 0.0
+var from_behind := 0  # attacks begun out of your sight, for the test
+var _loops: Dictionary[AudioStreamPlayer, float] = {}  # and how loud each one is
 
 func _ready() -> void:
 	_keys()
 	_yard()
 	add_child(MistbornBrushFx.new())
-	ink = MistbornInkFrame.new()
+	ink = InkCut.new()
 	add_child(ink)
 	for i in 20:
 		var p := AudioStreamPlayer3D.new()
@@ -55,6 +56,7 @@ func _ready() -> void:
 	you.arm(&"blades")
 	cam = FightCam.new()
 	cam.you = you
+	ink.cam = cam
 	add_child(cam)
 	cam.make_current()
 	var layer := CanvasLayer.new()
@@ -70,6 +72,7 @@ func _ready() -> void:
 		p.finished.connect(p.play)
 		add_child(p)
 		p.play()
+		_loops[p] = p.volume_linear
 	start(0)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -77,13 +80,14 @@ func _ready() -> void:
 const GlassDaggers := preload("res://scripts/player/glass_daggers.gd")
 
 func _keys() -> void:
-	for pair: Array in [[&"ahead", KEY_W], [&"back", KEY_S], [&"left", KEY_A], [&"right", KEY_D], [&"dodge", KEY_SPACE], [&"kill", KEY_F]]:
+	for pair: Array in [[&"ahead", KEY_W], [&"back", KEY_S], [&"left", KEY_A], [&"right", KEY_D], [&"dodge", KEY_SPACE], [&"kill", KEY_F], [&"mark", KEY_X]]:
 		InputMap.add_action(pair[0])
 		var key := InputEventKey.new()
 		key.physical_keycode = pair[1]
 		InputMap.action_add_event(pair[0], key)
-	for pair: Array in [[&"attack", MOUSE_BUTTON_LEFT], [&"guard", MOUSE_BUTTON_RIGHT]]:
-		InputMap.add_action(pair[0])
+	for pair: Array in [[&"attack", MOUSE_BUTTON_LEFT], [&"guard", MOUSE_BUTTON_RIGHT], [&"mark", MOUSE_BUTTON_MIDDLE]]:
+		if not InputMap.has_action(pair[0]):
+			InputMap.add_action(pair[0])
 		var button := InputEventMouseButton.new()
 		button.button_index = pair[1]
 		InputMap.action_add_event(pair[0], button)
@@ -94,15 +98,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	for what: StringName in [&"attack", &"dodge", &"kill"]:
 		if event.is_action_pressed(what):
 			you.press(what)
+	if event.is_action_pressed(&"mark"):
+		you.mark(null if you.marked != null else centred())
 	if event is InputEventKey and event.pressed and not event.echo:
 		match (event as InputEventKey).physical_keycode:
 			KEY_1: you.arm(&"fists")
 			KEY_2: you.arm(&"blades")
 			KEY_F1, KEY_F2, KEY_F3, KEY_F4: start((event as InputEventKey).physical_keycode - KEY_F1)
 			KEY_R: start(round_now)
-			KEY_T: hud.set(&"all_rings", not hud.get(&"all_rings"))
 
 func start(number: int) -> void:
+	ink.stop()  # you may ask for another fight in the middle of the drawing
+	_after = 0.0
+	for p in _loops:
+		p.volume_linear = _loops[p]
 	for f in _foes:
 		f.queue_free()
 	_foes.clear()
@@ -121,6 +130,7 @@ func start(number: int) -> void:
 	you.safe = 0.0
 	you.combo = 0
 	you.foe = null
+	you.mark(null)
 	for k: StringName in you.tally:
 		you.tally[k] = 0
 	you.enter(&"free")
@@ -152,8 +162,26 @@ func nearest(within: float) -> Foe:
 			best = f
 	return best
 
+## On the screen, and not lost at the edge of it.
 func seen(f: Foe) -> bool:
-	return cam.forward().angle_to(you.to(f)) < deg_to_rad(62.0)
+	var at := f.global_position + Vector3.UP * 1.2
+	var glass := get_viewport().get_visible_rect()
+	return not cam.is_position_behind(at) and f.model.visible and glass.grow_individual(-glass.size.x * 0.05, glass.size.y, -glass.size.x * 0.05, -glass.size.y * 0.05).has_point(cam.unproject_position(at))
+
+## The one nearest to the middle of the screen; `side` -1 or 1: the next one to that side of the marked one.
+func centred(side := 0.0) -> Foe:
+	var best: Foe
+	var least := INF
+	var here := cam.off(you.marked) if you.marked != null else 0.0
+	for f in foes():
+		var away := cam.off(f) - here
+		if f == you.marked or side != 0.0 and away * side > -0.02:  # to the right, the angle goes down
+			continue
+		var cost := absf(away) + you.to(f).length() * 0.06
+		if cost < least:
+			least = cost
+			best = f
+	return best
 
 func _physics_process(delta: float) -> void:
 	_drift += delta
@@ -175,16 +203,18 @@ func _physics_process(delta: float) -> void:
 	_wait -= delta
 	if _wait > 0.0 or not room_for_one() or you.state in [&"kill", &"dead"]:
 		return
-	if is_instance_valid(_called) and _called.called and _called.health > 0.0 and _called_for < 3.0:
+	if is_instance_valid(_called) and _called.called and _called.health > 0.0 and _called_for < 3.4:
 		_called_for += delta
-		if _called.ready_to_attack() and you.to(_called).length() < 2.9:
+		# He goes round until you can see him. Only if you keep your back to him does he hit you from there.
+		if _called.ready_to_attack() and you.to(_called).length() < 2.9 and (seen(_called) or _called_for > 2.6):
+			from_behind += int(not seen(_called))
 			_called.begin(_which(), not seen(_called))
 			var breath: Vector2 = BREATH[ROUNDS[round_now]]
 			_wait = _called.attack.warn + randf_range(breath.x, breath.y)
 		return
 	if is_instance_valid(_called):
 		_called.called = false
-	# Whoever you can see goes first; from behind only when there is nobody else, and he shouts.
+	# Whoever you can see goes first.
 	var able := alive.filter(func(f: Foe) -> bool: return f.ready_to_attack())
 	if able.is_empty():
 		return
@@ -220,6 +250,8 @@ func _places(alive: Array[Foe]) -> void:
 		var angle := wrapf(atan2(you.to(f).x, you.to(f).z) - base, -PI, PI)
 		# The nearest one stands a little to your right, where your own back does not hide him.
 		angle = clampf(angle, -0.75, -0.30) if i == 0 else clampf(angle + 0.3 * sin(_drift * 0.45 + f.get_instance_id() % 7), -1.25, 1.25) if i < 3 else clampf(angle, -2.2, 2.2)
+		if f.called:
+			angle = clampf(angle, -0.8, 0.6)
 		for other in taken:
 			if absf(angle - other) < 0.75:
 				angle = other + (0.75 if angle >= other else -0.75)
@@ -252,22 +284,17 @@ func slow(scale_to: float, seconds: float) -> void:
 	_slow_left = seconds
 
 func _process(delta: float) -> void:
-	if _ink_left > 0.0:  # the picture is three drawings, a thirtieth of a second each
-		var dt := delta / maxf(Engine.time_scale, 0.05) if _ink_clock >= 0.0 else 0.0  # that frame ran at full speed
-		_ink_left -= dt
-		_ink_clock = maxf(_ink_clock, 0.0)
-		_ink_clock += dt
-		ink._left = 9
-		ink._paper.set_shader_parameter(&"seed", float(3 + 5 * int(_ink_clock * 30.0)))
-		if _ink_left <= 0.0:
-			ink._left = 0
-			ink._wash_off()
 	for f in foes():  # nobody's helmet in the lens
 		f.model.visible = cam.global_position.distance_to(f.global_position + Vector3.UP * 1.5) > 1.25
 	if _slow_left > 0.0:
 		_slow_left -= delta / maxf(Engine.time_scale, 0.05)
 		if _slow_left <= 0.0:
 			Engine.time_scale = 1.0
+			if _after > 0.0:
+				slow(0.3, _after)
+				_after = 0.0
+				for p in _loops:
+					create_tween().tween_property(p, ^"volume_linear", _loops[p], 0.8)
 
 func landed(f: Foe, blow: Dictionary, spot: Vector3, way: Vector3) -> void:
 	var side := clampf(way.dot(cam.right()), -1.0, 1.0)
@@ -299,6 +326,9 @@ func parried(who: You, by: Foe) -> void:
 	cam.jolt(0.3, 0.35, 6.0)
 	sound("parry", spot, 1.0)
 	sound("parry_note", spot, -5.0)
+	by.broke = 0.2
+	if not seen(by):  # you turned to stop him: so does the picture
+		cam.swing_to(by)
 	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.SPARKS, spot, 1.5, Color(1.0, 0.95, 0.8, 1.0), 0.3)
 
 func you_hurt(hard: bool) -> void:
@@ -319,11 +349,16 @@ func fell(f: Foe) -> void:
 		return
 	# Director 2026-12-31: the painted frame is only for the last man of a fight.
 	# Between the two chests, wherever they are: he may be on the floor.
-	ink._flash((_chest(you) + _chest(f)) * 0.5, you.model, f.model)
-	_ink_left = 0.1
-	_ink_clock = -1.0
-	slow(0.35, 0.35)
-	_clear = 1.9
+	var side := signf(you.to(f).dot(cam.right()) + 0.01)
+	ink.strike((_chest(you) + _chest(f)) * 0.5, you.model, f.model, 0.42 * side)
+	# The world goes quiet and still, then the weight of it all at once, and he falls slowly.
+	for p in _loops:
+		p.volume_linear = 0.0
+	sound("heavy_hit", f.global_position, 5.0, 0.55)
+	sound("impact", f.global_position, 4.0, 0.5)
+	slow(0.02, InkCut.EACH * 3.0)
+	_after = 0.45
+	_clear = 2.1
 
 func _chest(who: Fighter) -> Vector3:
 	return who.skeleton.global_transform * who.skeleton.get_bone_global_pose(who.skeleton.find_bone("spine_03")).origin

@@ -53,6 +53,7 @@ func _process(delta: float) -> bool:
 			_hold(k, false)
 		if _fights >= _left:
 			var n: int = game.get(&"ROUNDS")[int(_args[0])] * _left
+			print("ROBOT begun out of your sight: %d of %d" % [game.get(&"from_behind"), int(_sum["taken"] + _sum["parries"] + _sum["blocks"] + _sum["dodges"])])
 			print("ROBOT %s x%d %s %s: %.1f s and %.1f blows per soldier, life lost per fight %.0f, died %d of %d, hits taken %.1f, parries %.1f, blocks %.1f, dodges %.1f, kills %.1f, at once %d" % [
 				_args[1], n / _left, _args[2], "", _sum["s"] / n, float(_sum["blows"]) / n, _sum["lost"] / _left, _sum["died"], _left,
 				float(_sum["taken"]) / _left, float(_sum["parries"]) / _left, float(_sum["blocks"]) / _left, float(_sum["dodges"]) / _left, float(_sum["kills"]) / _left, game.get(&"most_at_once")])
@@ -79,8 +80,8 @@ func _play(you: You, foes: Array[Foe], delta: float) -> void:
 				continue
 			if not _answer.has(f) and f.at > 0.25 and f.at < 0.40:
 				var well := randf() < 0.67
-				_answer[f] = &"none" if not well else &"dodge" if f.attack.kind == &"red" or f.attack.kind == &"gold" and randf() < 0.4 else &"parry" if f.attack.kind == &"gold" or randf() < 0.35 else &"block"
-			var left := f.attack.warn * (1.35 if f.behind else 1.0) - f.at as float
+				_answer[f] = &"none" if not well else &"dodge" if f.attack.kind == &"red" else &"parry" if randf() < 0.45 else &"block"
+			var left := f.left
 			match _answer.get(f, &""):
 				&"dodge":
 					if left < 0.16 and left > 0.0:

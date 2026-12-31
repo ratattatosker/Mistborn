@@ -1,6 +1,7 @@
 extends SceneTree
 ## The promise of the ring, for every attack and every blow of it: it is there at least half a second before,
-## the guard raised while it burns white parries, raised before only stops it, and nothing done, it hits.
+## the guard raised while it burns parries, raised before only stops it, and nothing done, it hits. A red one
+## always hits. And the same from behind, with your back to him.
 ##   godot --headless --fixed-fps 120 --path <project> -s avisos.gd
 
 var game: Node3D
@@ -16,7 +17,8 @@ func _initialize() -> void:
 	root.add_child(game)
 	for what: StringName in Foe.ATTACKS:
 		for when: float in [0.0, You.PARRY - 0.02, 0.05, You.PARRY + 0.15]:
-			_tests.append([what, when])
+			_tests.append([what, when, false])
+			_tests.append([what, when, true])
 
 func _process(delta: float) -> bool:
 	if not game.is_node_ready():
@@ -27,10 +29,13 @@ func _process(delta: float) -> bool:
 		game.call(&"start", 0)
 		game.set(&"_wait", 99.0)
 		you.global_position = Vector3(0.0, 0.0, 1.2)
+		var to_him := you.to((game.call(&"foes") as Array)[0])
+		you.yaw = atan2(to_him.x, to_him.z) + (PI if _tests[0][2] else 0.0)
+		(game.get(&"cam") as FightCam).snap()
 	_frame += 1
 	var him: Foe = (game.call(&"foes") as Array)[0]
 	if _frame == 60:
-		him.begin(_tests[0][0], false)
+		him.begin(_tests[0][0], _tests[0][2])
 		_seen = 0.0
 		_least = 9.0
 		_blows = 0
@@ -45,15 +50,15 @@ func _process(delta: float) -> bool:
 		_blows = him._hits
 		_least = minf(_least, _seen)
 		_seen = 0.0
-	if _frame < 330:
+	if _frame < 390:
 		return false
 	var kind: StringName = Foe.ATTACKS[_tests[0][0]].kind
-	var white: bool = when > 0.0 and when <= You.PARRY
+	var burning: bool = when > 0.0 and when <= You.PARRY
 	var became: String = "parried" if you.tally[&"parries"] > 0 else "hit" if you.tally[&"taken"] > 0 else "blocked" if you.tally[&"blocks"] > 0 else "nothing"
-	var should: String = "hit" if when == 0.0 or kind == &"red" or kind == &"gold" and not white else "parried" if white else "blocked"
+	var should: String = "hit" if when == 0.0 or kind == &"red" else "parried" if burning else "blocked"
 	var good := became == should and _least >= 0.5
 	_bad += int(not good)
-	print("AVISOS %s %s, guard %.2f s before: %s, ring seen %.2f s" % ["ok  " if good else "FAIL", _tests[0][0], when, became, _least])
+	print("AVISOS %s %s%s, guard %.2f s before: %s, ring seen %.2f s" % ["ok  " if good else "FAIL", _tests[0][0], " from behind" if _tests[0][2] else "", when, became, _least])
 	_tests.pop_front()
 	_frame = 0
 	if _tests.is_empty():

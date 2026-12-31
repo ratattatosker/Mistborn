@@ -24,6 +24,11 @@ var _kick := Vector2.ZERO   # rad: up/down and roll
 var _kick_speed := Vector2.ZERO
 var _punch := 0.0       # the lens closes in on a hard blow
 var _clock := 0.0
+var drawn: Array = []   # of ink_cut.gd: while there is one, the picture is its own
+var focus := Vector3.ZERO
+var _flick := 0.0       # px of mouse to one side, to change the marked man
+var _swing: Foe         # the picture turns to him by itself
+var _swing_left := 0.0
 
 func forward() -> Vector3:
 	return Vector3(sin(yaw), 0.0, cos(yaw))
@@ -32,7 +37,15 @@ func right() -> Vector3:
 	return forward().cross(Vector3.UP)
 
 func look(motion: Vector2) -> void:
-	yaw = wrapf(yaw - motion.x * SENS, -PI, PI)
+	if you.marked != null:  # the picture is his; a flick to one side passes to the next man
+		_flick += motion.x
+		if absf(_flick) > 130.0:
+			var next: Foe = you.game.centred(signf(_flick))
+			if next != null:
+				you.mark(next)
+			_flick = 0.0
+	else:
+		yaw = wrapf(yaw - motion.x * SENS, -PI, PI)
 	pitch = clampf(pitch - motion.y * SENS, -0.75, 0.45)
 	_idle = 0.0
 
@@ -47,6 +60,14 @@ func jolt(side: float, down: float, punch: float) -> void:
 func close_in(on: bool) -> void:
 	_near = on
 
+## How far to the left of the middle he stands (rad).
+func off(f: Foe) -> float:
+	return wrapf(atan2(you.to(f).x, you.to(f).z) - yaw, -PI, PI)
+
+func swing_to(f: Foe) -> void:
+	_swing = f
+	_swing_left = 0.45
+
 func snap() -> void:
 	_eye = you.global_position + Vector3.UP * HEIGHT
 
@@ -57,6 +78,8 @@ func _process(delta: float) -> void:
 	var dt := minf(delta / maxf(Engine.time_scale, 0.05), 0.05)
 	_clock += dt
 	_idle += dt
+	_flick = move_toward(_flick, 0.0, dt * 260.0)
+	_swing_left -= dt
 	# While you hit, and with the mouse at rest, he stays in the frame and a little to the right, where your
 	# back does not hide him. A kill is seen from the side.
 	if is_instance_valid(you.foe) and (you.state == &"kill" or you.state == &"blow" and _idle > 0.25):
@@ -64,6 +87,9 @@ func _process(delta: float) -> void:
 		yaw += (off - (clampf(off, -1.15, -0.85) if _near else clampf(off, -0.60, -0.28))) * (1.0 - exp(-(6.0 if _near else 4.0) * dt))
 		if _near:
 			pitch = lerpf(pitch, -0.05, 1.0 - exp(-5.0 * dt))
+	elif you.marked != null or _swing_left > 0.0 and is_instance_valid(_swing):
+		var away := off(you.marked if you.marked != null else _swing)
+		yaw += (away - clampf(away, -0.42, -0.22)) * (1.0 - exp(-9.0 * dt))
 	elif _idle > 0.4:
 		# The same, slower, with the one who is about to hit you: his warning is on his body.
 		for f: Foe in you.game.foes():
@@ -92,3 +118,7 @@ func _process(delta: float) -> void:
 	at.y = maxf(at.y, 0.25)
 	at += (right() * sin(_clock * 71.0) + Vector3.UP * sin(_clock * 93.0 + 1.0)) * 0.06 * t
 	global_transform = Transform3D(Basis.looking_at(way), at) * Transform3D(Basis.from_euler(Vector3(_kick.x, 0.0, _kick.y + 0.02 * t * sin(_clock * 57.0))), Vector3.ZERO)
+	if not drawn.is_empty():
+		fov = drawn[0]
+		_lens = 38.0  # and from there it opens again
+		global_transform = Transform3D(Basis.looking_at(focus - at) * Basis(Vector3.BACK, drawn[1]), at)

@@ -4,14 +4,14 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); game=$(dirname "$here"); out=$1
 mkdir -p "$out"
-cp "$here"/*.gd "$out/"
+cp "$here"/*.{gd,gdshader} "$out/"
 cd "$game"
 copy() { for f in "$@"; do mkdir -p "$out/$(dirname "$f")"; cp "$f" "$out/$f"; [ ! -f "$f.import" ] || cp "$f.import" "$out/$f.import"; done; }
 copy assets/characters/{character.glb,combate.res,ual2_combat.res,accesorios.glb,accesorios.webp,CREDITOS.txt,UAL2_LICENSE.txt}
 for l in guarnicion_0 guarnicion_1 guarnicion_2 nacido_de_la_bruma; do copy assets/characters/gente/$l.{glb,webp}; done
 copy assets/paint/{brush,effects,strokes,no_lamps}.png assets/paint/CREDITOS.txt
 copy assets/fonts/{IMFellEnglish-Regular.woff2,Inter-Medium.otf,IMFell-OFL.txt,Inter-OFL.txt}
-for s in punch_hit punch_heavy punch_block heavy_hit impact cut parry parry_note whoosh guard_swing hurt warn_gold warn_red wheel_tick guard_shout mist_wind combat_drums step_a step_b step_c glass_block blade_out tin_ring; do copy assets/audio/$s.wav; done
+for s in punch_hit punch_heavy punch_block heavy_hit impact cut parry parry_note whoosh guard_swing hurt warn_gold warn_red wheel_tick pen_dot guard_shout mist_wind combat_drums step_a step_b step_c glass_block blade_out tin_ring; do copy assets/audio/$s.wav; done
 copy scripts/characters/{character_looks.gd,character_painted.gdshader,character_painted.gdshaderinc,outline.gdshader,outline.gdshaderinc,people_light.gdshaderinc,crowd_steps.gdshaderinc}
 copy scripts/atmosphere/paint_space.gdshaderinc
 copy scripts/fx/{ink_frame.gd,ink_figure.gdshader,ink_paper.gdshader,brush_fx.gd,brush_fx.gdshader}

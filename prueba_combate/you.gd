@@ -24,11 +24,13 @@ const KILL_REACH := 3.6
 const RUSH := 13.0        # m/s at most on the way to him
 const HOLD_FOR_HEAVY := 0.16
 const REMEMBERS := 0.28   # s a key pressed too early waits
-const PARRY := 0.24         # the ring on him burns white for exactly this long
+const PARRY := 0.24         # the ring on him burns for exactly this long
 const STEP := {&"step": [0.36, 2.9, 0.27], &"roll": [0.62, 4.3, 0.46]}  # seconds, metres, seconds untouchable
 
 var weapon := &"blades"
 var foe: Foe              # the one this blow goes for
+var marked: Foe           # the one you have marked: the picture and the blows are his
+var marked_for := 0.0
 var clip := &""
 var kind := &"light"
 var combo := 0
@@ -53,6 +55,12 @@ func arm(what: StringName) -> void:
 		daggers.set(&"drawn", what == &"blades")
 	pose.guard_from(BLOWS.get_animation(&"Parry") if what == &"blades" else SWORD.get_animation(&"Sword_Block"), 0.2 if what == &"blades" else 0.4)
 
+func mark(who: Foe) -> void:
+	marked = who
+	marked_for = 0.0
+	if who != null:
+		game.sound("pen_dot", global_position + Vector3.UP * 1.5, -4.0, 1.2)
+
 func press(what: StringName) -> void:
 	_want = what
 	_want_left = REMEMBERS
@@ -71,6 +79,9 @@ func _physics_process(delta: float) -> void:
 func _live(delta: float) -> void:
 	safe -= delta
 	_since_combo += delta
+	marked_for += delta
+	if marked != null and (not is_instance_valid(marked) or marked.state == &"dead"):
+		mark(game.nearest(9.0))
 	var blocking := Input.is_action_pressed(&"guard") and state in [&"free", &"guard"]
 	guard_age = guard_age + delta if state == &"guard" else 9.0
 	match state:
@@ -80,6 +91,7 @@ func _live(delta: float) -> void:
 			if blocking and state == &"free":
 				enter(&"guard")
 				guard_age = 0.0
+				_face_the_blow()
 				game.sound("blade_out", global_position, -16.0, 1.5)
 			elif not blocking and state == &"guard":
 				enter(&"free")
@@ -97,6 +109,15 @@ func _live(delta: float) -> void:
 		&"dead":
 			pass
 	pose.guard = 1.0 if state == &"guard" else 0.0
+
+## The guard goes up towards whoever is about to hit you, also behind your back.
+func _face_the_blow() -> void:
+	var first: Foe
+	for f: Foe in game.foes():
+		if f.state == &"attack" and f.left < 0.7 and to(f).length() < 4.0 and (first == null or f.left < first.left):
+			first = f
+	if first != null:
+		yaw = atan2(to(first).x, to(first).z)
 
 ## What the buffered key starts, if it may.
 func _next() -> bool:
@@ -122,7 +143,9 @@ func _walk(delta: float) -> void:
 	_speed = _speed.move_toward(want, (SPEEDS_UP if want.length() > _speed.length() else SLOWS_DOWN) * delta)
 	move = _speed
 	# With somebody near, the chest looks where you look and the feet go where you say.
-	if game.nearest(7.0) != null or state == &"guard":
+	if marked != null:
+		turn_to(to(marked), 12.0, delta)
+	elif game.nearest(7.0) != null or state == &"guard":
 		turn_to(game.cam.forward(), 9.0, delta)
 	elif want.length() > 0.2:
 		turn_to(want, 8.0, delta)
@@ -131,6 +154,8 @@ func _walk(delta: float) -> void:
 
 ## The man you mean: where you point with the keys, or where you look.
 func aim(reach: float) -> Foe:
+	if marked != null and marked.health > 0.0 and to(marked).length() < reach:
+		return marked
 	var way := wish()
 	if way.length() < 0.3:
 		way = game.cam.forward()
@@ -350,12 +375,11 @@ func struck(by: Foe, blow: Dictionary) -> StringName:
 			game.parried(self, by)
 			_want_left = 0.0
 			return &"parried"
-		if blow.kind != &"gold":
-			tally[&"blocks"] += 1
-			hold(0.06)
-			knock(way, 0.55, 8.0)
-			game.blocked(self, by)
-			return &"blocked"
+		tally[&"blocks"] += 1
+		hold(0.06)
+		knock(way, 0.55 if blow.kind == &"" else 1.5, 8.0 if blow.kind == &"" else 16.0)
+		game.blocked(self, by)
+		return &"blocked"
 	tally[&"taken"] += 1
 	health -= blow.life * (0.6 if state == &"guard" else 1.0)
 	combo = 0

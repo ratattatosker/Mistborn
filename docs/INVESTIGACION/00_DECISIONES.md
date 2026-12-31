@@ -1347,3 +1347,12 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Medido a ojo, fotograma a fotograma, en Ragnarök contra saqueadores básicos** (±0,05 s): golpes ligeros cada 0,45–0,7 s, con el arma cruzando en 0,05–0,1 s; cada golpe mueve al enemigo cerca de un metro y lo deja mirando a otro lado; el último lo lanza por el aire; 5–7 golpes y 2,5–4 s por enemigo; ataca uno y los demás esperan a 5–8 m sin pararse; el enemigo carga con todo el cuerpo unos 0,4 s y se queda doblado 0,6–0,85 s después; los golpes especiales llevan un anillo amarillo o rojo que crece unos 0,6 s y se rompe, y los normales no llevan ninguno; quien no ves sale como una flecha pegada a la cintura, amarilla, y roja 0,55 s antes del golpe; Kratos queda a un tercio de la pantalla y ocupa la mitad del alto; se rehace de un golpe en 0,55–0,7 s.
 - **Diferencia a propósito, por confirmar:** en la prueba **todos** los golpes llevan anillo (blanco, dorado o rojo) y se pone blanco y grueso justo mientras la parada funciona. En Ragnarök los normales no lo llevan. T lo cambia para comparar.
 - **Impact frame:** ya eran tres imágenes (0,05 s a 60 por segundo). Ahora son tres dibujos distintos de dos imágenes cada uno, 0,1 s. Solo en el último enemigo.
+
+## 2026-12-31 (14) — La prueba de combate, segunda opinión
+
+- **Vale como está:** «me parecen bien todos los golpes en general»; «me parecen bien todos los anillos». El anillo sale en todos los golpes; la tecla T desaparece.
+- **Colores:** «no entiendo por que algunos son blancos». Quedan dos: dorado, guardia (y parada si es a tiempo); rojo, esquivar. La guardia frena todos los dorados.
+- **El anillo se cierra:** «me gustaría que el anillo se vaya cerrando, no abriendo, sería más intuitivo». Se cierra sobre un círculo pequeño fijo; cuando llega, arde 0,24 s, que es lo que dura la parada.
+- **Marcar:** «debería existir algun tipo de marcar al enemigo cómo en el GoW». Clic central o X; ratón a un lado cambia de enemigo; al morir pasa al más cercano.
+- **Por la espalda:** «siento injustos los ataques por detrás porque no avisan bien». El soldado rodea hasta que lo ves antes de cargar. Si le das la espalda más de 2,6 s, su anillo se cierra sobre ti, con una flecha grande, un grito y la mitad más de tiempo. La guardia te gira hacia él y la cámara te sigue si lo paras.
+- **Impact frame:** «sigue estando flojo». Tres dibujos con encuadre, giro y luz propios, 0,25 s en total, con el mundo parado y en silencio, y después una caída lenta. Sigue siendo solo del último enemigo.
