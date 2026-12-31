@@ -56,7 +56,8 @@ func shatter(way: Vector3) -> void:
 	if _shards == null:
 		_shards = MistbornGlassShards.new()
 		add_child(_shards)
-	_shards.burst(global_position, global_basis.z * SIZE.x, Vector3.UP * SIZE.y, way, colour)
+	# One lozenge in four is painted `base.brg` (city_painted.gdshader).
+	_shards.burst(global_position, global_basis.z * SIZE.x, Vector3.UP * SIZE.y, way, [colour, colour, colour, Color(colour.b, colour.r, colour.g)])
 
 func on_rest_reset() -> void:
 	broken = false

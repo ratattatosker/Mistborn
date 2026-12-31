@@ -7,6 +7,8 @@ const COUNT := 110
 const FALLS := 1.7
 const NOISE := 60.0
 
+## The ones the pane had (director 2026-12-31, "tendrán que romperse con sus colores").
+var colours: Array = []
 var _flights: Array[Array] = []  # [from, speed, axis, spin]
 var _age := 0.0
 
@@ -16,6 +18,8 @@ func _ready() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true  # as the city paints its glass
+	paint.albedo_color = Color(1.15, 1.15, 1.15)  # lit, as the pane was
 	tri.material = paint
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -29,14 +33,15 @@ func _ready() -> void:
 	set_process(false)
 
 ## Out of a pane whose middle is `at` and whose sides are `across` and `up` (metres), all in the world.
-func burst(at: Vector3, across: Vector3, up: Vector3, way: Vector3, colour: Color) -> void:
+func burst(at: Vector3, across: Vector3, up: Vector3, way: Vector3, pane_colours: Array) -> void:
+	colours = pane_colours
 	global_transform = Transform3D(Basis.IDENTITY, at)
 	_flights.clear()
 	for i in COUNT:
 		_flights.append([across * randf_range(-0.5, 0.5) + up * randf_range(-0.5, 0.5),
 			way * randf_range(0.1, 0.9) + Vector3(randf_range(-1.6, 1.6), randf_range(-1.0, 2.5), randf_range(-1.6, 1.6)),
 			Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized(), randf_range(-14.0, 14.0)])
-		multimesh.set_instance_color(i, (colour if randf() < 0.7 else Color(colour.b, colour.r, colour.g)).lightened(randf_range(0.0, 0.5)))
+		multimesh.set_instance_color(i, colours[i % colours.size()])
 	_age = 0.0
 	visible = true
 	set_process(true)

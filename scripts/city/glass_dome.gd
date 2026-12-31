@@ -172,7 +172,7 @@ func shatter(pane: Vector2i, way: Vector3) -> bool:
 	if _shards == null:
 		_shards = MistbornGlassShards.new()
 		add_child(_shards)
-	_shards.burst(middle, global_basis * (p[1] - p[0] + p[2] - p[3]) * 0.4, global_basis * (p[3] - p[0]) * 0.8, way, ROSE[pane.y][1])
+	_shards.burst(middle, global_basis * (p[1] - p[0] + p[2] - p[3]) * 0.4, global_basis * (p[3] - p[0]) * 0.8, way, ROSE[pane.y])
 	MistbornGlassShards.heard(self, middle)
 	return true
 

@@ -227,6 +227,9 @@ func _test_ram() -> void:
 	_check("a_barrel_takes_the_back_door_down", whole and door.broken, [whole, door.broken])
 	door.on_rest_reset()
 
+func _shard_colours(what: Node) -> Array:
+	return (what.find_children("*", "MistbornGlassShards", true, false)[0] as MistbornGlassShards).colours
+
 func _test_glass() -> void:
 	var glass := _city.oak_chamber.windows
 	await _put(Vector3(-24.0, 10.3, -370.0), false)
@@ -244,6 +247,8 @@ func _test_glass() -> void:
 	await _put(Vector3(-19.4, 0.1, -361.0))
 	MistbornBreakableProp.strike(get_tree(), Vector3(-27.6, 13.0, -361.4))
 	_check("a_coin_breaks_it_too", glass[2].broken and not glass[0].broken)
+	var blue := glass[2].colour
+	_check("its_pieces_are_its_own_colours", _shard_colours(glass[2]) == [blue, blue, blue, Color(blue.b, blue.r, blue.g)], [blue, _shard_colours(glass[2])])
 	for w in glass:
 		w.on_rest_reset()
 	await _guards(true)
@@ -370,6 +375,7 @@ func _test_elariel_dome() -> void:
 	_check("and_all_the_hall_hears_it", _zone.level == 2 and _zone.knows_mancer and guest.get("panics") > 0, [_zone.level, _zone.knows_mancer, guest.get("panics")])
 	MistbornBreakableProp.strike(get_tree(), dome.to_global((dome.corners(Vector2i(0, 1))[0] + dome.corners(Vector2i(0, 1))[2]) * 0.5))
 	_check("a_coin_breaks_a_pane_too", dome.broken.has(Vector2i(0, 1)) and dome.broken.size() == 2, dome.broken)
+	_check("and_its_pieces_are_that_panes_colours", _shard_colours(dome) == MistbornGlassDome.ROSE[1], _shard_colours(dome))
 	dome.on_rest_reset()
 	_check("the_dome_is_whole_after_a_rest", dome.broken.is_empty())
 	await _guards(true)

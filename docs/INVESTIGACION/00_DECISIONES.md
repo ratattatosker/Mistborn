@@ -1242,3 +1242,8 @@ Lo elegido en la ronda de sensación («Telas, faroles y humo», «Huellas y cha
 - **La verja del patio queda abierta** y hay dos pebeteros de hierro junto a la puerta grande: «deja las dos cosas».
 - Las velas de un interior arden a cualquier hora, también antes de que se enciendan los faroles.
 - **Forma de trabajar:** de las tareas que él no ha mandado, «solo avisame de cosas que consuman muchos tokens».
+
+## 2026-12-31 (6) — Fotos y vidrieras
+
+- **Fotos promocionales:** cartel «el sol rojo. me gustaría que agregues cosas cómo la rueda y los mapas, el Allomantic sight, cosas así. y no es necesario que sea una sola imagen, damelas sueltas». Las cuatro horizontales y las tres verticales siguen sin elegir.
+- **Vidrieras:** «las vidrieras de todos los lugares tendrán que romperse con sus colores». Hecho en las dos que se rompen (sala de roble de Venture y cúpula de Elariel); toda vidriera nueva que se rompa pasa sus colores a `MistbornGlassShards.burst`.
