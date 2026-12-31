@@ -29,9 +29,9 @@ Pilares: P05, P06. Referencias: R01, R04, R18, R19. Problemas: V06–V10.
 | Código | Estado |
 |---|---|
 | S-CAM-01 | Hecho: tercera persona y cámara al hombro (2,4 m) mientras se mantiene el Foco. |
-| S-CAM-02 | Hecho: 4,5 m → 7,5 m con la velocidad. |
-| S-CAM-03 | Hecho: autoorientación tras 1,5 s sin ratón (solo en el aire) y vista baja al subir. |
-| S-CAM-04 | Hecho: FOV suave (valores verticales de Pass 15, 60→67° ≈ 91→99° horizontales, por comodidad), viento que sube con la velocidad y motas de bruma que pasan (parallax). |
+| S-CAM-02 | Hecho (31-12): 4,5 m → 7,2 m, 60 → 72° y hombro 0,55 → 1,15 m a la vez, de 8 a 34 m/s; se abre rápido y se cierra despacio. En cada empujón sales tú y la cámara llega después (hasta 2,6 m por detrás). |
+| S-CAM-03 | Hecho: autoorientación tras 1 s sin ratón, solo en el aire y nunca mientras quemas Acero o Hierro; vista baja al subir. |
+| S-CAM-04 | Hecho (31-12): 60 → 72° verticales; a ras de calle o tejado y a más de 12 m/s baja hasta 0,75 m; se ladea hasta 3°; aterrizar es una bajada corta, sin temblor. Viento que sube con la velocidad y unos pocos trazos finos en los bordes desde 20 m/s. Se rebaja en Opciones, «Movimiento de la cámara al volar». |
 | S-CAM-05 | Hecho: colisión con esfera, bruma sin densidad en los primeros 0,6–3,1 m y desvanecido de las mallas pequeñas que tapan. |
 | S-CAM-06 | Hecho: anillo de aterrizaje con color por daño. |
 | S-CAM-07 | Hecho: vista inclinada −38° en caídas de más de 2 s. |

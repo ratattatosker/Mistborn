@@ -1205,3 +1205,10 @@ Respuesta: la base sí; cuatro cosas se estorbaban, porque se aprobaron de una e
 - **Fotos promocionales:** «un poco de todo»: un cartel con el título, cuatro capturas horizontales y tres verticales; luego elige.
 - **Siluetas:** «las siluetas azules de estaño yo decia. o todas las siluetas azules son de acero/hierro?». La azul en cruz que se quedaba de pie sobre el muerto era de Acero y Hierro; ya no existe: se enciende el metal que lleva encima. La de Estaño es blanca, y desde hoy tampoco queda en los muertos. Falta que diga si el Estaño le vale así.
 - Medido con un robot que corta sin pensar: 4,6 s por soldado, y le cuesta de 11 a 44 puntos de vida de 100 (antes, 3,9 s y ninguno: la respuesta del guardia se quedaba congelada). Parando a tiempo, 2,7 s. Tres a la vez sin metales: gana cuatro de seis; con Peltre, siempre, en 4,9 s.
+
+## 2026-12-31 (2) — El vuelo, hecho
+
+- **Cuerpo:** de pie al empujar (3 a 9° de inclinación), 44° al tirar, 69° a toda velocidad y nunca más; al caer, los pies por delante. Manotea 0,9 s, o hasta que coge un metal, si pulsa Q o E sin nada a mano, si choca contra una pared a más de 9 m/s o si le dan en el aire. La voltereta sale: no se eligió.
+- **Capa:** acaba a 12 cm del suelo (antes, 35). Cintas de 12 a 19 cm, enteras hasta el último cuarto. En la pelea se estrechan a la mitad y se recogen.
+- **Cámara:** la de `09_CAMARA_DE_VUELO.md`, tal cual. Medido en la ciudad: el personaje va al 43 % del ancho. La estela azul se queda.
+- **Efectos:** anillo de ceniza (a menos de 6 m del suelo), hueco en la bruma (se cierra en 1,9 s) y trazos de viento (antes, 90 desde 11 m/s; ahora, 36 finos repartidos alrededor desde 20 m/s, de los que se ven cuatro o cinco).
