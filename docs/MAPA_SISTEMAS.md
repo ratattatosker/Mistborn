@@ -38,7 +38,7 @@ Dónde vive cada cosa. Léelo antes de escribir algo nuevo: casi todo tiene ya u
 - Monedas: lanzamiento apuntado y gasto (`throw_aimed_coin`), `allomancy/traversal_controller.gd`; la moneda, `allomancy/coin.gd` (malla y texturas en `assets/props/`, hechas con `tools/moneda/`; su brillo al ir y volver, `_glow`); su trazo es un dibujo de `fx/brush_fx.gd`.
 - Apuntado de combate (clic derecho), ayuda de apuntado (`_assist_dir`), qué hay bajo la mira (`_seen_along`; zona exacta del guardia: `on_ray` en `ai/guard.gd`): `allomancy/allomantic_focus_controller.gd`.
 - Metal con el que se puede interactuar (masa, punto de acción): `allomancy/targetable.gd`.
-- Metal de una persona que se enciende cuando lo miras con Acero o Hierro: `light()` en `allomancy/targetable.gd` y `steel` en `perception/humanoid_rig.gd`. No hay silueta azul.
+- Metal de una persona que se enciende cuando lo miras con Acero o Hierro: `light()` en `allomancy/targetable.gd` y `steel` en `perception/humanoid_rig.gd`. No hay silueta azul. El hierro de la ciudad no tiene malla propia: `_shine_in_the_city` le dice a `city/city_painted.gdshader` (`shine_at`, `shine_size`) dónde está, y brilla solo la pintura de metal de ese sitio.
 
 ## Guardias y sigilo
 - Guardia: percepción, estados, combate, aguante (`_wear_poise`), zonas de impacto de moneda (`OUTCOMES`), tipos (`KINDS`): `ai/guard.gd`. Andar: `_steer` (mira el camino 12 veces por segundo) y `_step_up` (bordillos).

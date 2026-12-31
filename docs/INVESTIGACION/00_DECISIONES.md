@@ -1247,3 +1247,4 @@ Lo elegido en la ronda de sensación («Telas, faroles y humo», «Huellas y cha
 
 - **Fotos promocionales:** cartel «el sol rojo. me gustaría que agregues cosas cómo la rueda y los mapas, el Allomantic sight, cosas así. y no es necesario que sea una sola imagen, damelas sueltas». Las cuatro horizontales y las tres verticales siguen sin elegir.
 - **Vidrieras:** «las vidrieras de todos los lugares tendrán que romperse con sus colores». Hecho en las dos que se rompen (sala de roble de Venture y cúpula de Elariel); toda vidriera nueva que se rompa pasa sus colores a `MistbornGlassShards.burst`.
+- **Brillo del metal en la ciudad:** al mirar con Acero o Hierro se encendía una caja azul alrededor de farolas, cruces y agujas. Ahora brilla el propio hierro, como ya hacía el que llevan los guardias («Brilla el metal», 2026-12-30).

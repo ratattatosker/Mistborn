@@ -249,6 +249,7 @@ func _make_materials() -> void:
 	ripples.generate_mipmaps = true
 	ripples.noise = noise
 	_material = BUILDER.painted_material()
+	MistbornTargetable.city_paint = _material
 	_water_material = ShaderMaterial.new()
 	_water_material.shader = WATER_SHADER
 	_water_material.set_shader_parameter("ripple_noise", ripples)

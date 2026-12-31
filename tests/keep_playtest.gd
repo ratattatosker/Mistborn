@@ -85,7 +85,7 @@ func _run() -> void:
 	await _frames(90)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	_zone = _city.venture_zone
-	await PARTS.run(self, ["_test_lamps", "_test_price", "_test_past_the_lamps", "_test_shove", "_test_on_foot", "_test_no_metal", "_test_glass", "_test_book", "_test_ram", "_test_elariel_doors", "_test_elariel_dome"])
+	await PARTS.run(self, ["_test_lamps", "_test_shining_iron", "_test_price", "_test_past_the_lamps", "_test_shove", "_test_on_foot", "_test_no_metal", "_test_glass", "_test_book", "_test_ram", "_test_elariel_doors", "_test_elariel_dome"])
 	print("KEEP_RESULT passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -226,6 +226,19 @@ func _test_ram() -> void:
 			whole = whole and not door.broken
 	_check("a_barrel_takes_the_back_door_down", whole and door.broken, [whole, door.broken])
 	door.on_rest_reset()
+
+## The iron of the city lights up in its own paint: no box laid over it.
+func _test_shining_iron() -> void:
+	var iron: MistbornTargetable = _city.find_children("*", "MistbornTargetable", true, false).filter(func(t: MistbornTargetable) -> bool: return t.display_name == "Remate de hierro")[0]
+	var paint := _city.get_city_material()
+	iron.light(1.0)
+	await _frames(20)
+	var at: PackedVector4Array = paint.get_shader_parameter("shine_at")
+	_check("the_city_paint_knows_what_shines", paint.get_shader_parameter("shines") == 1 and Vector3(at[0].x, at[0].y, at[0].z).is_equal_approx(iron.global_position) and at[0].w == 1.0, at[0])
+	_check("nothing_is_laid_over_it", iron.find_children("*", "MeshInstance3D", true, false).is_empty())
+	iron.light(0.0)
+	await _frames(20)
+	_check("and_it_goes_out", paint.get_shader_parameter("shines") == 0)
 
 func _shard_colours(what: Node) -> Array:
 	return (what.find_children("*", "MistbornGlassShards", true, false)[0] as MistbornGlassShards).colours

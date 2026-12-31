@@ -67,6 +67,10 @@ uniform vec4 path[8];                 // where the player has just flown (street
 uniform bool path_open = false;
 uniform vec4 swing[3];                // lanterns that swing: x, z of the lamp and how far it is now
 
+uniform int shines = 0;               // metal that Steel or Iron feels (targetable.gd _shine_in_the_city)
+uniform vec4 shine_at[10];            // its middle, how much
+uniform vec4 shine_size[10];          // half its size, its turn
+
 varying vec3 world_pos;
 varying vec3 world_nrm;
 varying vec4 face;
@@ -257,6 +261,19 @@ void fragment() {
 			float fres = pow(1.0 - clamp(dot(n, to_eye), 0.0, 1.0), 3.0);
 			// Flat pieces (grates) are always seen at a graze: less sheen, or they glare.
 			emission = to_linear(metal_glint.rgb) * (fres * mix(0.6, 0.12, deck) + edge * 0.18) * metal_glint_strength;
+			for (int i = 0; i < shines; i++) {
+				vec3 off = world_pos - shine_at[i].xyz;
+				float c = cos(shine_size[i].w);
+				float s = sin(shine_size[i].w);
+				off.xz = vec2(c * off.x - s * off.z, s * off.x + c * off.z);
+				vec3 into = abs(off) / max(shine_size[i].xyz, vec3(0.01));
+				float in_it = smoothstep(1.0, 0.85, max(into.x, max(into.y, into.z)));
+				if (in_it > 0.0) {
+					// The cold edge of allomantic_sight.gdshader.
+					float cold = pow(1.0 - clamp(dot(n, to_eye), 0.0, 1.0), 1.7);
+					emission += mix(vec3(0.16, 0.50, 1.0), vec3(0.72, 0.90, 1.0), cold) * (0.35 + 1.2 * cold) * shine_at[i].w * in_it;
+				}
+			}
 		} else {
 			// Glass: frame, bars and panes painted from the size of the window.
 			vec2 st = face.xy / max(half_size, vec2(0.001));

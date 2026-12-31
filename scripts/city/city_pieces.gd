@@ -222,6 +222,7 @@ func _new_anchor(name_prefix: String, display: String, center: Vector3, size: Ve
 	else:
 		target = ARCH.add_target(body, body.name, Vector3.ZERO, size)
 	target.display_name = display
+	target.in_city_paint = true
 	# Director 2026-12-23: the more metal, the further away you can take hold of it.
 	var bulk := size.x * size.x * size.y * PI if cylinder else size.x * size.y * size.z
 	if bulk >= BIG_METAL:

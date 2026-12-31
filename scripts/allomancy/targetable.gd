@@ -42,6 +42,13 @@ static var _shine: ShaderMaterial
 var _glow := 0.0
 var _glow_wanted := 0.0
 var _shining: Array[MeshInstance3D] = []
+## The ironwork of the city has no mesh of its own, it is part of the city's (city_pieces.gd `_new_anchor`):
+## its paint is told where the metal that shines is, and only the iron there lights up.
+const CITY_SHINES := 10  # as in city_painted.gdshader
+const STICKS_OUT := Vector3.ONE * 0.3  # of the box Steel feels: the arms of a weathervane
+static var city_paint: ShaderMaterial
+static var _city_shines := {}
+var in_city_paint := false
 
 ## Every metal in the world, by square of ground: a power asks only about the ones around you.
 const SQUARE := 32.0
@@ -68,6 +75,7 @@ func _notification(what: int) -> void:
 		_settle(_square_at(global_position))
 	elif what == NOTIFICATION_EXIT_TREE:
 		_settle(NOWHERE)
+		_city_shines.erase(self)
 
 func _settle(square: Vector2i) -> void:
 	if square == _square:
@@ -131,6 +139,9 @@ func _process(delta: float) -> void:
 	if _physical_body != null and is_instance_valid(_physical_body) and _physical_body.has_method("show_metal"):
 		_physical_body.call("show_metal", _glow)  # a person: only the steel he wears, in his own paint
 		return
+	if in_city_paint and city_paint != null:
+		_shine_in_the_city()
+		return
 	if _shining.is_empty():
 		_collect_shining()
 	for mesh in _shining:
@@ -139,6 +150,27 @@ func _process(delta: float) -> void:
 			mesh.set_instance_shader_parameter(&"lit", _glow)
 			if mesh.has_meta(&"only_shines"):
 				mesh.visible = _glow > 0.0
+
+func _shine_in_the_city() -> void:
+	_city_shines.erase(self)
+	if _glow > 0.0:
+		var shape := (get_child(0) as CollisionShape3D).shape
+		var tube := shape as CylinderShape3D
+		var half := Vector3(tube.radius, tube.height * 0.5, tube.radius) if tube != null else (shape as BoxShape3D).size * 0.5
+		var turn := global_rotation.y
+		half += STICKS_OUT
+		_city_shines[self] = [Vector4(global_position.x, global_position.y, global_position.z, _glow), Vector4(half.x, half.y, half.z, turn)]
+	var at := PackedVector4Array()
+	var size := PackedVector4Array()
+	for one: Array in _city_shines.values().slice(-CITY_SHINES):
+		at.append(one[0])
+		size.append(one[1])
+	city_paint.set_shader_parameter("shines", at.size())
+	if not at.is_empty():
+		at.resize(CITY_SHINES)
+		size.resize(CITY_SHINES)
+		city_paint.set_shader_parameter("shine_at", at)
+		city_paint.set_shader_parameter("shine_size", size)
 
 func _collect_shining() -> void:
 	if _shine == null:
