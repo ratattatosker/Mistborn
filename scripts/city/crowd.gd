@@ -333,27 +333,33 @@ func take_fright(at: Vector3, reach := 35.0) -> void:
 	for k in knots:
 		if k.scared > 0.0 or _flat(k.head).distance_to(_flat(at)) > reach:
 			continue
-		if k.path.is_empty() and not _take_the_street(k):
+		if not _set_off(k, at):
 			continue
-		k.kind = &"walk"
-		k.spot = -1
 		k.scared = FLIGHT_SECONDS
-		var next := k.path[posmod(k.leg + 1, k.path.size())]
-		var back := k.path[posmod(k.leg - 1, k.path.size())]
-		k.way = 1 if next.distance_squared_to(at) > back.distance_squared_to(at) else -1
-		k.leg = posmod(k.leg + (1 if k.way > 0 else -1), k.path.size())
-		for s in k.souls:
-			s.rest = 0.0
-			if not s.walk in PACES:
-				s.walk = &"deprisa" if s.look in SKAA else &"galan"
-			if s.stand in [&"sentado", &"arrodillado", &"vende"]:
-				s.stand = &"q_encogido"
 		if not screamed:
 			screamed = true
 			scares += 1
 			var bus := get_tree().get_first_node_in_group("mistborn_sound_bus")
 			if bus != null:
 				bus.call("emit_sound", k.head + Vector3.UP * 1.6, 25.0, &"scream", self)
+
+## Whatever they were doing, they leave it and take the street, away from `from`.
+func _set_off(k: Knot, from: Vector3) -> bool:
+	if k.path.is_empty() and not _take_the_street(k):
+		return false
+	k.kind = &"walk"
+	k.spot = -1
+	var next := k.path[posmod(k.leg + 1, k.path.size())]
+	var back := k.path[posmod(k.leg - 1, k.path.size())]
+	k.way = 1 if next.distance_squared_to(from) > back.distance_squared_to(from) else -1
+	k.leg = posmod(k.leg + k.way, k.path.size())
+	for s in k.souls:
+		s.rest = 0.0
+		if not s.walk in PACES:
+			s.walk = &"deprisa" if s.look in SKAA else &"galan"
+		if s.stand in [&"sentado", &"arrodillado", &"vende"]:
+			s.stand = &"q_encogido"
+	return true
 
 ## The street that passes by somebody who was still.
 func _take_the_street(k: Knot) -> bool:
@@ -379,10 +385,12 @@ func _come_and_go() -> void:
 	for i in range(knots.size() - 1, -1, -1):
 		var k := knots[i]
 		var away := _flat(k.head).distance_to(here)
-		if away > FORGOTTEN or (now > target + 3 and _tick % 5 == i % 5 and not _seen(k)):
+		if away > FORGOTTEN or (now > target + (3 if target > 0 else 0) and _tick % 5 == i % 5 and not _seen(k)):
 			now -= k.souls.size()
 			_dismiss(k)
 			knots.remove_at(i)
+		elif target == 0 and k.kind != &"walk":  # the mist is coming: those you have before you go home on foot
+			_set_off(k, _player.global_position)
 	if now >= target - 1:
 		_started = _started or target > 0
 		return

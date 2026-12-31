@@ -178,7 +178,19 @@ func _run() -> void:
 	service.sleep(clock)
 	await _until(func() -> bool: return clock.is_night(), 300)
 	_check("sleeping_by_day_wakes_at_night", clock.is_night() and clock.hour < MistbornDayClock.STARTS[3] + 5.0, clock.hour)
-	var emptied := await _until(func() -> bool: return crowd.count() == 0, 900)
+	# Those you are looking at go home on foot; out of sight, they are gone.
+	air.start_time(700.0)
+	await _until(func() -> bool: return crowd.count() >= crowd.room - 6, 120)
+	var ahead := -get_viewport().get_camera_3d().global_basis.z
+	var talking := crowd._circle(_player.global_position + Vector3(ahead.x, 0.0, ahead.z).normalized() * 9.0, 4, false)
+	crowd.knots.append(talking)
+	clock.start(MistbornDayClock.STARTS[3] + 1.0)
+	await _frames(30)
+	_check("at_night_they_go_home", crowd.knots.all(func(k: MistbornCrowd.Knot) -> bool: return k.kind == &"walk"), crowd.count())
+	_stand(_player.global_position + Vector3(0.0, 60.0, 0.0))
+	_player.set_physics_process(false)
+	_player.global_position += Vector3(260.0, 0.0, 0.0)
+	var emptied := await _until(func() -> bool: return crowd.count() == 0, 200)
 	_check("at_night_the_street_empties", emptied, crowd.count())
 
 	print("PASS26_DAY | RESULT | passed=%d failed=%d" % [_passed, _failed])
