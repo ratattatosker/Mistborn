@@ -65,6 +65,7 @@ no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más v
 
 - Lámina con los encuadres para que elija el director, y las fotos sin interfaz. Antes, lo de siempre: regresión, `main` y zips.
 - Hace falta el informe de F9.
+- Lo que falta para que las fotos sean buenas, paso a paso: `HOJA_DE_RUTA_FOTOS.md`.
 
 ## 5. Lo que se nota y no se ve
 
