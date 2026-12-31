@@ -34,7 +34,8 @@ func _run() -> void:
 	var stats := _city.get_build_stats()
 	_check("city_built", int(stats["buildings"]) > 1500 and int(stats["anchors"]) > 1000, str(stats))
 	# 2026-12-24: the new Luthadel has 4000 houses where the old one had 2500 and an empty horizon; 4 s became 6.
-	_check("build_time_reasonable", float(stats["build_ms"]) < 6000.0, "%.0f ms" % float(stats["build_ms"]))
+	# Director 2026-12-31: 8 s since the gothic city, until the game is optimised (docs/PLAN.md).
+	_check("build_time_reasonable", float(stats["build_ms"]) < 8000.0, "%.0f ms" % float(stats["build_ms"]))
 	# Director 2026-12-11: the game starts on a roof (START), standing on it.
 	# SHEET in city_painted.gdshader gives a size to each of the eight painted stones.
 	var stones := CityMeshBuilder.painted_material().get_shader_parameter("stones") as TextureLayered

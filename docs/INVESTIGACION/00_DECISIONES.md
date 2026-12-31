@@ -1261,3 +1261,8 @@ Tras una partida con todo encendido, el director decidió qué se queda:
 - **Nombres de sitio:** «sólo estarán cuando entres al sitio». Se repiten cada vez que entras, salvo si solo has salido un momento (menos de un minuto) o estás peleando.
 - **Capa:** se queda como está.
 - **Fotos promocionales:** las horizontales y las verticales las elige el agente.
+
+## 2026-12-31 (8) — La carga y la optimización
+
+- **Límite de la prueba de carga:** de 6 a 8 segundos («subimos el limite»). La ciudad gótica tiene más piezas.
+- **Optimizar el juego entero queda pendiente**, sin fecha: «optimizar el juego al máximo. incluyendo código y todo lo posible en todo el juego. rendimiento, código, todo, todo». Está en `docs/PLAN.md`.

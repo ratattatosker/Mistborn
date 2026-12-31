@@ -26,6 +26,7 @@ aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña
 | 10 | Te buscan | Huir del Inquisidor y engañar a una ciudad que aprende de ti |
 | 11 | Las demás fortalezas y tu crecimiento | Las otras ocho, los cantones y Kredik Shaw por dentro, y tu propio nacido de la bruma |
 | 12 | El banco de misiones | Todo lo jugable está montado: empieza la historia |
+| ◌ | **Optimizarlo todo** | Pendiente, sin fecha: que el juego cargue antes, vaya más suelto y tenga un código más limpio |
 | | La campaña | De 20 a 30 horas, con su tanda de preguntas propia |
 
 **Por qué en este orden.** Primero lo que se ve en una imagen quieta. La ciudad se parte en dos: las fachadas se rehacen al tamaño
@@ -126,6 +127,15 @@ no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más v
 - Una misión se monta con piezas: ir, seguir, robar, escapar, escuchar, convencer, sabotear. Pone su hora, su ropa y su tiempo.
 - Diálogos escritos y escenas con el propio juego, sin voces grabadas.
 - La prueba será rehacer el robo de Venture con el banco, sin inventar una misión nueva.
+
+## ◌ Pendiente, sin fecha: optimizarlo todo
+
+Pedido por el director el 2026-12-31: «optimizar el juego al máximo. incluyendo código y todo lo posible en todo el juego».
+
+- **La carga.** Levantar la ciudad tarda de 6 a 7,5 segundos en el equipo de pruebas. El límite de la prueba subió de 6 a 8 hasta que
+  se haga esto; después, vuelve a bajar.
+- **Imágenes por segundo,** memoria y peso de la descarga. Se mide antes de tocar: hace falta el informe de F9.
+- **El código:** lo repetido, lo que ya no se usa y los ficheros demasiado grandes (`guard.gd` pasa de 4000 líneas).
 
 ## Después: la campaña
 
