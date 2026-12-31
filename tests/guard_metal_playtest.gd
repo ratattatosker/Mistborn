@@ -886,6 +886,9 @@ func _test_controls_panel() -> void:
 	_expect(carry == ["", "", "", "", "", "F Soltar el cuerpo"] and MistbornMetalHUD.sentence_case("SIN ESTAÑO · Plaza") == "Sin estaño · Plaza",
 		"GM27_keys_that_do_nothing_are_not_there", {"carry": carry})
 	# In a fight: his club while he has it and you have Iron, him once he has lost it.
+	# (Coins left lying by the tests before would come first.)
+	for coin in get_tree().get_nodes_in_group("mistborn_coin_body"):
+		coin.queue_free()
 	guard = await _guard(BASE + Vector3(45, 0.1, -1.8))
 	await _reset(BASE + Vector3(45, 0.1, 0))
 	guard.call("_enter_combat", _player)
