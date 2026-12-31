@@ -718,7 +718,10 @@ func _hollow_block(mass: CityMeshBuilder, detail: CityMeshBuilder, stone: Color)
 		_col_box(part.get_center(), part.size)
 	oak_chamber = MistbornOakChamber.new()
 	_metal_root.add_child(oak_chamber)
-	for c: Array in oak_chamber.candles():
+	_light_candles(oak_chamber.candles())
+
+func _light_candles(candles: Array) -> void:
+	for c: Array in candles:
 		_lamp_positions.append(c[0])
 		_lamp_base[c[0]] = c[1]
 	_lamp_scale = _lamp_base.duplicate()
@@ -778,6 +781,9 @@ const ROOMS: Array[AABB] = [
 ## Oak Chamber through its arch, and back: for the mist they are one.
 func get_room_at(point: Vector3) -> AABB:
 	var local := to_local(point)
+	if elariel_hall != null and elariel_hall.is_inside(local):
+		var hall := elariel_hall.room()
+		return AABB(to_global(hall.position), hall.size)
 	for i in ROOMS.size():
 		if ROOMS[i].has_point(local):
 			var room := ROOMS[i] if i == 1 else ROOMS[0].merge(ROOMS[3])

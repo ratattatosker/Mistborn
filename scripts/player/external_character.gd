@@ -140,6 +140,7 @@ const UAL1_STANDARD_CLIPS: Array[String] = [
 ## libraries (suffix _Loop) working.
 const ANIMATION_MAP := {
 	"IDLE": ["Idle", "Idle_Loop"],
+	"quieto_sentado": ["Sitting_Talking", "Sitting_Talking_Loop"],
 	"WALK": ["Walk", "Walk_Loop"],
 	"JOG": ["Jog_Fwd", "Jog_Fwd_Loop"],
 	"SPRINT": ["Sprint", "Sprint_Loop"],

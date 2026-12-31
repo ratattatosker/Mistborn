@@ -8,6 +8,7 @@ extends CityPieces
 ## Places for a pair of guards, looking along local +Z: {spots, yaw}. The street life (street_life.gd)
 ## mans the ones near you. What stands about there can be thrown.
 var guard_posts: Array[Dictionary] = []
+var elariel_hall: MistbornElarielHall
 
 ## Stone, roof and glass of each House.
 const HOUSES := {
@@ -126,13 +127,22 @@ func _iron_balcony(p: Vector3, yaw: float, keep_name: String) -> void:
 	_new_anchor("Balcon", "Balcón de hierro (%s)" % keep_name, c + b.z * 0.9 + Vector3.UP * 0.45, Vector3(6.2, 1.0, 0.6), Vector3.ZERO, false, yaw)
 
 ## A gate of iron bars between two stone jambs; `yaw`: the way out (local +Z).
-func _iron_gate(p: Vector3, yaw: float, width: float, stone: Color, keep_name: String) -> void:
+func _iron_gate(p: Vector3, yaw: float, width: float, stone: Color, keep_name: String, open := false) -> void:
 	_guard_post(p, yaw, width * 0.5 - 1.2, 3.4)
 	var b := Basis(Vector3.UP, yaw)
 	var detail := _detail_at(p)
 	for side: float in [-1.0, 1.0]:
 		_block(_mass_at(p), p + b.x * (side * (width * 0.5 - 0.5)) + Vector3.UP * 4.5, Vector3(2.4, 9.0, 3.0), stone, yaw, 0.82, true, KIND_CLEAN)
 	var opening := width - 3.4
+	if open:
+		for side: float in [-1.0, 1.0]:
+			var leaf := p + b.x * (side * opening * 0.75) - b.z * 1.9  # folded back against the wall
+			for k in int(opening * 0.5 / 0.7):
+				detail.box(leaf + b.x * (-opening * 0.25 + 0.7 * (float(k) + 0.5)) + Vector3.UP * 3.6, Vector3(0.12, 7.2, 0.12), IRON, KIND_METAL, yaw)
+			for y: float in [0.5, 3.6, 6.8]:
+				detail.box(leaf + Vector3.UP * y, Vector3(opening * 0.5, 0.22, 0.2), IRON, KIND_METAL, yaw)
+			_new_anchor("Porton", "Portón de hierro (%s)" % keep_name, leaf + Vector3.UP * 3.8, Vector3(opening * 0.5, 7.4, 0.8), Vector3(opening * 0.5, 7.4, 0.4), false, yaw)
+		return
 	for k in int(opening / 0.7):
 		detail.box(p + b.x * (-opening * 0.5 + 0.7 * (float(k) + 0.5)) + Vector3.UP * 3.6, Vector3(0.12, 7.2, 0.12), IRON, KIND_METAL, yaw)
 	for y: float in [0.5, 3.6, 6.8]:
@@ -325,21 +335,24 @@ func _dome_keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 	var hall := c + b * (Vector3(14.0, 0.0, 2.0) * s)
 	var r := 16.0 * s
 	var eaves := 10.0 * s
-	_drum(mass, hall, r, r, eaves, stone, 12, KIND_CLEAN)
 	_landmark(hall, yaw, r * 1.8, r * 1.8, eaves + 9.0 * s)
-	_drum(mass, hall + Vector3.UP * eaves, r + 0.7, r + 0.7, 0.8, stone.darkened(0.14), 12)
+	elariel_hall = MistbornElarielHall.new()
+	elariel_hall.transform = Transform3D(b, hall)
+	elariel_hall.stone = stone
+	elariel_hall.paint = _material
+	_metal_root.add_child(elariel_hall)
+	add_child(elariel_hall.zone())
 	for k in 12:
-		var a := TAU * (float(k) + 0.5) / 12.0
-		var n := Vector3(cos(a), 0.0, sin(a))
-		_lancet(hall + n * (r * 0.966 + 0.05) + Vector3.UP * eaves * 0.52, n, Vector2(1.7, eaves * 0.36), house_glass(keep_name, k), trim)
-		var rib := Vector3(cos(TAU * float(k) / 12.0), 0.0, sin(TAU * float(k) / 12.0))
-		_buttress(hall + rib * (r - 0.2), rib, 1.2, 2.4, eaves + 0.6, stone.darkened(0.06), 4.0)
-	_glass_dome(hall + Vector3.UP * (eaves + 0.8), r - 0.6, 11.0 * s, trim, keep_name)
+		var out := b * MistbornElarielHall.way(float(k) + 0.5)
+		_buttress(hall + out * (r - 0.2), out, 1.2, 2.4, eaves + 0.6, stone.darkened(0.06), 4.0)
+	_spire(hall + Vector3.UP * (eaves + 12.3), 6.0, keep_name)
+	for x: float in [-4.6, 4.6]:
+		_torch(hall + b * Vector3(x, 0.0, r + 2.6), keep_name)
 	# A gallery from the tower to the hall, and the wall round it all.
-	var gallery := c + b * (Vector3(-5.0, 0.0, -5.0) * s)
-	_block(mass, gallery + Vector3.UP * 3.0 * s, Vector3(12.0, 6.0, 5.0) * s, stone, yaw, 0.76, true, KIND_CLEAN)
-	mass.gable(gallery + Vector3.UP * 6.0 * s, yaw, 12.0 * s, 5.4 * s, 3.0 * s, slate, stone)
-	_col_gable(gallery + Vector3.UP * 6.0 * s, yaw, 12.0 * s, 5.4 * s, 3.0 * s)
+	var gallery := c + b * (Vector3(-5.95, 0.0, -2.0) * s)
+	_block(mass, gallery + Vector3.UP * 3.0 * s, Vector3(10.1, 6.0, 4.0) * s, stone, yaw, 0.76, true, KIND_CLEAN)
+	mass.gable(gallery + Vector3.UP * 6.0 * s, yaw, 10.1 * s, 4.4 * s, 3.0 * s, slate, stone)
+	_col_gable(gallery + Vector3.UP * 6.0 * s, yaw, 10.1 * s, 4.4 * s, 3.0 * s)
 	var half := 32.0 * s
 	var deep := 26.0 * s
 	for w: Array in [[Vector3(0, 0, -deep), half * 2.0, 0.0], [Vector3(-half, 0, 0), deep * 2.0, PI * 0.5], [Vector3(half, 0, 0), deep * 2.0, PI * 0.5],
@@ -352,42 +365,7 @@ func _dome_keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 			var post := c + b * Vector3(x, 0.0, z)
 			_block(_mass_at(post), post + Vector3.UP * 3.2, Vector3(2.2, 6.4, 2.2), stone, yaw, 0.82, true, KIND_CLEAN)
 			_torch(post + Vector3.UP * 6.4, keep_name)
-	_iron_gate(c + b.z * deep, yaw, 14.0, stone.darkened(0.2), keep_name)
-
-const DOME: Array[Color] = [Color(0.62, 0.10, 0.12), Color(0.86, 0.17, 0.14), Color(0.70, 0.12, 0.16), Color(0.95, 0.30, 0.16), Color(1.0, 0.66, 0.30)]
-
-## Twelve ribs of stone and the glass between them, with a lantern of iron on top.
-func _glass_dome(base: Vector3, r: float, height: float, stone: Color, keep_name: String) -> void:
-	var mass := _mass_at(base)
-	var solid := PackedVector3Array()
-	var rows := 5
-	for row in rows:
-		for k in 12:
-			var pts: Array[Vector3] = []
-			for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-				var up := (float(row) + q.y) / float(rows) * PI * 0.46
-				var a := TAU * (float(k) + q.x) / 12.0
-				pts.append(base + Vector3(cos(a) * cos(up) * r, sin(up) * height, sin(a) * cos(up) * r))
-			if row % 2 == 0:
-				solid.append(pts[0])
-			var middle := (pts[0] + pts[1] + pts[2] + pts[3]) * 0.25
-			var n := (pts[1] - pts[0]).cross(pts[3] - pts[0]).normalized()
-			if n.dot(middle - base) < 0.0:
-				n = -n
-			var w := pts[0].distance_to(pts[1]) * 0.5
-			var h := pts[0].distance_to(pts[3]) * 0.5
-			var glass := _tinted(DOME[row] * (1.0 if k % 2 == 0 else 0.86), BUILDER.KIND_STAINED)
-			mass.face(pts, n, glass, w, h)
-			mass.strip(pts[0] + n * 0.08, pts[3] + n * 0.08, 0.30, n, stone)
-			mass.strip(pts[0] + n * 0.08, pts[1] + n * 0.08, 0.16, n, stone)
-	solid.append(base + Vector3.UP * height)
-	_col_convex(solid)
-	var eye := base + Vector3.UP * (height - 0.3)
-	mass.cylinder(eye, 1.9, 1.7, 1.0, 8, stone)
-	_spire(eye + Vector3.UP * 1.0, 6.0, keep_name)
-
-static func _tinted(c: Color, kind: float) -> Color:
-	return Color(c.r, c.g, c.b, kind)
+	_iron_gate(c + b.z * deep, yaw, 14.0, stone.darkened(0.2), keep_name, true)  # there is a ball tonight
 
 ## House Erikeller: a cathedral of dark stone held up by its flying buttresses, with a rose of embers.
 func _nave_keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:

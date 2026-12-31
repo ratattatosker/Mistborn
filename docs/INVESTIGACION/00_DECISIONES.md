@@ -1234,3 +1234,11 @@ Lo elegido en la ronda de sensación («Telas, faroles y humo», «Huellas y cha
 - **Estaño:** la silueta se queda blanca. Azul significa metal y blanco significa oído.
 - **Voltereta en el aire:** fuera.
 - Coste: 2,92 millones de triángulos en toda la ciudad (antes 2,47). La piedra nueva añade alrededor de un 4 % por imagen en el render por software. Sin medir en el equipo del director.
+
+## 2026-12-31 (5) — El salón de Elariel, hecho
+
+- **Entradas:** la puerta grande, con dos guardias; la de los criados, con uno; el panel de hierro de la cúpula, que se abre tirando con Hierro y no hace ruido; y el vidrio, que estalla, pone en alerta a la fortaleza y se queda roto hasta que descansas.
+- **Añadidos sin pedirlos el director y aprobados después** («olvídalo, no deshagas nada, sigue como estabas»): 14 invitados (tres parejas que pasean y ocho sentados) que gritan y huyen si se rompe la cúpula; un Lanzamonedas que ronda y un Aplacador mezclado con la gente; el uniforme de Venture teñido de rojo; la cúpula dibujada como una rosa; las paredes sin ventanas, porque en los libros las vidrieras están solo en el techo.
+- **La verja del patio queda abierta** y hay dos pebeteros de hierro junto a la puerta grande: «deja las dos cosas».
+- Las velas de un interior arden a cualquier hora, también antes de que se enciendan los faroles.
+- **Forma de trabajar:** de las tareas que él no ha mandado, «solo avisame de cosas que consuman muchos tokens».

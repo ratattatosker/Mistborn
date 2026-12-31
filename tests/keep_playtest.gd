@@ -46,7 +46,7 @@ func _put(at: Vector3, still := true) -> void:
 func _keepers() -> Array[MistbornGuard]:
 	var out: Array[MistbornGuard] = []
 	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
-		if g.house == &"venture":
+		if g.house == (&"venture" if _zone == _city.venture_zone else &"elariel"):
 			out.append(g)
 	return out
 
@@ -85,7 +85,7 @@ func _run() -> void:
 	await _frames(90)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	_zone = _city.venture_zone
-	await PARTS.run(self, ["_test_lamps", "_test_price", "_test_past_the_lamps", "_test_shove", "_test_on_foot", "_test_no_metal", "_test_glass", "_test_book", "_test_ram"])
+	await PARTS.run(self, ["_test_lamps", "_test_price", "_test_past_the_lamps", "_test_shove", "_test_on_foot", "_test_no_metal", "_test_glass", "_test_book", "_test_ram", "_test_elariel_doors", "_test_elariel_dome"])
 	print("KEEP_RESULT passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -323,3 +323,55 @@ func _test_shove() -> void:
 	_check("q_too_soon_is_no_answer", out["early"]["down"] < -10.0, out["early"])
 	_check("q_in_time_and_it_is_he_who_flies", out["in_time"]["down"] > 5.0 and out["in_time"]["flat"] > 14.0 and out["in_time"]["health"] == 100.0 and out["in_time"]["he"] > 2.0, out["in_time"])
 	man.queue_free()
+
+## House Elariel's hall (director 2026-12-31, "de las dos maneras"): two doors, an iron panel nobody
+## hears and a dome of glass that everybody does.
+func _hall_point(x: float, y: float, z: float) -> Vector3:
+	return _city.elariel_hall.global_transform * Vector3(x, y, z)
+
+func _test_elariel_doors() -> void:
+	_zone = _city.get_node("ZonaElariel") as MistbornRestrictedZone
+	await _put(_hall_point(-14.0, 0.1, 32.0), false)
+	await _guards(false)
+	_check("the_great_door_is_a_walk", await _walk([_hall_point(-14.0, 0.0, 21.0), _hall_point(0.0, 0.0, 20.0), _hall_point(0.0, 0.0, 9.0), _hall_point(0.0, 0.0, 3.0)]))
+	_check("under_its_roof_there_is_no_mist", _city.get_room_at(_player.global_position).has_volume() and not _city.get_room_at(_hall_point(0.0, 1.0, 18.0)).has_volume())
+	_check("and_so_is_the_servants_door", await _walk([_hall_point(0.0, 0.0, -10.0), _hall_point(0.0, 0.0, -18.0)]))
+	_check("the_tables_stand_on_steps", await _walk([_hall_point(0.0, 0.0, -10.0), _hall_point(1.0, 0.0, -5.0), _hall_point(8.6, 0.4, 2.3), _hall_point(12.9, 0.8, 3.4)]))
+	await _guards(true)
+	_zone = _city.venture_zone
+
+func _test_elariel_dome() -> void:
+	_zone = _city.get_node("ZonaElariel") as MistbornRestrictedZone
+	var hall := _city.elariel_hall
+	var dome := hall.dome
+	var over := hall.to_global(Vector3(-4.2, 23.0, 0.0))
+	await _put(over, false)
+	await _guards(false)
+	await _frames(60)
+	var held := _player.global_position.y > 20.0
+	for i in 40:
+		dome.panel.receive_allomantic_force(Vector3.UP, 0.0, 1.0 / 60.0)
+		await _frames(1)
+	await _frames(100)
+	_check("the_panel_opens_under_you", held and dome.panel.open and hall.is_inside(_player.global_position) and _player.global_position.y < 12.0, [held, dome.panel.open, _player.global_position])
+	_check("and_nobody_hears_it", _zone.level == 0 and dome.broken.is_empty())
+	get_tree().call_group("mistborn_rest_resettable", "on_rest_reset")
+	await _put(hall.to_global(Vector3(0.0, 24.0, 9.0)), false)
+	dome.on_player_impact(4.0, 1.0, Vector3.UP, _player)
+	held = dome.broken.is_empty() and not dome.panel.open
+	var guest: CharacterBody3D = _city.test_people.filter(func(q: CharacterBody3D) -> bool: return q.get("seated"))[0]
+	_player.velocity = Vector3(0.0, -16.0, 0.0)
+	var slowest := 0.0
+	for i in 40:
+		await _frames(1)
+		if not hall.is_inside(_player.global_position + Vector3.UP * 1.8):
+			slowest = minf(slowest, _player.velocity.y)
+	_check("you_fall_through_the_glass", held and dome.broken.size() == 1 and hall.is_inside(_player.global_position) and slowest < -14.0, [held, dome.broken, _player.global_position, slowest])
+	_check("and_all_the_hall_hears_it", _zone.level == 2 and _zone.knows_mancer and guest.get("panics") > 0, [_zone.level, _zone.knows_mancer, guest.get("panics")])
+	MistbornBreakableProp.strike(get_tree(), dome.to_global((dome.corners(Vector2i(0, 1))[0] + dome.corners(Vector2i(0, 1))[2]) * 0.5))
+	_check("a_coin_breaks_a_pane_too", dome.broken.has(Vector2i(0, 1)) and dome.broken.size() == 2, dome.broken)
+	dome.on_rest_reset()
+	_check("the_dome_is_whole_after_a_rest", dome.broken.is_empty())
+	await _guards(true)
+	_zone.forget()
+	_zone = _city.venture_zone

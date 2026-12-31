@@ -281,6 +281,7 @@ const CARRIES := {&"lanzamonedas": 1, &"ojo_estano": 2, &"buscador": 3, &"bruto"
 ## House stiff, hands behind its back.
 const GARRISON_BEARING := [["neutral", "armsfolded"], ["proud", "armsfolded"], ["neutral", "akimbo"], ["akimbo", "akimbo"], ["heavyset", "heavyset"]]
 const FACES := 3  # each uniform has these men in it
+const CLOTH_OF := {&"elariel": "venture_%d.elariel"}  # the same cut in the colours of another House
 var _uniform: StringName
 var _turn := 0  # plain soldiers take turns, so every detail is also worn by somebody harmless
 
@@ -295,7 +296,7 @@ func _choose_clothes() -> void:
 			rig.bearing = "walkingstickright"
 		_:
 			var sort: int = CARRIES.get(kind, _turn % 5)
-			_uniform = StringName("%s_%d" % [house, sort % FACES])
+			_uniform = StringName((CLOTH_OF.get(house, String(house) + "_%d") as String) % (sort % FACES))
 			rig.bearing = GARRISON_BEARING[sort][0] if house == &"guarnicion" else "armsbehindback"
 			rig.stand = GARRISON_BEARING[sort][1] if house == &"guarnicion" else ""
 	rig.look = _uniform
@@ -309,7 +310,7 @@ var stripped := false
 
 ## Stained with blood it would fool nobody; a noble's face is known; a Mistkiller goes alone.
 func uniform_serves() -> bool:
-	return is_down() and not is_dead() and not stripped and String(_uniform).begins_with(String(house))
+	return is_down() and not is_dead() and not stripped and String(_uniform).contains(String(house))
 
 func give_uniform() -> void:
 	stripped = true
@@ -324,7 +325,7 @@ func _refresh_uniform() -> void:
 		return
 	var bare: bool = disarmed if kind == &"aplacador" else _profile()["helmet"] and not helmet_on  # a noble's cane is part of him
 	rig.steel = _shine()
-	rig.wear(StringName(String(_uniform) + "_sin") if bare else _uniform)
+	rig.wear(MistbornLooks.bare(_uniform) if bare else _uniform)
 
 func _dress() -> void:
 	# A cudgel and a dim lantern on the belt (it glows but casts no light: integrated graphics).

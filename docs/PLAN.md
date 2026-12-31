@@ -16,7 +16,7 @@ aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña
 | 1 ✔ | Pelea y vuelo | Foto: tú en el aire con la capa abierta, y un golpe de dagas |
 | 2 ✔ | Luz y calle | Foto: la calle de noche sin paredes negras, con telas, humo y charcos |
 | 3 ✔ | La ciudad gótica, por fuera | Foto: Kredik Shaw como catedral negra y las fortalezas sobre la bruma |
-| 4 | El salón de Elariel | Foto: un interior noble bajo un techo de vidrieras |
+| 4 ✔ | El salón de Elariel | Foto: un interior noble bajo un techo de vidrieras |
 | ★ | **Sesión de fotos** | Se publica lo hecho y se sacan las fotos |
 | 5 | Lo que se nota y no se ve | Que todo conteste a pie, el sigilo que se oye, la interfaz y la música al volar |
 | 6 | Luthadel, el doble de larga | Cruzar 3,6 km de ciudad sin esperas |
@@ -58,7 +58,7 @@ no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más v
 
 ## 4. El salón de Elariel
 
-- Un salón de una planta bajo un techo de vidrieras, según los libros.
+- Un salón de una planta bajo un techo de vidrieras, según los libros. Hecho, con sus cuatro entradas.
 
 ## ★ Sesión de fotos
 

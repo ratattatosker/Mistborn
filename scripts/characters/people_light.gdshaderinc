@@ -17,11 +17,17 @@ global uniform vec3 paint_room_from;
 global uniform vec3 paint_room_to;
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 
+// 1 in the room the camera is in: no sun nor moon there, and the candles burn at any hour.
+float in_the_room(vec3 pos) {
+	vec3 within = step(paint_room_from, pos) * step(pos, paint_room_to);
+	return within.x * within.y * within.z;
+}
+
 // Vertex shader: xyz = way to the lamps around, w = how much of their light arrives.
 vec4 lamps_at(vec3 pos) {
 	vec4 lm = textureLod(lamp_map, (pos.xz - LAMP_CENTER) / LAMP_SPAN + 0.5, 0.0);
 	vec3 way = vec3((lm.gb * 2.0 - 1.0) * LAMP_REACH, lm.a * 64.0 - pos.y).xzy;
-	float awake = 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(pos.xz, paint_wave.xy));
+	float awake = max(in_the_room(pos), 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(pos.xz, paint_wave.xy)));
 	return vec4(way, lm.r * 1.5 * exp(-way.y * way.y * 0.02) * awake);
 }
 
@@ -30,8 +36,7 @@ vec3 light_person(vec3 base, vec3 n, vec3 pos, vec3 eye, vec4 lamp, float tone, 
 	float facing = dot(n, paint_sun_dir) + tone * 0.30;
 	float lit = smoothstep(0.0, 0.16, facing) * 0.55 + smoothstep(0.42, 0.58, facing) * 0.45;
 	lit *= smoothstep(-1.2, 1.2, pos.y - paint_sunline);
-	vec3 indoors = step(paint_room_from, pos) * step(pos, paint_room_to);
-	lit *= 1.0 - indoors.x * indoors.y * indoors.z;
+	lit *= 1.0 - in_the_room(pos);
 	float near_lamp = dot(n, lamp_dir) + tone * 0.40;
 	float pool = lamp.w * (smoothstep(-0.15, 0.2, near_lamp) * 0.45 + smoothstep(0.35, 0.6, near_lamp) * 0.55);
 	vec3 light = mix(paint_ground, paint_sky, n.y * 0.4 + 0.6) * 1.35 + paint_sun * lit + paint_lamp * pool;

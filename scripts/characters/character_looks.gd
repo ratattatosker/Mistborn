@@ -20,6 +20,11 @@ static var _rest := {}  # bone -> its place in character.glb at rest, where the 
 static func _body(look: StringName) -> String:
 	return PEOPLE % String(look).get_basename() + ".glb"
 
+## The same man without his helmet: `venture_0.elariel` is `venture_0_sin.elariel`.
+static func bare(look: StringName) -> StringName:
+	var dye := String(look).get_extension()
+	return StringName(String(look).get_basename() + "_sin" + ("." + dye if dye != "" else ""))
+
 static func has(look: StringName) -> bool:
 	return look != &"" and ResourceLoader.exists(_body(look))
 
@@ -40,8 +45,8 @@ static func _person(look: StringName) -> Array:
 			places[bones.get_bone_name(i)] = bones.get_bone_rest(i).origin
 		_looks[look] = [body.mesh, body.skin, _paint(load(PEOPLE % look + ".webp") as Texture2D), places]
 		scene.free()
-		if ResourceLoader.exists(PEOPLE % look + "_sin.glb"):  # his helmet may fly off at any moment: nothing to load then
-			_person(look + "_sin")
+		if has(bare(look)):  # his helmet may fly off at any moment: nothing to load then
+			_person(bare(look))
 	return _looks[look]
 
 ## Changes the mannequin of `body` for a look, bones and all. False (and nothing changes) if there is no

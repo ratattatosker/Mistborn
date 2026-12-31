@@ -40,6 +40,10 @@ const NPC_TINTS := {
 }
 var npc_kind: StringName = &""
 var _pace := 1.4  # m/s: how fast his own walk goes (_choose_clothes)
+## [look, walk, pace] of somebody with a part to play; empty: by his name.
+var guise := []
+var seated := false  # at a table, in the only place of his patrol
+var _place_yaw := 0.0
 ## Colours of the poor people's cloth (multiply the painted one).
 const DYES := [Color(1.0, 1.0, 1.0), Color(0.84, 0.74, 0.70), Color(0.74, 0.80, 0.88), Color(0.92, 0.80, 0.64), Color(0.70, 0.70, 0.74)]
 
@@ -65,6 +69,7 @@ var _player_ref: Node3D
 const PANIC_RANGE := 20.0
 const PANIC_SECONDS := 8.0
 const SCREAM_LOUDNESS := 25.0
+const FRIGHT := 35.0  # a great window coming down
 var panics := 0
 var _watch_left := 0.0
 var _coins_seen := -1
@@ -75,6 +80,7 @@ func _ready() -> void:
 	collision_layer = 8
 	collision_mask = 1
 	_rng.seed = hash(name)
+	_place_yaw = rotation.y
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.3
@@ -113,8 +119,12 @@ func _choose_clothes() -> void:
 			if (h >> 2) % 4 == 0:
 				who = [who[0], "old", 0.5]
 				size = 0.93
+	if not guise.is_empty():
+		who = guise
 	rig.look = who[0]
 	rig.bearing = who[1]
+	if seated:
+		rig.stand = "sentado"
 	_pace = who[2]
 	if npc_kind != &"noble":
 		rig.dye = DYES[(h >> 4) % DYES.size()]
@@ -185,7 +195,7 @@ func get_hearing_precision() -> float:
 
 func on_sound_perceived(perception: Dictionary) -> void:
 	var player := get_tree().get_first_node_in_group("mistborn_player")
-	if player == null or int(perception["source_id"]) != player.get_instance_id():
+	if seated or player == null or int(perception["source_id"]) != player.get_instance_id():
 		return
 	_last_heard = perception.duplicate()
 	_last_heard["time"] = Time.get_ticks_msec()
@@ -282,10 +292,18 @@ func _check_panic() -> void:
 	var carrying := body != null and bool(body.call("is_carrying"))
 	if not (threw or carrying or _fight_near(player)) or not _sees(player):
 		return
+	_flee()
+
+func _flee() -> void:
 	state = &"flee"
 	_state_left = PANIC_SECONDS
 	panics += 1
 	_emit(global_position + Vector3.UP * 1.6, SCREAM_LOUDNESS, &"scream")
+
+## A great window came down at `at` (glass_shards.gd).
+func take_fright(at: Vector3) -> void:
+	if state != &"flee" and global_position.distance_to(at) < FRIGHT:
+		_flee()
 
 func _fight_near(player: Node3D) -> bool:
 	for g in get_tree().get_nodes_in_group("mistborn_guard"):
@@ -316,7 +334,14 @@ func take_walk(walk: Array[Vector3]) -> void:
 	state = &"patrol"
 
 func _patrol_step() -> Vector3:
-	if patrol.size() < 2:
+	if patrol.is_empty():
+		return Vector3.ZERO
+	if patrol.size() == 1:  # back to his place, and facing as he did
+		var back := patrol[0] - global_position
+		back.y = 0.0
+		if back.length() > 0.25:
+			return back.normalized()
+		rotation.y = lerp_angle(rotation.y, _place_yaw, 0.1)
 		return Vector3.ZERO
 	var target := patrol[_target_index]
 	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)

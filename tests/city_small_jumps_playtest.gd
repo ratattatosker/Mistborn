@@ -202,16 +202,19 @@ func _test_looks(guards: Array[Node], people: Array[Node]) -> void:
 		var look := String(g.rig.look)
 		var house := "venture" if String(g.name).begins_with("Guard_Keep_") else "guarnicion"
 		var expected: String = {&"matabrumas": "matabrumas", &"aplacador": "noble_h"}.get(g.kind, house)
-		if not look.begins_with(expected) or (g.rig.steel > 0.0 and not g.has_metal()):
+		var elariel := String(g.name).begins_with("Guard_Elariel_")  # the blue of Venture dyed red (director 2026-12-31)
+		if elariel and g.kind != &"aplacador":
+			expected = "venture"
+		if not look.begins_with(expected) or look.ends_with(".elariel") != (elariel and g.kind != &"aplacador") or (g.rig.steel > 0.0 and not g.has_metal()):
 			wrong.append([g.name, look, g.rig.steel])
 		if g.kind == &"soldado":
 			ways[g.rig.bearing] = true
 			if g.rig.steel == 0.0:
-				plain[look.get_slice("_", 1)] = true
+				plain[look.get_slice("_", 1).get_slice(".", 0)] = true
 			else:
 				shiny += 1
 		elif g.kind != &"matabrumas" and g.kind != &"aplacador":
-			hidden[look.get_slice("_", 1)] = g.name
+			hidden[look.get_slice("_", 1).get_slice(".", 0)] = g.name
 			hidden_ways[g.rig.bearing] = g.name
 	_check("N2_guards_wear_the_colours_they_serve", wrong.is_empty(), {"wrong": wrong})
 	_check("N3_an_allomancer_carries_nothing_a_soldier_does_not", hidden.size() > 0 and plain.has_all(hidden.keys()) and ways.has_all(hidden_ways.keys()) and shiny > 0,

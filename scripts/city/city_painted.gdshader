@@ -135,7 +135,9 @@ void fragment() {
 	// ---- lamps
 	vec4 lm = texture(lamp_map, (world_pos.xz - LAMP_CENTER) / LAMP_SPAN + 0.5);
 	vec3 to_lamp = vec3((lm.gb * 2.0 - 1.0) * LAMP_REACH, lm.a * 64.0 - world_pos.y).xzy;
-	float awake = 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(world_pos.xz, paint_wave.xy));
+	vec3 within = step(paint_room_from, world_pos) * step(world_pos, paint_room_to);
+	float indoors = within.x * within.y * within.z;  // under a roof the candles burn at any hour
+	float awake = max(indoors, 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(world_pos.xz, paint_wave.xy)));
 	float reach = lm.r * 1.5 * exp(-to_lamp.y * to_lamp.y * 0.02) * awake;
 	// A lantern that swings drags its light, longer than itself: it hangs high.
 	for (int i = 0; i < 3; i++) {
@@ -238,8 +240,7 @@ void fragment() {
 	float facing = dot(n, paint_sun_dir) + tone * 0.22;
 	float lit = smoothstep(0.0, 0.16, facing) * 0.55 + smoothstep(0.42, 0.58, facing) * 0.45;
 	lit *= smoothstep(-1.2, 1.2, world_pos.y - paint_sunline + tone * 5.0);
-	vec3 indoors = step(paint_room_from, world_pos) * step(world_pos, paint_room_to);
-	lit *= 1.0 - indoors.x * indoors.y * indoors.z;
+	lit *= 1.0 - indoors;
 	float near_lamp = dot(n, lamp_dir) + tone * 0.6;
 	float pool = reach * (smoothstep(-0.1, 0.2, near_lamp) * 0.45 + smoothstep(0.35, 0.6, near_lamp) * 0.55);
 	vec3 light = mix(paint_ground, paint_sky, n.y * 0.5 + 0.5) + paint_sun * lit + paint_lamp * pool;

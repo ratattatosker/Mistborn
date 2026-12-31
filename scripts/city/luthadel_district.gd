@@ -473,6 +473,7 @@ func _build_keeps() -> void:
 				_ring_keep(c, yaw, r / 38.0, title, 6 if title == "Fortaleza Hasting" else 5)
 			"Fortaleza Elariel":
 				_dome_keep(c, yaw, r / 42.0, title)
+				_light_candles(elariel_hall.candles())
 			"Fortaleza Erikeller":
 				_nave_keep(c, yaw, r / 42.0, title)
 			"Fortaleza Tekiel":
@@ -965,25 +966,48 @@ func _build_people() -> void:
 		for p: Vector3 in VENTURE_YARD[kind]:
 			_loose(kind, p)
 	for q in _venture_men():
-		var guard := GUARD.new()
-		guard.name = "Guard_Keep_" + String(q[0])
-		guard.kind = q[3] if q.size() > 3 else &"soldado"
-		guard.house = &"venture"
-		var beat: Array[Vector3] = []
-		beat.assign(q[1])
-		guard.sentry = beat.size() == 1
-		guard.patrol = beat
-		guard.position = beat[0] + Vector3.UP * 0.1
-		guard.rotation.y = q[2]
-		guard.call("set_draw_distance", get_people_draw_distance())
-		root.add_child(guard)
-		guards.append(guard)
+		_house_man(root, "Guard_Keep_", &"venture", q)
+	if elariel_hall != null:
+		for q in elariel_hall.men():
+			_house_man(root, "Guard_Elariel_", &"elariel", q)
+		for q in elariel_hall.guests():
+			_guest(root, q)
 	for watch in sky_watches:
 		watch.man = root.get_node("Guard_Keep_" + String(watch.name)) as MistbornGuard
 	var streets := MistbornStreetLife.new()
 	streets.name = "StreetLife"
 	streets.city = self
 	add_child(streets)
+
+func _house_man(root: Node3D, prefix: String, house: StringName, q: Array) -> void:
+	var guard := GUARD.new()
+	guard.name = prefix + String(q[0])
+	guard.kind = q[3] if q.size() > 3 else &"soldado"
+	guard.house = house
+	var beat: Array[Vector3] = []
+	beat.assign(q[1])
+	guard.sentry = beat.size() == 1
+	guard.patrol = beat
+	guard.position = beat[0] + Vector3.UP * 0.1
+	guard.rotation.y = q[2]
+	guard.call("set_draw_distance", get_people_draw_distance())
+	root.add_child(guard)
+	guards.append(guard)
+
+func _guest(root: Node3D, q: Dictionary) -> void:
+	var person := TEST_PERSON.new()
+	person.name = "Invitado_%02d" % test_people.size()
+	person.npc_kind = &"noble"
+	person.guise = q["guise"]
+	person.seated = q["seated"]
+	person.patrol = q["walk"]
+	person.pause_chance = 0.0
+	person.rummage_chance = 0.0
+	person.position = person.patrol[0] + Vector3.UP * 0.05
+	person.rotation.y = q["yaw"]
+	person.set_draw_distance(get_people_draw_distance())
+	root.add_child(person)
+	test_people.append(person)
 
 const VENTURE_YARD := {
 	&"barril": [Vector3(-32.4, 0, -376.8), Vector3(-44.4, 0, -374.3), Vector3(-44.4, 0, -373.7), Vector3(-30.0, 0, -325.5), Vector3(30.0, 0, -325.5), Vector3(50.5, 0, -372.7),
