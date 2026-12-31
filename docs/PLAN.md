@@ -17,7 +17,7 @@ aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña
 | 2 ✔ | Luz y calle | Foto: la calle de noche sin paredes negras, con telas, humo y charcos |
 | 3 ✔ | La ciudad gótica, por fuera | Foto: Kredik Shaw como catedral negra y las fortalezas sobre la bruma |
 | 4 ✔ | El salón de Elariel | Foto: un interior noble bajo un techo de vidrieras |
-| ★ 1 | **El aspecto nuevo** | Piedra real, tinta y luz a pinceladas en toda la ciudad; suelos, plazas y calles llenas |
+| ★ 1 ✔ | El aspecto nuevo | Piedra real, tinta y luz a pinceladas en toda la ciudad; suelos, plazas y calles llenas |
 | ★ 2 | **El día y su gente** | Un día entero con cien personas, cuadrillas que barren la ceniza y corrillos donde esconderse |
 | 5 | Lo que se nota y no se ve | Que todo conteste a pie, el sigilo que se oye, la interfaz y la música al volar |
 | 6 | Luthadel, el doble de larga | Cruzar 3,6 km de ciudad sin esperas |
@@ -65,11 +65,14 @@ no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más v
 
 - Un salón de una planta bajo un techo de vidrieras, según los libros. Hecho, con sus cuatro entradas.
 
-## ★ Sesión de fotos
+## ★ El aspecto nuevo y el día
 
-- Lámina con los encuadres para que elija el director, y las fotos sin interfaz. Antes, lo de siempre: regresión, `main` y zips.
-- Hace falta el informe de F9.
-- Lo que falta para que las fotos sean buenas, paso a paso: `HOJA_DE_RUTA_FOTOS.md`.
+- **1, hecha el 2026-12-31.** Cada barrio con su pared, su tejado y su suelo; tinta fuerte; sombras del sol y de los faroles; las
+  plazas con su símbolo, Cuatropozos, el Channerel negro, las calles con cosas, los tajos a tinta y la capa sin pinchos. Lámina:
+  `laminas/antes_ahora.jpg`.
+- **2, lo siguiente.** El horario de la ciudad, hasta cien personas en corrillos donde esconderse, cuadrillas que barren la ceniza y
+  comedores llenos. Se mide en el portátil del director.
+- Las fotos promocionales salen de las láminas de cada entrega. `HOJA_DE_RUTA_FOTOS.md` está aparcada.
 
 ## 5. Lo que se nota y no se ve
 

@@ -1310,3 +1310,8 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Cuadrillas:** limpian de verdad la ceniza. Solo se ve.
 
 **Entregas:** dos. La primera, piedra, suelos, plazas, objetos de la calle, tinta, luz, noche, agua, efectos y capa. La segunda, el día y su gente. No hay sesión de fotos aparte: «las imágenes promocionales las sacaré de las imágenes que siempre me vas dando».
+
+**Al integrar la primera entrega**
+- «Sí, mételo».
+- La sombra del atardecer, un poco más clara que en las láminas, para que se distingan la madera y el suelo. La noche no cambia.
+- La calidad con la que arranca el juego no se toca. Primero bonito; la optimización de todo el juego sigue pendiente.

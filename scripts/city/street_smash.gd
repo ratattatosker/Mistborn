@@ -27,7 +27,7 @@ func setup(paint: ShaderMaterial, boxes: Array[Array]) -> void:
 	add_to_group("allomantic_coin_support")
 	var build: CityMeshBuilder = BUILDER.new()
 	for b in boxes:
-		build.box(b[0], b[1], b[3], BUILDER.KIND_PAINT, b[2], 0.75)
+		build.box(b[0], b[1], b[3], BUILDER.KIND_BOARDS, b[2], 0.75)
 	look = MeshInstance3D.new()
 	look.mesh = build.commit(paint)
 	look.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

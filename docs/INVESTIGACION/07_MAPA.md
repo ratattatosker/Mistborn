@@ -126,7 +126,7 @@ de los 12 barrios, de menos de 25 m.
 |---|---|
 | Del mapa oficial | Las 8 puertas; 12 de los 15 barrios; Kredik Shaw; Guarnición; fortalezas Venture, Lekal, Hasting y Erikeller; plazas Ahlstrom y de la Fuente; Librería de Bilmes; calle Kenton; Muro Viejo; Guarida de Camon; Taller de Clubs; Mercado skaa; muelles; río Channerel |
 | Casas de los libros, en un sitio inventado | Elariel, Tekiel, Buvidas y Urbain; Cantones de la Ortodoxia y de Recursos |
-| Inventados | Barrio Noble, Altos de la Fuente, las plazas y avenidas con nombre de metal, plaza del Comercio y de los Recovecos |
+| Inventados | Barrio Noble, Altos de la Fuente, las plazas y avenidas con nombre de metal, plaza del Comercio |
 
 El mapa oficial está dibujado después de la caída del Lord Legislador. El juego pasa antes, así que la plaza del
 Superviviente es aquí la plaza de la Fuente, y el edificio de la Asamblea, el Cantón de Finanzas. Es la única pieza movida:

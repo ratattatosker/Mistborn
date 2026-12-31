@@ -12,6 +12,9 @@ uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
 const float TALL = 1.8;
 const float LONGEST = 5.0;
 
+uniform int real_lamps = 0;   // luthadel_district.gd _share_lamps
+uniform vec4 real_lamp[4];
+
 varying flat vec3 feet;
 varying flat vec3 up;
 varying flat vec3 along;  // on the ground, away from the light
@@ -31,7 +34,13 @@ void vertex() {
 	vec3 indoors = step(paint_room_from, feet) * step(feet, paint_room_to);
 	sun *= smoothstep(-1.2, 1.2, feet.y - paint_sunline) * (1.0 - indoors.x * indoors.y * indoors.z);
 	vec3 by_lamp = paint_lamp * lamp.w * smoothstep(0.0, 0.5, dot(up, normalize(lamp.xyz + vec3(0.0, 0.01, 0.0))));
-	vec3 by_sun = paint_sun * sun;
+	// The sun casts his real shadow, and the glow of the mist none; the nearest lanterns, real ones too.
+	vec3 by_sun = vec3(0.0);
+	float taken = 0.0;
+	for (int i = 0; i < real_lamps; i++) {
+		taken = max(taken, real_lamp[i].w * step(distance(real_lamp[i].xz, feet.xz + lamp.xz), 4.0));
+	}
+	by_lamp *= 1.0 - taken;
 	vec3 all = mix(paint_ground, paint_sky, up.y * 0.4 + 0.6) * 1.35 + by_lamp + by_sun + 0.0001;
 
 	float kind = UV2.x;

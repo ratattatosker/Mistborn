@@ -9,7 +9,7 @@ primero brocha ancha, al final pincel fino. Todas se repiten sin costura.
   ash.png     cuatro copos de ceniza (2 × 2): R tono · G opacidad
   wisps.png   cuatro lenguas de bruma, una por fila: R tono · G opacidad
   effects.png ocho efectos (filas) de ocho fotogramas: empujón, golpe, chispas, polvo, polvo,
-              tajo, onda en el suelo y estela. R tono · G opacidad · B calor (scripts/fx/brush_fx.gd)
+              tajo, onda en el suelo y estela. R tono · G opacidad · B calor · A borde de tinta (scripts/fx/brush_fx.gd)
   strokes.png ocho pinceladas largas, una por fila, para la interfaz y los hilos de metal
   signs.png   signos de la interfaz, 8 × 4 celdas de 128 (nombres en scripts/ui/hud_style.gd)
   washes.png  dos aguadas de tinta para poner debajo: redonda y de cuadro
@@ -19,6 +19,7 @@ import os
 import sys
 from multiprocessing import Pool
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 from PIL import Image, ImageDraw, ImageFilter
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "paint")
@@ -373,11 +374,27 @@ def streak(t, seed):
     return 0.4 + 0.6 * lit, m, lit * np.clip(along * 1.6 - 0.5, 0, 1) * (1 - 0.7 * t)
 
 
+def inked(sheet, side):
+    """El borde de tinta de cada fotograma: por fuera del dibujo, más grueso por unos sitios que por otros."""
+    h, w = sheet.shape[:2]
+    wide = 3.6 + 2.0 * np.sin(np.arange(w) / 13.0)[None, :] * np.sin(np.arange(h) / 17.0)[:, None]
+    ink = np.zeros((h, w))
+    for y in range(0, h, side):
+        for x in range(0, w, side):
+            cell = np.s_[y:y + side, x:x + side]
+            body = sheet[cell][..., 1]
+            if (body > 0.4).any():
+                far = distance_transform_edt(body <= 0.4)
+                ink[cell] = np.clip(wide[cell] - far, 0, 1)
+    return np.dstack([sheet[..., :3], ink])
+
+
 def effects():
     """Ocho efectos (filas) de ocho fotogramas: como la animación 2D sobre 3D de Fortiche."""
     rows = [(burst, 11), (hit, 23), (sparks, 31), (puff, 41), (puff, 57), (slash, 61), (wave, 71), (streak, 83)]
     sheet = [np.hstack([frame(*draw((k + 0.35) / 8.0, seed)) for k in range(8)]) for draw, seed in rows]
-    save(np.vstack(sheet), "effects.png")
+    sheet = np.vstack(sheet)
+    save(inked(sheet, sheet.shape[0] // 8), "effects.png")
 
 
 def bristles(w, h, rng, dry=0.5, taper=0.5):

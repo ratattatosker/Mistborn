@@ -20,8 +20,8 @@ const PALETTES: Array[Dictionary] = [
 		"cloud_dark": Color(0.062, 0.052, 0.057), "cloud_lit": Color(1.0, 0.34, 0.13), "sun_glow": 0.28,
 		"cover": 0.13,
 		# The sun sets between Kredik Shaw and the keep, seen from the roof where you start.
-		"sun": Color(1.0, 0.33, 0.18), "sun_energy": 0.72, "sun_rotation": Vector3(-15.0, -158.5, 0.0),
-		"above": Color(0.47, 0.435, 0.44), "below": Color(0.33, 0.215, 0.205), "ambient": 0.80,
+		"sun": Color(1.0, 0.55, 0.43), "sun_energy": 1.75, "sun_rotation": Vector3(-22.0, -158.5, 0.0),
+		"above": Color(0.47, 0.46, 0.50), "below": Color(0.39, 0.30, 0.30), "ambient": 2.3,
 		"mist": Color(0.33, 0.235, 0.225),
 		"lamp": Color(1.0, 0.66, 0.38), "lamp_energy": 0.7, "wet": 0.15,
 		"glow": Vector3(0.95, 0.75, 0.04),  # threshold, intensity, bloom
@@ -29,7 +29,8 @@ const PALETTES: Array[Dictionary] = [
 	{
 		"sky_top": Color(0.022, 0.027, 0.042), "sky_low": Color(0.36, 0.385, 0.43), "spread": 1.0, "cover": 0.0,
 		"cloud_dark": Color(0.075, 0.085, 0.115), "cloud_lit": Color(0.46, 0.49, 0.55), "sun_glow": 0.5,
-		"sun": Color(0.74, 0.80, 0.93), "sun_energy": 0.42, "sun_rotation": Vector3(-52.0, 32.0, 0.0),
+		# No moon over the Final Empire (director 2026-12-31): the mist glows, from above and without shadows.
+		"sun": Color(0.66, 0.76, 0.95), "sun_energy": 0.34, "sun_rotation": Vector3(-68.0, 32.0, 0.0),
 		"above": Color(0.42, 0.44, 0.485), "below": Color(0.25, 0.26, 0.295), "ambient": 0.57,
 		"mist": Color(0.36, 0.375, 0.40),
 		"lamp": Color(1.0, 0.78, 0.55), "lamp_energy": 1.45, "wet": 1.0,
@@ -53,6 +54,7 @@ const GRADE_STEPS := 8
 
 var _environment: Environment
 var _sun: DirectionalLight3D
+var _cloth_clock := 0.0
 var _sky: ShaderMaterial
 var _grades: Array[ImageTexture3D] = []
 var _paint_key := Vector3.ZERO
@@ -108,6 +110,8 @@ func _process(delta: float) -> void:
 	if _clock < NIGHTFALL_SECONDS:
 		_clock += minf(delta, 0.1)  # a loading hitch does not skip the sunset
 		_show(clampf(_clock / NIGHTFALL_SECONDS, 0.0, 1.0))
+	_cloth_clock = fmod(_cloth_clock + delta, 3600.0)
+	RenderingServer.global_shader_parameter_set("paint_clock", _cloth_clock)
 	_update_perception(delta)
 	# Tin opens the clouds over a second and a half.
 	var stars := 1.0 if _tin_level > 0 and ambience == AMBIENCE_MIST else 0.0
@@ -125,6 +129,12 @@ func apply_quality(preset: Dictionary) -> void:
 	if _environment != null:
 		_environment.glow_enabled = enable_glow and bool(preset.get("glow", true))
 	_preset = preset
+	var reach := float(preset.get("sun_reach", 110.0))
+	RenderingServer.global_shader_parameter_set("paint_sun_reach", reach)
+	RenderingServer.directional_shadow_atlas_set_size(int(preset.get("sun_shadow", 4096)), true)
+	_sun.directional_shadow_max_distance = reach
+	_sun.directional_shadow_mode = {1: DirectionalLight3D.SHADOW_ORTHOGONAL, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, 4: DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS}[int(preset.get("sun_splits", 2))]
+	get_viewport().positional_shadow_atlas_size = 1024 * int(preset.get("real_lamps", 2))
 	if _mist != null:
 		_mist.call("apply_quality", preset)
 	_apply_ambience_state()
@@ -207,9 +217,10 @@ func _show(t: float) -> void:
 	_look["sun"] = source["sun"]
 	_look["sun_energy"] = float(source["sun_energy"]) * (smoothstep(SUN_GONE, 1.0, t) if moon else 1.0 - smoothstep(0.38, SUN_GONE, t))
 	_sun.light_color = source["sun"]
+	_sun.shadow_enabled = not moon
 	_sun.rotation_degrees = source["sun_rotation"]
 	if not moon:
-		_sun.rotation_degrees.x += 21.0 * smoothstep(0.0, SUN_GONE, t)
+		_sun.rotation_degrees.x += 28.0 * smoothstep(0.0, SUN_GONE, t)
 	# A low sun only reaches the upper floors; as it sinks, its light climbs and leaves.
 	_sunline = -50.0 if moon else lerpf(9.0, 100.0, pow(t / SUN_GONE, 1.7))
 	RenderingServer.global_shader_parameter_set("paint_sunline", _sunline)
@@ -313,13 +324,9 @@ func _update_perception(_delta: float) -> void:
 	if _environment.tonemap_exposure != _base_exposure:
 		_environment.tonemap_exposure = _base_exposure
 	_sun_energy = float(_look["sun_energy"])
-	var character_sun := 1.0
 	if ambience == AMBIENCE_MIST:
 		_sun_energy *= (1.0 + (tin_mult - 1.0) * 1.8) * (1.0 + glare * 3.0)
-	elif _player_ref != null:
-		# Characters are lit by Godot's sun, which knows nothing of the line of sunlight.
-		character_sun = smoothstep(_sunline - 1.0, _sunline + 2.0, (_player_ref as Node3D).global_position.y + 1.0)
-	_sun.light_energy = _sun_energy * character_sun
+	_sun.light_energy = _sun_energy
 	if tin != null:
 		tin.call("set_exposure_compensation", 1.0)
 	var city_lamps := _get_city()
@@ -393,5 +400,8 @@ func _build_environment() -> void:
 func _build_lights() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "AshSun"
-	_sun.shadow_enabled = false
+	_sun.shadow_bias = 0.06
+	_sun.shadow_normal_bias = 1.5
+	_sun.shadow_blur = 1.2
+	_sun.directional_shadow_blend_splits = true
 	add_child(_sun)

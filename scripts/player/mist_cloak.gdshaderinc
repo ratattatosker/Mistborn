@@ -43,13 +43,15 @@ void vertex() {
 	vec3 p = sheet(UV.x, UV.y);
 	float s0 = clamp(UV.x, 0.4, float(GUIDES) - 1.4);
 	vec3 across = sheet(s0 + 0.4, UV.y) - sheet(s0 - 0.4, UV.y);
+	// Where the wind parts the guides the strips open with them, as one cloth; only the hem hangs loose.
+	wide = max(wide, length(across) * 0.44 * strip * smoothstep(1.0, 2.2, UV.y) * (1.0 - 0.6 * smoothstep(3.6, 5.6, UV.y)) * (1.0 - 0.4 * gathered));
 	float t0 = clamp(UV.y, 0.15, float(NODES) - 1.15);
 	vec3 down = sheet(UV.x, t0 + 0.15) - sheet(UV.x, t0 - 0.15);
 	down = normalize(down + vec3(0.0, -0.0001, 0.0));
 	// A strip hangs flat from where it is sewn and turns on itself towards the hem.
 	vec3 sewn = normalize(sheet(s0 + 0.4, 1.0) - sheet(s0 - 0.4, 1.0) + vec3(0.0001));
 	vec3 flat_on = normalize(sewn - down * dot(sewn, down) + vec3(0.0001));
-	float turned = (fract(UV2.x * 17.3) - 0.5) * 2.4 * UV.y / float(NODES - 1);
+	float turned = (fract(UV2.x * 17.3) - 0.5) * 0.9 * UV.y / float(NODES - 1);
 	across = mix(across, flat_on * cos(turned) + cross(down, flat_on) * sin(turned), strip);
 	p += across * side * wide;
 	vec3 n = cross(across, down);
@@ -58,8 +60,8 @@ void vertex() {
 	along = UV.y / float(NODES - 1);
 	float loose = along * along;
 	across = normalize(across + vec3(0.0001));
-	p += n * (UV2.y + loose * (0.02 + flutter * 0.10) * sin(clock * (3.0 + flutter * 9.0) + seed * 40.0 - UV.y * 1.7));
-	p += across * loose * (0.01 + flutter * 0.14) * sin(clock * (1.7 + flutter * 5.0) + seed * 23.0 - UV.y * 1.2);
+	p += n * (UV2.y + loose * (0.02 + flutter * 0.10) * sin(clock * (3.0 + flutter * 9.0) + UV.x * 0.9 + seed * 2.0 - UV.y * 1.7));
+	p += across * loose * (0.01 + flutter * 0.14) * sin(clock * (1.7 + flutter * 5.0) + UV.x * 0.6 + seed * 2.0 - UV.y * 1.2);
 	VERTEX = p + carry;
 	NORMAL = n;
 	world_pos = VERTEX;
@@ -85,6 +87,11 @@ void fragment() {
 	ALBEDO = color_out(mix(dark, pale, light * along));
 	ALPHA = 1.0;
 #else
-	ALBEDO = color_out(inked(color, n, eye, stroke - 0.5, world_pos.y - ink));
+	EMISSION = color_out(inked(color, n, eye, stroke - 0.5, world_pos.y - ink));
+	ALBEDO = color_out(base * over_the_ink(stroke - 0.5, world_pos.y - ink));
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	sunned = (1.0 - in_the_room(world_pos)) * sun_reaches(world_pos.y, distance(CAMERA_POSITION_WORLD, world_pos), paint_sunline, paint_sun_reach);
+	grain = stroke - 0.5;
+	edge_light = 4.0;
 #endif
 }

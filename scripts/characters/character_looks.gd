@@ -10,6 +10,8 @@ const PROPS := "res://assets/characters/accesorios.glb"
 const PROPS_PAINT := preload("res://assets/characters/accesorios.webp")
 const BRUSH := preload("res://assets/paint/brush.png")
 const SHADER := preload("res://scripts/characters/character_painted.gdshader")
+const OUTLINE := preload("res://scripts/characters/outline.gdshader")
+static var _outline: ShaderMaterial
 
 static var _looks := {}  # look -> [Mesh, Skin, ShaderMaterial, {bone: its place on the one before}]
 static var _props := {}  # club, lantern... -> Mesh, placed as in the rest pose
@@ -33,6 +35,10 @@ static func _paint(texture: Texture2D) -> ShaderMaterial:
 	material.shader = SHADER
 	material.set_shader_parameter(&"paint", texture)
 	material.set_shader_parameter(&"brush", BRUSH)
+	if _outline == null:
+		_outline = ShaderMaterial.new()
+		_outline.shader = OUTLINE
+	material.next_pass = _outline
 	return material
 
 static func _person(look: StringName) -> Array:

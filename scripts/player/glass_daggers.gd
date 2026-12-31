@@ -19,6 +19,8 @@ const SPEED := Vector2(4.0, 9.0)
 const BLADE: Array[Vector3] = [Vector3(0.055, 0.015, 0.008), Vector3(0.080, 0.0215, 0.0085), Vector3(0.135, 0.0225, 0.0078), Vector3(0.180, 0.0200, 0.0070), Vector3(0.235, 0.0165, 0.0058), Vector3(0.280, 0.0095, 0.0040), Vector3(LENGTH, 0.0, 0.0)]
 const GRIP: Array[Vector3] = [Vector3(-0.084, 0.0, 0.0), Vector3(-0.080, 0.017, 0.015), Vector3(-0.066, 0.018, 0.016), Vector3(-0.060, 0.0125, 0.011), Vector3(0.045, 0.0145, 0.0125), Vector3(0.052, 0.020, 0.0135), Vector3(0.066, 0.019, 0.0125), Vector3(0.068, 0.0, 0.0)]
 
+const BEYOND := 0.19  # of the dagger, past its point (blade_trail.gdshader)
+
 var drawn := false
 ## How much of a stroke there is right now, both hands (tests).
 var painted := 0.0
@@ -108,6 +110,7 @@ func _draw_way(blow: StringName, hand: StringName) -> void:
 		var made_up := _body.get_reach(blow, hand, second)
 		for side in 2:
 			rows.append(where * points[2 * i + side].lerp(points[2 * i + 2 + side], at - i) + made_up)
+		rows[-1] += (rows[-1] - rows[-2]) * BEYOND  # room for the ink outside the point
 		fast.append(smoothstep(SPEED.x, SPEED.y, (where.basis * (points[2 * i + 3] - points[2 * i + 1])).length() * PER_SECOND) if second > 0.0 else 0.0)
 	if fast.max() < 0.02:
 		return

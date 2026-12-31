@@ -2,7 +2,8 @@ shader_type spatial;
 // People and what they carry: one painted texture shared by every look (tools/personajes).
 // Vertex colour: R = cloth that takes `dye` (glass of a lantern: glows), G = steel, B = how loose
 // the cloth hangs, A = shade (lining).
-render_mode unshaded, shadows_disabled;
+render_mode ambient_light_disabled;
+#define SUN_IN_LIGHT
 #include "res://scripts/characters/people_light.gdshaderinc"
 
 uniform sampler2D paint : source_color, filter_linear_mipmap;
@@ -37,8 +38,14 @@ void fragment() {
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - world_pos);
 	vec3 color = light_person(base, normalize(world_n), world_pos, eye, lamp, tone, COLOR.g * steel, rim);
 	color = inked(color, normalize(world_n), eye, tone, world_pos.y - ink);
-	ALBEDO = color_out(color + base * COLOR.r * glow);
+	color += base * COLOR.r * glow;
 	// The same edge of light as allomantic_sight.gdshader.
 	float edge = pow(1.0 - abs(dot(normalize(world_n), eye)), 1.7);
-	ALBEDO += mix(vec3(0.16, 0.50, 1.0), vec3(0.72, 0.90, 1.0), edge) * (0.30 + 1.5 * edge) * clamp(0.10 + edge, 0.0, 1.0) * COLOR.g * felt;
+	color += mix(vec3(0.16, 0.50, 1.0), vec3(0.72, 0.90, 1.0), edge) * (0.30 + 1.5 * edge) * clamp(0.10 + edge, 0.0, 1.0) * COLOR.g * felt;
+	EMISSION = color_out(color);
+	ALBEDO = color_out(base * over_the_ink(tone, world_pos.y - ink));
+	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
+	sunned = (1.0 - in_the_room(world_pos)) * sun_reaches(world_pos.y, length(VERTEX), paint_sunline, paint_sun_reach);
+	grain = tone;
+	edge_light = rim;
 }

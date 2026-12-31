@@ -16,6 +16,7 @@ class_name CityMeshBuilder
 
 const STONES := preload("res://assets/paint/stones.webp")
 const STONES_RELIEF := preload("res://assets/paint/stones_relief.webp")
+const GROUND := preload("res://assets/city/ground.png")
 const SHADER := preload("res://scripts/city/city_painted.gdshader")
 const BRUSH := preload("res://assets/paint/brush.png")
 
@@ -30,6 +31,10 @@ const KIND_PLASTER := 254.0 / 255.0
 const KIND_BRICK := 253.0 / 255.0
 const KIND_RUBBLE := 252.0 / 255.0
 const KIND_BOARDS := 250.0 / 255.0
+const KIND_RUSTIC := 249.0 / 255.0
+## The same stone going round a tower: cylinder() puts it by itself.
+const KIND_ROUND := 248.0 / 255.0
+const KIND_ROUND_RUSTIC := 247.0 / 255.0
 ## Leaded windows under a pointed arch, lit and dark, and the coloured glass of the great ones.
 const KIND_LEAD_GLOW := 0.30
 const KIND_LEAD_GLASS := 0.10
@@ -54,6 +59,7 @@ static func painted_material() -> ShaderMaterial:
 	material.set_shader_parameter("brush", BRUSH)
 	material.set_shader_parameter("stones", STONES)
 	material.set_shader_parameter("stones_relief", STONES_RELIEF)
+	material.set_shader_parameter("ground", GROUND)
 	return material
 
 func is_empty() -> bool:
@@ -277,7 +283,7 @@ func box_basis(center: Vector3, basis: Basis, size: Vector3, color: Color, kind:
 
 ## Gable roof. Base centred at `base` (eave height), ridge parallel to the local X
 ## axis (the facade width `w`), `d` deep, `rise` tall.
-func gable(base: Vector3, yaw: float, w: float, d: float, rise: float, roof_color: Color, gable_color: Color) -> void:
+func gable(base: Vector3, yaw: float, w: float, d: float, rise: float, roof_color: Color, gable_color: Color, roof_kind := KIND_PAINT, gable_kind := KIND_PAINT) -> void:
 	var b := Basis(Vector3.UP, yaw)
 	var x := b.x * (w * 0.5)
 	var z := b.z * (d * 0.5)
@@ -285,13 +291,13 @@ func gable(base: Vector3, yaw: float, w: float, d: float, rise: float, roof_colo
 	var ridge_b := base + x + Vector3.UP * rise
 	var front_n := (Vector3.UP * (d * 0.5) - b.z * rise).normalized()
 	var back_n := (Vector3.UP * (d * 0.5) + b.z * rise).normalized()
-	var eave := _col(roof_color, KIND_PAINT, 0.86)
-	var ridge := _col(roof_color, KIND_PAINT, 1.06)
+	var eave := _col(roof_color, roof_kind, 0.86)
+	var ridge := _col(roof_color, roof_kind, 1.06)
 	var slope_uv := _rect_uv(w * 0.5, Vector2(d * 0.5, rise).length() * 0.5)
 	_poly([base - x - z, base + x - z, ridge_b, ridge_a], front_n, [eave, eave, ridge, ridge], slope_uv)
 	_poly([base + x + z, base - x + z, ridge_a, ridge_b], back_n, [eave, eave, ridge, ridge], slope_uv)
-	var g := _col(gable_color, KIND_PAINT)
-	var g_top := _col(gable_color, KIND_PAINT, 1.05)
+	var g := _col(gable_color, gable_kind)
+	var g_top := _col(gable_color, gable_kind, 1.05)
 	var g_uv := _triangle_uv(d * 0.5, rise * 0.5)
 	_poly([base - x - z, base - x + z, ridge_a], -b.x, [g, g, g_top], g_uv)
 	_poly([base + x + z, base + x - z, ridge_b], b.x, [g, g, g_top], g_uv)
@@ -325,10 +331,13 @@ func _underside(base: Vector3, x: Vector3, z: Vector3, shade: Color) -> void:
 
 func cylinder(base: Vector3, r_bottom: float, r_top: float, height: float, segments: int, color: Color, kind: float = KIND_PAINT, cap_top: bool = true, ao: float = 0.85) -> void:
 	var top_center := base + Vector3.UP * height
-	var low := _col(color, kind, ao)
-	var up := _col(color, kind)
+	var round_kind := kind
+	if kind > 0.97 and maxf(r_bottom, r_top) > 0.9:
+		round_kind = KIND_ROUND_RUSTIC if is_equal_approx(kind, KIND_RUSTIC) else KIND_ROUND
+	var low := _col(color, round_kind, ao)
+	var up := _col(color, round_kind)
 	var slope := (r_bottom - r_top) / maxf(height, 0.001)
-	var side_uv: Array[Vector2] = [Vector2(0.0, -height * 0.5), Vector2(0.0, -height * 0.5), Vector2(0.0, height * 0.5), Vector2(0.0, height * 0.5)]
+	var side := TAU * (r_bottom + r_top) * 0.5 / float(segments) if round_kind != kind else 0.0
 	for i in range(segments):
 		var a0 := TAU * float(i) / float(segments)
 		var a1 := TAU * float(i + 1) / float(segments)
@@ -336,6 +345,8 @@ func cylinder(base: Vector3, r_bottom: float, r_top: float, height: float, segme
 		var d1 := Vector3(cos(a1), 0, sin(a1))
 		var dm := (d0 + d1).normalized()
 		var n := (dm + Vector3.UP * slope).normalized()
+		var from := side * float(i)
+		var side_uv: Array[Vector2] = [Vector2(from, -height * 0.5), Vector2(from + side, -height * 0.5), Vector2(from + side, height * 0.5), Vector2(from, height * 0.5)]
 		_poly([base + d0 * r_bottom, base + d1 * r_bottom, top_center + d1 * r_top, top_center + d0 * r_top], n, [low, low, up, up], side_uv)
 	if cap_top and r_top > 0.001:
 		var cap: Array[Vector3] = []

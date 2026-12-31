@@ -271,7 +271,7 @@ PLAZAS = [
     ("Plaza del Bronce", (650, 717), 24),
     ("Plaza del Latón", (1094, 702), 24),
     ("Plaza del Cinc", (1133, 574), 20),
-    ("Plaza de los Recovecos", (490, 372), 24),
+    ("Encrucijada Cuatropozos", (490, 372), 24),
     ("Plaza del Comercio", (552, 652), 22),
     ("Plaza del Estaño", (938, 370), 18),
 ]

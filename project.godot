@@ -66,6 +66,14 @@ paint_sunline={
 "type": "float",
 "value": -50.0
 }
+paint_clock={
+"type": "float",
+"value": 0.0
+}
+paint_sun_reach={
+"type": "float",
+"value": 120.0
+}
 paint_wave={
 "type": "vec3",
 "value": Vector3(0, -340, 100000)

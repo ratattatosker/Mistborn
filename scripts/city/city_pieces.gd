@@ -173,7 +173,6 @@ func _instance(root: Node3D, prefix: String, k: Vector2i, cell: float, b: CityMe
 	mi.name = "%s_%d_%d" % [prefix, k.x, k.y]
 	mi.mesh = b.commit(_material, origin)
 	mi.position = origin
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	root.add_child(mi)
 	return mi
@@ -254,12 +253,12 @@ func _landmark(c: Vector3, yaw: float, w: float, d: float, h: float) -> void:
 ## `metal`: how many roofs in ten have a piece of it, and which.
 const STYLES := {
 	"skaa": {
-		"base": Color(0.34, 0.33, 0.33),
-		"walls": [Color(0.45, 0.44, 0.44), Color(0.39, 0.38, 0.38), Color(0.49, 0.48, 0.46), Color(0.37, 0.37, 0.38)],
+		"base": Color(0.46, 0.40, 0.35),
+		"walls": [Color(0.54, 0.47, 0.41), Color(0.48, 0.42, 0.37), Color(0.57, 0.52, 0.46), Color(0.46, 0.43, 0.40)],
 		"roofs": [Color(0.19, 0.18, 0.19), Color(0.23, 0.22, 0.22), Color(0.19, 0.19, 0.20)],
 		"trim": Color(0.23, 0.22, 0.21), "floor_h": 3.0, "old": true, "timber": true,
-		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_PLASTER, BUILDER.KIND_PLASTER, BUILDER.KIND_RUBBLE, BUILDER.KIND_BOARDS],
-		"bay": 3.0, "win": Vector2(0.85, 1.25), "lit": 0.12, "shutters": true, "belts": false, "shops": 0.0,
+		"foot": BUILDER.KIND_BOARDS, "made": [BUILDER.KIND_BOARDS], "tiles": BUILDER.KIND_BOARDS,
+		"bay": 3.0, "win": Vector2(0.85, 1.25), "lit": 0.12, "ajar": 18, "shutters": true, "belts": false, "shops": 0.0,
 		"metal": 0.75, "metal_kind": "chimney", "wall_lanterns": 0.10,
 	},
 	"vieja": {
@@ -267,8 +266,8 @@ const STYLES := {
 		"walls": [Color(0.55, 0.51, 0.48), Color(0.52, 0.48, 0.46), Color(0.60, 0.57, 0.54), Color(0.49, 0.47, 0.47)],
 		"roofs": [Color(0.34, 0.27, 0.26), Color(0.29, 0.24, 0.24), Color(0.28, 0.27, 0.27)],
 		"trim": Color(0.62, 0.61, 0.59), "floor_h": 3.4, "old": true, "arch": true, "gables": 0.45,
-		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_PAINT, BUILDER.KIND_PLASTER, BUILDER.KIND_BRICK],
-		"bay": 3.2, "win": Vector2(1.0, 1.6), "lit": 0.22, "shutters": true, "belts": true, "shops": 0.4,
+		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_BRICK], "tiles": BUILDER.KIND_BRICK,
+		"bay": 3.2, "win": Vector2(1.0, 1.6), "lit": 0.22, "ajar": 12, "shutters": true, "belts": true, "shops": 0.4,
 		"metal": 0.85, "metal_kind": "finial", "wall_lanterns": 0.06,
 	},
 	"hotel": {
@@ -276,7 +275,7 @@ const STYLES := {
 		"walls": [Color(0.66, 0.63, 0.59), Color(0.62, 0.59, 0.56), Color(0.59, 0.54, 0.52), Color(0.69, 0.66, 0.64)],
 		"roofs": [Color(0.32, 0.30, 0.31), Color(0.36, 0.31, 0.29), Color(0.28, 0.27, 0.29)],
 		"trim": Color(0.71, 0.69, 0.67), "floor_h": 3.6, "arch": true, "gables": 0.7,
-		"foot": BUILDER.KIND_PAINT, "made": [BUILDER.KIND_CLEAN, BUILDER.KIND_PLASTER],
+		"foot": BUILDER.KIND_CLEAN, "made": [BUILDER.KIND_CLEAN], "tiles": BUILDER.KIND_PAINT,
 		"bay": 3.2, "win": Vector2(1.05, 1.8), "lit": 0.30, "shutters": true, "belts": true, "shops": 0.5,
 		"metal": 0.9, "metal_kind": "finial", "wall_lanterns": 0.05,
 	},
@@ -293,8 +292,8 @@ const STYLES := {
 		"walls": [Color(0.57, 0.51, 0.46), Color(0.61, 0.57, 0.52), Color(0.51, 0.45, 0.41), Color(0.57, 0.54, 0.52)],
 		"roofs": [Color(0.31, 0.28, 0.26), Color(0.33, 0.27, 0.25), Color(0.27, 0.26, 0.27)],
 		"trim": Color(0.59, 0.55, 0.50), "floor_h": 3.6, "arch": true, "timber": true, "gables": 0.55,
-		"foot": BUILDER.KIND_PAINT, "made": [BUILDER.KIND_BRICK, BUILDER.KIND_BRICK, BUILDER.KIND_PLASTER],
-		"bay": 3.2, "win": Vector2(1.05, 1.6), "lit": 0.24, "shutters": true, "belts": true, "shops": 0.85,
+		"foot": BUILDER.KIND_BRICK, "made": [BUILDER.KIND_BRICK], "tiles": BUILDER.KIND_BRICK,
+		"bay": 3.2, "win": Vector2(1.05, 1.6), "lit": 0.24, "ajar": 8, "shutters": true, "belts": true, "shops": 0.85,
 		"metal": 0.85, "metal_kind": "hoist", "wall_lanterns": 0.05,
 	},
 	"fabrica": {
@@ -302,7 +301,7 @@ const STYLES := {
 		"walls": [Color(0.44, 0.29, 0.24), Color(0.39, 0.27, 0.23), Color(0.35, 0.30, 0.28)],
 		"roofs": [Color(0.20, 0.19, 0.19), Color(0.25, 0.23, 0.22)],
 		"trim": Color(0.33, 0.31, 0.30), "floor_h": 4.8, "arch": true,
-		"foot": BUILDER.KIND_BRICK, "made": [BUILDER.KIND_BRICK],
+		"foot": BUILDER.KIND_BRICK, "made": [BUILDER.KIND_BRICK], "tiles": BUILDER.KIND_BRICK,
 		"bay": 4.0, "win": Vector2(1.6, 2.0), "lit": 0.25, "shutters": false, "belts": false, "shops": 0.0,
 		"metal": 1.0, "metal_kind": "vent", "wall_lanterns": 0.0,
 	},
@@ -311,7 +310,7 @@ const STYLES := {
 		"walls": [Color(0.46, 0.40, 0.37), Color(0.51, 0.48, 0.44), Color(0.43, 0.38, 0.35)],
 		"roofs": [Color(0.24, 0.22, 0.22), Color(0.21, 0.20, 0.21)],
 		"trim": Color(0.30, 0.26, 0.23), "floor_h": 3.8, "old": true, "timber": true,
-		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_BOARDS, BUILDER.KIND_BRICK],
+		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_BOARDS, BUILDER.KIND_BRICK], "tiles": BUILDER.KIND_BOARDS,
 		"bay": 3.4, "win": Vector2(1.0, 1.6), "lit": 0.18, "shutters": true, "belts": false, "shops": 0.0,
 		"metal": 0.9, "metal_kind": "hoist", "wall_lanterns": 0.0,
 	},
@@ -338,6 +337,7 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 	var stone_kind := KIND_CLEAN if style.has("clean") else KIND_PAINT
 	var upper: Array = style.get("made", [stone_kind])
 	var wall_kind: float = upper[posmod(hash(Vector2i((Vector2(c.x, c.z) * 5.0).round())), upper.size())]
+	var tiles: float = style.get("tiles", KIND_PAINT)
 	mass.box(c + Vector3.UP * (fh * 0.5), Vector3(w, fh, d), base_col, float(style.get("foot", stone_kind)), yaw, 0.78)
 	mass.box(c + Vector3.UP * (fh + (height - fh) * 0.5), Vector3(w - 0.02, height - fh, d - 0.02), wall, wall_kind, yaw, 0.9)
 	var top := c + Vector3.UP * height
@@ -356,7 +356,7 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 			var ry := yaw if along else yaw + PI * 0.5
 			var rb := Basis(Vector3.UP, ry)
 			rise = clampf(dd * 0.30, 1.2, 7.0)
-			mass.gable(top, ry, ww, dd, rise, roof_col, wall)
+			mass.gable(top, ry, ww, dd, rise, roof_col, wall, tiles, wall_kind)
 			for end: float in [-1.0, 1.0]:
 				var e := rb.x * (end * (ww * 0.5 - 0.4))
 				for side: float in [-1.0, 1.0]:
@@ -378,7 +378,7 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 			var peak := clampf(minf(w, d) * 0.28, 1.6, 6.0)
 			rise = 0.4 + peak
 			mass.box(top + Vector3.UP * 0.2, Vector3(w + 0.7, 0.4, d + 0.7), trim, KIND_PAINT, yaw)
-			mass.pyramid(top + Vector3.UP * 0.4, yaw, w + 0.5, d + 0.5, peak, roof_col)
+			mass.pyramid(top + Vector3.UP * 0.4, yaw, w + 0.5, d + 0.5, peak, roof_col, tiles)
 			for sx: float in [-0.5, 0.5]:
 				for sz: float in [-0.5, 0.5]:
 					var corner := b.x * (sx * w) + b.z * (sz * d)
@@ -432,7 +432,7 @@ func _sawtooth(top: Vector3, yaw: float, w: float, d: float, style: Dictionary, 
 	var tooth := w / float(teeth)
 	for i in range(teeth):
 		var tc := top + b.x * (-w * 0.5 + tooth * (float(i) + 0.5))
-		_mass_at(top).gable(tc, yaw + PI * 0.5, d + 0.6, tooth, 3.2, _vary(_pick(style["roofs"])), _vary(_pick(style["walls"])))
+		_mass_at(top).gable(tc, yaw + PI * 0.5, d + 0.6, tooth, 3.2, _vary(_pick(style["roofs"])), _vary(_pick(style["walls"])), style.get("tiles", KIND_PAINT), BUILDER.KIND_BRICK)
 		_col_gable(tc, yaw + PI * 0.5, d, tooth, 3.2)
 		detail.box(tc + b.x * (tooth * 0.18) + Vector3.UP * 1.7, Vector3(0.3, 0.5, d * 0.9), Color(1.0, 0.6, 0.3), KIND_GLOW if _rng.randf() < 0.5 else KIND_PAINT, yaw)
 	return 3.2
@@ -508,7 +508,11 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 				elif i == door_bay:
 					var door := face + right * off + Vector3.UP * 1.35
 					detail.arch(door + n * 0.05, right, 0.80, 1.40, n, trim)
-					detail.arch(door + Vector3.DOWN * 0.08 + n * 0.08, right, 0.62, 1.22, n, _vary(WOOD))
+					var leaf := _vary(WOOD)
+					if posmod(hash(door.snapped(Vector3.ONE)), 100) < int(style.get("ajar", 0)):
+						_ajar(door, right, n, leaf, detail)
+					else:
+						detail.arch(door + Vector3.DOWN * 0.08 + n * 0.08, right, 0.62, 1.22, n, leaf)
 				elif _rng.randf() < float(style["shops"]):
 					var shop := face + right * off + Vector3.UP * 1.72
 					_shop_awning(face + right * off, n, right, minf(spacing * 0.42, 1.6) + 0.1, detail)
@@ -632,7 +636,7 @@ func _skyline(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, h
 	for k in many:
 		var foot := face + right * (0.0 if many == 1 else fw * (0.5 * float(k) - 0.25)) + Vector3.UP * (height + 0.35)
 		var mid := foot - n * (back * 0.5 - 0.15)
-		mass.gable(mid, atan2(-n.z, n.x), back, wide, tall, slate, wall)
+		mass.gable(mid, atan2(-n.z, n.x), back, wide, tall, slate, wall, style.get("tiles", KIND_PAINT), (style.get("made", [stone_kind]) as Array)[0])
 		_col_gable(mid, atan2(-n.z, n.x), back, wide, tall)
 		var lit := pick % 3 == 0
 		_window(foot + n * 0.17 + Vector3.UP * (tall * 0.36), n, right, Vector2(wide * 0.13, tall * 0.27), _window_color(lit), lit, trim, true, detail)
@@ -669,6 +673,14 @@ func _washing(at: Vector3, n: Vector3, right: Vector3, spacing: float, detail: C
 		detail.cloth(line + right * left, line + right * (left + wide), Vector3.DOWN * (0.5 + 0.004 * float(pick)), 2, grey)
 		left += wide + 0.10 + 0.002 * float(pick)
 		k += 1
+
+## A door left ajar: the light of the house in the gap (director 2026-12-31).
+func _ajar(door: Vector3, right: Vector3, n: Vector3, wood: Color, detail: CityMeshBuilder) -> void:
+	var foot := door + Vector3.DOWN * 1.30 + n * 0.08
+	var gap: Array[Vector3] = [foot - right * 0.60, foot + right * 0.60, foot + right * 0.60 + Vector3.UP * 1.95, foot - right * 0.60 + Vector3.UP * 1.95]
+	detail.face(gap, n, Color(LANTERN.r, LANTERN.g, LANTERN.b, KIND_GLOW), 0.0, 0.0)
+	var leaf := (right * 0.80 + n * 0.60).normalized()
+	detail.box_basis(foot - right * 0.60 + leaf * 0.60 + Vector3.UP * 0.99, Basis(leaf, Vector3.UP, leaf.cross(Vector3.UP)), Vector3(1.20, 1.98, 0.06), wood, KIND_PAINT, 0.9)
 
 ## A course of large stones at the foot of a street wall, open where the door is.
 func _plinth(face: Vector3, n: Vector3, right: Vector3, fw: float, door: float, trim: Color, detail: CityMeshBuilder, fy: float) -> void:
@@ -912,8 +924,8 @@ func _barge(c: Vector3, yaw: float) -> void:
 	var props := _props_at(c)
 	var b := Basis(Vector3.UP, yaw)
 	var cargo := c + b.x * 5.5 + Vector3.UP * 1.1
-	props.box(c + Vector3.UP * 0.3, Vector3(16.0, 1.2, 5.0), _vary(Color(0.30, 0.22, 0.16)), KIND_PAINT, yaw, 0.7)
-	props.box(c + Vector3.UP * 1.3, Vector3(5.0, 1.6, 3.6), _vary(Color(0.38, 0.30, 0.22)), KIND_PAINT, yaw)
+	props.box(c + Vector3.UP * 0.3, Vector3(16.0, 1.2, 5.0), _vary(Color(0.30, 0.22, 0.16)), BUILDER.KIND_BOARDS, yaw, 0.7)
+	props.box(c + Vector3.UP * 1.3, Vector3(5.0, 1.6, 3.6), _vary(Color(0.38, 0.30, 0.22)), BUILDER.KIND_BOARDS, yaw)
 	props.box(cargo, Vector3(3.0, 0.8, 3.0), IRON_RUST, KIND_METAL, yaw)
 	_col_box(c + Vector3.UP * 0.3, Vector3(16.0, 1.2, 5.0), b)
 	_new_anchor("Barcaza", "Carga de hierro de la barcaza", cargo, Vector3(3.2, 1.0, 3.2), Vector3(3.0, 0.8, 3.0), false, yaw)

@@ -6,7 +6,7 @@ render_mode unshaded, blend_premul_alpha, skip_vertex_transform, depth_draw_neve
 // smoke and sparks over 3D. One card per drawing, one draw call for all: the script writes a
 // card once and then only hands over the clock.
 
-uniform sampler2D sheet : filter_linear_mipmap;  // rows of 8 frames: R tone, G opacity, B heat
+uniform sampler2D sheet : filter_linear_mipmap;  // rows of 8 frames: R tone, G opacity, B heat, A line of ink round it
 uniform float clock = 0.0;
 
 varying flat vec4 tint;
@@ -52,11 +52,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 drawn = texture(sheet, UV).rgb;
+	vec4 drawn = texture(sheet, UV);
 	vec3 paint = tint.rgb * around * (0.12 + 1.25 * drawn.r);
 	// The hottest part goes pale, never plain white: the colour has to say what it is.
 	vec3 light = tint.rgb * (0.16 + 0.95 * drawn.r) + (vec3(0.35) + tint.rgb * 0.9) * drawn.b * drawn.b;
 	float cover = drawn.g * mix(0.6, 1.0, tint.a);  // dust lets the street through
+	// Black ink round every drawing, as round everything else (director 2026-12-31).
+	float ink = drawn.a * (1.0 - drawn.g) * mix(0.55, 1.0, tint.a);
 	ALBEDO = color_out(mix(paint, light, tint.a)) * cover;
-	ALPHA = cover * (1.0 - 0.35 * tint.a);
+	ALPHA = max(cover * (1.0 - 0.35 * tint.a), ink);
 }

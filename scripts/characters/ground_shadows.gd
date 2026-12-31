@@ -12,6 +12,7 @@ const MOST := 32
 
 var _people: Array[Node] = []
 var _refresh := 0.0
+var paint: ShaderMaterial
 var _player: CharacterBody3D
 
 func _ready() -> void:
@@ -26,10 +27,10 @@ func _ready() -> void:
 			cards.set_uv(corner)
 			cards.set_uv2(Vector2(card, 0.0))
 			cards.add_vertex(Vector3(corner.x, 0.0, corner.y))
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://scripts/characters/ground_shadow.gdshader")
-	mat.set_shader_parameter(&"brush", MistbornLooks.BRUSH)
-	cards.set_material(mat)
+	paint = ShaderMaterial.new()
+	paint.shader = preload("res://scripts/characters/ground_shadow.gdshader")
+	paint.set_shader_parameter(&"brush", MistbornLooks.BRUSH)
+	cards.set_material(paint)
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true

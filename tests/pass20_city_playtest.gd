@@ -125,7 +125,7 @@ func _run() -> void:
 	var turned := mist.is_enabled() and atmosphere.is_mist_night()
 	atmosphere.set("_clock", LuthadelAtmosphere.NIGHTFALL_SECONDS - 0.01)
 	await _frames(5)
-	_check("nightfall_ash_then_lamps_then_mist", opens and still_dusk and turned and not ash.visible and not env.fog_enabled and is_equal_approx(moon.light_energy, 0.42), [opens, still_dusk, turned, moon.light_energy])
+	_check("nightfall_ash_then_lamps_then_mist", opens and still_dusk and turned and not ash.visible and not env.fog_enabled and is_equal_approx(moon.light_energy, 0.34), [opens, still_dusk, turned, moon.light_energy])
 	atmosphere.start_nightfall()
 	atmosphere.finish_nightfall()
 	_check("nightfall_can_be_finished", mist.is_enabled() and not ash.visible)

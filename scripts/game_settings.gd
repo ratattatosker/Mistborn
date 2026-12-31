@@ -29,6 +29,8 @@ const PRESETS: Array[Dictionary] = [
 	{
 		# Bajo: no glow, short ranges, two lamp lights.
 		"surface_detail": 22.0,
+		# Shadows: of the sun (map, cuts, metres) and of the nearest lanterns.
+		"sun_shadow": 2048, "sun_splits": 1, "sun_reach": 60.0, "real_lamps": 0,
 		"glow": false,
 		"lamp_lights": 2,
 		"detail_range": 120.0,
@@ -43,6 +45,8 @@ const PRESETS: Array[Dictionary] = [
 		# Medio: the distances of the director's laptop. No glow: the lamps have painted halos,
 		# so it cost a fifth of the frame for almost the same picture (2026-12-22).
 		"surface_detail": 40.0,
+		# Shadows: of the sun (map, cuts, metres) and of the nearest lanterns.
+		"sun_shadow": 4096, "sun_splits": 2, "sun_reach": 110.0, "real_lamps": 2,
 		"glow": false,
 		"lamp_lights": 4,
 		"detail_range": 170.0,
@@ -56,6 +60,8 @@ const PRESETS: Array[Dictionary] = [
 	{
 		# Alto: longer ranges, finer mist and glow.
 		"surface_detail": 60.0,
+		# Shadows: of the sun (map, cuts, metres) and of the nearest lanterns.
+		"sun_shadow": 4096, "sun_splits": 4, "sun_reach": 180.0, "real_lamps": 4,
 		"glow": true,
 		"lamp_lights": 6,
 		"detail_range": 230.0,

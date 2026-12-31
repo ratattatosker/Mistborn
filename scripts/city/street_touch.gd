@@ -10,7 +10,8 @@ const SMOKE_SHADER := preload("res://scripts/city/street_smoke.gdshader")
 const PRINT_SHADER := preload("res://scripts/city/street_print.gdshader")
 const BRUSH := preload("res://assets/paint/brush.png")
 const EFFECTS := preload("res://assets/paint/effects.png")
-const PRINTS := 96
+const PRINTS := 256
+const GROUND := preload("res://assets/city/ground.png")
 ## Lanterns that swing at once, how near you pass (m), how fast (m/s), and their pendulum.
 const SWINGS := 3
 const SWING_NEAR := 3.2
@@ -30,6 +31,7 @@ var _was_open := false
 var _clock := 0.0
 var _left_foot := false
 var _damp: Image
+var _soil: Image
 var _player: CharacterBody3D
 var _mist: MistbornMistVolume
 
@@ -46,8 +48,9 @@ func setup(city_paint: ShaderMaterial, fires: PackedVector3Array, chimneys: Pack
 	var paint := ShaderMaterial.new()
 	paint.shader = PRINT_SHADER
 	paint.set_shader_parameter("brush", BRUSH)
+	paint.set_shader_parameter("ground", GROUND)
 	var sole := PlaneMesh.new()
-	sole.size = Vector2(0.19, 0.42)
+	sole.size = Vector2(0.22, 0.46)
 	_prints = _cards("Prints", sole, paint, PRINTS)
 	for i in range(PRINTS):
 		_prints.multimesh.set_instance_transform(i, Transform3D(Basis(), Vector3.DOWN * 500.0))
@@ -162,6 +165,12 @@ func in_puddle(p: Vector3) -> bool:
 		_damp = BRUSH.get_image()
 		if _damp.is_compressed():
 			_damp.decompress()
+		_soil = GROUND.get_image()
+		_soil.resize(512, 512)
+	# None where nobody sweeps: the ash drinks them.
+	var there := Vector2i(((Vector2(p.x, p.z) - LuthadelDistrict.LAMP_CENTER) / LuthadelDistrict.LAMP_SPAN + Vector2.ONE * 0.5) * 512.0).clampi(0, 511)
+	if _soil.get_pixelv(there).g > 0.6:
+		return false
 	var uv := (Vector2(p.x, p.z) + 2.0 * Vector2(sin(p.y * 1.7), cos(p.y * 2.3))) * 0.031 + Vector2.ONE * 0.37
 	return _damp.get_pixel(posmod(int(uv.x * _damp.get_width()), _damp.get_width()), posmod(int(uv.y * _damp.get_height()), _damp.get_height())).a > 0.6
 

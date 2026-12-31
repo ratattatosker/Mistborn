@@ -1,5 +1,5 @@
 class_name LuthadelDistrict
-extends CityLandmarks
+extends CityDressing
 
 ## Luthadel, the capital of the Final Empire (Era 1), 1.7 x 1.2 km inside its wall: the river
 ## Channerel, eight gates named after the metals, fifteen quarters, the keeps of the Great Houses
@@ -24,7 +24,6 @@ const GUARD := preload("res://scripts/ai/guard.gd")
 const MASKER := preload("res://scripts/perception/ambient_masker.gd")
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
 
-const WATER_Y := -0.55
 
 const SPAWN := Vector3(104.7, 0.25, -414.8)  # Ahlstrom square, by its fire
 ## A flat roof of the noble quarter: House Venture ahead, the other keeps on both sides and Kredik Shaw behind.
@@ -53,7 +52,7 @@ const DARK := 10.0
 ## One stack of boxes in this many is loose: Pewter breaks it.
 const LOOSE_BOXES := 16
 const MISSION_LEDGER := MistbornOakChamber.LEDGER
-const COBBLES := Color(0.27, 0.25, 0.24)
+const COBBLES := Color(0.60, 0.575, 0.56)
 const ASH_PLAIN := Color(0.33, 0.31, 0.30)
 
 ## The soot, the ash and the money of each quarter, over the colours of its houses.
@@ -93,6 +92,9 @@ var _lamp_covers := {}
 var lamps_broken := 0
 var lamps_relit := 0
 var _lamp_boost := 1.0
+var _lamp_dawn := 0.0  # the lanterns with real light come up little by little, once it is night
+var _near_lamps := PackedVector3Array()
+var _ground_shadows: MistbornGroundShadows
 var refuges: Array[Node] = []
 var test_people: Array[Node] = []
 var guards: Array[Node] = []
@@ -196,6 +198,7 @@ func build() -> void:
 	_rng.seed = seed_value + 1
 	_build_yards()
 	_build_squares()
+	_build_dressing()
 	_build_keeps()
 	_build_counting_house()
 	_build_venture_walls()
@@ -227,12 +230,14 @@ func build() -> void:
 	add_child(jobs)
 	mission.finished.connect(func(_summary: Dictionary) -> void: jobs.start())
 	_build_people()
+	_lay_near(START, _later.size())
 	_commit_meshes()
 	_build_light_pool()
 	street_touch = MistbornStreetTouch.new()
 	street_touch.name = "StreetTouch"
 	add_child(street_touch)
 	street_touch.setup(_material, _fires, _smokes, _lamp_positions)
+	add_child(MistbornStreetRats.new())
 
 func _make_materials() -> void:
 	var ripples := NoiseTexture2D.new()
@@ -251,6 +256,7 @@ func _make_materials() -> void:
 	_water_material = ShaderMaterial.new()
 	_water_material.shader = WATER_SHADER
 	_water_material.set_shader_parameter("ripple_noise", ripples)
+	_water_material.set_shader_parameter("ground", BUILDER.GROUND)
 
 func get_city_material() -> ShaderMaterial:
 	return _material
@@ -299,7 +305,7 @@ func _build_ground() -> void:
 		_mass_at(LuthadelPlan.on_ground(_middle(block))).floor_shape(block, 0.03, _vary(PAVEMENT, 0.03))
 	for a: Array in plan.data["avenidas"]:
 		for way in Geometry2D.clip_polyline_with_polygon(LuthadelPlan.outline(a[2]), plan.water[0]):
-			_pave(way, float(a[1]) * 0.36, Color(0.33, 0.30, 0.28))
+			_pave(way, float(a[1]) * 0.36, COBBLES.lightened(0.05))
 
 ## A strip along a line, with its corners mitred.
 func _pave(way: PackedVector2Array, half: float, color: Color) -> void:
@@ -352,7 +358,7 @@ func _build_river() -> void:
 				continue
 			var c := LuthadelPlan.on_ground(mid)
 			var yaw := atan2(-along.y, along.x)
-			_mass_at(c).box(c + LuthadelPlan.on_ground(land * 0.4, RIVER_BED * 0.5), Vector3(a.distance_to(b) + 0.3, -RIVER_BED, 0.8), stone, KIND_PAINT, yaw, 0.6)
+			_mass_at(c).box(c + LuthadelPlan.on_ground(land * 0.4, RIVER_BED * 0.5), Vector3(a.distance_to(b) + 0.3, -RIVER_BED, 0.8), stone, BUILDER.KIND_RUSTIC, yaw, 0.6)
 			_mass_at(c).box(c + LuthadelPlan.on_ground(land * 0.6, 0.08), Vector3(a.distance_to(b) + 0.3, 0.16, 1.2), Color(0.52, 0.49, 0.45), KIND_PAINT, yaw)
 	for q: Array in plan.data["puentes"]:
 		_bridge(LuthadelPlan.at(q), LuthadelPlan.at(q, 2), float(q[4]))
@@ -430,20 +436,25 @@ func _manhole(p: Vector3) -> void:
 
 # ===================================================================== from the plan
 
+const SQUARE_METALS := {"Peltre": Color(0.42, 0.44, 0.50), "Bronce": Color(0.50, 0.34, 0.18), "Latón": Color(0.66, 0.50, 0.20), "Cinc": Color(0.50, 0.58, 0.68), "Estaño": Color(0.70, 0.70, 0.72)}
+
 func _build_squares() -> void:
+	var drawn := PackedVector4Array()
+	var metals := PackedColorArray()
 	for q: Array in plan.data["plazas"]:
 		var c := Vector3(q[1], 0.0, q[2])
 		var r := float(q[3])
-		var mass := _mass_at(c)
-		for i in 3:
-			var ring := (r - 1.0) * [1.0, 0.72, 0.44][i] as float
-			mass.cylinder(c + Vector3.UP * (0.02 + 0.012 * float(i)), ring, ring, 0.03, 32, Color(0.50, 0.46, 0.41) if i == 1 else Color(0.40, 0.37, 0.34), KIND_PAINT, true, 1.0)
+		drawn.append(Vector4(c.x, c.z, r, 0.0))
+		metals.append(SQUARE_METALS.get(String(q[0]).trim_prefix("Plaza del "), Color(0.42, 0.30, 0.20)))
 		match String(q[0]):
 			"Plaza de la Fuente":
+				_cages(c, r * 0.55)
 				_fountain(c)
 			"Plaza Ahlstrom":
 				_obelisk(c)
-			"Plaza de los Recovecos", "Plaza del Comercio":
+			"Encrucijada Cuatropozos":
+				_four_wells(c)
+			"Plaza del Comercio":
 				_courtyard_well(c)
 				var stalls := int(r / 3.2)
 				for k in stalls:
@@ -451,6 +462,10 @@ func _build_squares() -> void:
 					_stall(c + out * (r - 9.0), atan2(-out.x, -out.z))
 			_:
 				_metal_stone(c, String(q[0]).trim_prefix("Plaza del "))
+	_material.set_shader_parameter("square", drawn)
+	_material.set_shader_parameter("square_metal", metals)
+	_material.set_shader_parameter("square_drawing", preload("res://assets/city/squares.png"))
+	_material.set_shader_parameter("squares", drawn.size())
 	for q: Array in plan.data["puestos"]:
 		_stall(Vector3(q[0], 0.0, q[1]), q[2])
 
@@ -541,11 +556,12 @@ func _build_light_pool() -> void:
 	for i in range(8):
 		var light := OmniLight3D.new()
 		light.name = "LampLight_%d" % i
-		light.light_color = Color(1.0, 0.66, 0.38)
-		light.light_energy = 1.4
-		light.omni_range = 12.0
-		light.omni_attenuation = 1.3
-		light.shadow_enabled = false
+		light.light_color = Color(1.0, 0.78, 0.55)  # "lamp" of the night, in luthadel_atmosphere.gd
+		light.omni_range = 14.0
+		light.omni_attenuation = 0.7
+		light.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
+		light.shadow_bias = 0.06
+		light.shadow_blur = 1.3
 		light.light_specular = 0.3
 		light.visible = false
 		add_child(light)
@@ -553,10 +569,13 @@ func _build_light_pool() -> void:
 
 func _process(delta: float) -> void:
 	_check_player_death()
+	_lamp_dawn = move_toward(_lamp_dawn, 1.0 if _night else 0.0, delta * 0.4)
+	_share_lamps()
 	_light_timer -= delta
 	if _light_timer <= 0.0:
 		_light_timer = 0.25
 		_update_light_pool()
+		_lay_near(to_local(_camera_position()))
 	_region_timer -= delta
 	if _region_timer <= 0.0:
 		_region_timer = 0.5
@@ -566,36 +585,48 @@ func _camera_position() -> Vector3:
 	var cam := get_viewport().get_camera_3d()
 	return cam.global_position if cam != null else SPAWN
 
+## The nearest lanterns, nearest first: those with a real light, and one more that marks where they end.
 func _update_light_pool() -> void:
-	var wanted := int(_preset.get("lamp_lights", 4)) if _night else 0  # at dusk no lamp is lit yet
+	var wanted := 0
+	if _night:  # at dusk no lamp is lit yet
+		wanted = maxi(int(_preset.get("real_lamps", 2)), 0)
+		if wanted == 0:
+			wanted = int(_preset.get("lamp_lights", 2))
 	var cam := _camera_position()
-	# Partial selection of the N nearest lantern positions (N ≤ 8).
-	var best: Array[int] = []
-	var best_d: Array[float] = []
-	for i in range(_lamp_positions.size() if wanted > 0 else 0):
-		var d := _lamp_positions[i].distance_squared_to(cam)
-		if d > 3600.0 or _lamp_scale.get(_lamp_positions[i], 1.0) == 0.0:
-			continue
-		if best.size() < wanted:
-			best.append(i)
-			best_d.append(d)
-			continue
-		var worst := 0
-		for k in range(1, best_d.size()):
-			if best_d[k] > best_d[worst]:
-				worst = k
-		if d < best_d[worst]:
-			best[worst] = i
-			best_d[worst] = d
-	for i in range(_light_pool.size()):
+	var near: Array[Vector3] = []
+	for lamp in _lamp_positions if wanted > 0 else PackedVector3Array():
+		if lamp.distance_squared_to(cam) < 3600.0 and _lamp_scale.get(lamp, 1.0) > 0.0:
+			near.append(lamp)
+	near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(cam) < b.distance_squared_to(cam))
+	_near_lamps = PackedVector3Array(near.slice(0, wanted + 1))
+	for i in _light_pool.size():
 		var light := _light_pool[i]
-		if i < best.size():
-			light.global_position = _lamp_positions[best[i]]
-			light.visible = true
-			light.light_energy = 2.2 * _lamp_boost
-			light.omni_range = 14.0 * float(_lamp_scale.get(_lamp_positions[best[i]], 1.0))
-		else:
-			light.visible = false
+		light.visible = i < mini(wanted, near.size())
+		if light.visible:
+			light.global_position = near[i]
+			light.omni_range = 14.0 * float(_lamp_scale.get(near[i], 1.0))
+			light.shadow_enabled = int(_preset.get("real_lamps", 2)) > 0
+	_share_lamps()
+
+## A lantern goes from the baked map to a real light, and back, without a jump: how much it has of each.
+func _share_lamps() -> void:
+	var real := int(_preset.get("real_lamps", 2))
+	var told := PackedVector4Array()
+	var cam := _camera_position()
+	var last := 60.0 if _near_lamps.size() <= maxi(real, 1) else _near_lamps[-1].distance_to(cam)
+	for i in mini(_near_lamps.size(), _light_pool.size()):
+		var light := _light_pool[i]
+		if not light.visible:
+			continue
+		var share := clampf((last - light.global_position.distance_to(cam)) / 6.0, 0.0, 1.0) * _lamp_dawn if real > 0 else 1.0
+		light.light_energy = 2.9 * _lamp_boost * share
+		if real > 0:
+			told.append(Vector4(light.global_position.x, light.global_position.y, light.global_position.z, share))
+	for paint: ShaderMaterial in [_material, _ground_shadows.paint if _ground_shadows != null else null]:
+		if paint != null:
+			paint.set_shader_parameter("real_lamps", told.size())
+			if not told.is_empty():
+				paint.set_shader_parameter("real_lamp", told)
 
 func apply_quality(preset: Dictionary) -> void:
 	if preset.is_empty():
@@ -607,8 +638,10 @@ func apply_quality(preset: Dictionary) -> void:
 	var budget := get_effective_visibility_budget()
 	for mi in _mass_instances:
 		mi.visibility_range_end = minf(float(preset["far_range"]), budget.x)
+	var fine := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if int(preset.get("sun_splits", 2)) > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mi in _detail_instances:
 		mi.visibility_range_end = minf(float(preset["detail_range"]), budget.y)
+		mi.cast_shadow = fine
 	for mi in _prop_instances:
 		mi.visibility_range_end = minf(float(preset["prop_range"]), budget.z)
 	var people_range := get_people_draw_distance()
@@ -690,9 +723,6 @@ func set_lamp_boost(value: float) -> void:
 	if absf(value - _lamp_boost) < 0.01:
 		return
 	_lamp_boost = value
-	for light in _light_pool:
-		if light.visible:
-			light.light_energy = 2.2 * _lamp_boost
 
 ## Tin sharpens the eye: usable metal glints brighter.
 func set_metal_glint_boost(value: float) -> void:
@@ -960,7 +990,8 @@ func _build_people() -> void:
 		masker.mask = q[2]
 		masker.loop_sound = q[3]
 		root.add_child(masker)
-	root.add_child(MistbornGroundShadows.new())
+	_ground_shadows = MistbornGroundShadows.new()
+	root.add_child(_ground_shadows)
 	for kind: StringName in VENTURE_YARD:
 		for p: Vector3 in VENTURE_YARD[kind]:
 			_loose(kind, p)

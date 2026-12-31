@@ -51,6 +51,44 @@ func _obelisk(c: Vector3) -> void:
 	for corner: Vector3 in [Vector3(5, 1.2, 5), Vector3(-5, 1.2, 5), Vector3(5, 1.2, -5), Vector3(-5, 1.2, -5)]:
 		_brazier(c + corner)
 
+var _ink: ShaderMaterial = null
+
+## The heavy black line of what stands out: statues and whatever can be pushed.
+func _outline() -> ShaderMaterial:
+	if _ink == null:
+		_ink = ShaderMaterial.new()
+		_ink.shader = preload("res://scripts/characters/outline.gdshader")
+	return _ink
+
+const COPPER := Color(0.42, 0.22, 0.12)
+
+## The Fourwell crossroads (director 2026-12-31, from the books): four wells, and a copper fountain with the
+## Lord Ruler in armour and the Deepness dead at his feet. Its copper can be pushed and pulled.
+func _four_wells(c: Vector3) -> void:
+	for k in 4:
+		_courtyard_well(c + Vector3(0.0, 0.0, -10.1).rotated(Vector3.UP, -PI * 0.25 - PI * 0.5 * float(k)))
+	var mass := _mass_at(c)
+	var stone := Color(0.50, 0.47, 0.44)
+	_drum(mass, c, 5.2, 5.2, 0.25, stone.darkened(0.1), 24)
+	for k in 12:
+		var out := Vector3.BACK.rotated(Vector3.UP, TAU * float(k) / 12.0)
+		_block(mass, c + out * 4.1 + Vector3.UP * 0.65, Vector3(2.3, 0.8, 0.45), stone, atan2(out.x, out.z))
+	mass.cylinder(c + Vector3.UP * 0.25, 3.95, 3.95, 0.4, 20, Color(0.05, 0.05, 0.06), KIND_GLASS)
+	_drum(mass, c, 1.7, 1.5, 2.2, COPPER, 12, KIND_METAL)
+	mass.cylinder(c + Vector3.UP * 2.2, 1.9, 1.75, 0.35, 12, COPPER, KIND_METAL)
+	_lord_ruler(c + Vector3.UP * 2.55, 0.0)
+	_col_cylinder(c + Vector3.UP * 2.5, 0.9, 5.0)
+	_new_anchor("Estatua", "Lord Legislador de cobre", c + Vector3.UP * 5.0, Vector3(1.8, 5.0, 1.8), Vector3(1.2, 4.6, 1.2)).carries = MistbornTargetable.MOST_CARRIES
+
+func _lord_ruler(p: Vector3, yaw: float, size := 1.0) -> void:
+	var statue: Node3D = preload("res://assets/props/lord_ruler.glb").instantiate()
+	for m: MeshInstance3D in statue.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = _material
+		m.material_overlay = _outline()
+		m.visibility_range_end = 260.0 * size
+	statue.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), p)
+	add_child(statue)
+
 func _brazier(p: Vector3) -> void:
 	var mass := _mass_at(p)
 	mass.cylinder(p, 0.25, 0.25, 1.4, 6, IRON, KIND_METAL)
@@ -611,7 +649,7 @@ func _wall_run(from: Vector2, to: Vector2) -> void:
 	var stone_top := WALL_STONE.lightened(0.1)
 	var mass := _mass_at(c)
 	var detail := _detail_at(c)
-	_block(mass, c + Vector3.UP * (WALL_HEIGHT * 0.5), Vector3(WALL_THICK, WALL_HEIGHT, length + 0.05), _vary(WALL_STONE, 0.04), yaw, 0.7)
+	_block(mass, c + Vector3.UP * (WALL_HEIGHT * 0.5), Vector3(WALL_THICK, WALL_HEIGHT, length + 0.05), _vary(WALL_STONE, 0.04), yaw, 0.7, true, BUILDER.KIND_RUSTIC)
 	mass.box(c + Vector3.UP * (WALL_HEIGHT + 0.05), Vector3(WALL_THICK - 2.0, 0.1, length), stone_top, KIND_PAINT, yaw)
 	# Crenellations on the outer edge, low parapet inside.
 	for k in int(length / 4.0):
@@ -635,7 +673,7 @@ func _wall_tower(c: Vector3) -> void:
 	var mass := _mass_at(c)
 	var stone := _vary(WALL_STONE.darkened(0.05), 0.04)
 	var tall := WALL_HEIGHT + 9.0
-	_drum(mass, c, 9.6, 9.0, tall, stone, 14)
+	_drum(mass, c, 9.6, 9.0, tall, stone, 14, BUILDER.KIND_RUSTIC)
 	_drum(mass, c + Vector3.UP * tall, 9.8, 9.8, 1.0, WALL_STONE.lightened(0.06), 14)
 	_cone(mass, c + Vector3.UP * (tall + 1.0), 6.6, 8.5, Color(0.24, 0.24, 0.26))
 	_spire(c + Vector3.UP * (tall + 9.5), 4.5, "Torre de la muralla")
@@ -687,7 +725,7 @@ func _river_gate(from: Vector2, to: Vector2) -> void:
 		var c := LuthadelPlan.on_ground(from) + dir * (span * (float(i) + 0.5))
 		var mass := _mass_at(c)
 		var detail := _detail_at(c)
-		_block(mass, c + Vector3.UP * (WALL_HEIGHT + 13.0) * 0.5, Vector3(span + 0.05, WALL_HEIGHT - 13.0, WALL_THICK), WALL_STONE, yaw, 0.72, false)
+		_block(mass, c + Vector3.UP * (WALL_HEIGHT + 13.0) * 0.5, Vector3(span + 0.05, WALL_HEIGHT - 13.0, WALL_THICK), WALL_STONE, yaw, 0.72, false, BUILDER.KIND_RUSTIC)
 		if i > 0:
 			_block(mass, c - dir * span * 0.5 + Vector3.UP * 6.0, Vector3(4.4, 14.4, WALL_THICK + 3.0), WALL_STONE.darkened(0.1), yaw, 0.6)
 		for k in int(span / 1.3):

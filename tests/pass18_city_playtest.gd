@@ -37,9 +37,9 @@ func _run() -> void:
 	# Director 2026-12-31: 8 s since the gothic city, until the game is optimised (docs/PLAN.md).
 	_check("build_time_reasonable", float(stats["build_ms"]) < 8000.0, "%.0f ms" % float(stats["build_ms"]))
 	# Director 2026-12-11: the game starts on a roof (START), standing on it.
-	# SHEET in city_painted.gdshader gives a size to each of the eight painted stones.
+	# SHEET in city_painted.gdshader gives a size to each of the thirteen painted sheets.
 	var stones := CityMeshBuilder.painted_material().get_shader_parameter("stones") as TextureLayered
-	_check("painted_stones", stones != null and stones.get_layers() == 8, str(stones))
+	_check("painted_stones", stones != null and stones.get_layers() == 13, str(stones))
 	_check("spawn_on_ground", _player.is_on_floor() and _player.global_position.distance_to(_city.START) < 1.0, str(_player.global_position))
 
 	# Metal coverage for the flight loop: from the air there must be usable metal in range.

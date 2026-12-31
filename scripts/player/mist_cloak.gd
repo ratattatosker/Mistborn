@@ -21,6 +21,8 @@ const TELEPORT := 3.0
 const SLACK := 0.07
 const GUST := 0.9
 const TRUNK_HALF := 0.26
+## How many times its width at rest the cloth can open between two guides.
+const SPREAD := 1.7
 const MIN_STEP := 0.006
 ## Body the cloth rests on: bone, next bone, radius, side (-1 right, 1 left, 0 both).
 const CAPSULES := [
@@ -212,7 +214,7 @@ func step(dt: float) -> void:
 				continue
 			var p := old
 			if dt > 0.0:
-				var wave := _clock * 9.0 - float(n) * 1.5 + float(g) * 2.4
+				var wave := _clock * 9.0 - float(n) * 1.1 + float(g) * 0.4
 				p += above.lerp((old - _prev[i]) * ratio, stiff) * damp + pull + Vector3(sin(wave), cos(wave * 0.7), sin(wave * 1.3 + 1.0)) * shake * float(n) / float(NODES)
 			_prev[i] = old
 			var parent := _pos[i - 1]
@@ -264,6 +266,19 @@ func step(dt: float) -> void:
 			p.y = maxf(p.y, floor_y)
 			_pos[i] = p
 			above = p - old
+	# One cloth, not fourteen ropes: the wind parts them only so far (director 2026-12-31, "arregla los pinchos").
+	for n in range(PINNED, NODES):
+		for g in GUIDES - 1:
+			var i := g * NODES + n
+			var gap := _pos[i + NODES] - _pos[i]
+			var far := gap.length()
+			var most := SPREAD * _rest[i].distance_to(_rest[i + NODES])
+			if far > most:
+				var give := gap * (0.5 * (far - most) / far)
+				_pos[i] += give
+				_prev[i] += give
+				_pos[i + NODES] -= give
+				_prev[i + NODES] -= give
 	var speed := _player.velocity.length() if _player != null else 0.0
 	_material.set_shader_parameter("points", _pos)
 	_material.set_shader_parameter("clock", _clock)
@@ -296,10 +311,10 @@ static func _ribbon(st: SurfaceTool, center: float, half: float, t0: float, t1: 
 	var at := func(c: int, r: int) -> void:
 		var v := float(r) / float(rows)
 		var across := lerpf(-1.0, 1.0, float(c) / float(cols))
-		st.set_uv(Vector2(clampf(center + (across * half if yoke else 0.0), 0.0, float(GUIDES - 1)), lerpf(t0, t1, v)))
+		st.set_uv(Vector2(clampf(center + (across * half if yoke else 0.0), 0.0, float(GUIDES - 1)), lerpf(t0, t1 - (0.0 if yoke else 0.55 * absf(across - signf(seed_value - 0.5)) * seed_value), v)))
 		st.set_uv2(Vector2(seed_value, depth))
-		# Whole down to its last quarter, and then a torn point.
-		st.add_vertex(Vector3(across, half * (0.85 + 0.35 * sin(minf(v * 2.2, 1.0) * PI * 0.5)) * (1.0 - 0.93 * smoothstep(0.72, 1.0, v)), 0.0))
+		# Whole down to its last quarter, and then a little narrower, torn aslant.
+		st.add_vertex(Vector3(across, half * (0.85 + 0.35 * sin(minf(v * 2.2, 1.0) * PI * 0.5)) * (1.0 - 0.45 * smoothstep(0.72, 1.0, v)), 0.0))
 	for r in rows:
 		for c in cols:
 			for q: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
