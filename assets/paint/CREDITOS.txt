@@ -1,0 +1,7 @@
+De dónde sale cada cosa de esta carpeta.
+
+stones.webp, stones_relief.webp
+  Piedra irregular, revoque, ladrillo, tablas, pizarra, adoquín e hiladas: castle_wall_varriation, rough_plaster_broken,
+  factory_brick, grey_roof_tiles_02, cobblestone_floor_08 y white_sandstone_blocks_02, de Rob Tuytel; weathered_planks,
+  de Dario Barresi y Dimitrios Savva. Poly Haven (https://polyhaven.com), CC0. Repintadas (tools/pintura/piedras.py).
+  El sillar limpio y todo lo demás de esta carpeta: hecho para este juego (tools/pintura).

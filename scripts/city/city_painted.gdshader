@@ -6,13 +6,18 @@ render_mode unshaded, shadows_disabled;
 // brush strokes, light and edges are painted ON each surface, not filtered over the screen.
 //
 //  * Colour comes from the vertex colour (sRGB). Alpha is the surface kind:
-//      1.0 paint · 0.66 usable metal · 0.33 warm glow (windows, lanterns) · 0.16 dark glass.
+//      1.0 paint, and of coursed stone if it is large · 254 to 250 of 255: plaster, brick, rubble,
+//      clean ashlar, boards · 0.66 usable metal · 0.33 warm glow (windows, lanterns)
+//      0.16 dark glass · 0.30 and 0.10 the same behind lead · 0.27 stained glass (CityMeshBuilder).
 //  * UV is the position on the face in metres from its centre (see CityMeshBuilder), so the
 //    light on the edges, the window bars and the soot need no extra pass and no depth.
 //  * It lights itself (unshaded): two painted tones of moon or sun, ambient, and the light of
 //    EVERY street lamp from one map (LuthadelDistrict bakes it), for the price of one texture
 //    read. No real light, cluster or shadow is evaluated for the city.
 //  * Strokes live in assets/paint/brush.png; they melt with distance through its mipmaps.
+//  * Stone, brick, boards, slate and cobbles are eight painted sheets (assets/paint/stones.webp, made by
+//    tools/pintura/piedras.py): their colour is relative, the house gives the hue; their relief takes
+//    the moon and the lamps, stone by stone.
 
 global uniform vec3 paint_sun_dir;   // towards the moon or the sun
 global uniform vec3 paint_sun;       // its light (linear)
@@ -28,19 +33,21 @@ global uniform vec3 paint_room_to;
 global uniform sampler2D lamp_map : filter_linear, repeat_disable;
 
 uniform sampler2D brush : filter_linear_mipmap, repeat_enable;
+// RGB colour / its mean / 2 · A height. And: RG normal · B lit edge of each stone
+uniform sampler2DArray stones : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray stones_relief : filter_linear_mipmap, repeat_enable;
+uniform float stone_contrast = 1.0;
+uniform float stone_relief = 1.0;
+uniform float stone_edge = 0.7;
 uniform float brush_strength = 0.85;
 uniform float hue_strength = 0.8;
 uniform vec3 patch_warm : source_color = vec3(1.0, 0.95, 0.88);
 uniform vec3 patch_cool : source_color = vec3(0.92, 0.96, 1.0);
-uniform float edge_width = 0.05;     // metres of painted light on the edges
-uniform float edge_strength = 0.8;
+uniform float edge_width = 0.035;     // metres of painted light on the edges
+uniform float edge_strength = 0.5;
 uniform float soot_strength = 0.55;
 uniform float base_grime = 0.35;
 uniform float street_bounce = 2.6;
-uniform float masonry_strength = 0.55;
-uniform vec3 brick_color : source_color = vec3(0.55, 0.27, 0.19);
-uniform float brick_patch = 0.62;
-uniform float tile_strength = 0.5;
 uniform vec3 ash_color : source_color = vec3(0.50, 0.49, 0.50);
 uniform float glow_energy = 2.4;
 uniform vec4 metal_glint : source_color = vec4(0.72, 0.82, 0.95, 1.0);
@@ -48,6 +55,9 @@ uniform float metal_glint_strength = 0.55;
 // The painted detail of streets, walls and tiles ends here (m); 0 = none (quality).
 uniform float detail_end = 40.0;
 uniform float timber = 0.0;          // 1: inside a noble house, boards instead of stone; no ash
+
+// Metres that each sheet covers: ashlar, rubble, plaster, brick, boards, slate, cobbles, courses.
+const float SHEET[8] = {3.2, 2.6, 4.6, 1.9, 2.2, 2.7, 2.3, 2.5};
 
 const vec2 LAMP_CENTER = vec2(-358.0, -98.0);
 const float LAMP_SPAN = 1704.0;
@@ -139,6 +149,34 @@ void fragment() {
 	vec3 emission = vec3(0.0);
 	float near = clamp((detail_end - dist) / (detail_end * 0.6 + 0.01), 0.0, 1.0);
 
+	// ---- what it is made of
+	float sheet_of = -1.0;
+	if (kind > 0.975 && timber < 0.5) {
+		int made = int(kind * 255.0 + 0.5);
+		float small = min(half_size.x, half_size.y);
+		if (deck < 0.5) {
+			sheet_of = made == 254 ? 2.0 : made == 253 ? 3.0 : made == 252 ? 1.0 : made == 251 ? 0.0 : made == 250 ? 4.0 : (small > 0.0 && small < 0.8 ? -1.0 : 7.0);
+		} else if (level < 0.5) {
+			sheet_of = small > 0.0 && small < 0.45 ? -1.0 : 5.0;
+		} else if (world_pos.y < 0.6) {
+			sheet_of = world_pos.y > 0.015 ? 7.0 : 6.0;
+		}
+	}
+	vec4 skin = vec4(0.5, 0.5, 0.5, 0.5);
+	vec3 relief = vec3(0.5, 0.5, 0.0);
+	if (sheet_of > -0.5) {
+		// Along the wall and up it, whichever way it looks: a stone keeps its size on every street.
+		vec3 along = level > 0.5 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-n.z, 0.0, n.x));
+		vec3 upward = level > 0.5 ? vec3(0.0, 0.0, -1.0) : cross(n, along) * sign(cross(n, along).y);
+		vec2 at = vec2(dot(world_pos, along), -dot(world_pos, upward)) / SHEET[int(sheet_of)];
+		at.x += hash(vec2(floor(plane), sheet_of));
+		skin = texture(stones, vec3(at, sheet_of), -0.6);
+		relief = texture(stones_relief, vec3(at, sheet_of), -0.6).rgb;
+		vec2 tilt = (relief.rg * 2.0 - 1.0) * stone_relief;
+		n = normalize(n + along * tilt.x + upward * tilt.y);
+		tone *= 0.35;
+	}
+
 	if (kind > 0.85) {
 		float big = wide.a;
 		// Where the ash lies: patches with a brushed edge.
@@ -159,37 +197,15 @@ void fragment() {
 			float gap = smoothstep(0.44, 0.5, abs(fract(board) - 0.5)) * step(0.3, min(half_size.x, half_size.y));
 			base *= (0.84 + id * 0.30 + grain * 0.45) * (1.0 - gap * 0.55 * near);
 		} else if (deck < 0.5) {
-			// Soot runs down from the ledges; ash and damp darken the foot of the walls.
-			float streak = texture(brush, vec2(run * 0.23, world_pos.y * 0.02)).b;
-			float under = exp(-max(half_size.y - face.y, 0.0) * 0.3);
-			base *= 1.0 - smoothstep(0.5, 0.8, streak) * under * soot_strength;
-			base *= mix(vec3(1.0), vec3(0.62, 0.66, 0.74), (1.0 - smoothstep(0.0, 2.2, world_pos.y)) * base_grime * 2.0);
+			// Soot under the ledges, damp at the foot of the walls. The nobles have theirs washed.
+			float clean = step(abs(kind - 0.985), 0.002);
+			float under = exp(-max(half_size.y - face.y, 0.0) * 0.45) * step(0.01, half_size.y);
+			base *= 1.0 - under * smoothstep(0.30, 0.75, big + tone * 0.2) * soot_strength * (1.0 - clean * 0.7);
+			base *= mix(vec3(1.0), vec3(0.58, 0.63, 0.72), (1.0 - smoothstep(0.0, 2.6, world_pos.y)) * base_grime * (2.0 - clean));
 			ash = smoothstep(0.04, -0.04, world_pos.y - 0.06 - max(drift - 0.40, 0.0) * 2.6);
-			if (near > 0.0) {
-				// Stone courses; where the render has fallen, brick shows through.
-				vec2 wp = vec2(run, world_pos.y);
-				float worn = b.a * 0.5 + big * 0.5 + tone * 0.12;
-				float bare = smoothstep(brick_patch, brick_patch + 0.03, worn);
-				float rim = smoothstep(brick_patch - 0.03, brick_patch, worn) - bare;
-				vec2 g = wp / mix(vec2(1.1, 0.55), vec2(0.30, 0.12), bare);
-				g.x += 0.5 * mod(floor(g.y), 2.0);
-				vec2 f = abs(fract(g) - 0.5);
-				vec2 gw = fwidth(g) * 1.2 + vec2(0.05, 0.1) * mix(1.0, 1.8, bare);
-				float joint = max(smoothstep(0.5 - gw.x, 0.5, f.x), smoothstep(0.5 - gw.y, 0.5, f.y));
-				float id = hash(floor(g));
-				float grey = dot(base, vec3(0.299, 0.587, 0.114));
-				vec3 brick = color_in(brick_color) * grey * 3.0 * (0.8 + id * 0.4);
-				vec3 wall = mix(base * (0.88 + id * 0.24), brick, bare * 0.6);
-				wall *= 1.0 - joint * masonry_strength * mix(0.6, 1.0, bare) * (0.6 + b.b * 0.8);
-				base = mix(base, wall * (1.0 + rim * 0.35), near);
-			}
 		} else if (level < 0.5) {
-			// Tile courses on sloped roofs.
-			float row = face.y / 0.24;
-			float col = run / 0.28 + 0.5 * mod(floor(row), 2.0);
-			float shade = smoothstep(0.7, 1.0, fract(row)) * tile_strength;
-			ash = smoothstep(0.52, 0.60, drift - face.y / max(half_size.y, 0.1) * 0.10) * 0.8;
-			base *= mix(1.0, (1.0 - shade) * (0.84 + 0.32 * hash(vec2(floor(col), floor(row)))), near);
+			// Slates; the ash slides off them and stays in patches.
+			ash = smoothstep(0.52, 0.60, drift - face.y / max(half_size.y, 0.1) * 0.10 - skin.a * 0.05) * 0.8;
 		} else if (world_pos.y < 0.6) {
 			// Streets: wet cobbles, larger slabs on the pavements, puddles that mirror the lamps.
 			// Ash gathers where the puddles do not; the damp of the night turns it to dark paste.
@@ -197,17 +213,8 @@ void fragment() {
 			ash = smoothstep(0.50, 0.40, big + tone * 0.16) * mix(0.75, 0.22, paint_wet);
 			base *= 1.0 - paint_wet * 0.25 - puddle * 0.55;
 			gloss = paint_wet * mix(0.35, 1.0, puddle);
-			if (near > 0.0) {
-				vec2 cell = world_pos.y > 0.015 ? vec2(0.86, 0.58) : vec2(0.46, 0.30);
-				vec2 cg = world_pos.xz / cell;
-				cg.x += 0.5 * mod(floor(cg.y), 2.0);
-				vec2 cf = fract(cg) - 0.5;
-				float id = hash(floor(cg));
-				vec2 ce = smoothstep(vec2(0.36), vec2(0.5), abs(cf));
-				base *= mix(1.0, (0.74 + id * 0.52) * (1.0 - max(ce.x, ce.y) * 0.75), near * (1.0 - puddle * 0.6));
-				vec3 stone = vec3(cf.x * 0.7 + (id - 0.5) * 0.25, 1.0, cf.y * 0.7 + (fract(id * 7.0) - 0.5) * 0.25);
-				n = normalize(mix(n, stone, near * (1.0 - puddle * 0.85)));
-			}
+			n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.85));
+			skin = mix(skin, vec4(0.5), puddle * 0.6);
 		} else {
 			// Flat roofs: sheets of lead with raised seams.
 			if (near > 0.0 && min(half_size.x, half_size.y) > 2.0) {
@@ -221,6 +228,8 @@ void fragment() {
 			// Ash settled on decks, thicker on ledges and sills.
 			ash = max(smoothstep(0.46, 0.56, drift), step(min(half_size.x, half_size.y), 0.5)) * 0.8;
 		}
+		vec3 worn = skin.rgb * 2.0;
+		base *= mix(vec3(1.0), worn * worn, stone_contrast);
 		base = mix(base, color_in(ash_color) * (0.45 + b.r * 0.6), ash);
 		base *= 1.0 + tone * brush_strength;
 	}
@@ -253,7 +262,19 @@ void fragment() {
 			vec2 bars = vec2(abs(face.x), abs(fract(face.y / 0.62 + 0.5) - 0.5) * 0.62);
 			float lead = 0.0;
 			float stone = 0.0;
-			if (half_size.y > 2.5 && half_size.x < 1.9) {
+			if (kind < 0.13 || (kind > 0.25 && kind < 0.315)) {
+				// Leaded: small lozenges in the houses; large and of many colours in the great windows.
+				float great = 1.0 - step(0.285, kind) - step(kind, 0.13);
+				st = clamp(face.xy / mix(vec2(0.55, 1.1), vec2(1.8, 6.0), great), vec2(-1.0), vec2(1.0));
+				vec2 q = face.xy / mix(vec2(0.30, 0.44), vec2(0.65, 0.95), great);
+				vec2 d = vec2(q.x + q.y, q.x - q.y);
+				vec2 df = abs(fract(d) - 0.5);
+				float id = hash(floor(d));
+				float px = fwidth(d.x) + 0.001;
+				float close = 0.25 / (0.25 + px);
+				lead = smoothstep(0.43 - px, 0.43, max(df.x, df.y)) * close;
+				base = mix(base, base * 0.75 + vec3(0.26, 0.20, 0.16), step(0.78, id) * close * great) * mix(1.0, mix(0.85, 0.55, great) + id * mix(0.3, 0.9, great), close);
+			} else if (half_size.y > 2.5 && half_size.x < 1.9) {
 				// Great windows of the keeps: lozenges of coloured glass under a pointed arch.
 				vec2 q = face.xy / vec2(0.65, 0.95);
 				vec2 d = vec2(q.x + q.y, q.x - q.y);
@@ -287,6 +308,8 @@ void fragment() {
 	}
 
 	vec3 color = base * light;
+	// The painter's last stroke: the lit edge of each stone.
+	color += (base * 0.8 + 0.03) * rim_light * relief.b * (0.5 + 0.5 * n.y + pool) * stone_edge;
 	color = mix(color, (base * 0.8 + 0.05) * rim_light * 1.9, clamp(edge, 0.0, 1.0) * edge_strength);
 	if (gloss > 0.0) {
 		vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);

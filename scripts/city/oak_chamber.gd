@@ -120,7 +120,7 @@ func _ready() -> void:
 	for i in BAYS.size():
 		var glass := MistbornGreatWindow.new()
 		glass.name = "Vidriera_%d" % i
-		glass.colour = [Color(0.95, 0.80, 0.35), Color(0.40, 0.55, 0.95), Color(0.95, 0.45, 0.25)][i]
+		glass.colour = CityGothic.house_glass("Fortaleza Venture", i)
 		glass.position = Vector3(OUTER + 0.12, SILL + MistbornGreatWindow.SIZE.y * 0.5, BAYS[i])
 		add_child(glass)
 		windows.append(glass)

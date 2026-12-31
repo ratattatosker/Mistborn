@@ -13,9 +13,9 @@ aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña
 
 | | Bloque | Lo que da |
 |---|---|---|
-| 1 | Pelea y vuelo | Foto: tú en el aire con la capa abierta, y un golpe de dagas |
-| 2 | Luz y calle | Foto: la calle de noche sin paredes negras, con telas, humo y charcos |
-| 3 | La ciudad gótica, por fuera | Foto: Kredik Shaw como catedral negra y las fortalezas sobre la bruma |
+| 1 ✔ | Pelea y vuelo | Foto: tú en el aire con la capa abierta, y un golpe de dagas |
+| 2 ✔ | Luz y calle | Foto: la calle de noche sin paredes negras, con telas, humo y charcos |
+| 3 ✔ | La ciudad gótica, por fuera | Foto: Kredik Shaw como catedral negra y las fortalezas sobre la bruma |
 | 4 | El salón de Elariel | Foto: un interior noble bajo un techo de vidrieras |
 | ★ | **Sesión de fotos** | Se publica lo hecho y se sacan las fotos |
 | 5 | Lo que se nota y no se ve | Que todo conteste a pie, el sigilo que se oye, la interfaz y la música al volar |

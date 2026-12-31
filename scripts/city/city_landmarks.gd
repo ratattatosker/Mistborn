@@ -1,5 +1,5 @@
 class_name CityLandmarks
-extends CityPieces
+extends CityGothic
 
 ## The buildings of Luthadel that are one of a kind or nearly: the keeps of the Great Houses, the halls
 ## of the Ministry, the tower of each quarter, bridges, gates and the wall; and House Venture's
@@ -138,15 +138,49 @@ func _bridge(from: Vector2, to: Vector2, width: float) -> void:
 
 # ===================================================================== keeps and halls
 
-## Places for a pair of guards, looking along local +Z: {spots, yaw}. The street life (street_life.gd)
-## mans the ones near you. What stands about there can be thrown.
-var guard_posts: Array[Dictionary] = []
 
-func _guard_post(p: Vector3, yaw: float, apart: float, out: float) -> void:
+## The square tower in the middle of a keep: the lookout of its quarter, flat, with a fire on top.
+func _keep_tower(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 	var b := Basis(Vector3.UP, yaw)
-	guard_posts.append({"spots": [p + b * Vector3(-apart, 0.1, out), p + b * Vector3(apart, 0.1, out)], "yaw": yaw + PI})
-	_loose(&"barril", p + b * Vector3(apart + 1.3, 0.0, out - 0.4))
-	_loose(&"cubo", p + b * Vector3(-apart - 1.1, 0.0, out - 0.3))
+	var stone := house_stone(keep_name)
+	var stone_dark := stone.darkened(0.2)
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	var tw := 22.0 * s
+	var th := 74.0 * s
+	mass.box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), _vary(stone), KIND_CLEAN, yaw, 0.8)
+	_col_box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), b)
+	mass.box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), stone_dark, KIND_PAINT, yaw)
+	_col_box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), b)
+	var deck := c + Vector3.UP * (th + 1.0)
+	for side in range(4):
+		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
+		_block(mass, deck + n * (tw * 0.5 + 0.4) + Vector3.UP * 0.3, Vector3(tw + 1.5, 0.6, 0.7), stone_dark, atan2(n.x, n.z))
+		for k in 5:
+			detail.box(deck + n * (tw * 0.5 + 0.4) + n.cross(Vector3.UP) * ((float(k) - 2.0) * tw * 0.24) + Vector3.UP * 0.7, Vector3(2.0, 1.4, 0.7), stone_dark, KIND_PAINT, atan2(n.x, n.z))
+	_brazier(deck + b * Vector3(-tw * 0.3, 0.0, -tw * 0.3))
+	_spire(deck + b * Vector3(tw * 0.34, 0.0, tw * 0.34), 12.0 * s, keep_name)
+	for side in range(4):
+		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
+		var right := n.cross(Vector3.UP)
+		for x: float in [-0.25, 0.25]:
+			_lancet(c + n * (tw * 0.5 + 0.05) + right * tw * x + Vector3.UP * th * 0.83, n, Vector2(1.9, 8.6 * s), house_glass(keep_name, side), stone.lightened(0.08))
+		for x: float in [-1.0, 1.0]:
+			_buttress(c + n * tw * 0.5 + right * (x * (tw * 0.5 - 1.0)), n, 1.7, 1.9, th - 1.0, stone, 0.0)
+		for level in range(3, 5):
+			var wc := c + n * (tw * 0.5) + Vector3.UP * (9.0 * float(level) + 4.0) + n * 0.06
+			var lit := _rng.randf() < 0.45
+			for x: float in ([-3.2 * s, 3.2 * s] if level % 2 == 0 else [0.0]):
+				detail.arch(wc + right * x, right, 1.0, 2.5, n, Color(0.82, 0.78, 0.70))
+				(mass if lit else detail).arch(wc + right * x + n * 0.04, right, 0.75, 2.15, n, _window_color(lit), BUILDER.KIND_LEAD_GLOW if lit else BUILDER.KIND_LEAD_GLASS)
+		# Iron balcony half way up: an anchor on every face of the tower.
+		_iron_balcony(c + n * (tw * 0.5) + Vector3.UP * (th * 0.62), atan2(n.x, n.z), keep_name)
+		if side == 0:
+			_vial(c + n * (tw * 0.5 + 1.0) + Vector3.UP * (th * 0.62 + 0.15))
+		# Iron gargoyles under the roof: the step between the balconies and the spire
+		# (director 2026-12-23: the top "se siente que falta muy poco").
+		_gargoyle(c + n * (tw * 0.5 + 0.8) + Vector3.UP * (th + 0.7), n, keep_name)
+		_gargoyle(c + (n + right) * (tw * 0.5 + 0.5) + Vector3.UP * (th + 0.7), (n + right).normalized(), keep_name)
 
 ## A noble keep: walled forecourt, square main block, central tower and four corner towers with iron
 ## spires, stained-glass windows, iron gate. Its front looks to local +Z.
@@ -154,9 +188,9 @@ const WICKET := Vector2(1.8, 2.6)
 func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = false) -> void:
 	_building_count += 1
 	var b := Basis(Vector3.UP, yaw)
-	var stone := Color(0.66, 0.62, 0.56)
-	var stone_dark := Color(0.52, 0.49, 0.45)
-	var slate := Color(0.25, 0.28, 0.33)
+	var stone := house_stone(keep_name)
+	var stone_dark := stone.darkened(0.2)
+	var slate := house_roof(keep_name)
 	var mass := _mass_at(c)
 	var detail := _detail_at(c)
 	var bw := 56.0 * s
@@ -165,10 +199,10 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 	if wicket:
 		_hollow_block(mass, detail, stone)
 	else:
-		mass.box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), stone, KIND_PAINT, yaw, 0.72)
+		mass.box(c + Vector3.UP * (bh * 0.5), Vector3(bw, bh, bw), stone, KIND_CLEAN, yaw, 0.72)
 		_col_box(c + Vector3.UP * (bh * 0.5 + 0.6), Vector3(bw, bh + 1.2, bw), b)  # up to the top of the parapet slab
 	_landmark(c, yaw, bw, bw, bh)
-	_landmark(c, yaw, 22.0 * s, 22.0 * s, 74.0 * s)
+	_landmark(c, yaw, 22.0 * s, bw if wicket else 22.0 * s, (52.0 if wicket else 74.0) * s)
 	mass.box(c + Vector3.UP * (bh + 0.6), Vector3(bw + 1.2, 1.2, bw + 1.2), stone_dark, KIND_PAINT, yaw)
 	# Battlements.
 	for side in range(4):
@@ -181,60 +215,31 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 				detail.box(p, Vector3(1.6, 1.4, 0.8), stone_dark, KIND_PAINT, atan2(n.x, n.z))
 		# Tall stained-glass windows on every side.
 		var face := c + n * (bw * 0.5)
+		var real := wicket and n.x < -0.5  # the wall of the Oak Chamber (oak_chamber.gd)
+		var rose := keep_name == "Fortaleza Urbain"
 		for i in range(5):
-			var off := -bw * 0.32 + bw * 0.16 * float(i)
-			var col: Color = [Color(0.95, 0.45, 0.25), Color(0.40, 0.55, 0.95), Color(0.95, 0.80, 0.35), Color(0.70, 0.35, 0.80)][(i + side) % 4]
-			var wc := face + right * off + Vector3.UP * (bh * 0.55) + n * 0.06
-			if not wicket or n.x > -0.5 or not i in [1, 2, 3]:  # those three are real (oak_chamber.gd)
-				detail.wall_rect(wc, right, 1.7, 5.6 * s, n, Color(0.80, 0.76, 0.68))
-				# Far range: the lit glass is the landmark you steer by from the roofs.
-				mass.wall_rect(wc + n * 0.04, right, 1.3, 5.2 * s, n, col, KIND_GLOW)
-			detail.pyramid(wc + Vector3.UP * (5.2 * s), atan2(n.x, n.z), 2.6, 0.2, 1.2, Color(0.80, 0.76, 0.68))
-	# Central tower.
-	var tw := 22.0 * s
-	var th := 74.0 * s
-	mass.box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), _vary(stone), KIND_PAINT, yaw, 0.8)
-	_col_box(c + Vector3.UP * (th * 0.5), Vector3(tw, th, tw), b)
-	mass.box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), stone_dark, KIND_PAINT, yaw)
-	_col_box(c + Vector3.UP * (th + 0.5), Vector3(tw + 1.6, 1.0, tw + 1.6), b)
+			var wc := face + right * (-bw * 0.32 + bw * 0.16 * float(i)) + Vector3.UP * (bh * 0.55) + n * 0.06
+			if real and i in [1, 2, 3]:  # those three can be broken
+				detail.hood(wc + n * 0.1, right, 1.7, 5.9 * s, n, 0.2, Color(0.80, 0.76, 0.68))
+			elif not rose or i in [0, 4]:
+				_lancet(wc, n, Vector2(1.3, 5.2 * s) if real else Vector2(1.8, bh * 0.29), house_glass(keep_name, i + side))
+		if rose:
+			mass.rose(face + Vector3.UP * (bh * 0.58) + n * 0.1, right, bh * 0.27, n, stone.lightened(0.08), [house_glass(keep_name, 0), house_glass(keep_name, 1)])
+			detail.hood(face + Vector3.UP * (bh * 0.56) + n * 0.2, right, bh * 0.34, bh * 0.42, n, 0.22, stone.lightened(0.1), 1.2, true)
+		if not real:
+			for i in 6:
+				if not rose or not i in [2, 3]:
+					_buttress(face + right * (bw * (-0.40 + 0.16 * float(i))), n, 1.5 * sqrt(s), 1.9 * s, bh + 1.0, stone, 5.0 * s)
 	if wicket:
-		mass.pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s, slate)
-		_col_pyramid(c + Vector3.UP * (th + 1.0), yaw, tw + 1.0, tw + 1.0, 16.0 * s)
-		_spire(c + Vector3.UP * (th + 1.0 + 16.0 * s), 9.0 * s, keep_name)
+		_long_nave(c, yaw, keep_name)
 	else:
-		# The lookout of its quarter: flat, with a fire on top. Nobody can stand on a roof this steep.
-		var deck := c + Vector3.UP * (th + 1.0)
-		for side in range(4):
-			var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
-			_block(mass, deck + n * (tw * 0.5 + 0.4) + Vector3.UP * 0.3, Vector3(tw + 1.5, 0.6, 0.7), stone_dark, atan2(n.x, n.z))
-			for k in 5:
-				detail.box(deck + n * (tw * 0.5 + 0.4) + n.cross(Vector3.UP) * ((float(k) - 2.0) * tw * 0.24) + Vector3.UP * 0.7, Vector3(2.0, 1.4, 0.7), stone_dark, KIND_PAINT, atan2(n.x, n.z))
-		_brazier(deck + b * Vector3(-tw * 0.3, 0.0, -tw * 0.3))
-		_spire(deck + b * Vector3(tw * 0.34, 0.0, tw * 0.34), 12.0 * s, keep_name)
-	for side in range(4):
-		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(side))
-		var right := n.cross(Vector3.UP)
-		for level in range(int(th / 9.0)):
-			if level < 3:
-				continue
-			var wc := c + n * (tw * 0.5) + Vector3.UP * (9.0 * float(level) + 4.0) + n * 0.06
-			var lit := _rng.randf() < 0.45
-			detail.wall_rect(wc, right, 1.0, 1.9, n, Color(0.82, 0.78, 0.70))
-			(mass if lit else detail).wall_rect(wc + n * 0.04, right, 0.75, 1.65, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
-		# Iron balcony half way up: an anchor on every face of the tower.
-		_iron_balcony(c + n * (tw * 0.5) + Vector3.UP * (th * 0.62), atan2(n.x, n.z), keep_name)
-		if side == 0:
-			_vial(c + n * (tw * 0.5 + 1.0) + Vector3.UP * (th * 0.62 + 0.15))
-		# Iron gargoyles under the roof: the step between the balconies and the spire
-		# (director 2026-12-23: the top "se siente que falta muy poco").
-		_gargoyle(c + n * (tw * 0.5 + 0.8) + Vector3.UP * (th + 0.7), n, keep_name)
-		_gargoyle(c + (n + right) * (tw * 0.5 + 0.5) + Vector3.UP * (th + 0.7), (n + right).normalized(), keep_name)
+		_keep_tower(c, yaw, s, keep_name)
 	# Corner towers.
 	for i in range(4):
 		var corner := c + b.x * (bw * 0.5 * (1.0 if i % 2 == 0 else -1.0)) + b.z * (bw * 0.5 * (1.0 if i < 2 else -1.0))
 		var cr := 6.0 * s
 		var ch := 46.0 * s
-		mass.cylinder(corner, cr, cr * 0.92, ch, 12, _vary(stone), KIND_PAINT, true, 0.75)
+		mass.cylinder(corner, cr, cr * 0.92, ch, 12, _vary(stone), KIND_CLEAN, true, 0.75)
 		_col_cylinder(corner, cr, ch)
 		_landmark(corner, yaw, cr * 2.0, cr * 2.0, ch)
 		mass.cylinder(corner + Vector3.UP * ch, cr + 0.8, cr + 0.8, 1.2, 12, stone_dark, KIND_PAINT)
@@ -244,7 +249,8 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 		for level in range(3):
 			var dir := (corner - c).normalized()
 			var wc := corner + dir * (cr * 0.96) + Vector3.UP * (ch * (0.35 + 0.22 * float(level)))
-			detail.wall_rect(wc, dir.cross(Vector3.UP), 0.7, 1.6, dir, Color(1.0, 0.7, 0.4) if level == 1 else Color(0.12, 0.12, 0.14), KIND_GLOW if level == 1 else KIND_PAINT)
+			detail.arch(wc + dir * 0.02, dir.cross(Vector3.UP), 0.9, 2.3, dir, stone.lightened(0.1))
+			detail.arch(wc + dir * 0.07, dir.cross(Vector3.UP), 0.65, 1.95, dir, Color(1.0, 0.7, 0.4) if level == 1 else Color(0.12, 0.12, 0.14), BUILDER.KIND_LEAD_GLOW if level == 1 else BUILDER.KIND_LEAD_GLASS)
 		if wicket:
 			_watch_post(corner, cr, b.x * (1.0 if i % 2 == 0 else -1.0), stone_dark)
 	# Forecourt wall with the iron gate facing the boulevard (local -Z).
@@ -253,11 +259,11 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 	var wall_len := bw + 20.0 * s
 	for side: float in [-1.0, 1.0]:
 		var seg_c := fc + b.x * (side * (wall_len * 0.25 + 4.0))
-		mass.box(seg_c + Vector3.UP * 3.5, Vector3(wall_len * 0.5 - 8.0, 7.0, 2.0), stone_dark, KIND_PAINT, yaw)
+		mass.box(seg_c + Vector3.UP * 3.5, Vector3(wall_len * 0.5 - 8.0, 7.0, 2.0), stone_dark, KIND_CLEAN, yaw)
 		_col_box(seg_c + Vector3.UP * 3.5, Vector3(wall_len * 0.5 - 8.0, 7.0, 2.0), b)
 		_landmark(seg_c, yaw, wall_len * 0.5 - 8.0, 2.0, 7.0)
 		var side_c := c + b.x * (side * (wall_len * 0.5)) + front * (bw * 0.5 + 9.0 * s)
-		mass.box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), stone_dark, KIND_PAINT, yaw)
+		mass.box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), stone_dark, KIND_CLEAN, yaw)
 		_col_box(side_c + Vector3.UP * 3.5, Vector3(2.0, 7.0, 18.0 * s + 2.0), b)
 		_landmark(side_c, yaw, 2.0, 18.0 * s + 2.0, 7.0)
 	if wicket:
@@ -283,34 +289,29 @@ func _keep(c: Vector3, yaw: float, s: float, keep_name: String, wicket: bool = f
 	for side: float in [-1.0, 1.0]:
 		_lamp(fc + b.x * (side * 10.5) + front * 3.0, front)
 
-const GLASS_COLORS: Array[Color] = [Color(0.95, 0.45, 0.25), Color(0.40, 0.55, 0.95), Color(0.95, 0.80, 0.35), Color(0.70, 0.35, 0.80)]
-
-## The stained glass the nobles light at night: the landmark you steer by from the roofs.
-func _stained_glass(wc: Vector3, n: Vector3, half: Vector2, color: Color) -> void:
-	var right := n.cross(Vector3.UP)
-	_detail_at(wc).wall_rect(wc, right, half.x + 0.4, half.y + 0.4, n, Color(0.80, 0.76, 0.68))
-	_mass_at(wc).wall_rect(wc + n * 0.04, right, half.x, half.y, n, color, KIND_GLOW)
-
 ## A keep like a crown: a great round tower and, around it, lesser ones joined by a wall you can walk.
 func _ring_keep(c: Vector3, yaw: float, s: float, keep_name: String, towers: int) -> void:
 	_building_count += 1
-	var stone := Color(0.60, 0.57, 0.53)
-	var slate := Color(0.22, 0.25, 0.30)
+	var stone := house_stone(keep_name)
+	var slate := house_roof(keep_name)
 	var mass := _mass_at(c)
 	var r := 11.0 * s
 	var tall := 60.0 * s
-	_drum(mass, c, r, r * 0.92, tall, stone, 16)
+	# House Hasting dances at the top of its tower, over the whole city.
+	var ballroom := keep_name == "Fortaleza Hasting"
+	_drum(mass, c, r, r * 0.92, tall, stone, 16, KIND_CLEAN)
 	_landmark(c, yaw, r * 1.8, r * 1.8, tall)
-	_crown(c + Vector3.UP * tall, r, 19.0 * s, stone, slate, keep_name)
-	for level in 4:
+	_crown(c + Vector3.UP * tall, r * 1.2 if ballroom else r, 19.0 * s, stone, slate, keep_name)
+	if ballroom:
+		_ballroom(c, r, tall, stone, keep_name)
+	for level in (0 if ballroom else 4):
 		for k in 8:
 			var n := Vector3.BACK.rotated(Vector3.UP, yaw + TAU * (float(k) + 0.5 * float(level % 2)) / 8.0)
 			if level == 1:
-				if k % 2 == 0:
-					_stained_glass(c + n * (r * 0.965) + Vector3.UP * tall * 0.5, n, Vector2(1.3, 4.6 * s), GLASS_COLORS[k / 2])
+				if k % 2 == 0 or keep_name == "Fortaleza Buvidas":
+					_lancet(c + n * (r * 0.975) + Vector3.UP * tall * 0.5, n, Vector2(1.5, 5.6 * s), house_glass(keep_name, k / 2))
 			else:
-				var lit := _rng.randf() < 0.4
-				(mass if lit else _detail_at(c)).wall_rect(c + n * (r * (0.985 - 0.02 * float(level))) + Vector3.UP * tall * (0.3 + 0.2 * float(level)), n.cross(Vector3.UP), 0.6, 1.5, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
+				_slit(c + n * (r * (0.985 - 0.02 * float(level))) + Vector3.UP * tall * (0.3 + 0.2 * float(level)), n, Vector2(0.7, 2.2), stone)
 	for k in 4:
 		_iron_balcony(c + Vector3.BACK.rotated(Vector3.UP, yaw + PI * 0.25 + PI * 0.5 * float(k)) * r * 0.95 + Vector3.UP * tall * 0.66, yaw + PI * 0.25 + PI * 0.5 * float(k), keep_name)
 	var ring := 32.0 * s
@@ -319,9 +320,17 @@ func _ring_keep(c: Vector3, yaw: float, s: float, keep_name: String, towers: int
 		var p := c + Vector3.BACK.rotated(Vector3.UP, a) * ring
 		var next := c + Vector3.BACK.rotated(Vector3.UP, a + TAU / float(towers)) * ring
 		var high := (27.0 + 5.0 * float(k % 2)) * s
-		_drum(_mass_at(p), p, 4.8 * s, 4.4 * s, high, _vary(stone), 10)
+		_drum(_mass_at(p), p, 4.8 * s, 4.4 * s, high, _vary(stone), 10, KIND_CLEAN)
 		_landmark(p, a, 9.0 * s, 9.0 * s, high)
 		_crown(p + Vector3.UP * high, 4.5 * s, 9.0 * s, stone, slate, keep_name)
+		var from_heart := (p - c).normalized()
+		_lancet(p + from_heart * 4.62 * s + Vector3.UP * high * 0.62, from_heart, Vector2(0.8, 3.2 * s), house_glass(keep_name, k))
+		if ballroom:
+			var way_in := p - from_heart * 4.3 * s + Vector3.UP * high * 0.80
+			var far_end := c + from_heart * r * 0.95 + Vector3.UP * (high * 0.80 + 3.0)
+			_hanging_bridge(way_in, far_end, 1.8, keep_name)
+			for door: Array in [[way_in, -from_heart], [far_end, from_heart]]:
+				_detail_at(door[0]).arch((door[0] as Vector3) + (door[1] as Vector3) * 0.45 + Vector3.UP * 1.5, (door[1] as Vector3).cross(Vector3.UP), 0.9, 1.6, door[1], Color(0.10, 0.09, 0.09))
 		var mid := (p + next) * 0.5
 		var out := (mid - c).normalized()
 		var face := atan2(out.x, out.z)
@@ -329,7 +338,7 @@ func _ring_keep(c: Vector3, yaw: float, s: float, keep_name: String, towers: int
 		if k == towers - 1:
 			_iron_gate(mid, face, length, stone.darkened(0.2), keep_name)
 		else:
-			_block(_mass_at(mid), mid + Vector3.UP * 6.0 * s, Vector3(length + 1.5, 12.0 * s, 2.6), stone.darkened(0.12), face, 0.75)
+			_block(_mass_at(mid), mid + Vector3.UP * 6.0 * s, Vector3(length + 1.5, 12.0 * s, 2.6), stone.darkened(0.12), face, 0.75, true, KIND_CLEAN)
 			_landmark(mid, face, length, 2.6, 12.0 * s)
 			for m in int(length / 3.0):
 				if m % 2 == 0:
@@ -341,47 +350,26 @@ func _crown(top: Vector3, r: float, height: float, stone: Color, slate: Color, k
 	_drum(mass, top, r + 0.9, r + 0.9, 1.1, stone.darkened(0.2), 12)
 	_cone(mass, top + Vector3.UP * 1.1, r + 0.4, height, slate)
 	_spire(top + Vector3.UP * (1.1 + height), clampf(height * 0.5, 4.0, 9.0), keep_name)
+	var points := 8 if r > 7.0 else 5
+	for k in points:
+		var way := Vector3.BACK.rotated(Vector3.UP, TAU * (float(k) + 0.5) / float(points))
+		_pinnacle(mass, top + way * (r + 0.3) + Vector3.UP * 1.0, 0.1 * r + 0.25, 0.42 * r + 1.4, atan2(way.x, way.z), stone, KIND_CLEAN)
 	if r > 7.0:
 		for k in 6:
 			var out := Vector3.BACK.rotated(Vector3.UP, TAU * float(k) / 6.0)
 			_gargoyle(top + out * (r + 0.7) + Vector3.UP * 0.7, out, keep_name)
 
-func _iron_balcony(p: Vector3, yaw: float, keep_name: String) -> void:
-	var detail := _detail_at(p)
-	var b := Basis(Vector3.UP, yaw)
-	var c := p + b.z
-	detail.box(c, Vector3(6.0, 0.25, 2.0), Color(0.46, 0.43, 0.40), KIND_PAINT, yaw, 0.82, false)
-	detail.box(c + b.z * 0.95 + Vector3.UP * 0.6, Vector3(6.0, 0.1, 0.1), IRON, KIND_METAL, yaw)
-	for k in 7:
-		detail.box(c + b.z * 0.95 + b.x * (-3.0 + float(k)) + Vector3.UP * 0.3, Vector3(0.06, 0.6, 0.06), IRON, KIND_METAL, yaw)
-	_col_box(c, Vector3(6.0, 0.25, 2.0), b)
-	_new_anchor("Balcon", "Balcón de hierro (%s)" % keep_name, c + b.z * 0.9 + Vector3.UP * 0.45, Vector3(6.2, 1.0, 0.6), Vector3.ZERO, false, yaw)
-
-## A gate of iron bars between two stone jambs; `yaw`: the way out (local +Z).
-func _iron_gate(p: Vector3, yaw: float, width: float, stone: Color, keep_name: String) -> void:
-	_guard_post(p, yaw, width * 0.5 - 1.2, 3.4)
-	var b := Basis(Vector3.UP, yaw)
-	var detail := _detail_at(p)
-	for side: float in [-1.0, 1.0]:
-		_block(_mass_at(p), p + b.x * (side * (width * 0.5 - 0.5)) + Vector3.UP * 4.5, Vector3(2.4, 9.0, 3.0), stone, yaw)
-	var opening := width - 3.4
-	for k in int(opening / 0.7):
-		detail.box(p + b.x * (-opening * 0.5 + 0.7 * (float(k) + 0.5)) + Vector3.UP * 3.6, Vector3(0.12, 7.2, 0.12), IRON, KIND_METAL, yaw)
-	for y: float in [0.5, 3.6, 6.8]:
-		detail.box(p + Vector3.UP * y, Vector3(opening, 0.22, 0.2), IRON, KIND_METAL, yaw)
-	_new_anchor("Porton", "Portón de hierro (%s)" % keep_name, p + Vector3.UP * 3.8, Vector3(opening, 7.4, 0.8), Vector3(opening, 7.4, 0.4), false, yaw)
-
 ## A keep like a stair for giants: blocks one on another, each a terrace to land on.
 func _step_keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 	_building_count += 1
-	var stone := Color(0.56, 0.52, 0.47)
+	var stone := house_stone(keep_name)
 	var mass := _mass_at(c)
 	var b := Basis(Vector3.UP, yaw)
 	var foot := 0.0
 	for i in 4:
 		var side: float = [58.0, 43.0, 29.0, 16.0][i] * s
 		var rise: float = [13.0, 14.0, 15.0, 20.0][i] * s
-		_block(mass, c + Vector3.UP * (foot + rise * 0.5), Vector3(side, rise, side), _vary(stone, 0.03), yaw, 0.76)
+		_block(mass, c + Vector3.UP * (foot + rise * 0.5), Vector3(side, rise, side), _vary(stone, 0.03), yaw, 0.76, true, KIND_CLEAN)
 		_landmark(c, yaw, side, side, foot + rise)
 		foot += rise
 		mass.box(c + Vector3.UP * (foot - 0.2), Vector3(side + 1.0, 0.7, side + 1.0), stone.darkened(0.2), KIND_PAINT, yaw)
@@ -391,7 +379,10 @@ func _step_keep(c: Vector3, yaw: float, s: float, keep_name: String) -> void:
 			var right := n.cross(Vector3.UP)
 			for m in 5 - i:
 				var off := side * ((float(m) + 0.5) / float(5 - i) - 0.5) * 0.86
-				_stained_glass(c + n * (side * 0.5 + 0.05) + right * off + Vector3.UP * (foot - rise * 0.45), n, Vector2(1.2, rise * 0.24), GLASS_COLORS[(k + m + i) % 4])
+				_lancet(c + n * (side * 0.5 + 0.05) + right * off + Vector3.UP * (foot - rise * 0.48), n, Vector2(1.1, rise * 0.30), house_glass(keep_name, k + m + i), stone.lightened(0.16))
+			for m in 6 - i:
+				if m > 0 and m < 5 - i:
+					_buttress(c + n * side * 0.5 + right * side * ((float(m)) / float(5 - i) - 0.5) * 0.86 + Vector3.UP * (foot - rise), n, 1.7, 1.7, rise + 0.6, stone.darkened(0.12), 3.2)
 			# An iron torch-holder at each corner of each terrace: the steps of whoever flies.
 			var corner := c + (n + right) * (side * 0.5 - 0.6) + Vector3.UP * (foot + 0.15)
 			var out := _detail_at(corner)
@@ -419,9 +410,10 @@ func _canton(c: Vector3, yaw: float, title: String) -> void:
 	for side: float in [-1.0, 1.0]:
 		for i in 6:
 			var n := b.z * side
-			_stained_glass(hall + n * 12.05 + b.x * (-15.0 + 6.0 * float(i)) + Vector3.UP * 8.5, n, Vector2(0.8, 3.4), Color(0.95, 0.55, 0.30))
+			_lancet(hall + n * 12.05 + b.x * (-15.0 + 6.0 * float(i)) + Vector3.UP * 8.5, n, Vector2(1.0, 4.6), Color(0.95, 0.50, 0.26), stone.lightened(0.12))
 			if i < 5:
-				_block(mass, hall + n * 12.6 + b.x * (-12.0 + 6.0 * float(i)) + Vector3.UP * 6.5, Vector3(1.2, 13.0, 1.6), stone.darkened(0.15), yaw)
+				_buttress(hall + n * 12.0 + b.x * (-12.0 + 6.0 * float(i)), n, 1.2, 1.5, 15.0, stone.darkened(0.15), 4.0)
+	mass.rose(hall + b.x * 19.7 + Vector3.UP * 17.5, b.x.cross(Vector3.UP), 3.4, b.x, stone.lightened(0.1), [Color(0.95, 0.50, 0.26), Color(0.90, 0.30, 0.18)])
 	for i in 3:
 		_roof_metal(hall + b.x * (-13.0 + 13.0 * float(i)) + Vector3.UP * 25.0, yaw, "finial", detail)
 	var t := c - b.x * 19.0
@@ -445,7 +437,10 @@ func _bell_tower(t: Vector3, yaw: float, side: float, height: float, stone: Colo
 		detail.box(deck + n * (side * 0.5 + 0.5) + Vector3.UP * 0.3, Vector3(side + 1.4, 0.6, 0.3), stone, KIND_PAINT, atan2(n.x, n.z))
 		for y: float in [0.35, 0.62, 0.86]:
 			var lit := _rng.randf() < 0.35
-			detail.wall_rect(t + n * (side * 0.5 + 0.05) + Vector3.UP * height * y, n.cross(Vector3.UP), 0.5, 1.4, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
+			detail.arch(t + n * (side * 0.5 + 0.03) + Vector3.UP * height * y, n.cross(Vector3.UP), 0.75, 2.2, n, stone.lightened(0.12))
+			detail.arch(t + n * (side * 0.5 + 0.07) + Vector3.UP * height * y, n.cross(Vector3.UP), 0.55, 1.9, n, _window_color(lit), BUILDER.KIND_LEAD_GLOW if lit else BUILDER.KIND_LEAD_GLASS)
+		var corner := (n + n.cross(Vector3.UP)) * (side * 0.5 + 0.4)
+		_pinnacle(mass, deck + corner, 0.7, 3.6, yaw, stone)
 	detail.cylinder(t + Vector3.UP * (height + 1.4), 1.5, 0.9, 2.5, 10, Color(0.35, 0.28, 0.18), KIND_METAL)
 	detail.box(t + Vector3.UP * (height + 4.3), Vector3(side - 1.0, 0.3, 0.3), IRON, KIND_METAL, yaw)
 	var bell := _new_anchor("Campana", "Campana de bronce (%s)" % title, t + Vector3.UP * (height + 2.7), Vector3(1.8, 3.0, 0), Vector3(1.4, 2.6, 0), true)

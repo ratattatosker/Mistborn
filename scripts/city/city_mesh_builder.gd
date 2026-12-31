@@ -14,6 +14,8 @@ class_name CityMeshBuilder
 ## light on the edges, the window bars and the soot without an extra pass. (0, 0) = no edges.
 ## Geometry is in world space; the MeshInstance that shows it sits at the origin.
 
+const STONES := preload("res://assets/paint/stones.webp")
+const STONES_RELIEF := preload("res://assets/paint/stones_relief.webp")
 const SHADER := preload("res://scripts/city/city_painted.gdshader")
 const BRUSH := preload("res://assets/paint/brush.png")
 
@@ -21,6 +23,17 @@ const KIND_PAINT := 1.0
 const KIND_METAL := 0.66
 const KIND_GLOW := 0.33
 const KIND_GLASS := 0.16
+## Stone that is looked after (the nobles'): no soot, no fallen render.
+const KIND_CLEAN := 251.0 / 255.0
+## What the skaa and the traders build with; plain paint is coursed stone where it is large.
+const KIND_PLASTER := 254.0 / 255.0
+const KIND_BRICK := 253.0 / 255.0
+const KIND_RUBBLE := 252.0 / 255.0
+const KIND_BOARDS := 250.0 / 255.0
+## Leaded windows under a pointed arch, lit and dark, and the coloured glass of the great ones.
+const KIND_LEAD_GLOW := 0.30
+const KIND_LEAD_GLASS := 0.10
+const KIND_STAINED := 0.27
 ## The same glow and iron, hanging: a lantern that swings when you brush past it.
 const KIND_SWING_GLOW := 0.40
 const KIND_SWING_METAL := 0.72
@@ -39,6 +52,8 @@ static func painted_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("brush", BRUSH)
+	material.set_shader_parameter("stones", STONES)
+	material.set_shader_parameter("stones_relief", STONES_RELIEF)
 	return material
 
 func is_empty() -> bool:
@@ -113,6 +128,87 @@ func wall_rect(center: Vector3, right: Vector3, half_w: float, half_h: float, n:
 	var u := Vector3.UP * half_h
 	var c := _col(color, kind)
 	_rect(center - r - u, center + r - u, center + r + u, center - r + u, n, c, c, half_w, half_h)
+
+## The same under a pointed arch: five triangles. `rise`: how much of it is arch, in half widths.
+const POINTED := 1.73
+func arch(center: Vector3, right: Vector3, half_w: float, half_h: float, n: Vector3, color: Color, kind: float = KIND_PAINT, rise := POINTED) -> void:
+	var up := minf(half_w * rise, half_h * 1.6)
+	var spring := half_h - up
+	var c := _col(color, kind)
+	var glass := kind < 0.5
+	var k := verts.size()
+	for p: Vector2 in [Vector2(-half_w, -half_h), Vector2(half_w, -half_h), Vector2(half_w, spring), Vector2(half_w * 0.732, spring + up * 0.577),
+			Vector2(0.0, half_h), Vector2(-half_w * 0.732, spring + up * 0.577), Vector2(-half_w, spring)]:
+		verts.append(center + right * p.x + Vector3.UP * p.y)
+		normals.append(n)
+		colors.append(c)
+		uvs.append(p if glass else Vector2.ZERO)
+	var flip := 1 if right.cross(Vector3.UP).dot(n) > 0.0 else 0
+	for i in range(1, 6):
+		indices.append(k)
+		indices.append(k + i + flip)
+		indices.append(k + i + 1 - flip)
+
+## Any flat piece of four corners in a row, `half_w` × `half_h` metres at most. The alpha of `color` is its kind.
+func face(p: Array[Vector3], n: Vector3, color: Color, half_w: float, half_h: float) -> void:
+	_rect(p[0], p[1], p[2], p[3], n, color, color, half_w, half_h)
+
+## A flat bar from `a` to `b`, `half` metres to each side: beams, tracery, mouldings.
+func strip(a: Vector3, b: Vector3, half: float, n: Vector3, color: Color, kind: float = KIND_PAINT) -> void:
+	var side := (b - a).normalized().cross(n) * half
+	var c := _col(color, kind)
+	_rect(a - side, a + side, b + side, b - side, n, c, c, 0.0, 0.0)
+
+## A moulding along the edge of an arch of those measures; with `legs`, down to its foot.
+func hood(center: Vector3, right: Vector3, half_w: float, half_h: float, n: Vector3, half: float, color: Color, rise := POINTED, legs := false) -> void:
+	var up := minf(half_w * rise, half_h * 1.6)
+	for side: float in [-1.0, 1.0]:
+		var foot := center + right * (side * half_w) + Vector3.UP * (half_h - up)
+		var knee := center + right * (side * half_w * 0.732) + Vector3.UP * (half_h - up * 0.423)
+		if legs:
+			strip(center + right * (side * half_w) + Vector3.DOWN * half_h, foot, half, n, color)
+		strip(foot, knee, half, n, color)
+		strip(knee, center + Vector3.UP * half_h, half, n, color)
+
+## A rose window: a hub and two rings of petals in stone tracery.
+func rose(center: Vector3, right: Vector3, r: float, n: Vector3, stone: Color, glass: Array[Color], kind := KIND_STAINED) -> void:
+	var disc: Array[Vector3] = []
+	for k in 20:
+		disc.append(center + (right * cos(TAU * float(k) / 20.0) + Vector3.UP * sin(TAU * float(k) / 20.0)) * r)
+	_poly(disc, n, [_col(stone, KIND_PAINT)])
+	var out := center + n * 0.06
+	for ring: Vector3 in [Vector3(8, 0.17, 0.50), Vector3(16, 0.57, 0.92)]:
+		var petals := int(ring.x)
+		for k in petals:
+			var pts: Array[Vector3] = []
+			var uv: Array[Vector2] = []
+			for q: Vector2 in [Vector2(-0.30, 0.0), Vector2(0.30, 0.0), Vector2(0.40, 0.72), Vector2(0.0, 1.0), Vector2(-0.40, 0.72)]:
+				var a := TAU * (float(k) + q.x) / ring.x
+				var at := Vector2(cos(a), sin(a)) * r * lerpf(ring.y, ring.z, q.y)
+				pts.append(out + right * at.x + Vector3.UP * at.y)
+				uv.append(at)
+			_poly(pts, n, [_col(glass[k % glass.size()], kind)], uv)
+	var hub: Array[Vector3] = []
+	var hub_uv: Array[Vector2] = []
+	for k in 8:
+		var at := Vector2(cos(TAU * float(k) / 8.0), sin(TAU * float(k) / 8.0)) * r * 0.11
+		hub.append(out + right * at.x + Vector3.UP * at.y)
+		hub_uv.append(at)
+	_poly(hub, n, [_col(glass[0], kind)], hub_uv)
+
+## A tapered block: walls that lean in.
+func frustum(base: Vector3, yaw: float, low: float, top: float, height: float, color: Color, kind: float = KIND_PAINT, ao := 0.8) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	for k in 4:
+		var n := b.z.rotated(Vector3.UP, PI * 0.5 * float(k))
+		var right := n.cross(Vector3.UP)
+		var lean := (n * height + Vector3.UP * (low - top) * 0.5).normalized()
+		var up := Vector3.UP * height
+		_rect(base + (n - right) * low * 0.5, base + (n + right) * low * 0.5, base + up + (n + right) * top * 0.5, base + up + (n - right) * top * 0.5, lean, _col(color, kind, ao), _col(color, kind), low * 0.5, height * 0.5)
+	var lid := base + Vector3.UP * height
+	var x := b.x * top * 0.5
+	var z := b.z * top * 0.5
+	_rect(lid - x - z, lid + x - z, lid + x + z, lid - x + z, Vector3.UP, _col(color, kind), _col(color, kind), 0.0, 0.0)
 
 ## A piece of a larger wall: no edges, and the shade that wall has at its foot and at its top.
 func wall_piece(center: Vector3, right: Vector3, half_w: float, half_h: float, n: Vector3, color: Color, low: float, up: float) -> void:

@@ -36,6 +36,9 @@ func _run() -> void:
 	# 2026-12-24: the new Luthadel has 4000 houses where the old one had 2500 and an empty horizon; 4 s became 6.
 	_check("build_time_reasonable", float(stats["build_ms"]) < 6000.0, "%.0f ms" % float(stats["build_ms"]))
 	# Director 2026-12-11: the game starts on a roof (START), standing on it.
+	# SHEET in city_painted.gdshader gives a size to each of the eight painted stones.
+	var stones := CityMeshBuilder.painted_material().get_shader_parameter("stones") as TextureLayered
+	_check("painted_stones", stones != null and stones.get_layers() == 8, str(stones))
 	_check("spawn_on_ground", _player.is_on_floor() and _player.global_position.distance_to(_city.START) < 1.0, str(_player.global_position))
 
 	# Metal coverage for the flight loop: from the air there must be usable metal in range.

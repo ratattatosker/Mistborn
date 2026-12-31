@@ -464,12 +464,18 @@ func _build_keeps() -> void:
 		match title:
 			"Fortaleza Venture":
 				_keep(c, yaw, 1.0, title, true)
-			"Fortaleza Lekal", "Fortaleza Urbain":
+			"Fortaleza Lekal":
+				beacons.append({"quarter": "Barrio Noble", "name": title, "top": _pyramid_keep(c, yaw, r / 46.0, title)})
+			"Fortaleza Urbain":
 				_keep(c, yaw, r / 60.0, title)
-				beacons.append({"quarter": "Barrio Noble" if title == "Fortaleza Lekal" else "Altos de la Fuente", "name": title, "top": c + Vector3.UP * (74.0 * r / 60.0 + 1.0)})
-			"Fortaleza Hasting", "Fortaleza Elariel", "Fortaleza Buvidas":
+				beacons.append({"quarter": "Altos de la Fuente", "name": title, "top": c + Vector3.UP * (74.0 * r / 60.0 + 1.0)})
+			"Fortaleza Hasting", "Fortaleza Buvidas":
 				_ring_keep(c, yaw, r / 38.0, title, 6 if title == "Fortaleza Hasting" else 5)
-			"Fortaleza Tekiel", "Fortaleza Erikeller":
+			"Fortaleza Elariel":
+				_dome_keep(c, yaw, r / 42.0, title)
+			"Fortaleza Erikeller":
+				_nave_keep(c, yaw, r / 42.0, title)
+			"Fortaleza Tekiel":
 				_step_keep(c, yaw, r / 42.0, title)
 			_:
 				_canton(c, yaw, title)

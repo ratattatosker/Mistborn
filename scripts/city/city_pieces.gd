@@ -19,6 +19,7 @@ const KIND_PAINT := BUILDER.KIND_PAINT
 const KIND_METAL := BUILDER.KIND_METAL
 const KIND_GLOW := BUILDER.KIND_GLOW
 const KIND_GLASS := BUILDER.KIND_GLASS
+const KIND_CLEAN := BUILDER.KIND_CLEAN
 const SMASH := preload("res://scripts/city/street_smash.gd")
 
 const IRON := Color(0.19, 0.19, 0.21)
@@ -136,12 +137,12 @@ func _col_cylinder(base: Vector3, radius: float, height: float) -> void:
 	body.add_child(shape)
 
 ## What is drawn is what you bump into.
-func _block(mass: CityMeshBuilder, center: Vector3, size: Vector3, color: Color, yaw := 0.0, ao := 0.82, skip_bottom := true) -> void:
-	mass.box(center, size, color, KIND_PAINT, yaw, ao, skip_bottom)
+func _block(mass: CityMeshBuilder, center: Vector3, size: Vector3, color: Color, yaw := 0.0, ao := 0.82, skip_bottom := true, kind := KIND_PAINT) -> void:
+	mass.box(center, size, color, kind, yaw, ao, skip_bottom)
 	_col_box(center, size, Basis(Vector3.UP, yaw))
 
-func _drum(mass: CityMeshBuilder, base: Vector3, r_bottom: float, r_top: float, height: float, color: Color, segments: int) -> void:
-	mass.cylinder(base, r_bottom, r_top, height, segments, color, KIND_PAINT, true, 0.75)
+func _drum(mass: CityMeshBuilder, base: Vector3, r_bottom: float, r_top: float, height: float, color: Color, segments: int, kind := KIND_PAINT) -> void:
+	mass.cylinder(base, r_bottom, r_top, height, segments, color, kind, true, 0.75)
 	_col_cylinder(base, (r_bottom + r_top) * 0.5, height)
 
 func _cone(mass: CityMeshBuilder, base: Vector3, radius: float, height: float, color: Color) -> void:
@@ -245,61 +246,71 @@ var landmark_footprints: Array[Dictionary] = []
 func _landmark(c: Vector3, yaw: float, w: float, d: float, h: float) -> void:
 	landmark_footprints.append({"c": c, "yaw": yaw, "w": w, "d": d, "h": h})
 
-## How each kind of house is painted. `metal`: how many roofs in ten have a piece of it, and which.
+## How each kind of house is painted. Luthadel is gothic all over, and each class in its own way
+## (director 2026-12-28): the skaa patch up black stone from a thousand years ago with beams and boards
+## (`old`, `timber`), those who trade build pointed windows and gables on it, and the nobles have
+## theirs washed (`clean`), with buttresses and pinnacles. `gables`: how many fronts in ten carry one.
+## `metal`: how many roofs in ten have a piece of it, and which.
 const STYLES := {
 	"skaa": {
-		"base": Color(0.30, 0.26, 0.23),
-		"walls": [Color(0.46, 0.40, 0.33), Color(0.40, 0.35, 0.30), Color(0.50, 0.43, 0.35), Color(0.37, 0.34, 0.32)],
-		"roofs": [Color(0.24, 0.20, 0.19), Color(0.30, 0.24, 0.20), Color(0.22, 0.22, 0.23)],
-		"trim": Color(0.30, 0.22, 0.16), "floor_h": 3.0,
+		"base": Color(0.34, 0.33, 0.33),
+		"walls": [Color(0.45, 0.44, 0.44), Color(0.39, 0.38, 0.38), Color(0.49, 0.48, 0.46), Color(0.37, 0.37, 0.38)],
+		"roofs": [Color(0.19, 0.18, 0.19), Color(0.23, 0.22, 0.22), Color(0.19, 0.19, 0.20)],
+		"trim": Color(0.23, 0.22, 0.21), "floor_h": 3.0, "old": true, "timber": true,
+		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_PLASTER, BUILDER.KIND_PLASTER, BUILDER.KIND_RUBBLE, BUILDER.KIND_BOARDS],
 		"bay": 3.0, "win": Vector2(0.85, 1.25), "lit": 0.12, "shutters": true, "belts": false, "shops": 0.0,
 		"metal": 0.75, "metal_kind": "chimney", "wall_lanterns": 0.10,
 	},
 	"vieja": {
-		"base": Color(0.40, 0.34, 0.28),
-		"walls": [Color(0.62, 0.50, 0.38), Color(0.58, 0.46, 0.38), Color(0.66, 0.56, 0.44), Color(0.52, 0.46, 0.42)],
-		"roofs": [Color(0.42, 0.24, 0.19), Color(0.36, 0.22, 0.19), Color(0.30, 0.26, 0.25)],
-		"trim": Color(0.72, 0.66, 0.56), "floor_h": 3.4,
+		"base": Color(0.37, 0.35, 0.33),
+		"walls": [Color(0.55, 0.51, 0.48), Color(0.52, 0.48, 0.46), Color(0.60, 0.57, 0.54), Color(0.49, 0.47, 0.47)],
+		"roofs": [Color(0.34, 0.27, 0.26), Color(0.29, 0.24, 0.24), Color(0.28, 0.27, 0.27)],
+		"trim": Color(0.62, 0.61, 0.59), "floor_h": 3.4, "old": true, "arch": true, "gables": 0.45,
+		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_PAINT, BUILDER.KIND_PLASTER, BUILDER.KIND_BRICK],
 		"bay": 3.2, "win": Vector2(1.0, 1.6), "lit": 0.22, "shutters": true, "belts": true, "shops": 0.4,
 		"metal": 0.85, "metal_kind": "finial", "wall_lanterns": 0.06,
 	},
 	"hotel": {
-		"base": Color(0.46, 0.38, 0.33),
-		"walls": [Color(0.70, 0.62, 0.50), Color(0.66, 0.58, 0.48), Color(0.64, 0.52, 0.46), Color(0.72, 0.66, 0.56)],
-		"roofs": [Color(0.33, 0.30, 0.29), Color(0.40, 0.30, 0.24), Color(0.28, 0.27, 0.29)],
-		"trim": Color(0.80, 0.74, 0.62), "floor_h": 3.6,
+		"base": Color(0.42, 0.39, 0.38),
+		"walls": [Color(0.66, 0.63, 0.59), Color(0.62, 0.59, 0.56), Color(0.59, 0.54, 0.52), Color(0.69, 0.66, 0.64)],
+		"roofs": [Color(0.32, 0.30, 0.31), Color(0.36, 0.31, 0.29), Color(0.28, 0.27, 0.29)],
+		"trim": Color(0.71, 0.69, 0.67), "floor_h": 3.6, "arch": true, "gables": 0.7,
+		"foot": BUILDER.KIND_PAINT, "made": [BUILDER.KIND_CLEAN, BUILDER.KIND_PLASTER],
 		"bay": 3.2, "win": Vector2(1.05, 1.8), "lit": 0.30, "shutters": true, "belts": true, "shops": 0.5,
 		"metal": 0.9, "metal_kind": "finial", "wall_lanterns": 0.05,
 	},
 	"noble": {
-		"base": Color(0.58, 0.54, 0.48),
-		"walls": [Color(0.74, 0.69, 0.60), Color(0.70, 0.66, 0.60), Color(0.78, 0.72, 0.62), Color(0.66, 0.64, 0.62)],
-		"roofs": [Color(0.27, 0.28, 0.30), Color(0.30, 0.30, 0.31), Color(0.24, 0.25, 0.27)],
-		"trim": Color(0.86, 0.82, 0.72), "floor_h": 4.2,
-		"bay": 3.6, "win": Vector2(1.15, 2.2), "lit": 0.32, "shutters": false, "belts": true, "shops": 0.1,
+		"base": Color(0.55, 0.54, 0.53),
+		"walls": [Color(0.71, 0.69, 0.68), Color(0.67, 0.66, 0.66), Color(0.74, 0.72, 0.70), Color(0.64, 0.64, 0.65)],
+		"roofs": [Color(0.27, 0.28, 0.30), Color(0.30, 0.30, 0.31), Color(0.24, 0.25, 0.26)],
+		"trim": Color(0.83, 0.82, 0.81), "floor_h": 4.2, "arch": true, "clean": true, "gables": 0.8,
+		"bay": 3.6, "win": Vector2(1.2, 2.7), "lit": 0.36, "shutters": false, "belts": true, "shops": 0.1,
 		"metal": 0.8, "metal_kind": "finial", "wall_lanterns": 0.0,
 	},
 	"comercio": {
-		"base": Color(0.40, 0.32, 0.26),
-		"walls": [Color(0.62, 0.50, 0.38), Color(0.66, 0.56, 0.44), Color(0.56, 0.44, 0.34), Color(0.60, 0.54, 0.46)],
-		"roofs": [Color(0.34, 0.27, 0.22), Color(0.38, 0.25, 0.20), Color(0.28, 0.26, 0.26)],
-		"trim": Color(0.68, 0.56, 0.42), "floor_h": 3.6,
+		"base": Color(0.37, 0.33, 0.31),
+		"walls": [Color(0.57, 0.51, 0.46), Color(0.61, 0.57, 0.52), Color(0.51, 0.45, 0.41), Color(0.57, 0.54, 0.52)],
+		"roofs": [Color(0.31, 0.28, 0.26), Color(0.33, 0.27, 0.25), Color(0.27, 0.26, 0.27)],
+		"trim": Color(0.59, 0.55, 0.50), "floor_h": 3.6, "arch": true, "timber": true, "gables": 0.55,
+		"foot": BUILDER.KIND_PAINT, "made": [BUILDER.KIND_BRICK, BUILDER.KIND_BRICK, BUILDER.KIND_PLASTER],
 		"bay": 3.2, "win": Vector2(1.05, 1.6), "lit": 0.24, "shutters": true, "belts": true, "shops": 0.85,
 		"metal": 0.85, "metal_kind": "hoist", "wall_lanterns": 0.05,
 	},
 	"fabrica": {
-		"base": Color(0.30, 0.22, 0.19),
-		"walls": [Color(0.48, 0.28, 0.21), Color(0.42, 0.26, 0.20), Color(0.36, 0.30, 0.27)],
-		"roofs": [Color(0.20, 0.19, 0.19), Color(0.26, 0.23, 0.21)],
-		"trim": Color(0.30, 0.27, 0.25), "floor_h": 4.8,
+		"base": Color(0.28, 0.23, 0.21),
+		"walls": [Color(0.44, 0.29, 0.24), Color(0.39, 0.27, 0.23), Color(0.35, 0.30, 0.28)],
+		"roofs": [Color(0.20, 0.19, 0.19), Color(0.25, 0.23, 0.22)],
+		"trim": Color(0.33, 0.31, 0.30), "floor_h": 4.8, "arch": true,
+		"foot": BUILDER.KIND_BRICK, "made": [BUILDER.KIND_BRICK],
 		"bay": 4.0, "win": Vector2(1.6, 2.0), "lit": 0.25, "shutters": false, "belts": false, "shops": 0.0,
 		"metal": 1.0, "metal_kind": "vent", "wall_lanterns": 0.0,
 	},
 	"muelle": {
-		"base": Color(0.32, 0.27, 0.22),
-		"walls": [Color(0.42, 0.32, 0.24), Color(0.46, 0.38, 0.30), Color(0.38, 0.30, 0.25)],
-		"roofs": [Color(0.26, 0.22, 0.20), Color(0.22, 0.20, 0.20)],
-		"trim": Color(0.33, 0.25, 0.18), "floor_h": 3.8,
+		"base": Color(0.37, 0.33, 0.32),
+		"walls": [Color(0.46, 0.40, 0.37), Color(0.51, 0.48, 0.44), Color(0.43, 0.38, 0.35)],
+		"roofs": [Color(0.24, 0.22, 0.22), Color(0.21, 0.20, 0.21)],
+		"trim": Color(0.30, 0.26, 0.23), "floor_h": 3.8, "old": true, "timber": true,
+		"foot": BUILDER.KIND_RUBBLE, "made": [BUILDER.KIND_BOARDS, BUILDER.KIND_BRICK],
 		"bay": 3.4, "win": Vector2(1.0, 1.6), "lit": 0.18, "shutters": true, "belts": false, "shops": 0.0,
 		"metal": 0.9, "metal_kind": "hoist", "wall_lanterns": 0.0,
 	},
@@ -323,8 +334,11 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 	var trim: Color = style["trim"]
 	var mass := _mass_at(c)
 	var detail := _detail_at(c)
-	mass.box(c + Vector3.UP * (fh * 0.5), Vector3(w, fh, d), base_col, KIND_PAINT, yaw, 0.78)
-	mass.box(c + Vector3.UP * (fh + (height - fh) * 0.5), Vector3(w - 0.02, height - fh, d - 0.02), wall, KIND_PAINT, yaw, 0.9)
+	var stone_kind := KIND_CLEAN if style.has("clean") else KIND_PAINT
+	var upper: Array = style.get("made", [stone_kind])
+	var wall_kind: float = upper[posmod(hash(Vector2i((Vector2(c.x, c.z) * 5.0).round())), upper.size())]
+	mass.box(c + Vector3.UP * (fh * 0.5), Vector3(w, fh, d), base_col, float(style.get("foot", stone_kind)), yaw, 0.78)
+	mass.box(c + Vector3.UP * (fh + (height - fh) * 0.5), Vector3(w - 0.02, height - fh, d - 0.02), wall, wall_kind, yaw, 0.9)
 	var top := c + Vector3.UP * height
 	var rise := 0.9
 	var metal := _rng.randf() < float(style["metal"])
@@ -401,6 +415,8 @@ func _building(c: Vector3, yaw: float, w: float, d: float, floors: int, style: D
 		var bit := int(s[0])
 		if (street | yard) & bit:
 			_facade(c, s[1], s[2], float(s[3]), float(s[4]), floors, style, wall, detail, bit == 1, yard & bit != 0)
+		if street & bit:
+			_skyline(c, s[1], s[2], float(s[3]), float(s[4]), height, rise, roof, bit < 4, style, wall, roof_col, bit == 1)
 	if _rng.randf() < float(style["wall_lanterns"]):
 		var bays := maxi(1, int(w / float(style["bay"])))
 		_wall_lantern(c - b.z * (d * 0.5) + b.x * (w * (0.5 / float(bays) - 0.5) + 1.2) + Vector3.UP * minf(3.6, height - 0.8), -b.z)
@@ -471,6 +487,8 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 	var win: Vector2 = style["win"]
 	var door_bay := bays / 2
 	var fy := atan2(-n.x, -n.z)
+	var arched := style.has("arch")
+	var half := win * 0.5
 	if not yard:
 		_plinth(face, n, right, fw, -fw * 0.5 + spacing * (float(door_bay) + 0.5) if is_front else INF, trim, detail, fy)
 	for f in range(floors):
@@ -479,12 +497,17 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 			if f == 0:
 				if yard:
 					break
+				if style.has("old"):
+					# The arcade of the city that was here before: today's doors and windows are inside it.
+					var bow := Vector2(minf(spacing * 0.42, 1.35), minf(fh * 0.5 - 0.12, 1.55))
+					detail.arch(face + right * off + Vector3.UP * bow.y + n * 0.02, right, bow.x, bow.y, n, wall.darkened(0.5), KIND_PAINT, 1.3)
+					detail.hood(face + right * off + Vector3.UP * bow.y + n * 0.05, right, bow.x, bow.y, n, 0.09, wall.lightened(0.10), 1.3, true)
 				if not is_front:
 					_street_window(face + right * off, n, right, style, detail, fy)
 				elif i == door_bay:
-					var door := face + right * off + Vector3.UP * 1.25
-					detail.wall_rect(door + n * 0.05, right, 0.75, 1.35, n, trim)
-					detail.wall_rect(door + n * 0.08, right, 0.6, 1.2, n, _vary(WOOD))
+					var door := face + right * off + Vector3.UP * 1.35
+					detail.arch(door + n * 0.05, right, 0.80, 1.40, n, trim)
+					detail.arch(door + Vector3.DOWN * 0.08 + n * 0.08, right, 0.62, 1.22, n, _vary(WOOD))
 				elif _rng.randf() < float(style["shops"]):
 					var shop := face + right * off + Vector3.UP * 1.72
 					_shop_awning(face + right * off, n, right, minf(spacing * 0.42, 1.6) + 0.1, detail)
@@ -502,13 +525,13 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 				continue
 			var center := face + right * off + Vector3.UP * (fh * float(f) + fh * 0.56)
 			var lit := _rng.randf() < float(style["lit"])
-			detail.wall_rect(center + n * 0.04, right, win.x * 0.5 + 0.13, win.y * 0.5 + 0.15, n, trim)
-			detail.wall_rect(center + n * 0.07, right, win.x * 0.5, win.y * 0.5, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
+			_window(center, n, right, half, _window_color(lit), lit, trim, arched, detail)
 			if yard:
 				continue
 			# Sill and lintel: depth for the ink outline, a shadow line under every window.
 			detail.box(center - Vector3.UP * (win.y * 0.5 + 0.2) + n * 0.1, Vector3(win.x + 0.4, 0.1, 0.22), trim, KIND_PAINT, fy, 0.9, false)
-			detail.box(center + Vector3.UP * (win.y * 0.5 + 0.22) + n * 0.07, Vector3(win.x + 0.46, 0.18, 0.16), trim, KIND_PAINT, fy, 0.9)
+			if not arched:
+				detail.box(center + Vector3.UP * (win.y * 0.5 + 0.22) + n * 0.07, Vector3(win.x + 0.46, 0.18, 0.16), trim, KIND_PAINT, fy, 0.9)
 			if is_front and _rng.randf() < 0.12:
 				# Small iron balcony (walkable: it has collision).
 				var bc := center - Vector3.UP * (win.y * 0.5 + 0.28) + n * 0.4
@@ -528,12 +551,96 @@ func _facade(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, fl
 	if yard:
 		return
 	var height := fh * float(floors) + 0.4
+	if style.has("timber"):
+		_timber(face, n, right, fw, bays, fh, floors, half, detail)
 	if _rng.randf() < 0.45:
 		# Drainpipe down one corner, with a funnel under the cornice.
 		var pp := face + n * 0.12 + right * ((fw * 0.5 - 0.25) * (1.0 if _rng.randf() < 0.5 else -1.0))
 		detail.box(pp + Vector3.UP * (height * 0.5 - 0.2), Vector3(0.12, height - 0.4, 0.12), IRON, KIND_PAINT, fy)
 		detail.box(pp + Vector3.UP * (height - 0.55), Vector3(0.28, 0.3, 0.28), IRON, KIND_PAINT, fy)
 	detail.box(face + n * 0.18 + Vector3.UP * (height - 0.2), Vector3(fw + 0.4, 0.36, 0.38), trim, KIND_PAINT, fy, 0.95)
+
+func _window(center: Vector3, n: Vector3, right: Vector3, half: Vector2, color: Color, lit: bool, trim: Color, arched: bool, detail: CityMeshBuilder) -> void:
+	if arched:
+		detail.arch(center + n * 0.04, right, half.x + 0.14, half.y + 0.20, n, trim)
+		detail.arch(center + n * 0.07, right, half.x, half.y, n, color, BUILDER.KIND_LEAD_GLOW if lit else BUILDER.KIND_LEAD_GLASS)
+	else:
+		detail.wall_rect(center + n * 0.04, right, half.x + 0.13, half.y + 0.15, n, trim)
+		detail.wall_rect(center + n * 0.07, right, half.x, half.y, n, color, KIND_GLOW if lit else KIND_GLASS)
+
+## The beams that hold up what was built over the old stone, and the boards where it gave way.
+func _timber(face: Vector3, n: Vector3, right: Vector3, fw: float, bays: int, fh: float, floors: int, half: Vector2, detail: CityMeshBuilder) -> void:
+	var beam := WOOD * 0.62
+	var spacing := fw / float(bays)
+	var out := face + n * 0.045
+	var top := fh * float(floors) + 0.2
+	for f in range(1, floors):
+		var y := Vector3.UP * (fh * float(f))
+		detail.strip(out - right * fw * 0.5 + y, out + right * fw * 0.5 + y, 0.13, n, beam)
+		for i in bays:
+			var left := out + right * (-fw * 0.5 + spacing * float(i)) + y
+			var pick := posmod(hash(Vector3i((left * 9.0).round())), 100)
+			var gap := spacing * 0.5 - half.x - 0.35
+			if pick < 38 and gap > 0.25:
+				# Braces from the post to the beam, on both sides of the window.
+				detail.strip(left + Vector3.UP * 1.25, left + right * gap, 0.075, n, beam)
+				detail.strip(left + right * spacing + Vector3.UP * 1.25, left + right * (spacing - gap), 0.075, n, beam)
+			elif pick < 52:
+				for k in 4:
+					var long := spacing * (0.30 + 0.001 * float((pick * (k + 3) * 7) % 100))
+					detail.wall_rect(left + right * (spacing * 0.5 + 0.004 * float((pick * (k + 1)) % 60) - 0.12) + Vector3.UP * (0.16 + 0.17 * float(k)) + n * 0.015, right, long, 0.075, n, WOOD * (0.8 + 0.006 * float((pick * (k + 5)) % 70)))
+	for i in bays + 1:
+		var x := clampf(-fw * 0.5 + spacing * float(i), -fw * 0.5 + 0.1, fw * 0.5 - 0.1)
+		detail.strip(out + right * x + Vector3.UP * fh, out + right * x + Vector3.UP * top, 0.10, n, beam)
+
+## What a street wall has over its eaves: pointed gables, a window in the end of the roof, and the
+## buttresses and pinnacles of a noble house. By position, not by _rng. `ridge`: a roof "dos aguas"
+## runs along this wall.
+func _skyline(c: Vector3, n: Vector3, right: Vector3, fw: float, depth: float, height: float, rise: float, roof: String, front_or_back: bool, style: Dictionary, wall: Color, slate: Color, is_front: bool) -> void:
+	var mass := _mass_at(c)
+	var detail := _detail_at(c)
+	var face := c + n * (depth * 0.5)
+	var trim: Color = style["trim"]
+	var stone_kind := KIND_CLEAN if style.has("clean") else KIND_PAINT
+	var pick := posmod(hash(Vector3i((face * 11.0).round())), 100)
+	var fy := atan2(-n.x, -n.z)
+	var end_wall := (roof == "de lado") == front_or_back and roof in ["de lado", "dos aguas"]
+	if end_wall and rise > 2.4 and style.has("arch"):
+		var eye := face + n * 0.44 + Vector3.UP * (height + rise * 0.36)
+		_window(eye, n, right, Vector2(0.45, minf(rise * 0.24, 1.2)), _window_color(pick < 30), pick < 30, trim, true, detail)
+		mass.pyramid(face + n * 0.2 + Vector3.UP * (height + rise), fy, 0.35, 0.35, 1.5, trim)
+	if style.has("clean"):
+		var bays := maxi(1, int(fw / float(style["bay"])))
+		var spacing := fw / float(bays)
+		for i in bays + 1:
+			var edge := i == 0 or i == bays
+			if not edge and i % 2 == 1:
+				continue
+			var at := face + right * clampf(-fw * 0.5 + spacing * float(i), -fw * 0.5 + 0.3, fw * 0.5 - 0.3)
+			detail.box(at + n * 0.22 + Vector3.UP * (height * 0.33), Vector3(0.62, height * 0.66, 0.44), wall, stone_kind, fy, 0.85)
+			detail.box(at + n * 0.14 + Vector3.UP * (height * 0.83), Vector3(0.48, height * 0.34, 0.28), wall, stone_kind, fy, 0.95)
+			_pinnacle(mass, at + n * 0.06 + Vector3.UP * (height + 0.1), 0.5, 2.6 if edge else 2.0, fy, trim)
+	if end_wall or roof in ["plano", "sierra"] or not style.has("gables") or not is_front or fw < 6.0 or pick >= int(float(style["gables"]) * 100.0):
+		return
+	# Gables over the front, one or two, each a small roof that runs back into the big one.
+	var many := 2 if fw > 15.0 else 1
+	var wide := clampf(fw * 0.26 / float(many) + 1.2, 2.4, 3.8)
+	var tall := wide * 0.95
+	var slope := maxf(rise / (depth * 0.5), 0.2)
+	var back := minf((tall + 0.4) / slope, depth * 0.45)
+	for k in many:
+		var foot := face + right * (0.0 if many == 1 else fw * (0.5 * float(k) - 0.25)) + Vector3.UP * (height + 0.35)
+		var mid := foot - n * (back * 0.5 - 0.15)
+		mass.gable(mid, atan2(-n.z, n.x), back, wide, tall, slate, wall)
+		_col_gable(mid, atan2(-n.z, n.x), back, wide, tall)
+		var lit := pick % 3 == 0
+		_window(foot + n * 0.17 + Vector3.UP * (tall * 0.36), n, right, Vector2(wide * 0.13, tall * 0.27), _window_color(lit), lit, trim, true, detail)
+		mass.pyramid(foot + n * 0.05 + Vector3.UP * tall, fy, 0.3, 0.3, 1.2, trim)
+
+## A small spire of stone on its square shaft.
+func _pinnacle(mass: CityMeshBuilder, p: Vector3, side: float, tall: float, yaw: float, stone: Color, kind: float = KIND_PAINT) -> void:
+	mass.box(p + Vector3.UP * (tall * 0.17), Vector3(side, tall * 0.34, side), stone, kind, yaw, 0.9)
+	mass.pyramid(p + Vector3.UP * (tall * 0.34), yaw, side * 1.25, side * 1.25, tall * 0.66, stone, kind)
 
 ## Canvas over about half of the shop windows. By position, not by _rng.
 func _shop_awning(at: Vector3, n: Vector3, right: Vector3, half: float, detail: CityMeshBuilder) -> void:
@@ -613,8 +720,9 @@ func _turret(c: Vector3, yaw: float, side: float, foot: float, rise: float, styl
 		for level: float in [0.55, 0.84]:
 			var wc := c + n * (side * 0.5) + Vector3.UP * (foot + rise * level)
 			var lit := _rng.randf() < 0.4
-			detail.wall_rect(wc + n * 0.04, right, 0.62, 1.25, n, style["trim"])
-			(mass if lit else detail).wall_rect(wc + n * 0.08, right, 0.45, 1.05, n, _window_color(lit), KIND_GLOW if lit else KIND_GLASS)
+			detail.arch(wc + n * 0.04, right, 0.62, 1.45, n, style["trim"])
+			(mass if lit else detail).arch(wc + n * 0.08, right, 0.46, 1.22, n, _window_color(lit), BUILDER.KIND_LEAD_GLOW if lit else BUILDER.KIND_LEAD_GLASS)
+		_pinnacle(mass, top + (n + right) * (side * 0.5 + 0.1) + Vector3.UP * 0.5, 0.55, 2.8, yaw, style["trim"], KIND_CLEAN)
 	_spire(top + Vector3.UP * (0.5 + side * 1.5), 4.5, "torre noble")
 
 func _window_color(lit: bool) -> Color:

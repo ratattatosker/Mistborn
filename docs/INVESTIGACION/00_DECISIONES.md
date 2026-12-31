@@ -1224,3 +1224,13 @@ Lo elegido en la ronda de sensación («Telas, faroles y humo», «Huellas y cha
 - **Lo que se rompe:** cajas y mostradores, si les cae encima un guardia lanzado. Los pedazos se quedan hasta que te alejas 60 m. No dejan metal ni avisan a nadie.
 - **De noche en el aire** el personaje se veía casi negro: conserva la tinta, que dice que estás a oscuras, con un filo de luna más ancho.
 - Coste: 2,47 millones de triángulos en toda la ciudad (antes 2,11) y 420 mallas pequeñas más; el tiempo de levantarla no cambia (4,8 s). Sin medir en el equipo del director.
+
+## 2026-12-31 (4) — La ciudad gótica por fuera, hecha
+
+- **Formas:** «me gustan las formas, lo que no me gusta nada son las texturas». Kredik Shaw, catedral negra; las ocho fortalezas, cada una con su planta, su piedra, su tejado y su vidrio; casas por clase, con ventanas en punta en las que tienen con qué pagarlas y arcos viejos en las bajas de los skaa. Todo recto.
+- **Paredes:** «A · Cada piedra». Cada clase, su material: los nobles y las fortalezas, sillar limpio; los comerciantes, ladrillo y revoque; los skaa, piedra irregular, revoque roto y tabla; fábricas de ladrillo; tejados de pizarra. Cada piedra es una pincelada con su filo de luz. Casi sin marrón: ceniza de día y negro azulado de noche. Se descartó la B (muros lisos con pocas piedras).
+- Siete de las ocho piedras parten de superficies de Poly Haven (CC0), repintadas; el sillar de los nobles se dibuja por código.
+- **Salón de Elariel** (bloque 4): «De las dos maneras». Puerta grande con guardias, puerta lateral de los criados, un panel de la cúpula que se abre tirando con Hierro para bajar en silencio por la cadena de la lámpara, y el vidrio, que estalla y se oye en toda la fortaleza; lo roto sigue roto hasta que descansas.
+- **Estaño:** la silueta se queda blanca. Azul significa metal y blanco significa oído.
+- **Voltereta en el aire:** fuera.
+- Coste: 2,92 millones de triángulos en toda la ciudad (antes 2,47). La piedra nueva añade alrededor de un 4 % por imagen en el render por software. Sin medir en el equipo del director.
