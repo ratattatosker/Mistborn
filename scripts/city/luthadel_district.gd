@@ -22,7 +22,6 @@ const CART := preload("res://scripts/metals/heavy_cart.gd")
 const TEST_PERSON := preload("res://scripts/perception/test_person.gd")
 const GUARD := preload("res://scripts/ai/guard.gd")
 const MASKER := preload("res://scripts/perception/ambient_masker.gd")
-const TUTORIAL_OFFER := preload("res://scripts/tutorial/tutorial_offer.gd")
 const HEIST := preload("res://scripts/mission/heist_mission.gd")
 
 const WATER_Y := -0.55
@@ -76,6 +75,8 @@ var _light_timer := 0.0
 var manhole_positions: PackedVector3Array = PackedVector3Array()
 var _main: Node3D
 var _player: CharacterBody3D
+## A place is named when you walk into it, and not again if you only stepped out of it (ms).
+const NAME_AGAIN := 60000
 var _named_regions := {}
 var _current_region := ""
 var _region_timer := 0.0
@@ -137,11 +138,6 @@ func _ready() -> void:
 		if DisplayServer.get_name() != "headless" and bool(_main.get("play_intro")) and not came_back:
 			(_main.get_node("LuthadelAtmosphere") as LuthadelAtmosphere).start_nightfall()
 	var settings := get_node_or_null("/root/GameSettings")
-	# First start: offer the tutorial once (never in headless test runs).
-	if DisplayServer.get_name() != "headless" and TUTORIAL_OFFER.should_offer(settings):
-		var offer := TUTORIAL_OFFER.new()
-		offer.name = "TutorialOffer"
-		add_child(offer)
 	apply_quality(settings.get_preset() if settings != null else {})
 
 func get_course_start() -> Vector3:
@@ -655,8 +651,7 @@ func _look_from_the_top() -> void:
 		var top: Vector3 = beacon["top"]
 		if me.y > top.y - 2.0 and Vector2(me.x - top.x, me.z - top.z).length() < 10.0 and _player.is_on_floor() \
 				and progress.draw_quarter(beacon["quarter"]):
-			get_tree().call_group("mistborn_metal_hud", "show_place", beacon["quarter"])
-			get_tree().call_group("mistborn_metal_hud", "show_message", "Ya está en tu mapa · %s" % MistbornInputSetup.key_label(&"city_map"), 3.5)
+			get_tree().call_group("mistborn_metal_hud", "show_message", "%s ya está en tu mapa · %s" % [beacon["quarter"], MistbornInputSetup.key_label(&"city_map")], 3.5)
 			get_tree().call_group("mistborn_sfx", "play", "pen")
 
 func _update_region_toast() -> void:
@@ -666,11 +661,12 @@ func _update_region_toast() -> void:
 	var region := region_name_at(_player.global_position)
 	if region == _current_region:
 		return
+	var now := Time.get_ticks_msec()
+	_named_regions[_current_region] = now
 	_current_region = region
-	# Director 2026-12-11 (too many signs): a district is named the first time only.
-	if _named_regions.has(region):
+	# Director 2026-12-31: the names of places only as you enter them.
+	if now - int(_named_regions.get(region, -NAME_AGAIN)) < NAME_AGAIN:
 		return
-	_named_regions[region] = true
 	get_tree().call_group("mistborn_metal_hud", "show_place", region)
 
 ## Mist night: the mist hides distance, so the city does not draw it (and Tin,

@@ -17,6 +17,9 @@ const GAUGE_W := 150.0
 const COIN_LINGER := 2.5
 const PLACE_SECONDS := 3.4
 const OBJECTIVE_SECONDS := 9.0
+## In a fight you do not read: messages longer than this go, and what to do now waits (director 2026-12-31).
+const LONG_WORDS := 70
+var _fight := false
 ## Audit 2026-12-08: the IMPACTO warning shows in the last seconds before the impact, and
 ## its long hint only the first few times.
 const IMPACT_WARNING_LEAD := 1.5
@@ -57,6 +60,8 @@ func show_message(text: String, seconds: float = 2.0) -> void:
 
 ## The name of a district, painted as a title.
 func show_place(place: String) -> void:
+	if _fight:
+		return
 	_place = place
 	_place_left = PLACE_SECONDS
 
@@ -66,6 +71,10 @@ func show_objective(title: String, how := "") -> void:
 	_objective = title
 	_objective_how = how
 	_objective_left = OBJECTIVE_SECONDS
+
+## What to do now, in full: the map keeps it among the jobs.
+func get_objective() -> String:
+	return _objective_how
 
 ## New HUD style: no shouting. "SIN ESTAÑO · algo" -> "Sin estaño · algo".
 static func sentence_case(text: String) -> String:
@@ -175,12 +184,16 @@ func _process(delta: float) -> void:
 		_connect()
 	_message_left = maxf(_message_left - delta, 0.0)
 	_coins_left = maxf(_coins_left - delta, 0.0)
-	_place_left = maxf(_place_left - delta, 0.0)
-	_objective_left = maxf(_objective_left - delta, 0.0)
+	_fight = get_tree().get_nodes_in_group("mistborn_guard").any(func(g: Node) -> bool: return bool(g.call("is_in_combat")))
+	_place_left = 0.0 if _fight else maxf(_place_left - delta, 0.0)
+	if _fight and _message.length() > LONG_WORDS:
+		_message_left = 0.0
+	if not _fight:
+		_objective_left = maxf(_objective_left - delta, 0.0)
 	var asked := _player != null and _player.get_router() != null and _player.get_router().is_wheel_open()
 	var busy := _message_paint.step(_message_left > 0.0, delta)
 	busy = _place_paint.step(_place_left > 0.0, delta) or busy
-	busy = _objective_paint.step(_objective != "" and (_objective_left > 0.0 or asked), delta) or busy
+	busy = _objective_paint.step(_objective != "" and (_objective_left > 0.0 and not _fight or asked), delta) or busy
 	busy = busy or not _shown_marks().is_empty()
 	if _player != null and _player.get_vitals() != null:
 		var vitals := _player.get_vitals()
@@ -378,10 +391,7 @@ func _wants_health(vitals: MistbornPlayerVitals, delta: float) -> bool:
 	if now - _hp_hit_ms > 700:
 		_hp_chip = move_toward(_hp_chip, frac, delta * 0.5)
 	_hp_chip = maxf(_hp_chip, frac)
-	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		if bool(g.call("is_in_combat")):
-			return true
-	return frac < 0.999 or now - _hp_hit_ms < 4000
+	return _fight or frac < 0.999 or now - _hp_hit_ms < 4000
 
 func _draw_health(vitals: MistbornPlayerVitals) -> void:
 	var a := _health_paint.alpha

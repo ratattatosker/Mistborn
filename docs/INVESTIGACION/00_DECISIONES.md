@@ -1248,3 +1248,14 @@ Lo elegido en la ronda de sensación («Telas, faroles y humo», «Huellas y cha
 - **Fotos promocionales:** cartel «el sol rojo. me gustaría que agregues cosas cómo la rueda y los mapas, el Allomantic sight, cosas así. y no es necesario que sea una sola imagen, damelas sueltas». Las cuatro horizontales y las tres verticales siguen sin elegir.
 - **Vidrieras:** «las vidrieras de todos los lugares tendrán que romperse con sus colores». Hecho en las dos que se rompen (sala de roble de Venture y cúpula de Elariel); toda vidriera nueva que se rompa pasa sus colores a `MistbornGlassShards.burst`.
 - **Brillo del metal en la ciudad:** al mirar con Acero o Hierro se encendía una caja azul alrededor de farolas, cruces y agujas. Ahora brilla el propio hierro, como ya hacía el que llevan los guardias («Brilla el metal», 2026-12-30).
+
+## 2026-12-31 (7) — Lo que se lee en pantalla
+
+Tras una partida con todo encendido, el director decidió qué se queda:
+
+- **Cartel del tutorial al empezar:** fuera («está bien quitarlo»). El tutorial sigue en Esc → Tutorial.
+- **Lista de teclas:** se queda y se mejora («puede mejorarse, pero lo quiero. es un menú contextual»).
+- **Texto largo del encargo:** «puede aparecer de vez en cuando», y tiene que haber «un lugar donde estén todos los encargos». Sale al cambiar lo que toca hacer y nunca en plena pelea. El lugar es el mapa (M), a la derecha: el encargo en curso dice allí lo que toca hacer ahora.
+- **Nombres de sitio:** «sólo estarán cuando entres al sitio». Se repiten cada vez que entras, salvo si solo has salido un momento (menos de un minuto) o estás peleando.
+- **Capa:** se queda como está.
+- **Fotos promocionales:** las horizontales y las verticales las elige el agente.

@@ -96,7 +96,7 @@ func _malla_moneda(nombre: String) -> MeshInstance3D:
 func _go() -> void:
 	MistbornProgress.file = ""
 	var gs: Node = root.get_node("GameSettings"); gs.set("values", gs.get("DEFAULTS").duplicate())
-	for k: Array in [["tutorial_offered", true], ["guards_enabled", OS.get_environment("GUARDIAS") == "1"], ["auto_quality", false], ["quality", 3]]: gs.call("set_value", k[0], k[1], false)
+	for k: Array in [["guards_enabled", OS.get_environment("GUARDIAS") == "1"], ["auto_quality", false], ["quality", 3]]: gs.call("set_value", k[0], k[1], false)
 	seed(int(OS.get_environment("AZAR")) if OS.get_environment("AZAR") != "" else 7)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED; root.size = Vector2i(int(OS.get_environment("ANCHO")), int(OS.get_environment("ALTO"))); root.use_debanding = true
 	print("DATO msaa ", root.msaa_3d, " ssaa ", root.screen_space_aa, " taa ", root.use_taa, " escala ", root.scaling_3d_scale)

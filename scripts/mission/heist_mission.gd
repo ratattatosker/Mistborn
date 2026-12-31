@@ -198,7 +198,7 @@ func _process(delta: float) -> void:
 	if state == &"steal":
 		_step_rumors(delta, p)
 		_track_entry(p)
-		if not _gate_told and p.y < 3.0 and p.distance_to(GATE_POINT) < 30.0:
+		if not _gate_told and not any_combat and p.y < 3.0 and p.distance_to(GATE_POINT) < 30.0:
 			_gate_told = true  # Brass is taught where it is first of use
 			_say("Dos centinelas en el postigo. La rueda del ratón te da Latón y Cinc: apunta a uno y pulsa %s para calmarlo." % MistbornInputSetup.key_label(&"mind_1"), 8.0)
 		_work_straps(delta, p.distance_to(_ledger.global_position) <= PICKUP_RADIUS)

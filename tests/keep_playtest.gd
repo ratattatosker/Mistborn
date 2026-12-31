@@ -79,15 +79,46 @@ func _run() -> void:
 	settings.set_value("quality", 1, false)
 	settings.set_value("ambience", 1, false)
 	settings.set_value("guards_enabled", true, false)
-	settings.set_value("tutorial_offered", true, false)
 	_city = CITY.instantiate() as LuthadelDistrict
 	add_child(_city)
 	await _frames(90)
 	_player = get_tree().get_first_node_in_group("mistborn_player") as MistbornPlayerController
 	_zone = _city.venture_zone
-	await PARTS.run(self, ["_test_lamps", "_test_shining_iron", "_test_price", "_test_past_the_lamps", "_test_shove", "_test_on_foot", "_test_no_metal", "_test_glass", "_test_book", "_test_ram", "_test_elariel_doors", "_test_elariel_dome"])
+	await PARTS.run(self, ["_test_lamps", "_test_shining_iron", "_test_words", "_test_price", "_test_past_the_lamps", "_test_shove", "_test_on_foot", "_test_no_metal", "_test_glass", "_test_book", "_test_ram", "_test_elariel_doors", "_test_elariel_dome"])
 	print("KEEP_RESULT passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
+
+## A place is named as you enter it; in a fight there is nothing to read but what the fight says.
+func _test_words() -> void:
+	var hud := get_tree().get_first_node_in_group("mistborn_metal_hud") as MistbornMetalHUD
+	await _put(STREET_SKY)
+	hud.set("_place_left", 0.0)
+	_city._current_region = "En otra parte"
+	_city._named_regions.clear()
+	await _frames(20)
+	var named: bool = hud.get("_place") == _city.region_name_at(_player.global_position) and float(hud.get("_place_left")) > 0.0
+	await _put(YARD)
+	await _frames(20)
+	var inside := String(hud.get("_place"))
+	await _put(STREET_SKY)
+	await _frames(20)
+	_check("a_place_is_named_as_you_enter_and_not_for_stepping_out", named and inside != _city.region_name_at(STREET_SKY) and hud.get("_place") == inside, [named, inside, hud.get("_place")])
+	hud.show_objective("Roba el libro", "Dentro no hay más metal que el tuyo.")
+	_check("the_map_keeps_what_to_do_now", hud.get_objective() == "Dentro no hay más metal que el tuyo.")
+	hud.show_message("x".repeat(MistbornMetalHUD.LONG_WORDS + 1), 8.0)
+	await _frames(10)
+	var read: bool = hud.get("_objective_paint").alpha > 0.0 and float(hud.get("_message_left")) > 0.0
+	var man := _city.guards[0] as MistbornGuard
+	man.set_physics_process(false)
+	var was := man.state
+	man.state = &"combat"
+	await _frames(90)
+	hud.show_place("Los Recovecos")
+	var quiet: bool = hud.get("_objective_paint").alpha == 0.0 and float(hud.get("_message_left")) == 0.0 and float(hud.get("_place_left")) == 0.0
+	man.state = was
+	await _frames(30)
+	_check("in_a_fight_the_words_wait", read and quiet and hud.get("_objective_paint").alpha > 0.0, [read, quiet])
+	man.set_physics_process(true)
 
 ## The two lamps of the west side.
 func _west() -> Array[MistbornSkyWatch]:

@@ -693,7 +693,7 @@ func _draw_bars_left() -> void:
 	_write("Barras de bronce: clávalas donde", at + Vector2(18.0, 80.0), 12, INK, ITALIC, Color.TRANSPARENT, false)
 	_write("falte metal. Cada torre te da dos más.", at + Vector2(18.0, 95.0), 12, INK, ITALIC, Color.TRANSPARENT, false)
 
-## The book and the night's jobs, each on its scrap of paper; the one you are on tells you more.
+## The book and the night's jobs, each on its scrap of paper; the one you are on tells you what to do now.
 func _draw_notes(ink: Color) -> void:
 	var x := _over.size.x - 232.0
 	var y := 74.0
@@ -705,8 +705,11 @@ func _draw_notes(ink: Color) -> void:
 	for job in MistbornNightJobs.JOBS:
 		notes.append({"what": &"job", "id": job["id"], "title": job["title"], "place": _city.jobs.place_of(job["id"]), "sign": job["sign"],
 			"voice": job["voice"], "on": _city.jobs.is_on(job["id"])})
+	var hud := get_tree().get_first_node_in_group("mistborn_metal_hud") as MistbornMetalHUD
 	for note in notes:
 		var on: bool = note["on"] or _hover.get("id") == note["id"]
+		if note["on"] and hud != null and hud.get_objective() != "" and _city.jobs.stage != MistbornNightJobs.Stage.GOING:
+			note["voice"] = hud.get_objective()
 		var lines: PackedStringArray = _wrap(note["voice"], 166.0, 12) if on else PackedStringArray()
 		var rect := Rect2(x, y, 212.0, 46.0 + 15.0 * lines.size())
 		_scrap(rect.grow_individual(6.0, 3.0, 0.0, 3.0), Color(0.965, 0.935, 0.865) if on else Color(0.86, 0.825, 0.75))
@@ -720,7 +723,7 @@ func _draw_notes(ink: Color) -> void:
 		else:
 			_seal(Vector2(x + 20.0, y + 21.0), 11.0, note["sign"], RED if on else RED.lerp(Color(0.45, 0.38, 0.34), 0.35))
 		_cards.append({"rect": rect, "what": note["what"], "id": note["id"]})
-		y += rect.size.y + 9.0
+		y += rect.size.y + 6.0
 
 static func _wrap(words: String, wide: float, size: int) -> PackedStringArray:
 	var lines := PackedStringArray([""])

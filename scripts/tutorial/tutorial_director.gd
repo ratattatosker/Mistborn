@@ -64,9 +64,6 @@ func setup(course: MistbornTutorialCourse, player: CharacterBody3D) -> void:
 	_course = course
 	_player = player as MistbornPlayerController
 	_settings = get_node_or_null("/root/GameSettings")
-	if _settings != null:
-		if not bool(_settings.call("get_value", "tutorial_offered")):
-			_settings.call("set_value", "tutorial_offered", true)
 	add_to_group("mistborn_tutorial")
 	_hud = HUD.new()
 	_hud.name = "TutorialHUD"

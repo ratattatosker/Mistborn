@@ -4,10 +4,9 @@ Escena: `scenes/tutorial.tscn`. Código: `scripts/tutorial/`. Prueba: `tests/tut
 
 ## Cómo se entra
 
-- **Primer arranque de Luthadel:** una tarjeta ofrece el tutorial durante 16 s. Se acepta con **T**. Solo se ofrece una vez (`tutorial_offered`).
-- **Siempre:** **Esc → Tutorial**.
+- **Esc → Tutorial**, siempre. Ningún cartel lo ofrece al empezar (director, 2026-12-31).
 - **Dentro del tutorial**, el menú Esc añade **Saltar lección** e **Ir a Luthadel**.
-- Lo que se guarda en `GameSettings` son datos de progreso: `tutorial_done`, `tutorial_offered` y `tutorial_best_time`. «Restablecer» no los borra.
+- Lo que se guarda en `GameSettings` son datos de progreso: `tutorial_done` y `tutorial_best_time`. «Restablecer» no los borra.
 
 ## Referencias y qué se tomó de cada una
 
