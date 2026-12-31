@@ -68,6 +68,8 @@ static func ensure_defaults() -> void:
 	_add_key_action("feel_report", KEY_5)
 	# Director 2026-12-24: the big map (ui/city_map.gd).
 	_add_key_action("city_map", KEY_M)
+	# Director 2026-12-31: the travel book (ui/journal.gd).
+	_add_key_action("journal", KEY_J)
 	# Aiming with Brass and Zinc in hand, 1-4 push a feeling into the guard (emotion_controller.gd).
 	for i: int in 4:
 		_replace_key_action("mind_%d" % (i + 1), KEY_1 + i as Key)
@@ -81,7 +83,7 @@ const REMAPPABLE := [
 	["move_right", "Derecha"], ["jump", "Saltar"], ["sprint", "Correr"], ["crouch", "Agacharse"],
 	["steel_push", "Acero · empujar"], ["iron_pull", "Hierro · tirar"], ["combat_aim", "Apuntar"],
 	["coin_throw", "Moneda / golpe"], ["counter", "Contraataque"], ["body", "Cuerpo"],
-	["allomantic_focus", "Foco / escuchar"], ["metal_wheel", "Rueda"], ["city_map", "Mapa"],
+	["allomantic_focus", "Foco / escuchar"], ["metal_wheel", "Rueda"], ["city_map", "Mapa"], ["journal", "Libro de viajes"],
 	["rest", "Descansar"], ["target_clear", "Soltar objetivo"],
 ]
 ## Verbs with «mantener o alternar»: [action, setting key].

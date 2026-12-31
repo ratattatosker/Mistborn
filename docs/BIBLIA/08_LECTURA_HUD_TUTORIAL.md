@@ -46,6 +46,11 @@ Pilares: P06, P10. Problemas: V11–V14.
   blanco cuerpo, dorado lo que pide pulsarse ya («¡Parar el golpe!», «¡Esquivar el golpe!», «Derribar sin ruido»).
   Pulsada, la tecla se llena de ese color. Clara tres segundos al cambiar; luego, más apagada. Lo que no sirve no sale:
   sin Hierro no hay E, y con un cuerpo a cuestas solo queda F. Se oculta en Opciones. `scripts/ui/controls_panel.gd`.
+- **Libro de viajes (director 2026-12-31, hecho).** Tecla J; el juego espera. Página izquierda: el encargo en marcha,
+  los que quedan por hacer (del más cercano al más lejano) y los hechos. Página derecha: quién lo pide y con qué
+  palabras, lo que has oído, lo que te pidieron, en qué se convirtió (escrito a mano, en rojo, solo cuando ya te ha
+  pasado) y lo que falta. Desde ahí se sigue un encargo, se repite uno hecho o se abre el mapa. La rueda mueve la página
+  sobre la que está el ratón. `scripts/ui/journal.gd`.
 - **S-UI-11 — Minimapa 3D, estilo Watch Dogs (director 2026-12-10).** Sustituido por el plano a tinta de S-UI-13.
 - **S-UI-13 — Interfaz casi invisible, a pincel (director 2026-12-22, hecho).** Manda sobre todo este capítulo; lo que
   no menciona sigue como en S-UI-12.

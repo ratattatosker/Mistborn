@@ -189,7 +189,10 @@ func _input(event: InputEvent) -> void:
 func _on_button(click: InputEventMouseButton) -> void:
 	match click.button_index:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
-			if click.pressed:
+			if click.pressed and _list.has_point(click.position):
+				_from += -1 if click.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+				_over.queue_redraw()
+			elif click.pressed:
 				_zoom(0.84 if click.button_index == MOUSE_BUTTON_WHEEL_UP else 1.19, click.position)
 		MOUSE_BUTTON_LEFT:
 			_held = click.pressed
@@ -249,6 +252,13 @@ func _click(at: Vector2) -> void:
 			_city.wayfinder.set_goal(_book_at())
 		&"goal":
 			_city.wayfinder.clear()
+		&"quarter":
+			_to_middle = _city.plan.quarters[String(_hover["id"])]
+			_to_height = 460.0
+			_from = 0
+		&"done":
+			_show_done = not _show_done
+			_from = 0
 		_:
 			var ground := _model.ground_at(at / _over.size)
 			if not _city.plan.is_inside_wall(ground):
@@ -420,7 +430,8 @@ func _draw_ink() -> void:
 	_draw_title(clampf((_height - 620.0) / 300.0, 0.0, 1.0))
 	_draw_notes(INK)
 	_draw_bars_left()
-	_draw_hints([["Rueda", "acercar"], ["Clic", "marcar un punto"], ["Clic derecho", "clavar barras"], [MistbornInputSetup.key_label(&"steel_push"), "quemar Acero"], [MistbornInputSetup.key_label(&"city_map"), "cerrar"]], INK, PAPER)
+	_draw_hints([["Rueda", "acercar"], ["Clic", "marcar un punto"], ["Clic derecho", "clavar barras"], [MistbornInputSetup.key_label(&"steel_push"), "quemar Acero"],
+		[MistbornInputSetup.key_label(&"journal"), "libro de viajes"], [MistbornInputSetup.key_label(&"city_map"), "cerrar"]], INK, PAPER)
 	_draw_hover()
 
 func _draw_steel() -> void:
@@ -693,37 +704,101 @@ func _draw_bars_left() -> void:
 	_write("Barras de bronce: clávalas donde", at + Vector2(18.0, 80.0), 12, INK, ITALIC, Color.TRANSPARENT, false)
 	_write("falte metal. Cada torre te da dos más.", at + Vector2(18.0, 95.0), 12, INK, ITALIC, Color.TRANSPARENT, false)
 
-## The book and the night's jobs, each on its scrap of paper; the one you are on tells you what to do now.
-func _draw_notes(ink: Color) -> void:
-	var x := _over.size.x - 232.0
-	var y := 74.0
-	_write("Encargos", Vector2(x + 102.0, 60.0), 25, ink, ROMAN, Color(0.70, 0.70, 0.69, 0.95))
-	var notes: Array[Dictionary] = []
-	if _city.mission.state != &"done":
-		notes.append({"what": &"book", "id": &"book", "title": "El libro de Venture", "place": "Fortaleza Venture", "sign": S.Sign.DIAMOND,
-			"voice": "Sal de la fortaleza con el libro de cuentas de la Casa.", "on": not _city.jobs.is_active()})
+## The jobs, for a game that will have hundreds: the one you follow, in full; below, those of the piece
+## of city you are looking at, nearest first. Coming closer with the wheel is how you search.
+const ROW := 27.0
+const FAR := 900.0  # from here up, whole quarters
+var _from := 0
+var _show_done := false
+var _list := Rect2()
+
+## Every job there is, for this list and for the travel book (journal.gd): {what, id, title, place, sign,
+## at, voice, on, done}; the jobs of the night also {job, step (0 as told, 1 once it has turned), known}.
+func errands() -> Array[Dictionary]:
+	var all: Array[Dictionary] = []
+	all.append({"what": &"book", "id": &"book", "title": "El libro de Venture", "place": "Fortaleza Venture", "sign": S.Sign.DIAMOND, "at": _book_at(),
+		"voice": "Sal de la fortaleza con el libro de cuentas de la Casa.", "on": not _city.jobs.is_active() and _city.mission.state != &"done", "done": _city.mission.state == &"done"})
 	for job in MistbornNightJobs.JOBS:
-		notes.append({"what": &"job", "id": job["id"], "title": job["title"], "place": _city.jobs.place_of(job["id"]), "sign": job["sign"],
-			"voice": job["voice"], "on": _city.jobs.is_on(job["id"])})
-	var hud := get_tree().get_first_node_in_group("mistborn_metal_hud") as MistbornMetalHUD
-	for note in notes:
-		var on: bool = note["on"] or _hover.get("id") == note["id"]
-		if note["on"] and hud != null and hud.get_objective() != "" and _city.jobs.stage != MistbornNightJobs.Stage.GOING:
-			note["voice"] = hud.get_objective()
-		var lines: PackedStringArray = _wrap(note["voice"], 166.0, 12) if on else PackedStringArray()
-		var rect := Rect2(x, y, 212.0, 46.0 + 15.0 * lines.size())
-		_scrap(rect.grow_individual(6.0, 3.0, 0.0, 3.0), Color(0.965, 0.935, 0.865) if on else Color(0.86, 0.825, 0.75))
-		var col := Color(INK, 1.0 if on else 0.80)
-		_write(note["title"], Vector2(x + 40.0, y + 21.0), 17, col, ROMAN, Color.TRANSPARENT, false)
-		_write(note["place"], Vector2(x + 40.0, y + 36.0), 12, Color(BLUE, col.a), ITALIC, Color.TRANSPARENT, false)
-		for i in lines.size():
-			_write(lines[i], Vector2(x + 40.0, y + 52.0 + 15.0 * float(i)), 12, Color(INK, 0.85), ITALIC, Color.TRANSPARENT, false)
-		if note["what"] == &"book":
-			S.sign_at(_over, S.Sign.DIAMOND, Vector2(x + 20.0, y + 21.0), 21.0, GOLD)
+		var on := _city.jobs.is_on(job["id"])
+		var before: bool = _city.jobs.times.get(job["id"], 0) > 0
+		var step := _city.jobs._half if on and _city.jobs.stage == MistbornNightJobs.Stage.ON else 0
+		all.append({"what": &"job", "id": job["id"], "title": job["title"], "place": _city.jobs.place_of(job["id"]), "sign": job["sign"], "at": _city.jobs.site_of(job["id"]),
+			"voice": job["voice"], "on": on, "done": before and not on, "job": job, "step": step, "known": step == 1 or before})
+	return all
+
+func _draw_notes(ink: Color) -> void:
+	var x := _over.size.x - 262.0
+	var wide := 242.0
+	var me := _player().global_position
+	var here: Array[Dictionary] = []
+	var done := 0
+	var all := errands()
+	var y := 70.0
+	_write("Encargos", Vector2(x + wide * 0.5, 54.0), 25, ink, ROMAN, Color(0.70, 0.70, 0.69, 0.95))
+	for note in all:
+		done += int(note["done"])
+		if note["on"]:
+			var hud := get_tree().get_first_node_in_group("mistborn_metal_hud") as MistbornMetalHUD
+			if hud != null and hud.get_objective() != "" and _city.jobs.stage != MistbornNightJobs.Stage.GOING:
+				note["voice"] = hud.get_objective()
+			var lines := _wrap(note["voice"], 192.0, 13)
+			var rect := Rect2(x, y, wide, 50.0 + 16.0 * lines.size())
+			_scrap(rect.grow_individual(6.0, 3.0, 0.0, 3.0), Color(0.965, 0.935, 0.865))
+			_write(note["title"], Vector2(x + 42.0, y + 22.0), 19, INK, ROMAN, Color.TRANSPARENT, false)
+			_write("%s · %d m" % [note["place"], int(me.distance_to(note["at"]))], Vector2(x + 42.0, y + 38.0), 13, BLUE, ITALIC, Color.TRANSPARENT, false)
+			for i in lines.size():
+				_write(lines[i], Vector2(x + 42.0, y + 56.0 + 16.0 * float(i)), 13, Color(INK, 0.88), ITALIC, Color.TRANSPARENT, false)
+			if note["what"] == &"book":
+				S.sign_at(_over, S.Sign.DIAMOND, Vector2(x + 21.0, y + 22.0), 23.0, GOLD)
+			else:
+				_seal(Vector2(x + 21.0, y + 22.0), 12.0, note["sign"], RED)
+			_cards.append({"rect": rect, "what": note["what"], "id": note["id"]})
+			y += rect.size.y + 12.0
+		elif bool(note["done"]) == _show_done and Rect2(20.0, 20.0, x - 30.0, _over.size.y - 40.0).has_point(_at(note["at"])):
+			here.append(note)
+	here.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return me.distance_squared_to(a["at"]) < me.distance_squared_to(b["at"]))
+	# Each row: {what, id, title, right, sign}. From afar a hundred names tell nothing: quarters, and how many.
+	var rows: Array[Dictionary] = []
+	if _to_height > FAR and here.size() > 8:
+		var count := {}
+		for note in here:
+			var quarter := _city.plan.quarter_at(Vector2(note["at"].x, note["at"].z))
+			count[quarter] = int(count.get(quarter, 0)) + 1
+		for quarter: String in count:
+			rows.append({"what": &"quarter", "id": StringName(quarter), "title": quarter, "right": str(count[quarter]), "sign": -1})
+	else:
+		for note in here:
+			rows.append({"what": note["what"], "id": note["id"], "title": note["title"], "right": "%d m" % int(me.distance_to(note["at"])), "sign": note["sign"]})
+	var room := maxi(int((_over.size.y - 214.0 - y - 30.0) / ROW), 1)
+	_from = clampi(_from, 0, maxi(rows.size() - room, 0))
+	var seen := mini(room, rows.size())
+	var more := rows.size() > room
+	_list = Rect2(x, y, wide, 36.0 + ROW * seen + (16.0 if more or rows.is_empty() else 0.0))
+	_scrap(_list.grow_individual(8.0, 9.0, 10.0, 24.0), Color(0.90, 0.865, 0.79))
+	_write("Hechos" if _show_done else "Por hacer", Vector2(x + 12.0, y + 20.0), 17, BLUE, ITALIC, Color.TRANSPARENT, false)
+	_right(("ver los que faltan" if _show_done else "hechos %d de %d" % [done, all.size()]), x + wide - 20.0, y + 20.0, Color(INK, 1.0 if _hover.get("what") == &"done" else 0.75))
+	_cards.append({"rect": Rect2(x + 110.0, y, wide - 110.0, 28.0), "what": &"done", "id": &"done"})
+	y += 32.0
+	for k in seen:
+		var row := rows[_from + k]
+		var hot: bool = _hover.get("id") == row["id"]
+		if int(row["sign"]) >= 0:
+			_seal(Vector2(x + 17.0, y + 12.0), 7.5, row["sign"], RED if not _show_done else Color(0.45, 0.42, 0.38))
 		else:
-			_seal(Vector2(x + 20.0, y + 21.0), 11.0, note["sign"], RED if on else RED.lerp(Color(0.45, 0.38, 0.34), 0.35))
-		_cards.append({"rect": rect, "what": note["what"], "id": note["id"]})
-		y += rect.size.y + 6.0
+			_over.draw_arc(Vector2(x + 17.0, y + 12.0), 5.0, 0.0, TAU, 20, BLUE, 1.8, true)
+		_write(row["title"], Vector2(x + 34.0, y + 17.0), 16, Color(INK, 1.0 if hot else 0.86), ROMAN, Color.TRANSPARENT, false)
+		_right(row["right"], x + wide - 20.0, y + 17.0, BLUE)
+		if hot:
+			_over.draw_line(Vector2(x + 34.0, y + 21.0), Vector2(x + 34.0 + ROMAN.get_string_size(row["title"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, y + 21.0), INK, 1.2, true)
+		_cards.append({"rect": Rect2(x, y, wide, ROW), "what": row["what"], "id": row["id"]})
+		y += ROW
+	if rows.is_empty():
+		_write("nada en lo que ves", Vector2(x + wide * 0.5, y + 8.0), 13, Color(INK, 0.7), ITALIC)
+	elif more:
+		_write("%d–%d de %d · rueda para ver más" % [_from + 1, _from + seen, rows.size()], Vector2(x + wide * 0.5, y + 10.0), 12, Color(INK, 0.8), ITALIC)
+
+func _right(words: String, right: float, y: float, col: Color) -> void:
+	_write(words, Vector2(right - ITALIC.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, y), 13, col, ITALIC, Color.TRANSPARENT, false)
 
 static func _wrap(words: String, wide: float, size: int) -> PackedStringArray:
 	var lines := PackedStringArray([""])

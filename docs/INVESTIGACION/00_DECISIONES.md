@@ -1255,7 +1255,9 @@ Tras una partida con todo encendido, el director decidió qué se queda:
 
 - **Cartel del tutorial al empezar:** fuera («está bien quitarlo»). El tutorial sigue en Esc → Tutorial.
 - **Lista de teclas:** se queda y se mejora («puede mejorarse, pero lo quiero. es un menú contextual»). Aprobada la versión en lista en la que «aparecen las teclas que hacen algo en ese momento»: dice qué y a qué, con el símbolo y el color de cada metal (S-UI-10). Paseando se ven, más apagadas.
-- **Texto largo del encargo:** «puede aparecer de vez en cuando», y tiene que haber «un lugar donde estén todos los encargos». Sale al cambiar lo que toca hacer y nunca en plena pelea. El lugar es el mapa (M), a la derecha: el encargo en curso dice allí lo que toca hacer ahora.
+- **Texto largo del encargo:** «puede aparecer de vez en cuando», y tiene que haber «un lugar donde estén todos los encargos». Sale al cambiar lo que toca hacer y nunca en plena pelea. El lugar es el mapa (M), a la derecha: el encargo en curso dice allí lo que toca hacer ahora. Desde el mismo día son dos, pensados para un juego largo:
+  - **Libro de viajes** (J; nombre del director): para leer. Se escribe solo con lo que te pidieron, lo que oyes a los guardias, cómo se tuerce el encargo y lo que falta. Los hechos se quedan escritos. Solo usa textos que ya hay: no añade historia.
+  - **Lista por barrios en el mapa** (M): para saber qué hay cerca. De lejos, cada barrio con los encargos que le quedan (desde nueve); de cerca, los de lo que ves, del más cercano al más lejano.
 - **Nombres de sitio:** «sólo estarán cuando entres al sitio». Se repiten cada vez que entras, salvo si solo has salido un momento (menos de un minuto) o estás peleando.
 - **Capa:** se queda como está.
 - **Fotos promocionales:** las horizontales y las verticales las elige el agente.

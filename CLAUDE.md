@@ -51,7 +51,7 @@ PR solo si se pide.
 
 ## Trampas conocidas
 
-- Teclas F4–F8 ya tienen acciones de depuración (`scripts/input_setup.gd`); 5 = «esto no me gusta», M = mapa; libres: 6–0. 1 y 2 = puños y dagas, 3 reservada a otro modo de combate; al apuntar con Latón y Cinc, 1–4 son sus empujones; con F3 abierto, 1–4 son diagnóstico.
+- Teclas F4–F8 ya tienen acciones de depuración (`scripts/input_setup.gd`); 5 = «esto no me gusta», M = mapa, J = libro de viajes; libres: 6–0. 1 y 2 = puños y dagas, 3 reservada a otro modo de combate; al apuntar con Latón y Cinc, 1–4 son sus empujones; con F3 abierto, 1–4 son diagnóstico.
 - `assets/characters/character.glb` lo reimporta el director: se usa tal cual, sin tocar sus materiales. Si falta, el juego avisa en pantalla.
 - Inicio de partida: `START`/`START_YAW` en `luthadel_district.gd`; al morir se reaparece en el refugio (`SPAWN`).
 - La ciudad sale de un plano generado (`assets/city/luthadel.json`): no se edita a mano, se cambia en `tools/luthadel/` (`LEEME.md`).

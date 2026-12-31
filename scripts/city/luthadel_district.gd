@@ -102,6 +102,7 @@ var progress := MistbornProgress.new(self)
 var bars := MistbornBronzeBars.new(self)
 var wayfinder := MistbornWayfinder.new(self)
 var map := MistbornCityMap.new(self)
+var journal := MistbornJournal.new(self)
 
 # ============================================================================ setup
 
@@ -124,6 +125,7 @@ func _ready() -> void:
 	add_child(bars)
 	add_child(wayfinder)
 	add_child(map)
+	add_child(journal)
 	progress.watch()
 	if _player != null:
 		var came_back := progress.restore()

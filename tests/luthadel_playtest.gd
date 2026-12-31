@@ -48,6 +48,7 @@ func _run() -> void:
 	await _towers()
 	await _refuges()
 	await _the_map()
+	await _the_travel_book()
 	await _the_bars()
 	await _what_you_sense()
 	await _the_palace()
@@ -136,6 +137,51 @@ func _the_map() -> void:
 	guide.set_goal(LuthadelPlan.on_ground(_city.plan.site("Plaza Ahlstrom"), 1.0))
 	await _stand(Vector3(94.9, 0.3, -404.0), 30)
 	_check("the_mark_goes_when_you_arrive", not guide.goal.is_finite() and not guide.visible)
+
+## The travel book: J opens it and the game waits; it keeps what the guards let slip, what a job turned
+## out to be and the jobs done, and from it you follow one.
+func _the_travel_book() -> void:
+	var book := _city.journal
+	var jobs := _city.jobs
+	var hot := func(what: StringName, id: StringName) -> void:
+		book.set("_hot", {"what": what, "id": id})
+		book.call("_click")
+		(book.get("_page") as Control).queue_redraw()
+	var leaf := book.get("_leaf") as Control
+	_city.mission.rumors_heard = MistbornHeistMission.RUMORS.size()
+	await _press(&"journal")
+	await get_tree().process_frame
+	_check("the_book_opens_on_your_job", book.is_open() and get_tree().paused and book.get("_chosen") == &"book")
+	book.set("_down", 5000.0)
+	leaf.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("all_you_overheard_can_be_read", book.get("_down") > 0.0 and is_equal_approx(book.get("_down") + leaf.size.y, book.get("_text_end")), "%s + %s = %s" % [book.get("_down"), leaf.size.y, book.get("_text_end")])
+	_city.mission.rumors_heard = 0
+	await _press(&"city_map")
+	_check("m_turns_to_the_map", _city.map.is_open() and not book.is_open())
+	await _press(&"journal")
+	_check("and_j_back", book.is_open() and not _city.map.is_open() and get_tree().paused)
+	var long := []
+	jobs.times.clear()
+	for job in MistbornNightJobs.JOBS:
+		jobs.times[job["id"]] = 1
+		hot.call(&"note", job["id"])
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if book.get("_text_end") > leaf.size.y:
+			long.append(job["id"])
+	_check("every_job_fits_on_its_page", long.is_empty(), str(long))
+	jobs.times.erase(&"nomina")
+	var by_id := {}
+	for note in _city.map.errands():
+		by_id[note["id"]] = note
+	_check("a_job_done_stays_written", by_id[&"correo"]["done"] and by_id[&"correo"]["known"] and not by_id[&"nomina"]["done"] and not by_id[&"nomina"]["known"])
+	jobs.times.clear()
+	hot.call(&"note", &"nomina")
+	hot.call(&"follow", &"follow")
+	_check("you_follow_a_job_from_it", jobs.is_on(&"nomina") and not book.is_open() and not get_tree().paused)
+	jobs.stop()
 
 ## Your own metal, driven from the big map: on a roof, in the street or in the river, never where it would
 ## open a guarded place, and the way to a mark goes by it.
