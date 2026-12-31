@@ -7,11 +7,11 @@ corchetes es el del recorte.
 **Lo que ya vale:** Kredik Shaw encendida sobre la bruma, el salón de Elariel, el cielo rojo, el mapa a tinta y tu figura en la vista
 de Acero, que es la mejor silueta que tenemos.
 
-**Lo que más pesa en contra:** la luz, la figura y la variedad. De las siete fotos grandes, dos repiten la misma postura de vuelo y
+**Lo que más pesa en contra:** la figura y la variedad. De las siete fotos grandes, dos repiten la misma postura de vuelo y
 otras dos la misma caída; en ninguna se ve la cara, y ninguna enseña el sigilo, que es lo primero del juego.
 
-**Cómo se hace.** Una sola foto llevada hasta el final antes que diez a medias: Kredik Shaw de noche. Pasa por las fases 1 a 4 y se
-compara con la de hoy. Si no convence, se cambia el rumbo ahí y no después de hacerlo todo.
+**Cómo se hace.** En una sola entrega, como pidió el director: todo en una copia aparte, y una sola consulta al final con las fotos
+delante.
 
 El gasto es una estimación: **poco**, **medio** o **mucho**. Antes de cada fase de gasto alto se avisa.
 
@@ -33,15 +33,11 @@ El gasto es una estimación: **poco**, **medio** o **mucho**. Antes de cada fase
 7. Una ficha por foto con sitio, hora, cámara, postura y gente, para repetirla igual después de cada cambio.
 8. Disparar en ráfaga, unas veinte por foto, y quedarse con el mejor instante de la capa y del cuerpo.
 
-## Fase 2 · La luz · gasto: mucho · es lo que más cambia
+## Fase 2 · La luz · descartada
 
-9. Filo de luz en la figura al atardecer. Hoy, delante del sol rojo, es gris plano [3].
-10. Sombras de los edificios. La ciudad no proyecta ninguna, y por eso las casas parecen cajas. Pintadas en la propia ciudad, para
-    que tu portátil no lo pague en cada imagen.
-11. Encender ventanas y faroles al atardecer. Hoy la ciudad entera es del mismo marrón y sin una luz [6].
-12. Separar cerca, medio y lejos también al atardecer, con ceniza en el aire. De noche ya lo hace la bruma.
-13. Que las vidrieras grandes tiñan la bruma y la calle que tienen delante.
-14. Quitar las rayas verticales del cielo junto al horizonte [12].
+Pasos 9 a 14 (filo de luz, sombras de los edificios, ventanas al atardecer, profundidad, reflejo de las vidrieras y rayas del cielo).
+El director, el 2026-12-31: «la luz actualmente no me importa mucho». A cambio, las fotos se hacen casi todas de noche, que es
+cuando la ciudad ya se ve bien; del atardecer queda una, con la figura en negro delante del sol.
 
 ## Fase 3 · La figura · gasto: medio
 
@@ -54,14 +50,12 @@ El gasto es una estimación: **poco**, **medio** o **mucho**. Antes de cada fase
 
 ## Fase 4 · La ciudad de cerca · gasto: medio
 
-20. Cambiar las cruces de los tejados [4]. Son cruces cristianas y en ese mundo no existen: un lector lo verá enseguida.
+20. Las cruces de los tejados [4] **se quedan**: no son del canon, y al director le gustan («me parecen un buen agregado»).
 21. La ceniza de los tejados, que se lee como camuflaje [5]: acumulada en canalones, bordes y zonas llanas.
 22. Llenar los tejados del primer plano: chimeneas, buhardillas, tendederos, pasarelas.
 23. La muralla y el horizonte, que son una franja lisa [12]: torres, humo y ondulación.
 24. El humo de las chimeneas, que de cerca son manchas recortadas [8].
 25. La junta que cruza el suelo de la plaza en la foto de la pelea.
-
-**Punto de control.** Se repite la foto de Kredik Shaw y se pone al lado de la de hoy. Tú dices si seguimos por ahí.
 
 ## Fase 5 · La gente · gasto: medio
 
@@ -104,7 +98,7 @@ Es el bloque 5 del plan; no es trabajo solo para las fotos.
 | H2 | Un guardia con farol y tú encima, en la viga | Sigilo | Nueva |
 | H3 | Subes empujando un metal que se ve | El poder | Rehacer la de vuelo de noche |
 | H4 | Tres guardias, una daga y chispas | Combate | Rehacer |
-| H5 | Atardecer con ceniza y la ciudad encendida | El mundo | Rehacer |
+| H5 | Kredik Shaw y la ciudad encendida, de noche, con el vuelo | El mundo | Rehacer |
 | H6 | El baile de Elariel, contigo en la lámpara | Los nobles | Rehacer |
 | H7 | Una calle skaa con gente y una patrulla | La ciudad viva | Nueva |
 | H8 | La vista de Acero | Cómo ves el metal | Rehacer con el menú nuevo |
@@ -138,7 +132,7 @@ texto publicitario. Además, portadas con el título: 920 × 430, 462 × 174, 12
 ## Lo que no hace falta para las fotos
 
 Luthadel el doble de larga, los carruajes, las tiendas, la ciudad enterrada, las otras fortalezas, el Inquisidor, la campaña y la
-optimización. Tu informe de F9 tampoco bloquea las fotos, pero sí dirá si la luz nueva cabe en tu portátil.
+optimización. Tu informe de F9 tampoco bloquea las fotos.
 
 ## Fuentes
 

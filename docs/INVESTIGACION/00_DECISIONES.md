@@ -1266,3 +1266,9 @@ Tras una partida con todo encendido, el director decidió qué se queda:
 
 - **Límite de la prueba de carga:** de 6 a 8 segundos («subimos el limite»). La ciudad gótica tiene más piezas.
 - **Optimizar el juego entero queda pendiente**, sin fecha: «optimizar el juego al máximo. incluyendo código y todo lo posible en todo el juego. rendimiento, código, todo, todo». Está en `docs/PLAN.md`.
+
+## 2026-12-31 (9) — Fotos promocionales
+
+- **La luz no es prioridad:** «la luz actualmente no me importa mucho, es algo que no se notara mucho en las fotos, ya que no es un juego con buenos gráficos». La fase 2 de `docs/HOJA_DE_RUTA_FOTOS.md` se descarta.
+- **Las cruces de los tejados se quedan,** aunque no sean del canon: «me parecen un buen agregado, me gustan».
+- Quiere todo lo de las fotos **en una sola entrega**.
