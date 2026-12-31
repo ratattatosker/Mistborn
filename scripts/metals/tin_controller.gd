@@ -221,6 +221,10 @@ func physics_step(delta: float) -> void:
 	if _level == 2 and _glare >= light_stun_glare and not is_stunned() and _stun_immune_left <= 0.0:
 		_stun(&"light", light_stun_seconds)
 
+## Neither breath nor heart: nothing left of him for Tin.
+func _is_dead(body: Node) -> bool:
+	return body.has_method("is_dead") and bool(body.call("is_dead"))
+
 func _update_silhouettes() -> void:
 	var range_m := get_silhouette_range()
 	var origin := _player.global_position if _player != null else Vector3.ZERO
@@ -228,7 +232,7 @@ func _update_silhouettes() -> void:
 	if range_m > 0.0:
 		for node in get_tree().get_nodes_in_group("tin_detectable"):
 			var body := node as Node3D
-			if body == null or body == _player:
+			if body == null or body == _player or _is_dead(body):
 				continue
 			if body.global_position.distance_to(origin) <= range_m:
 				keep[body.get_instance_id()] = [body, _material]
@@ -278,11 +282,8 @@ func _update_ears(delta: float) -> void:
 				reach *= 1.0 - clampf(float(bus.call("get_masking_at", body.global_position)), 0.0, 1.0)
 			if not is_stunned() and d <= reach:
 				ear["age"] = 0.0
-		var dead := body.has_method("is_dead") and bool(body.call("is_dead"))  # neither breath nor heart
-		if dead:
-			ear["age"] = 99.0
 		var echo := clampf(1.0 - float(ear["age"]) / fade, 0.0, 1.0)
-		if d <= always_hear_range and not is_stunned() and not dead:
+		if d <= always_hear_range and not is_stunned():
 			# Whoever fights you face to face has no wall before him, and his ghost over his mate hides the blow.
 			echo = 0.0 if body.get("state") == &"combat" and bool(body.get("sees_player")) else 1.0
 		# Only send while the pulse runs or the echo has visibly changed (12+ bodies × many parts).

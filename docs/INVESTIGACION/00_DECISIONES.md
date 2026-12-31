@@ -1196,4 +1196,12 @@ Respuesta: la base sí; cuatro cosas se estorbaban, porque se aprobaron de una e
 ## 2026-12-30 (5) — Primero, lo que sale en las fotos
 
 - «modifica el orden. lo que nos permita hacer mejores fotos promocionales va primero». `docs/PLAN.md` pasa de ocho entregas a doce bloques con el mismo contenido. Donde este documento dice «entrega 2», ahora son los bloques 3 y 6; «entrega 3», el 7.
-- La imagen pintada, siempre con los colores de noche: negro azulado, blanco frío y rojo solo en el golpe y en la ropa del guardia. Sin programar.
+- La imagen pintada, siempre con los colores de noche: negro azulado, blanco frío y rojo solo en el golpe y en la ropa del guardia. Hecho.
+
+## 2026-12-31 — Puños y dagas, aprobados
+
+- «Sí, se quedan»: los seis cortes, el golpe fuerte, la parada y los remates, también el nuevo al que está en el suelo (rodilla en tierra; la hoja al pecho o el puño a la cara).
+- **El Bruto:** parado a tiempo no muere de una puñalada, porque quema Peltre; pierde más o menos un tercio de la vida. De rodillas o por la espalda, sí.
+- **Fotos promocionales:** «un poco de todo»: un cartel con el título, cuatro capturas horizontales y tres verticales; luego elige.
+- **Siluetas:** «las siluetas azules de estaño yo decia. o todas las siluetas azules son de acero/hierro?». La azul en cruz que se quedaba de pie sobre el muerto era de Acero y Hierro; ya no existe: se enciende el metal que lleva encima. La de Estaño es blanca, y desde hoy tampoco queda en los muertos. Falta que diga si el Estaño le vale así.
+- Medido con un robot que corta sin pensar: 4,6 s por soldado, y le cuesta de 11 a 44 puntos de vida de 100 (antes, 3,9 s y ninguno: la respuesta del guardia se quedaba congelada). Parando a tiempo, 2,7 s. Tres a la vez sin metales: gana cuatro de seis; con Peltre, siempre, en 4,9 s.

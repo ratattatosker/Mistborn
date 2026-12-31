@@ -1767,6 +1767,8 @@ func _defend(sees: bool, zone: StringName, power: float) -> StringName:
 		_blocked_in_a_row = 0
 		_wise_left = 0.0
 		ripostes += 1
+		_stagger_left = 0.0  # neither reeling nor covered: his answer comes now
+		_defend_left = 0.0
 		_start_swing(Blow.WHITE, 0.3)  # his club is already up
 		return &"blocked"
 	if _wear_poise(PUNCH_POISE * (0.25 if bare else 0.6 * power)):
@@ -1917,8 +1919,9 @@ func _land_punch(from: Vector3, zone: StringName, power: float, sees: bool, take
 ## the last of your chain sends them back.
 func _answer_of_his_body(from: Vector3, sees: bool, closes: bool, takes: StringName) -> StringName:
 	_had_enough()
-	if sees and (_pewter() or not closes):
-		if not _pewter() and not (_answering and _strike_t >= 0.0):
+	var answers := _answering and _strike_t >= 0.0
+	if sees and (_pewter() or answers or not closes):
+		if not _pewter() and not answers:
 			_flinch(takes, from)
 		return &"hit"
 	_cancel_swing()

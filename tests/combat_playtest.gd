@@ -22,7 +22,7 @@ func _run() -> void:
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
 		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin",
 		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear",
-		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground"])
+		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground", "_test_his_answer_arrives"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -1182,3 +1182,20 @@ func _test_the_man_on_the_ground() -> void:
 		var glass: bool = how[0] == &"daggers"
 		good = good and one.slice(0, 3) == (["Floor_Stab", "dead", "Floor_Hit"] if glass else ["Floor_Fist", "unconscious", "Floor_Hit"]) and one[3] < (0.35 if glass else 0.12) and one[4] < 0.3
 	_expect(good, "CB46_finished_where_he_lies", seen)
+
+## Cut without thinking and he answers: still reeling and with his guard up, and no cut of yours stops it.
+func _test_his_answer_arrives() -> void:
+	var man := await _duel(&"soldado", 1.4)
+	man._stagger_left = 0.7
+	man._opened = false
+	man._defend_left = 0.4
+	man._defend_gait = &"block"
+	man._wise_left = 1.0
+	man._choice = &"blocked"
+	man._choice_left = 0.4
+	var stopped := man.receive_stab(_player.global_position, &"chest", 1.0)
+	await _wait(0.1)
+	var closing := man.receive_stab(_player.global_position, &"chest", 1.0, false, &"Hit_Gut", true)
+	await _until(func() -> bool: return _lost() > 0.0, 0.8)
+	_expect(stopped == &"blocked" and closing == &"hit" and _lost() > 0.0, "CB47_his_answer_arrives", {"first": stopped, "closing": closing, "lost": _lost()})
+	await _clear()

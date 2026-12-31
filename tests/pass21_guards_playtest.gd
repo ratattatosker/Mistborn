@@ -857,6 +857,9 @@ func _test_listening_and_tin() -> void:
 	await _frames(12)  # he looks ten times a second
 	var facing: float = ears[next.get_instance_id()].get("sent", -1.0)
 	_expect(calm == 1.0 and next.sees_player and facing == 0.0, "GD20c_no_ghost_of_who_fights_you_face_to_face", {"calm": calm, "sees": next.sees_player, "facing": facing})
+	next._die()
+	await _frames(12)
+	_expect(not tin.call("is_revealing", next), "GD20d_tin_shows_nothing_of_the_dead", {})
 	_metals.set_burning(&"tin", false)
 
 func _test_disable_setting() -> void:
