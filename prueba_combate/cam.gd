@@ -1,10 +1,11 @@
 class_name FightCam
 extends Camera3D
-## Over the right shoulder and close: he takes up over half the height of the screen, as Kratos does.
+## Over the right shoulder and a little above: he stands at a third of the screen and takes up half its height,
+## as Kratos does, and whoever he hits shows on his right.
 
-const HEIGHT := 1.60
-const SHOULDER := 0.80
-const FAR := [2.75, 2.75, 3.0, 3.25, 3.5, 3.7]  # by how many are near
+const HEIGHT := 1.72
+const SHOULDER := 0.98
+const FAR := [2.7, 2.7, 3.0, 3.3, 3.5, 3.7]  # by how many are near
 const LENS := 58.0
 const KILL_FAR := 2.3
 const KILL_LENS := 50.0
@@ -12,7 +13,7 @@ const SENS := 0.0022
 
 var you: You
 var yaw := 0.0
-var pitch := -0.14
+var pitch := -0.19
 var _eye := Vector3.ZERO
 var _far := 2.75
 var _lens := LENS

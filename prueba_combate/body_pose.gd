@@ -11,11 +11,14 @@ const ARMS := ["spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "upperar
 var turn := 0.0      # rad, the hips against the chest
 var lean := Vector2.ZERO  # rad, forwards and to the right
 var guard := 0.0     # 0..1, wanted
+var wind := 0.0      # rad, the chest wound back (-, to his right) or thrown through a blow
+var haste := 16.0    # 1/s, how fast `wind` and `lean` get there
 var bend := Vector2.ZERO
 var _spin := Vector2.ZERO
 var _turn := 0.0
 var _lean := Vector2.ZERO
 var _guard := 0.0
+var _wind := 0.0
 var _arms := {}  # bone -> its turn with the guard up
 
 func kick(way: Vector3, strength: float) -> void:
@@ -34,10 +37,12 @@ func _process_modification_with_delta(delta: float) -> void:
 	_spin += (-bend * SPRING - _spin * DAMP) * dt
 	bend = (bend + _spin * dt).limit_length(0.9)
 	_turn = lerp_angle(_turn, turn, 1.0 - exp(-14.0 * dt))
-	_lean = _lean.lerp(lean, 1.0 - exp(-16.0 * dt))
+	_lean = _lean.lerp(lean, 1.0 - exp(-haste * dt))
+	_wind = lerpf(_wind, wind, 1.0 - exp(-haste * dt))
 	_guard = move_toward(_guard, guard, dt / 0.09)
 	_rotate(sk, "pelvis", Vector3.UP, _turn)
 	_rotate(sk, "spine_01", Vector3.UP, -_turn)
+	_rotate(sk, "spine_02", Vector3.UP, _wind)
 	_rotate(sk, "pelvis", Vector3.RIGHT, _lean.x)
 	_rotate(sk, "pelvis", Vector3.BACK, _lean.y)
 	if _guard > 0.01:

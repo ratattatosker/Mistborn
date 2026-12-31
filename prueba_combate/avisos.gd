@@ -1,0 +1,63 @@
+extends SceneTree
+## The promise of the ring, for every attack and every blow of it: it is there at least half a second before,
+## the guard raised while it burns white parries, raised before only stops it, and nothing done, it hits.
+##   godot --headless --fixed-fps 120 --path <project> -s avisos.gd
+
+var game: Node3D
+var _tests: Array[Array] = []
+var _frame := 0
+var _seen := 0.0      # s of ring before this blow
+var _least := 9.0
+var _blows := 0
+var _bad := 0
+
+func _initialize() -> void:
+	game = (load("res://prueba.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	for what: StringName in Foe.ATTACKS:
+		for when: float in [0.0, You.PARRY - 0.02, 0.05, You.PARRY + 0.15]:
+			_tests.append([what, when])
+
+func _process(delta: float) -> bool:
+	if not game.is_node_ready():
+		return false
+	var you: You = game.get(&"you")
+	if _frame == 0:
+		Input.action_release(&"guard")
+		game.call(&"start", 0)
+		game.set(&"_wait", 99.0)
+		you.global_position = Vector3(0.0, 0.0, 1.2)
+	_frame += 1
+	var him: Foe = (game.call(&"foes") as Array)[0]
+	if _frame == 60:
+		him.begin(_tests[0][0], false)
+		_seen = 0.0
+		_least = 9.0
+		_blows = 0
+	if _frame < 60:
+		return false
+	var when: float = _tests[0][1]
+	if him.state == &"attack" and him._hits == _blows and him._hits < him.attack.hits.size():
+		_seen += delta
+		if when > 0.0 and him._hits == 0 and him.left <= when:
+			Input.action_press(&"guard")
+	elif him._hits > _blows:
+		_blows = him._hits
+		_least = minf(_least, _seen)
+		_seen = 0.0
+	if _frame < 330:
+		return false
+	var kind: StringName = Foe.ATTACKS[_tests[0][0]].kind
+	var white: bool = when > 0.0 and when <= You.PARRY
+	var became: String = "parried" if you.tally[&"parries"] > 0 else "hit" if you.tally[&"taken"] > 0 else "blocked" if you.tally[&"blocks"] > 0 else "nothing"
+	var should: String = "hit" if when == 0.0 or kind == &"red" or kind == &"gold" and not white else "parried" if white else "blocked"
+	var good := became == should and _least >= 0.5
+	_bad += int(not good)
+	print("AVISOS %s %s, guard %.2f s before: %s, ring seen %.2f s" % ["ok  " if good else "FAIL", _tests[0][0], when, became, _least])
+	_tests.pop_front()
+	_frame = 0
+	if _tests.is_empty():
+		print("AVISOS failed=%d" % _bad)
+		quit(mini(_bad, 1))
+		return true
+	return false

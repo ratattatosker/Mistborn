@@ -8,8 +8,12 @@ const LIGHT := {
 const HEAVY := {&"fists": &"Heavy", &"blades": &"Heavy_Blades"}
 ## What a blow does: life, balance (100 of each in a soldier), metres it moves him, hit-stop, how it shakes.
 const WORTH := {
-	&"fists": {&"light": [6.0, 17.0, 0.35, 0.05, 7.0], &"last": [11.0, 27.0, 1.3, 0.09, 13.0], &"heavy": [16.0, 40.0, 1.9, 0.13, 17.0]},
-	&"blades": {&"light": [11.0, 7.0, 0.30, 0.045, 6.0], &"last": [19.0, 12.0, 1.2, 0.08, 12.0], &"heavy": [28.0, 22.0, 1.7, 0.12, 16.0]}}
+	&"fists": {&"light": [7.0, 17.0, 0.75, 0.05, 11.0], &"last": [13.0, 27.0, 2.6, 0.10, 18.0], &"heavy": [18.0, 40.0, 2.2, 0.13, 22.0]},
+	&"blades": {&"light": [12.0, 7.0, 0.70, 0.045, 10.0], &"last": [20.0, 12.0, 2.6, 0.09, 17.0], &"heavy": [32.0, 22.0, 2.0, 0.12, 21.0]}}
+## Which way the chest goes through each blow: 1 = the arm crosses towards his right.
+const SIDE := {&"Cut_R": -1.0, &"Cut_L": 1.0, &"Cut_Back": 1.0, &"Cut_Cross": -1.0, &"Jab_Head": 1.0, &"Cross_Head": -1.0, &"Hook_L_Body": 1.0, &"Hook_R_Head": -1.0}
+## The arm goes back faster than it was recorded: from the click to the blow, 0.14 s; the last one loads a little more.
+const QUICK := {&"light": 1.6, &"last": 1.3, &"heavy": 1.3}
 
 const RUN := 4.3
 const GUARD_WALK := 1.7
@@ -17,10 +21,10 @@ const SPEEDS_UP := 16.0   # m/s²: he is a man with weight, not a cursor
 const SLOWS_DOWN := 24.0
 const REACH := 3.6        # a blow goes for a man this near
 const KILL_REACH := 3.6
-const RUSH := 11.5        # m/s at most on the way to him
+const RUSH := 13.0        # m/s at most on the way to him
 const HOLD_FOR_HEAVY := 0.16
 const REMEMBERS := 0.28   # s a key pressed too early waits
-const PARRY := 0.20
+const PARRY := 0.24         # the ring on him burns white for exactly this long
 const STEP := {&"step": [0.36, 2.9, 0.27], &"roll": [0.62, 4.3, 0.46]}  # seconds, metres, seconds untouchable
 
 var weapon := &"blades"
@@ -88,7 +92,7 @@ func _live(delta: float) -> void:
 			_kill(delta)
 		&"hurt":
 			_speed = Vector3.ZERO
-			if at > 0.42 and _want_left > 0.0 and _want in [&"dodge", &"guard"] or at > 0.62:
+			if at > 0.28 and (_want_left > 0.0 and _want == &"dodge" or Input.is_action_pressed(&"guard")) or at > 0.50:
 				enter(&"free")
 		&"dead":
 			pass
@@ -164,12 +168,24 @@ func _blow(delta: float) -> void:
 		if kind == &"light" and _pressed >= HOLD_FOR_HEAVY and at >= HOLD_FOR_HEAVY and at < HOLD_FOR_HEAVY + 0.06:
 			_start_blow(HEAVY[weapon], &"heavy")
 			return
-		var left := maxf(contact - now, delta)
+		pace = QUICK[kind]
+		if is_instance_valid(foe) and foe.health > 0.0:  # farther away, the arm waits for the feet
+			pace = clampf((contact - now) * RUSH / maxf(to(foe).length() - float(about(clip, &"far")), 0.01), 0.8, pace)
+		var left := maxf((contact - now) / pace, delta)
+		if kind == &"light" and _pressed >= at and at < HOLD_FOR_HEAVY and now >= contact - 0.08:
+			pace = 0.02  # still held: the arm waits to know which blow you want
+		var side: float = SIDE.get(clip, -1.0)
+		pose.haste = 22.0 if left > 0.05 else 50.0
+		pose.wind = 0.50 * side if left > 0.05 else -0.40 * side
+		pose.lean = Vector2(0.02 if left > 0.05 else 0.20, 0.0)
 		if is_instance_valid(foe) and foe.health > 0.0:
 			var there := to(foe)
 			turn_to(there, 16.0, delta)
 			var far: float = about(clip, &"far")
-			move = there.normalized() * clampf((there.length() - far) / left, -3.0, RUSH)
+			# You step round him as you hit, so that he shows on your right: your own back would hide him.
+			var off := wrapf(atan2(there.x, there.z) - game.cam.yaw, -PI, PI)
+			var round_him := clampf(clampf(off, -1.0, -0.55) - off, -0.6, 0.6) if absf(off) < 1.5 else 0.0
+			move = ((there - there.normalized().rotated(Vector3.UP, round_him) * far) / left).limit_length(RUSH)
 		else:
 			var way: Vector3 = wish() if wish().length() > 0.3 else game.cam.forward()
 			turn_to(way, 14.0, delta)
@@ -183,6 +199,10 @@ func _blow(delta: float) -> void:
 			enter(&"free")
 		return
 	_since_combo = 0.0
+	pose.haste = 12.0
+	if now > contact + 0.10:
+		pose.wind = 0.0
+		pose.lean = Vector2.ZERO
 	move = forward() * 0.5 * maxf(0.0, 1.0 - (now - contact) / 0.12)
 	if now < contact + minf(stays, 0.12):
 		return
@@ -193,7 +213,7 @@ func _blow(delta: float) -> void:
 		enter(&"free")
 	elif _wants(&"kill") and _start_kill():
 		return
-	elif now >= contact + stays + 0.04 and _want == &"attack" and _want_left > 0.0:
+	elif now >= contact + minf(stays, 0.12) + 0.04 and _want == &"attack" and _want_left > 0.0:
 		_want = &""
 		combo = (combo + 1) % 4 if kind == &"light" else 0
 		_start_blow(LIGHT[weapon][combo], &"last" if combo == 3 else &"light")
@@ -221,7 +241,7 @@ func _land() -> void:
 		landed += 1
 		f.struck(self, {life = worth[0], balance = worth[1], push = worth[2], stop = worth[3], shake = worth[4], heavy = kind != &"light",
 			clip = about(clip, &"against", &"Hit_Reel"), spot = about(clip, &"spot", Vector3(0.0, 1.2, 0.2)), blade = weapon == &"blades",
-			floors = kind == &"heavy" and first >= 2})
+			floors = kind == &"last" or kind == &"heavy" and first >= 2})
 	if not found:
 		landed = 0
 
@@ -290,9 +310,10 @@ func _kill(delta: float) -> void:
 	var now := second()
 	var contact: float = about(clip, &"contact")
 	var there := to(foe)
+	pace = 1.25
 	if now < contact:
 		turn_to(there, 18.0, delta)
-		move = there.normalized() * clampf((there.length() - float(about(clip, &"far"))) / maxf(contact - now, delta), -4.0, 14.0)
+		move = there.normalized() * clampf((there.length() - float(about(clip, &"far"))) * pace / maxf(contact - now, delta), -4.0, 14.0)
 		return
 	if not _hit:
 		_hit = true
@@ -300,7 +321,7 @@ func _kill(delta: float) -> void:
 		foe.executed(self, clip, ends)
 		if ends:
 			tally[&"kills"] += 1
-	var over: float = contact + about(clip, &"stays") + (0.38 if weapon == &"blades" or _second else 0.22)
+	var over: float = contact + minf(about(clip, &"stays"), 0.24) + (0.18 if weapon == &"blades" or _second else 0.12)
 	if now < over and now < anim.current_animation_length - 0.02:
 		return
 	if weapon == &"fists" and not _second:

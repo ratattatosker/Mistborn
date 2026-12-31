@@ -1339,3 +1339,11 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Personaje en 3D a partir de su hoja:** para después.
 - **Rendimiento:** «el juego ya va fluido, no hace falta mejorar eso por ahora».
 - **Ciudad:** «me sigue pareciendo demasiado pequeña»; hay que pensar en cómo mejorarla en general y en mejores formas de entrar en los sitios. Para después de la prueba y los arreglos.
+
+## 2026-12-31 (13) — La prueba de combate, comparada solo con God of War
+
+- **Lo que falló en la primera versión:** «fallan los avisos no me dejan claro cuando contraatacar y a veces no aparecen, y las animaciones creo que son muy lentas». «El impact frame debería durar un poco mas, unos 3 frames».
+- **Vara de medir:** «compara sólo con god of war. busca un vídeo de combate contra minions y desde ahi recrearas». Se copia cómo se juega y cuánto dura cada cosa; nada de sus animaciones, sonidos, modelos ni interfaz.
+- **Medido a ojo, fotograma a fotograma, en Ragnarök contra saqueadores básicos** (±0,05 s): golpes ligeros cada 0,45–0,7 s, con el arma cruzando en 0,05–0,1 s; cada golpe mueve al enemigo cerca de un metro y lo deja mirando a otro lado; el último lo lanza por el aire; 5–7 golpes y 2,5–4 s por enemigo; ataca uno y los demás esperan a 5–8 m sin pararse; el enemigo carga con todo el cuerpo unos 0,4 s y se queda doblado 0,6–0,85 s después; los golpes especiales llevan un anillo amarillo o rojo que crece unos 0,6 s y se rompe, y los normales no llevan ninguno; quien no ves sale como una flecha pegada a la cintura, amarilla, y roja 0,55 s antes del golpe; Kratos queda a un tercio de la pantalla y ocupa la mitad del alto; se rehace de un golpe en 0,55–0,7 s.
+- **Diferencia a propósito, por confirmar:** en la prueba **todos** los golpes llevan anillo (blanco, dorado o rojo) y se pone blanco y grueso justo mientras la parada funciona. En Ragnarök los normales no lo llevan. T lo cambia para comparar.
+- **Impact frame:** ya eran tres imágenes (0,05 s a 60 por segundo). Ahora son tres dibujos distintos de dos imágenes cada uno, 0,1 s. Solo en el último enemigo.

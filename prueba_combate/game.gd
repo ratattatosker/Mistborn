@@ -1,5 +1,6 @@
 extends Node3D
-## The yard, the rounds and who may attack: never more than two at once, never without warning.
+## The yard, the rounds and who may attack: one at a time, as in Ragnarök (two if there are five), never
+## without warning. The one whose turn it is comes first and winds up when he can reach you.
 
 const ROUNDS := [1, 2, 3, 5]
 const LOOKS: Array[StringName] = [&"guarnicion_0", &"guarnicion_1", &"guarnicion_2"]
@@ -22,6 +23,10 @@ var _next_player := 0
 var _sounds := {}
 var _drift := 0.0
 var _clear := 0.0
+var _called: Foe
+var _called_for := 0.0
+var _ink_left := 0.0
+var _ink_clock := 0.0
 
 func _ready() -> void:
 	_keys()
@@ -58,6 +63,13 @@ func _ready() -> void:
 	hud.set(&"game", self)
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(hud)
+	for loop: Array in [["mist_wind", -13.0], ["combat_drums", -15.0]]:
+		var p := AudioStreamPlayer.new()
+		p.stream = load("res://assets/audio/%s.wav" % loop[0])
+		p.volume_db = loop[1]
+		p.finished.connect(p.play)
+		add_child(p)
+		p.play()
 	start(0)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -88,6 +100,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2: you.arm(&"blades")
 			KEY_F1, KEY_F2, KEY_F3, KEY_F4: start((event as InputEventKey).physical_keycode - KEY_F1)
 			KEY_R: start(round_now)
+			KEY_T: hud.set(&"all_rings", not hud.get(&"all_rings"))
 
 func start(number: int) -> void:
 	for f in _foes:
@@ -97,6 +110,7 @@ func start(number: int) -> void:
 	over = false
 	_clear = 0.0
 	_wait = 1.0
+	_called = null
 	Engine.time_scale = 1.0
 	_slow_left = 0.0
 	you.global_position = Vector3(0.0, 0.0, -5.0)
@@ -111,7 +125,7 @@ func start(number: int) -> void:
 		you.tally[k] = 0
 	you.enter(&"free")
 	cam.yaw = 0.0
-	cam.pitch = -0.14
+	cam.pitch = -0.19
 	cam.close_in(false)
 	cam.snap()
 	var many: int = ROUNDS[number]
@@ -145,6 +159,7 @@ func _physics_process(delta: float) -> void:
 	_drift += delta
 	var alive := foes()
 	_places(alive)
+	_apart(delta)
 	if _clear > 0.0:
 		_clear -= delta
 		if _clear <= 0.0:
@@ -160,30 +175,41 @@ func _physics_process(delta: float) -> void:
 	_wait -= delta
 	if _wait > 0.0 or not room_for_one() or you.state in [&"kill", &"dead"]:
 		return
-	# Whoever you can see goes first; from behind only when there is nobody else, and with more warning.
-	var able := alive.filter(func(f: Foe) -> bool: return f.ready_to_attack() and you.to(f).length() < 4.9)
+	if is_instance_valid(_called) and _called.called and _called.health > 0.0 and _called_for < 3.0:
+		_called_for += delta
+		if _called.ready_to_attack() and you.to(_called).length() < 2.9:
+			_called.begin(_which(), not seen(_called))
+			var breath: Vector2 = BREATH[ROUNDS[round_now]]
+			_wait = _called.attack.warn + randf_range(breath.x, breath.y)
+		return
+	if is_instance_valid(_called):
+		_called.called = false
+	# Whoever you can see goes first; from behind only when there is nobody else, and he shouts.
+	var able := alive.filter(func(f: Foe) -> bool: return f.ready_to_attack())
 	if able.is_empty():
 		return
 	able.sort_custom(func(a: Foe, b: Foe) -> bool: return you.to(a).length() + (0.0 if seen(a) else 5.0) < you.to(b).length() + (0.0 if seen(b) else 5.0))
-	var f: Foe = able[0]
-	f.begin(_which(you.to(f).length()), not seen(f))
-	var breath: Vector2 = BREATH[ROUNDS[round_now]]
-	_wait = f.attack.warn + randf_range(breath.x, breath.y)
+	_called = able[0]
+	_called.called = true
+	_called_for = 0.0
 
-## Two only when there are four or more, and never while you finish somebody.
+## Two only when there are four or more.
 func room_for_one() -> bool:
 	var alive := foes()
 	return alive.filter(func(f: Foe) -> bool: return f.state == &"attack").size() < (2 if alive.size() >= 4 else 1)
 
-func _which(away: float) -> StringName:
+func _which() -> StringName:
 	var dice := randf()
-	if away > 3.6:
-		return &"slam" if dice < 0.45 else &"crush"
 	return &"cut" if dice < 0.38 else &"pair" if dice < 0.65 else &"crush" if dice < 0.86 else &"slam"
 
-## In front of you and spread out: one within reach, the rest waiting their turn a few steps back.
+## In front of you and spread out: one near, the rest waiting their turn five to seven metres away and never
+## still. While you finish somebody they all step back.
 func _places(alive: Array[Foe]) -> void:
 	if alive.is_empty():
+		return
+	if you.state == &"kill":  # they give you room, straight back, and nobody crosses in front of the lens
+		for f in alive:
+			f.slot = f.global_position + you.to(f).normalized() * maxf(5.5 - you.to(f).length(), 0.0)
 		return
 	var line := alive.duplicate()
 	line.sort_custom(func(a: Foe, b: Foe) -> bool: return you.to(a).length() < you.to(b).length())
@@ -193,12 +219,12 @@ func _places(alive: Array[Foe]) -> void:
 		var f: Foe = line[i]
 		var angle := wrapf(atan2(you.to(f).x, you.to(f).z) - base, -PI, PI)
 		# The nearest one stands a little to your right, where your own back does not hide him.
-		angle = clampf(angle, -0.75, -0.24) if i == 0 else clampf(angle, -1.25, 1.25)
+		angle = clampf(angle, -0.75, -0.30) if i == 0 else clampf(angle + 0.3 * sin(_drift * 0.45 + f.get_instance_id() % 7), -1.25, 1.25) if i < 3 else clampf(angle, -2.2, 2.2)
 		for other in taken:
 			if absf(angle - other) < 0.75:
 				angle = other + (0.75 if angle >= other else -0.75)
 		taken.append(angle)
-		var far := (2.7 if i == 0 else 4.2 + 0.5 * (i % 3)) + 0.35 * sin(_drift * 0.7 + f.get_instance_id() % 7)
+		var far := (2.0 if f.called else 3.0 if i == 0 else 5.0 + 0.8 * (i % 3)) + 0.35 * sin(_drift * 0.7 + f.get_instance_id() % 7)
 		var spot := you.global_position + Vector3(sin(base + angle), 0.0, cos(base + angle)) * far
 		f.slot = spot.clamp(Vector3(-HALF + 0.8, 0.0, -HALF + 0.8), Vector3(HALF - 0.8, 0.0, HALF - 0.8))
 
@@ -210,6 +236,15 @@ func elbow_room(who: Foe) -> Vector3:
 			push += away.normalized() * (1.5 - away.length()) * 2.0
 	return push
 
+## No body goes into another's: whoever is not you gives way.
+func _apart(delta: float) -> void:
+	if you.state == &"kill":
+		return
+	for f in foes():
+		var away := you.to(f)
+		if f.state != &"down" and away.length() < 0.8 and away.length() > 0.01:
+			f.global_position += away.normalized() * (0.8 - away.length()) * minf(delta * 14.0, 1.0)
+
 # --- What is felt -----------------------------------------------------------------------------------------
 
 func slow(scale_to: float, seconds: float) -> void:
@@ -217,6 +252,18 @@ func slow(scale_to: float, seconds: float) -> void:
 	_slow_left = seconds
 
 func _process(delta: float) -> void:
+	if _ink_left > 0.0:  # the picture is three drawings, a thirtieth of a second each
+		var dt := delta / maxf(Engine.time_scale, 0.05) if _ink_clock >= 0.0 else 0.0  # that frame ran at full speed
+		_ink_left -= dt
+		_ink_clock = maxf(_ink_clock, 0.0)
+		_ink_clock += dt
+		ink._left = 9
+		ink._paper.set_shader_parameter(&"seed", float(3 + 5 * int(_ink_clock * 30.0)))
+		if _ink_left <= 0.0:
+			ink._left = 0
+			ink._wash_off()
+	for f in foes():  # nobody's helmet in the lens
+		f.model.visible = cam.global_position.distance_to(f.global_position + Vector3.UP * 1.5) > 1.25
 	if _slow_left > 0.0:
 		_slow_left -= delta / maxf(Engine.time_scale, 0.05)
 		if _slow_left <= 0.0:
@@ -229,7 +276,7 @@ func landed(f: Foe, blow: Dictionary, spot: Vector3, way: Vector3) -> void:
 	cam.shake(0.55 if hard else 0.28)
 	sound("cut" if blow.blade else "punch_hit", spot, -1.0, randf_range(0.92, 1.08))
 	sound("heavy_hit" if hard else "punch_heavy", spot, 0.0 if hard else -9.0, randf_range(0.85, 0.95) if hard else 1.0)
-	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.HIT, spot, 0.95 if hard else 0.55, Color(0.92, 0.95, 1.0, 1.0), 0.16 if not hard else 0.24)
+	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.HIT, spot, 0.62 if hard else 0.34, Color(0.92, 0.95, 1.0, 1.0), 0.09 if not hard else 0.13, MistbornBrushFx.Pose.FACE, Vector3.UP, way * 2.0)
 	if hard and not blow.has("kill"):
 		dust(f.global_position, 0.9)
 
@@ -271,13 +318,24 @@ func fell(f: Foe) -> void:
 		_wait = maxf(_wait, 0.7)  # they take it in
 		return
 	# Director 2026-12-31: the painted frame is only for the last man of a fight.
-	ink._flash(f.global_position + Vector3.UP * 1.3, you.model, f.model)
-	slow(0.25, 0.9)
-	_clear = 2.6
-	hud.call(&"say", "Limpio")
+	# Between the two chests, wherever they are: he may be on the floor.
+	ink._flash((_chest(you) + _chest(f)) * 0.5, you.model, f.model)
+	_ink_left = 0.1
+	_ink_clock = -1.0
+	slow(0.35, 0.35)
+	_clear = 1.9
+
+func _chest(who: Fighter) -> Vector3:
+	return who.skeleton.global_transform * who.skeleton.get_bone_global_pose(who.skeleton.find_bone("spine_03")).origin
+
+## A thrown body comes down.
+func dropped(who: Fighter) -> void:
+	dust(who.global_position, 0.5)
+	sound("impact", who.global_position, -8.0, 1.2)
+	cam.shake(0.18)
 
 func dust(where: Vector3, size: float) -> void:
-	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.DUST, where + Vector3.UP * 0.25, size, Color(0.62, 0.58, 0.55, 0.8), 0.5, MistbornBrushFx.Pose.FACE, Vector3.UP, Vector3.UP * 0.4, 0.8)
+	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.DUST, where + Vector3.UP * 0.25, size, Color(0.40, 0.34, 0.31, 0.45), 0.4, MistbornBrushFx.Pose.FACE, Vector3.UP, Vector3.UP * 0.4, 0.8)
 
 func sound(what: String, where: Vector3, db := 0.0, pitch := 1.0) -> void:
 	if not _sounds.has(what):
@@ -293,12 +351,12 @@ func sound(what: String, where: Vector3, db := 0.0, pitch := 1.0) -> void:
 # --- The yard ---------------------------------------------------------------------------------------------
 
 func _yard() -> void:
-	var sun_way := Vector3(0.55, 0.52, -0.65).normalized()
+	var sun_way := Vector3(0.55, 0.95, -0.65).normalized()
 	var linear := func(c: Color, energy: float) -> Vector3:
 		var l := c.srgb_to_linear()
 		return Vector3(l.r, l.g, l.b) * energy
 	for pair: Array in [["paint_sun_dir", sun_way], ["paint_sun", linear.call(Color(1.0, 0.72, 0.50), 1.5)],
-			["paint_sky", linear.call(Color(0.52, 0.56, 0.68), 0.75)], ["paint_ground", linear.call(Color(0.42, 0.36, 0.34), 0.55)],
+			["paint_sky", linear.call(Color(0.52, 0.56, 0.68), 1.15)], ["paint_ground", linear.call(Color(0.42, 0.36, 0.34), 0.85)],
 			["paint_sunline", -50.0], ["paint_wave", Vector3(0.0, 0.0, -100.0)]]:
 		RenderingServer.global_shader_parameter_set(pair[0], pair[1])
 	var sun := DirectionalLight3D.new()
@@ -320,7 +378,7 @@ func _yard() -> void:
 	env.sky.sky_material = air
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.56, 0.58, 0.70)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.95
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.42, 0.30, 0.28)
 	env.fog_density = 0.012

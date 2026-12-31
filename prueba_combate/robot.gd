@@ -70,6 +70,9 @@ func _play(you: You, foes: Array[Foe], delta: float) -> void:
 	_spam -= delta
 	var guard := false
 	if _args[2] == "good":
+		for f: Foe in _answer.keys():
+			if not f in foes:
+				_answer.erase(f)
 		for f in foes:
 			if f.state != &"attack" or f._hits >= f.attack.hits.size():
 				_answer.erase(f)

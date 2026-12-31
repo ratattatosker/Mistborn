@@ -10,6 +10,7 @@ const SWORD := preload("res://assets/characters/ual2_combat.res")
 const STRIDE := {&"Walk": 1.25, &"Jog_Fwd": 4.4}
 ## A shove dies away this fast (1/s): a blow of `push` metres starts at push * SLIDE m/s.
 const SLIDE := 7.0
+const FALLS := 22.0  # m/s², for a body thrown by a blow
 
 var game: Node3D
 var skeleton: Skeleton3D
@@ -24,6 +25,7 @@ var move := Vector3.ZERO  # where the legs want to go (m/s)
 var shove := Vector3.ZERO
 var pace := 1.0  # of the clip that plays
 var held := 0.0  # seconds of hit-stop left
+var rise := 0.0  # m/s, upwards, of a thrown body
 var _walked := 0.0
 
 func build(look: StringName) -> void:
@@ -71,6 +73,8 @@ func turn_to(way: Vector3, speed: float, delta: float) -> void:
 func enter(what: StringName) -> void:
 	state = what
 	at = 0.0
+	pose.wind = 0.0
+	pose.haste = 16.0
 
 func play(clip: StringName, blend := 0.1, from := 0.0) -> void:
 	pace = 1.0
@@ -85,6 +89,11 @@ func second() -> float:
 ## Both bodies stop where the blow lands, the world does not.
 func hold(seconds: float) -> void:
 	held = maxf(held, seconds)
+
+## Off his feet: Kratos ends every string by throwing the man.
+func throw(way: Vector3, metres: float, up: float, jolt: float) -> void:
+	knock(way, metres, jolt)
+	rise = up
 
 ## `way`: where the blow goes, in the world; `metres`: how far it takes him.
 func knock(way: Vector3, metres: float, jolt: float) -> void:
@@ -105,7 +114,12 @@ func _physics_process(delta: float) -> void:
 	shove *= exp(-SLIDE * delta)
 	velocity = move + shove
 	move_and_slide()
-	global_position.y = 0.0
+	rise -= FALLS * delta
+	global_position.y = maxf(global_position.y + rise * delta, 0.0)
+	if global_position.y <= 0.0:
+		if rise < -2.5:
+			game.dropped(self)
+		rise = 0.0
 	model.rotation.y = yaw
 	if move.length() > 0.8:
 		_walked += move.length() * delta
