@@ -1481,3 +1481,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **154 · Recoger monedas:** «se recojen al pasar y con E cuando no apuntas a ningún metal específico o cuando lo mantienes cuando estás apuntando a alguna moneda en un principio».
 - **155 · Tiendas:** perista escondido, quien vende metales, sastre y tabernas. «los alias pueden ser descubiertos, pueden existir, pero dependiendo de la situación pueden ser descubiertos. brisa y dockson lo dejan claro. investiga tu cómo lograrlo».
 - **156 · La ropa:** abre sitios y pide comportarte; los de su mismo oficio sospechan antes.
+- **157 · Alias:** se montan por piezas: ropa del sastre, papeles falsificados y alguien que te avale. Con dos vale para la calle; con las tres entras por la puerta de una fortaleza.
+- **158 · Qué lo delata:** alguien ata dos caras, te portas mal para tu papel, quemas metal cerca de un Buscador sin Cobre y el Ministerio comprueba tus papeles en uno o dos días, sin que lo sepas hasta que vuelves.
+- **159 · Cara a cara:** eliges entre dos o tres respuestas cortas mientras aplacas o enciendes. Es la excepción a la 132: aquí Cinc y Latón se usan hablando, sin cobertura.
+- **160 · Alias quemado:** el nombre se pierde, y quien lo avaló acaba interrogado y puede que tengas que sacarlo. Montas otro con otra cara (barba, maquillaje, plataformas, como Dockson).
