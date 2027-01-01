@@ -1500,3 +1500,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **173 y 174 · Árbol de habilidades:** «creo que quitaré el árbol de habilidades. todo se podrá hacer desde el principio. que crees?». Le he dicho que sí, que se quite. Sustituye a «Progresión: árbol de habilidades» de diciembre y a los niveles del Bronce por nodos; se crece con frascos, dinero, ropa, alias y maquetas.
 - **175 · Inquisidores:** «serán como la araña de el principio de Elden Ring o Ishin Ashina al principio de Sekiro(no se si a ese se le puede ganar al principio)»: pensados para matarte al principio, pero se les puede ganar.
 - **176 · Debajo de la ciudad:** cerca de la superficie, atajos a fortalezas y cantones; más abajo, secretos; en el fondo, miedo, casi sin metal ni luz.
+- **177 · Sin árbol, cómo se aprende:** la primera hora presenta los metales de uno en uno; al acabarla lo tienes todo, para siempre.
+- **178 · Acero y Hierro:** nada nuevo aparte del balanceo con el focus; pulir lo que hay.
+- **179 · Ganar a un Inquisidor antes de tiempo:** el mundo se entera: se habla de ello, los guardias te temen más, el siguiente viene preparado, y da un logro.
+- **180 · Cómo se le mata:** cansarlo, ponerse a su espalda y arrancarle el clavo con Hierro y Peltre a la vez, plantado, mientras se resiste. Las heridas normales solo lo frenan. Nadie te lo dice.
