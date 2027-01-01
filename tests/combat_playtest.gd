@@ -809,6 +809,10 @@ func _test_the_hand_touches() -> void:
 			await _press("coin_throw")
 			if not await _landed():
 				far["%s_%d" % [step, turn]] = 9.0
+				# Once in a full run on 2027-01-01, and never again in 27 apart: if it comes back, this says why.
+				print("CB26_MISS | step=%s turn=%d away=%.2f man=%s swings=%s your_clip=%s health=%.0f at=%s fps=%d" % [step, turn,
+					man.global_position.distance_to(_player.global_position), man.get_state(), man.duel.on, _melee.fight.you.clip, _vitals.health,
+					_player.global_position, Engine.get_frames_per_second()])
 				continue
 			var you := _melee.fight.you
 			var way := you.to(man).normalized()
