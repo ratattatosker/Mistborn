@@ -1,18 +1,18 @@
 # Mistborn — Luthadel (prototipo de movimiento alomántico)
 
-Prototipo en Godot 4.8 (renderer Compatibility por defecto; F8 reinicia en Forward+).
+Prototipo en Godot 4.8 (Forward+ por defecto; F8 reinicia en Compatibility).
 Build actual: ver `BUILD_ID.txt` y `VERSION.txt`.
 
 ## Abrir y jugar
 - Abre `project.godot` con Godot 4.8 y pulsa F5. La escena principal es `scenes/luthadel.tscn`.
-- Controles y novedades de la build: `00_LEEME_PRIMERO.md`. En el juego, F1 muestra los controles.
+- Por dónde empezar: `00_LEEME_PRIMERO.md`. En el juego, F1 muestra los controles.
 - Tutorial jugable: T en el primer arranque, o Esc → Tutorial.
 
 ## Documentación
 - `CURRENT_DOCUMENTATION_INDEX.md` — qué documento manda en cada tema. Empieza por ahí.
-- `docs/BIBLIA/00_INDICE.md` — contrato maestro de diseño; manda sobre todo lo demás.
-- `PROJECT_STATE.md` — estado real de cada sistema y última validación ejecutada.
-- `CHANGELOG.md` — historial por pase. Documentos e informes antiguos: `docs/historico/`.
+- `docs/INVESTIGACION/00_DECISIONES.md` — lo que ha decidido el director; manda sobre todo lo demás. Las reglas del juego, en `docs/BIBLIA/00_INDICE.md`.
+- `PROJECT_STATE.md` — qué se puede jugar hoy. Lo que falta, en `docs/PLAN.md`.
+- `CHANGELOG.md` — historial hasta el 2026-12-23. Documentos e informes antiguos: `docs/historico/`.
 
 ## Pruebas
 - Regresión completa (todas las suites, sin ventana): `tools/run_regression.sh` usa el `godot` del PATH; `tools/run_regression.sh /ruta/a/godot` usa otro binario.

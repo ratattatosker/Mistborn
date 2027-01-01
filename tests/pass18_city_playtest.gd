@@ -123,6 +123,10 @@ func _run() -> void:
 	_check("fov_setting_applied", is_equal_approx(float(rig.get("base_fov")), 66.0), str(rig.get("base_fov")))
 	settings.set_value("fov", 60.0, false)
 
+	settings.set_value("volume", 0.5, false)
+	_check("volume_setting_applied", is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.5), str(AudioServer.get_bus_volume_linear(0)))
+	settings.set_value("volume", 1.0, false)
+
 	# Options menu pauses and resumes.
 	var menu := get_tree().get_first_node_in_group("mistborn_options_menu")
 	menu.call("set_open", true)

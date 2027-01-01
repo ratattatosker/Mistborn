@@ -133,6 +133,9 @@ func _build() -> void:
 	_check_row(box, "show_perf", "Mostrar panel de rendimiento (F3)")
 	_check_row(box, "show_controls", "Mostrar panel de controles (arriba a la derecha)")
 
+	_section(box, "SONIDO")
+	_slider_row(box, "volume", "Volumen", 0.0, 1.0, 0.05)
+
 	_section(box, "CÁMARA Y CONTROL")
 	_slider_row(box, "mouse_sensitivity", "Sensibilidad del ratón", 0.02, 0.30, 0.005)
 	_check_row(box, "invert_y", "Invertir eje Y")
@@ -350,7 +353,7 @@ func _update_value_label(key: String, value: float) -> void:
 	match key:
 		"fov":
 			label.text = "%d°" % int(round(value))
-		"speed_effects":
+		"speed_effects", "volume":
 			label.text = "%d%%" % int(round(value * 100.0))
 		"enhanced_listen_range":
 			label.text = "%d m" % int(round(value))

@@ -2,12 +2,13 @@ extends Node
 
 ## F9 — what every effect costs on THIS computer, in about a minute.
 ##
-##  1. A camera flies the same route over the city, so every run measures the same frames.
+##  1. A camera flies the same route over the city twice, so every run measures the same frames:
+##     first as the game is played (your VSync, your cap, the automatic cuts), then with everything on.
 ##  2. In the street and on a roof, each effect is switched off on its own and the frame is
 ##     timed again: the difference is what it costs.
 ## The report is text to paste into the chat: it goes to the clipboard, the F3 panel, stdout
-## and user://benchmark.txt. VSync, the FPS cap and the automatic cuts are off meanwhile and
-## the player is frozen; everything is restored at the end, also if the run is cut short.
+## and user://benchmark.txt. From the second flight on VSync, the FPS cap and the automatic cuts are
+## off. The player is frozen; everything is restored at the end, also if the run is cut short.
 
 signal finished(summary: String)
 
@@ -33,7 +34,6 @@ var _label: Label
 var _prev_vsync: int = -1
 var _prev_max_fps: int = 0
 var _restored := false
-var _last_physics_frames := 0
 var _gpu_measured := false
 var _effect_off := ""
 
@@ -51,15 +51,10 @@ func _ready() -> void:
 	add_child(_camera)
 	_camera.current = true
 	_quality_manager = get_tree().get_first_node_in_group("mistborn_quality_manager")
-	if _quality_manager != null:
-		_quality_manager.call("suspend_auto_quality", true)
 	_prev_max_fps = Engine.max_fps
-	Engine.max_fps = 0
 	if DisplayServer.get_name() != "headless":
 		_prev_vsync = DisplayServer.window_get_vsync_mode()
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
-	_last_physics_frames = Engine.get_physics_frames()
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	add_child(layer)
@@ -77,11 +72,24 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_camera.make_current()
 
+## Everything on and nothing holding the frames back.
+func _let_loose() -> void:
+	if _quality_manager != null:
+		_quality_manager.call("suspend_auto_quality", true)
+	Engine.max_fps = 0
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+
 func _run() -> void:
 	var atmosphere := get_tree().root.find_child("LuthadelAtmosphere", true, false) as LuthadelAtmosphere
 	if atmosphere != null:
 		atmosphere.finish_nightfall()  # the numbers are always those of the night
-	var flight := await _fly()
+	var played := await _fly("como juegas")
+	if not is_inside_tree():
+		return
+	played["cuts"] = _quality_manager.call("describe_cut") if _quality_manager != null else "?"
+	_let_loose()
+	var flight := await _fly("todo encendido")
 	var costs: Array[Dictionary] = []
 	var views := _resolve_views()
 	for i in range(views.size()):
@@ -90,7 +98,7 @@ func _run() -> void:
 		_label.text = "PRUEBA F9 · efectos %d de %d (no toques nada)" % [i + 1, views.size()]
 		costs.append(await _measure_effects())
 	if is_inside_tree():
-		_finish(flight, costs)
+		_finish(played, flight, costs)
 
 func _resolve_path() -> Array[Vector3]:
 	var provider := get_tree().get_first_node_in_group("benchmark_path_provider")
@@ -120,7 +128,7 @@ static func _sample(path: Array[Vector3], t: float) -> Vector3:
 	return path[i % n].cubic_interpolate(path[(i + 1) % n], path[(i - 1 + n) % n], path[(i + 2) % n], f - float(i))
 
 ## Averages of one stretch: seconds per frame, CPU and GPU work, draw calls, triangles.
-func _fly() -> Dictionary:
+func _fly(how: String) -> Dictionary:
 	var path := _resolve_path()
 	var frames := PackedFloat32Array()
 	var sums := {}
@@ -132,7 +140,7 @@ func _fly() -> Dictionary:
 		var ahead := _sample(path, t + 0.012)
 		if ahead.distance_to(_camera.global_position) > 0.05:
 			_camera.look_at(ahead + Vector3.DOWN * 4.0, Vector3.UP)
-		_label.text = "PRUEBA F9 · vuelo, %.0f s (no toques nada)" % maxf(total - time, 0.0)
+		_label.text = "PRUEBA F9 · vuelo %s, %.0f s (no toques nada)" % [how, maxf(total - time, 0.0)]
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return {}
@@ -208,10 +216,7 @@ func _minimap_ms() -> float:
 	return times[times.size() / 2]  # the middle one: the first readings are still empty
 
 func _add_work(sums: Dictionary) -> void:
-	var physics_frames := Engine.get_physics_frames()
-	var ticks := clampi(physics_frames - _last_physics_frames, 0, 8)
-	_last_physics_frames = physics_frames
-	var cpu := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * ticks) * 1000.0
+	var cpu := float(_quality_manager.get("work_ms")) if _quality_manager != null else 0.0
 	var gpu := 0.0
 	if DisplayServer.get_name() != "headless":
 		var rid := get_viewport().get_viewport_rid()
@@ -291,14 +296,15 @@ func _exit_tree() -> void:
 	# A run cut short (scene change, quit) must not leave VSync, the cap or an effect off.
 	_restore()
 
-func _finish(flight: Dictionary, costs: Array[Dictionary]) -> void:
+func _finish(played: Dictionary, flight: Dictionary, costs: Array[Dictionary]) -> void:
 	var settings := get_node_or_null("/root/GameSettings")
 	var window := DisplayServer.window_get_size() if DisplayServer.get_name() != "headless" else Vector2i(1280, 720)
 	var gpu_text := "%.1f ms" % float(flight["gpu"]) if _gpu_measured else "sin medir"
-	var summary := "PRUEBA F9 · %s · %s · %dx%d · calidad %s · sin VSync\n" % [
+	var summary := "PRUEBA F9 · %s · %s · %dx%d · calidad %s\n" % [
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(), window.x, window.y,
 		String(settings.get_quality_name()) if settings != null else "?"]
-	summary += "Vuelo: media %.1f FPS · 1%% peor %.1f · CPU %.1f ms · GPU %s · Límite: %s · %.0f draw calls · %.0f k triángulos\n" % [
+	summary += "Como juegas: media %.1f FPS · 1%% peor %.1f · recortes: %s\n" % [played["fps"], played["low_1"], played["cuts"]]
+	summary += "Todo encendido, sin VSync: media %.1f FPS · 1%% peor %.1f · CPU %.1f ms · GPU %s · Límite: %s · %.0f draw calls · %.0f k triángulos\n" % [
 		flight["fps"], flight["low_1"], flight["cpu"], gpu_text,
 		bottleneck_label(flight["cpu"], flight["gpu"], _gpu_measured), flight["draws"], float(flight["tris"]) / 1000.0]
 	summary += "Coste en ms (%s): calle / tejado\n" % ("GPU" if _gpu_measured else "fotograma")

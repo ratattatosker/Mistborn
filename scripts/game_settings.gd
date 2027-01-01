@@ -94,6 +94,7 @@ const DEFAULTS := {
 	"show_controls": true,
 	"fall_damage": true,
 	# Pass 20
+	"volume": 1.0,
 	"ambience": 1,
 	"bronze_skill": 0.0,  # progress: seconds spent hearing pulses (Bronze reading level)
 	"enhanced_listen": false,
@@ -137,6 +138,7 @@ func _ready() -> void:
 	get_window().title = WINDOW_TITLE
 	load_settings()
 	apply_window()
+	apply_volume()
 
 func _input(event: InputEvent) -> void:
 	MistbornInputSetup.handle_toggle_event(event)
@@ -183,6 +185,8 @@ func set_value(key: String, value: Variant, persist: bool = true) -> void:
 	_sanitize()
 	if key == "vsync" or key == "fullscreen":
 		apply_window()
+	elif key == "volume":
+		apply_volume()
 	if persist:
 		save_settings()
 	changed.emit()
@@ -197,6 +201,7 @@ func reset_to_defaults() -> void:
 	values = DEFAULTS.duplicate()
 	values.merge(kept, true)
 	apply_window()
+	apply_volume()
 	save_settings()
 	changed.emit()
 
@@ -223,7 +228,11 @@ func apply_window() -> void:
 	if DisplayServer.window_get_mode() != wanted_mode:
 		DisplayServer.window_set_mode(wanted_mode)
 
+func apply_volume() -> void:
+	AudioServer.set_bus_volume_linear(0, float(values["volume"]))
+
 func _sanitize() -> void:
+	values["volume"] = clampf(float(values["volume"]), 0.0, 1.0)
 	values["quality"] = clampi(int(values["quality"]), QUALITY_LOW, QUALITY_HIGH)
 	values["target_fps"] = 30 if int(values["target_fps"]) <= 45 else 60
 	values["mouse_sensitivity"] = clampf(float(values["mouse_sensitivity"]), 0.02, 0.30)

@@ -1,3 +1,5 @@
+Este historial acaba el 2026-12-23. Desde entonces, lo que cambia y por qué está en `docs/INVESTIGACION/00_DECISIONES.md` y en el historial de git.
+
 ## 2026-12-08 — Alomancia dinámica: golpes, arcos y rebotes, a petición del director (ejecutado en Godot 4.7.2)
 - Detalle, referencias, medidas antes/después y cómo volver atrás: `docs/MOVIMIENTO_DINAMICO_2026-12-08.md`. Manda sobre la biblia en Acero, Hierro, moneda, vuelo y Estaño (petición 4 del director).
 - Acero (Q): golpe al empezar (15 m/s × alcance, anula lo que llevabas en contra, tope 30 m/s), empuje del 70 % 0,25 s que se apaga a 0,8 s; luego se agota. Q mantenida en el aire engancha el siguiente metal al empezar a caer (`held_rearm_max_rise_speed`). En el aire, sobre metales que te rodean por debajo (trípode), el golpe va recto arriba y te equilibras arriba.

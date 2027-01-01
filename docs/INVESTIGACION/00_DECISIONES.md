@@ -1330,8 +1330,8 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 
 ## 2026-12-31 (12) — Prueba de combate de cero y arreglos que vienen
 
-- **Combate:** «el combate se siente horrible. quiero hacer que se parezca lo más posible al de god of war Ragnarok». Se rehace de cero en una prueba aparte: «no solo se trata de animaciones. sino de pesos, game feel, aguante de los enemigos, cantidad de enemigos que te atacan, cámara, todo». Con las animaciones que ya hay. No entra en el juego hasta que le guste. Está en `prueba_combate/`.
-- **Destello de impacto:** «debería ser sólo en el último enemigo de una pelea». Se quita del golpe del cielo y de la parada justa. Pendiente en el juego; en la prueba ya es así.
+- **Combate:** «el combate se siente horrible. quiero hacer que se parezca lo más posible al de god of war Ragnarok». Se rehace de cero en una prueba aparte: «no solo se trata de animaciones. sino de pesos, game feel, aguante de los enemigos, cantidad de enemigos que te atacan, cámara, todo». Con las animaciones que ya hay. No entra en el juego hasta que le guste. Entró el 2027-01-01; la prueba se borró ese día y queda en el historial de git (`c2b197f`).
+- **Destello de impacto:** «debería ser sólo en el último enemigo de una pelea». Se quita del golpe del cielo y de la parada justa. Hecho en el juego el 2027-01-01, con la pelea nueva.
 - **Encargos:** alguien de la banda te espera en el sitio, con marca en el mapa y sobre la cabeza; te acercas, pulsas una tecla y empieza. A cualquier hora: dejan de cambiar la hora (sustituye a lo dicho en la sección 11). Hecho el 2027-01-01.
 - **Pasar el tiempo:** en cualquier sitio donde nadie te persiga ni te vea te sientas y eliges alba, mediodía, anochecer o medianoche; el cielo corre a la vista. Hecho el 2027-01-01.
 - **Paredes:** solo te agarras si mantienes Espacio; correr por la pared al llegar rápido sigue igual. Hecho el 2027-01-01.
@@ -1389,3 +1389,13 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Encargos:** seis personas de la banda, una por encargo, cada una en su barrio. G habla y empieza. Se quita el arranque a 60 metros, el encadenado automático y la noche forzada, también en el robo.
 - **Decidido al hacerlo, por confirmar:** «Apaga los faroles» no se puede empezar de día, porque no hay faroles encendidos; quien te espera te lo dice.
 - **Pasar el tiempo:** sustituye a dormir en el refugio; allí, mantener G hace lo mismo. Sentarte no cura ni repone metales.
+
+## 2027-01-01 (4) — Orden nuevo, limpieza, volumen y F9
+
+- **Orden:** «desde lo que menos tokens gasta a lo que más», sin lo que no puedo hacer yo («quita todo lo que no puedas hacer tu»). La lista está en `docs/PLAN.md`.
+- **Limpieza:** se borra `prueba_combate/`, se ponen al día los documentos y se cierran sin mezclar las dos propuestas de GitHub del 8 de diciembre. Sus ramas se quedan.
+- **Volumen:** una barra para todo el sonido en Opciones. Cuando haya música, tendrá la suya.
+- **F9:** «tu benchmark está mal», y era verdad. Quitaba los recortes automáticos con los que se juega, y su cifra de procesador era la del peor fotograma de cada segundo. Ahora hace primero el vuelo tal como juega el director y después con todo encendido. El mismo error hacía creer al recorte automático que el freno era el procesador.
+- **Lanzamonedas y Atraedor juntos:** «No, déjalos así».
+- **Pantalla de créditos:** ofrecida y no marcada. Los créditos siguen en los `CREDITOS.txt` del proyecto.
+- **El mercado:** sin decidir. El director preguntó antes si la ciudad se borra: no, se agranda (bloque 6).

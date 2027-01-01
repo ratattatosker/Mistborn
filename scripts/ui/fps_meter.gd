@@ -146,7 +146,8 @@ func build_report() -> String:
 	text += "%s · %s\n" % [renderer_name, gpu]
 	text += "FPS %d   media 5 s %.0f   1%% bajo %.0f\n" % [fps, stats["avg_fps"], stats["low_1"]]
 	text += "Frame %.1f ms   peor %.1f ms\n" % [1000.0 / float(maxi(fps, 1)), stats["worst_ms"]]
-	text += "Scripts %.2f ms   Física %.2f ms/tick\n" % [cpu_ms, physics_ms]
+	# Godot's own counters: the worst frame of the last second, not the average.
+	text += "Peor del segundo: scripts %.2f ms   física %.2f ms/tick\n" % [cpu_ms, physics_ms]
 	text += work_text
 	text += "Límite: %s   VSync %s\n" % [bottleneck_text, vsync_text]
 	text += "Draw calls %d   Objetos %d\n" % [draw_calls, objects]
@@ -157,7 +158,7 @@ func build_report() -> String:
 		parts.append("%s %s %s" % [OS.get_keycode_string(t[0]), t[1], "NO" if _off.get(t[1], false) else "sí"])
 	text += "Apagar: " + " · ".join(parts.slice(0, 2)) + "\n        " + " · ".join(parts.slice(2)) + "\n"
 	text += "Recorte automático: %s\n" % auto_text
-	text += "F3 ocultar · F7 calidad · F9 prueba (1 min) · Esc opciones"
+	text += "F3 ocultar · F7 calidad · F9 prueba (1,5 min) · Esc opciones"
 	if not _last_benchmark_text.is_empty():
 		text += "\n\n" + _last_benchmark_text
 	return text

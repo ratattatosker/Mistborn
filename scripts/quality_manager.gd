@@ -49,7 +49,6 @@ var _last_raise_time := -100.0
 var _clock := 0.0
 var _enabled_auto := true
 var _measure_enabled := false
-var _last_physics_frames := 0
 # Per-check-interval sums (plain means are steadier than an EMA for decisions).
 var _win_frames := 0
 var _win_frame_ms := 0.0
@@ -71,6 +70,9 @@ func _ready() -> void:
 	_settings = get_node_or_null("/root/GameSettings")
 	if _settings != null:
 		_settings.changed.connect(apply_all)
+	get_tree().physics_frame.connect(_work_starts)
+	get_tree().process_frame.connect(_work_starts)
+	RenderingServer.frame_pre_draw.connect(_work_ends)
 	call_deferred("apply_all")
 
 func set_player(player: Node) -> void:
@@ -203,14 +205,24 @@ func _process(delta: float) -> void:
 	_close_window()
 	_decide()
 
+## Scripts, physics and animation of the last frame, in ms, timed from its first tick to the moment it
+## is drawn. Not Performance.TIME_PROCESS: that is the worst frame of each second. 0 with no screen.
+var work_ms := 0.0
+var _work_from := 0
+
+func _work_starts() -> void:
+	if _work_from == 0:
+		_work_from = Time.get_ticks_usec()
+
+func _work_ends() -> void:
+	if _work_from > 0:
+		work_ms = (Time.get_ticks_usec() - _work_from) / 1000.0
+	_work_from = 0
+
 ## Frame, CPU and GPU time of this frame (real delta: Engine.time_scale is 1 in Focus).
 func _sample_frame(delta: float) -> void:
 	var frame_ms := delta * 1000.0
-	var physics_frames := Engine.get_physics_frames()
-	var ticks := clampi(physics_frames - _last_physics_frames, 0, 8)
-	_last_physics_frames = physics_frames
-	var cpu_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-	cpu_ms += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0 * float(ticks)
+	var cpu_ms := work_ms
 	var gpu_ms := 0.0
 	var viewport := get_viewport()
 	if viewport != null and DisplayServer.get_name() != "headless":

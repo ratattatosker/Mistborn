@@ -643,14 +643,17 @@ func _test_benchmark_report() -> void:
 	var state := {"summary": ""}
 	bench.finished.connect(func(text: String) -> void: state["summary"] = text)
 	add_child(bench)
-	var uncapped := Engine.max_fps == 0
-	var end_ms := Time.get_ticks_msec() + 8000
+	# The first flight is the game as it is played: the player's own cap stays on.
+	var as_played := Engine.max_fps == 62
+	var uncapped := false
+	var end_ms := Time.get_ticks_msec() + 14000
 	while Time.get_ticks_msec() < end_ms and String(state["summary"]).is_empty():
 		await get_tree().process_frame
+		uncapped = uncapped or Engine.max_fps == 0
 	var summary := String(state["summary"])
 	var restored := Engine.max_fps == 62
 	var player_back := _player.process_mode != Node.PROCESS_MODE_DISABLED
-	_expect(labels_ok and uncapped and restored and player_back and summary.contains("Límite:") and summary.contains("CPU ") and summary.contains("sin VSync") and summary.contains("bruma:"), "B1_F9_runs_uncapped_reports_cpu_gpu_and_limit_then_restores", {"labels": labels_ok, "uncapped_during": uncapped, "cap_restored": restored, "player_back": player_back, "summary": summary})
+	_expect(labels_ok and as_played and summary.contains("Como juegas:") and uncapped and restored and player_back and summary.contains("Límite:") and summary.contains("CPU ") and summary.contains("sin VSync") and summary.contains("bruma:"), "B1_F9_runs_uncapped_reports_cpu_gpu_and_limit_then_restores", {"labels": labels_ok, "as_played": as_played, "uncapped_during": uncapped, "cap_restored": restored, "player_back": player_back, "summary": summary})
 
 func _has_mouse(action: StringName, button: MouseButton) -> bool:
 	for event in InputMap.action_get_events(action):

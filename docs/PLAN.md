@@ -18,7 +18,7 @@ aprobado es el mismo; cambia cuándo llega cada cosa. `laminas/plan.jpg` enseña
 | 3 ✔ | La ciudad gótica, por fuera | Foto: Kredik Shaw como catedral negra y las fortalezas sobre la bruma |
 | 4 ✔ | El salón de Elariel | Foto: un interior noble bajo un techo de vidrieras |
 | ★ 1 ✔ | El aspecto nuevo | Piedra real, tinta y luz a pinceladas en toda la ciudad; suelos, plazas y calles llenas |
-| ★ 2 | **El día y su gente** | Un día entero con cien personas, cuadrillas que barren la ceniza y corrillos donde esconderse |
+| ★ 2 ✔ | El día y su gente | Un día entero con cien personas, cuadrillas que barren la ceniza y corrillos donde esconderse |
 | 5 | Lo que se nota y no se ve | Que todo conteste a pie, el sigilo que se oye, la interfaz y la música al volar |
 | 6 | Luthadel, el doble de larga | Cruzar 3,6 km de ciudad sin esperas |
 | 7 | La ciudad viva | Pasar un día entero: disfrazarte, seguir a alguien, conducir un carruaje |
@@ -37,11 +37,39 @@ nuevo»). Sustituyen a la sesión de fotos.
 de hoy, porque las piezas sirven igual cuando crezca, y el doble de largo espera, porque exige cargarla por trozos y en una foto
 no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más vistoso. Detrás de las fotos, el orden de antes.
 
+## Orden desde el 2027-01-01: de lo que menos gasta a lo que más
+
+Lo pidió el director: «desde lo que menos tokens gasta a lo que más». Lo que depende de otra cosa va detrás de ella. Cada punto se
+pregunta antes de meterlo; los números de bloque son los de abajo.
+
+1. Limpieza, volumen y F9. Hecho el 2027-01-01.
+2. El mercado, con más puestos llenos. Sin decidir.
+3. Pasos distintos en cada suelo.
+4. Fallos que se ven en las fotos.
+5. Lecciones de tutorial: pelea, Latón y Cinc, encargos y pasar el tiempo.
+6. Guardias que rodean las manzanas al perseguirte.
+7. Viaje rápido.
+8. Coleccionables, porcentajes y logros.
+9. Mando.
+10. Partir `guard.gd`.
+11. Bloque 5, con una música sencilla hecha por código.
+12. Optimizarlo todo.
+13. Perros, ballesteros y bandas.
+14. Bloque 6, la ciudad el doble de larga.
+15. Bloque 10, te buscan.
+16. Bloque 7, la ciudad viva.
+17. Bloque 12, el banco de misiones.
+18. Bloque 9, lo de abajo.
+19. Bloque 8, puertas adentro.
+20. Bloque 11, las demás fortalezas y tu crecimiento.
+21. Fellise y Fadrex.
+22. La campaña.
+
 ## 1. Pelea y vuelo
 
 - **Cuerpos** nuevos, cada clase con su andar. Hecho; no se les dedica más tiempo.
-- **Pelea.** Hecho: 6 o 7 golpes por soldado, barra de aturdido, papeles en grupo, la Q que da a quien miras. Falta: puños y dagas
-  con su lámina, el remate al que está en el suelo, la imagen pintada siempre con los colores de noche y medir cuánto dura.
+- **Pelea.** Hecho: 6 o 7 golpes por soldado, barra de aturdido, papeles en grupo, la Q que da a quien miras. El 2027-01-01 la
+  sustituyó entera la pelea nueva, con parada, equilibrio, remates y metales físicos (`BIBLIA/12_COMBATE.md`).
 - **Brilla el metal** en vez de dibujarse las siluetas azules.
 - **Vuelo.** El cuerpo cambia con la velocidad y con lo bien que encadenas, la capa larga obedece al aire, y la cámara respira
   (`INVESTIGACION/09_CAMARA_DE_VUELO.md`). Anillo de ceniza, tu hueco en la bruma y trazos de viento.
@@ -166,4 +194,4 @@ antes.
 ## Fuera del plan hasta que lo digas
 
 Perros, ballesteros y bandas rivales; el viaje rápido (no lo elegiste el 23 de diciembre; el carruaje ocupa su sitio);
-coleccionables, porcentajes y logros; mando; volumen; Fellise y Fadrex; y que volar de día tenga consecuencias.
+coleccionables, porcentajes y logros; mando; Fellise y Fadrex; y que volar de día tenga consecuencias.
