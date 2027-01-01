@@ -1477,3 +1477,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **150 · Dinero y monedas:** «tendrás los dos tipos de moneda. se contarán como decimales (los números enteros serán oro y los decimales serán bronce, o no se, eso se me ocurrió) puedes llevar cierta cantidad máxima de monedas en la bolsa, esas te servirán tanto para comprar como para volar. el resto de tu dinero se queda en la guardia. si te gusta andar con mucho dinero, te tienes que preocupar de no gastar muchas monedas peleando o volando(o recogerlas) en cambio si te gusta gastar muchas monedas lanzandolas o volando, es recomendable traer muchas de cobre, pero no podrás comprar nada hasta que vayas a la guarida».
 - **151 · De dónde sale el dinero:** robando en fortalezas, encargos y asaltar envíos. Trabajos de día, no para ganar dinero.
 - **152 · El refugio (taller de Clubs):** se llena de lo que robas, crece con dinero, llega gente y corre peligro.
+- **153 · La bolsa:** solo el tope, contando monedas y no valor; no suena.
+- **154 · Recoger monedas:** «se recojen al pasar y con E cuando no apuntas a ningún metal específico o cuando lo mantienes cuando estás apuntando a alguna moneda en un principio».
+- **155 · Tiendas:** perista escondido, quien vende metales, sastre y tabernas. «los alias pueden ser descubiertos, pueden existir, pero dependiendo de la situación pueden ser descubiertos. brisa y dockson lo dejan claro. investiga tu cómo lograrlo».
+- **156 · La ropa:** abre sitios y pide comportarte; los de su mismo oficio sospechan antes.
