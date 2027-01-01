@@ -583,7 +583,8 @@ func _test_strike_can_be_dodged() -> void:
 	var g := _guard(BASE)
 	await _wait_for(func(): return g.strike_time_to_hit() < 0.5, 8.0)
 	var hp := _vitals.health
-	_player.global_position += Vector3(4.2, 0.0, 0.0)
+	var away := (_player.global_position - g.global_position) * Vector3(1.0, 0.0, 1.0)  # he circles you: never past him
+	_player.global_position += away.normalized() * 4.2
 	await _wait(0.6)
 	_expect(is_equal_approx(hp, _vitals.health) and g.strikes_landed == 0, "GD12_stepping_out_during_windup_dodges", {"hp": _vitals.health})
 

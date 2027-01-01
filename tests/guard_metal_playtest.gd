@@ -835,7 +835,7 @@ func _test_controls_panel() -> void:
 	var dry := _says(panel)
 	metals.refill_all()
 	await _clear()
-	_expect(fight[Slot.HAND] == "Clic izq. Golpear" and fight[Slot.GUARD] == "R Cubrirte" and fight[Slot.IRON] == "E Quitarle la porra" and fight[Slot.FEET] == "Shift Esquivar"
+	_expect(fight[Slot.HAND] == "Clic izq. Golpear" and fight[Slot.GUARD] == "R Cubrirte" and fight[Slot.IRON] == "E Quitarle la porra" and fight[Slot.FEET] == "Espacio Esquivar"
 		and bare[Slot.IRON] == "E Atraer al guardia" and dry[Slot.IRON] == "", "GM27b_in_a_fight_it_names_what_you_take", {"fight": fight, "bare": bare, "dry": dry})
 
 const Slot := MistbornControlsPanel.Slot
