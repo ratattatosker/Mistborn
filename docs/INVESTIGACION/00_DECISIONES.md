@@ -1504,3 +1504,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **178 · Acero y Hierro:** nada nuevo aparte del balanceo con el focus; pulir lo que hay.
 - **179 · Ganar a un Inquisidor antes de tiempo:** el mundo se entera: se habla de ello, los guardias te temen más, el siguiente viene preparado, y da un logro.
 - **180 · Cómo se le mata:** cansarlo, ponerse a su espalda y arrancarle el clavo con Hierro y Peltre a la vez, plantado, mientras se resiste. Las heridas normales solo lo frenan. Nadie te lo dice.
+- **181 · Voces:** «por qué no puedes grabar actores? no hay una IA, como Suno, para hacer eso?». Sí la hay: Chatterbox (MIT, clona voces, multilingüe) y Kokoro (Apache, muy ligera) se pueden descargar desde este entorno; ElevenLabs pide plan de pago para uso comercial. Falta oír cómo suenan en español con emoción.
+- **182 · Arco de detección:** «al estilo de far cry 3 me encantaría».
+- **183 · Inconscientes:** «cómo en watch dogs 2. aparecen Zzz que se van quitando».
+- **184 · Mando:** al final de todo, cuando las teclas ya no cambien.
