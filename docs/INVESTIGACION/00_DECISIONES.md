@@ -1485,3 +1485,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **158 · Qué lo delata:** alguien ata dos caras, te portas mal para tu papel, quemas metal cerca de un Buscador sin Cobre y el Ministerio comprueba tus papeles en uno o dos días, sin que lo sepas hasta que vuelves.
 - **159 · Cara a cara:** eliges entre dos o tres respuestas cortas mientras aplacas o enciendes. Es la excepción a la 132: aquí Cinc y Latón se usan hablando, sin cobertura.
 - **160 · Alias quemado:** el nombre se pierde, y quien lo avaló acaba interrogado y puede que tengas que sacarlo. Montas otro con otra cara (barba, maquillaje, plataformas, como Dockson).
+- **161 · Preparar la noche:** «una maqueta en la mesa con planos y cosas. ESE SERÁ EL MAPA 3D. pero no elijes por donde entras, sino lo que sabes y lo que crees saber(por ejemplo si crees que la mansión tiene cierto tamaño y tu sabes que has explorado tanto. cosas asi)».
+- **162 · Qué averiguas de día:** entrar con un alias; sobornar y amenazar.
+- **163 · Carruajes:** se conducen de verdad, pesados y lentos al girar: para mover un cuerpo, colarte como cochero o huir.
+- **164 · Edificios que se añaden al mapa canónico:** cuarteles de la Guarnición, sedes del Ministerio (Finanzas, Recursos, Ortodoxia, Inquisición), Casas menores y forjas y fábricas.
