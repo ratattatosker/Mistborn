@@ -180,13 +180,16 @@ func _process(delta: float) -> void:
 	if sight_uses_hold and v_is_sight:
 		_sight_toggled = Input.is_action_pressed("target_sight")
 
-	if Input.is_action_just_pressed("target_clear"):
+	# In a fight both mark a man, and the metal keeps what it had.
+	var marks := (Input.is_action_just_pressed("target_clear") or Input.is_action_just_pressed("target_lock")) \
+		and (_player.get_node("Melee") as MistbornMeleeController).fight.toggle_mark()
+	if Input.is_action_just_pressed("target_clear") and not marks:
 		_clear_manual_choice()
 		_clear_target()
 		_set_locked(false)
 		_manual_cycle_suppression = 0.45
 
-	if Input.is_action_just_pressed("target_lock"):
+	if Input.is_action_just_pressed("target_lock") and not marks:
 		if _current_target == null:
 			_refresh_focus(false)
 		if _current_target != null:

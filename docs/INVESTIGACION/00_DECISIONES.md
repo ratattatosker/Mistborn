@@ -1373,3 +1373,10 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Lanzamonedas:** nada de moneda atascada entre los dos. Desvía o para las tuyas y «me obligue a pelear cuerpo a cuerpo con el».
 - **Atraedor:** roba la bolsa de monedas.
 - **No marcada:** moverte con su coraza (salir por encima o acabar a su espalda).
+
+## 2027-01-01 (2) — La pelea nueva, en el juego
+
+- La pelea de la prueba v4 sustituye entera a la anterior, con las reglas de la sección de arriba. Cómo quedó y cuánto mide: `docs/BIBLIA/12_COMBATE.md`.
+- **Reglas que desaparecen con ella:** la parada con R ya no quita la porra ni deja sin sentido con Peltre (rompe su equilibrio; cae cuando se vacía y se remata con F).
+- **El peso:** la coraza la llevan unos sí y otros no. Un soldado de cuero sale volando; uno con coraza te aparta a ti, salvo que quemes Peltre o tengas una pared detrás.
+- **Imágenes:** «no quiero fotos de peleas / sólo quiero el sistema de pelea bien hecho». El combate se entrega para jugar, sin láminas.

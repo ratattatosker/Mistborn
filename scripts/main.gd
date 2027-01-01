@@ -80,7 +80,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_coin_pool()
 	add_child(MistbornBrushFx.new())
-	add_child(MistbornInkFrame.new())
+	add_child(MistbornInkCut.new())
 	if enable_minimap:
 		_build_minimap()
 	_build_coordinate_readout()
@@ -96,6 +96,9 @@ func _ready() -> void:
 	var hurt_hud := MistbornHurtHUD.new()
 	hurt_hud.name = "HurtHUD"
 	add_child(hurt_hud)
+	var duel_hud := MistbornDuelHUD.new()
+	duel_hud.name = "DuelHUD"
+	add_child(duel_hud)
 	var controls_panel := ControlsPanelScript.new()
 	controls_panel.name = "ControlsPanel"
 	add_child(controls_panel)
@@ -669,9 +672,7 @@ func _apply_user_input() -> void:
 	_player.steel_coin_double_tap_window = clampf(float(settings.get_value("double_tap_window")), 0.3, 0.8)
 	var melee := _player.get_node_or_null("Melee")
 	if melee != null:
-		var k := clampf(float(settings.get_value("counter_window")), 1.0, 2.0)
-		melee.set("counter_window", 0.35 * k)
-		melee.set("counter_window_pewter", 0.45 * k)
+		melee.set("parry_ease", clampf(float(settings.get_value("counter_window")), 1.0, 2.0))
 	var rig := _player.get_node_or_null("CameraRig")
 	if rig != null:
 		rig.set("aim_sensitivity_scale", 0.66 * clampf(float(settings.get_value("aim_sensitivity")), 0.25, 4.0))

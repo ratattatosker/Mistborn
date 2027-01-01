@@ -351,6 +351,10 @@ func get_body_movement_multiplier() -> float:
 		m = 0.0
 	return m
 
+## Of the speed of a fight on foot, what Pewter, water, a stumble or a flask in your hand leave you.
+func get_fight_speed() -> float:
+	return get_body_movement_multiplier() * (_pewter.get_speed_multiplier() if _pewter != null else 1.0)
+
 ## In the Channerel, up to the thighs: it breaks a fall, but it holds you back and every step in it is
 ## heard. There is little metal over it: cross it flying, or by a bridge.
 const WADING_SPEED := 0.55
@@ -1217,6 +1221,12 @@ func _get_world_move_direction(input_vec: Vector2) -> Vector3:
 func _update_horizontal_movement(delta: float) -> void:
 	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	_last_move_input = input_vec
+	var fight := (get_node("Melee") as MistbornMeleeController).fight.you
+	if fight.run(delta):
+		var going := fight.going()
+		velocity.x = going.x
+		velocity.z = going.z
+		return
 
 	var speed := walk_speed
 	var sprinting := Input.is_action_pressed("sprint") and input_vec.length_squared() > 0.01 and not _is_crouching
@@ -1332,7 +1342,7 @@ func get_air_control_multiplier() -> float:
 func _update_rotation(delta: float) -> void:
 	# WASD is camera-relative and the camera never follows the body's yaw, so
 	# facing the travel direction cannot make the view orbit.
-	if _visual == null:
+	if _visual == null or (_visual as MistbornExternalCharacter).lent:
 		return
 	var desired_forward := Vector3.ZERO
 	var camera_forward := Vector3.ZERO

@@ -44,8 +44,6 @@ const SIGHT_INTERVAL := 0.1
 @export var strike_damage: float = 22.0
 @export var strike_range: float = 1.7
 ## 2026-12-16 (Arkham pacing): a wind-up you can read; the R icon shows for all of it.
-@export var strike_windup: float = 0.85
-@export var strike_cooldown: float = 1.2
 @export var search_seconds: float = 12.0
 @export var lose_sight_seconds: float = 2.5
 
@@ -71,7 +69,6 @@ var _stagger_left := 0.0
 ## counter and a leg, helmet or hand shot always stagger.
 const POISE_REFILL_DELAY := 2.5
 const POISE_REFILL_RATE := 40.0
-const PUNCH_POISE := 40.0
 const COIN_POISE := 45.0
 var poise := 100.0
 var _max_poise := 100.0
@@ -79,7 +76,6 @@ var _poise_quiet := 0.0
 var flinches := 0
 ## Time.get_ticks_msec() of the last hit he took (HUD: his health bar shows for a while).
 var last_hit_ms := -100000
-var _punch_chain := 0
 var _last_punch_ms := -100000
 ## S-PE-05 bodies.
 var carried := false
@@ -115,6 +111,8 @@ const KINDS := {
 	&"buscador": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 16.0, "chase": 8.0, "tint": Color(0.36, 0.26, 0.12), "bronze": true},
 	# Demo (director 2026-12-11): an enemy Coinshot. Fires coins from range; push them back.
 	&"lanzamonedas": {"mass": 65.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 14.0, "chase": 8.0, "tint": Color(0.12, 0.14, 0.22), "coinshot": true},
+	# A Lurcher (director 2027-01-01): he Pulls your purse out of your belt; it is yours again once he falls.
+	&"atraedor": {"mass": 70.0, "metal": false, "helmet": false, "health": 100.0, "hearing": 1.0, "damage": 18.0, "chase": 8.0, "tint": Color(0.14, 0.18, 0.20), "lurcher": true},
 	# Director 2026-12-17: a noble Soother. Burns Brass on you when he knows you are near
 	# (<= SOOTHE_RANGE, through walls): you move slower. Keeps his distance; Copper protects you.
 	&"aplacador": {"mass": 70.0, "metal": false, "helmet": false, "health": 80.0, "hearing": 1.0, "damage": 10.0, "chase": 6.6, "tint": Color(0.30, 0.12, 0.30), "soother": true},
@@ -128,6 +126,13 @@ var _shield: MeshInstance3D
 ## does not move you; Steel does nothing, Iron only tears off what he carries.
 func is_too_heavy() -> bool:
 	return float(_profile()["mass"]) >= MistbornAllomanticForceModel.PLAYER_MASS
+
+## What he weighs with what he wears (director 2027-01-01: "los soldados que puedes empujar dependerán de su
+## peso"): polished steel is a whole breastplate, leather hides a short one. You see it on him, and the blue line
+## to him is thicker.
+const PLATE := 25.0
+func weight() -> float:
+	return float(_profile()["mass"]) + (PLATE if _shine() > 0.0 else 0.0)
 
 func _profile() -> Dictionary:
 	return KINDS.get(kind, KINDS[&"soldado"])
@@ -199,7 +204,8 @@ var _relight_left := 6.0
 var _glance_point := Vector3.INF
 var glances := 0
 var _strike_t := -1.0
-var _strike_cool := 0.0
+## The man who fights you hand to hand (scripts/combat): the body is his while it lasts.
+var duel := MistbornDuelFoe.new(self)
 var _stun_left := 0.0
 var _only_flinches := false  # the coin bounced off his breastplate: it does not send him reeling
 var _watchful_left := 0.0
@@ -214,7 +220,7 @@ var emotions_taken := 0
 var pushes_felt := 0
 ## Composure: how hard each kind is to sway (0 easy .. 1 immune). Seeker and Mistkiller are
 ## trained against Allomancers; a Bruto is hot-headed: easy to stir, hard to calm.
-const COMPOSURE := {&"soldado": 0.3, &"matabrumas": 0.5, &"ojo_estano": 0.35, &"buscador": 0.6, &"lanzamonedas": 0.5, &"bruto": 0.25, &"aplacador": 0.7}
+const COMPOSURE := {&"soldado": 0.3, &"matabrumas": 0.5, &"ojo_estano": 0.35, &"buscador": 0.6, &"lanzamonedas": 0.5, &"atraedor": 0.5, &"bruto": 0.25, &"aplacador": 0.7}
 ## Curiosity takes him to the last thing he heard, if it is this recent (ms) and this near; he
 ## runs to the clink of a coin, and from farther away.
 const CURIOUS_MEMORY_MS := 60000
@@ -276,7 +282,7 @@ var house: StringName = &"guarnicion"
 ## Allomancers go hidden: each has a way of walking and standing that some plain soldiers have too (a
 ## Thug is heavy, and so is many a soldier), and every other soldier covers his steel with leather.
 ## A hint, never a proof: Bronze and the blue lines are what tells them apart.
-const CARRIES := {&"lanzamonedas": 1, &"ojo_estano": 2, &"buscador": 3, &"bruto": 4}
+const CARRIES := {&"lanzamonedas": 1, &"atraedor": 0, &"ojo_estano": 2, &"buscador": 3, &"bruto": 4}
 ## How he walks and how he stands (director 2026-12-30): the Garrison loose, bored, arms crossed; a
 ## House stiff, hands behind its back.
 const GARRISON_BEARING := [["neutral", "armsfolded"], ["proud", "armsfolded"], ["neutral", "akimbo"], ["akimbo", "akimbo"], ["heavyset", "heavyset"]]
@@ -351,7 +357,7 @@ func _dress() -> void:
 	armour.steel_pushable = true
 	armour.iron_pullable = true
 	armour.allomantic_profile = "CHARACTER"
-	armour.allomantic_visual_mass = float(_profile()["mass"])
+	armour.allomantic_visual_mass = weight()
 	armour.position = Vector3.UP * 1.25
 	add_child(armour)
 	armour.set_physical_body(self)
@@ -430,7 +436,6 @@ func take_emotion(e: StringName, open := false) -> void:
 			_set_state(&"patrol")
 		&"lose_you":
 			_emotion_left = 6.0
-			_drop_attack_token()
 			_begin_search(last_known)
 		&"coin", &"noise", &"ahead", &"glance":
 			var heard := _curious_noise()
@@ -439,7 +444,6 @@ func take_emotion(e: StringName, open := false) -> void:
 			if what == &"glance":
 				_emotion_left = 2.5
 				_cancel_swing()
-				_drop_attack_token()
 			else:
 				_emotion_left = 30.0
 				awareness = maxf(awareness, 0.4)
@@ -449,10 +453,8 @@ func take_emotion(e: StringName, open := false) -> void:
 			dread.scare(0.2)
 			_emit(global_position + Vector3.UP * 1.6, 20.0, &"alarm")
 			say("¡¿Quién anda ahí?! ¡Da la cara!")
-			_drop_attack_token()
 			_begin_search(last_known if sees_player or awareness >= 0.5 else focus_point)
 		&"run", &"hide":
-			_drop_attack_token()
 			_flee_from = last_known if awareness >= 0.5 else focus_point
 			_flee_run = 6.0 if what == &"run" else 0.0
 			_state_left = 12.0
@@ -464,7 +466,6 @@ func take_emotion(e: StringName, open := false) -> void:
 		&"waver":
 			_emotion_left = 8.0 if state == &"combat" else 20.0
 			_cancel_swing()
-			_drop_attack_token()
 
 func _step_emotion(delta: float) -> void:
 	if emotion == &"":
@@ -485,7 +486,6 @@ func _step_emotion(delta: float) -> void:
 func desert(alone := false) -> void:
 	if state == &"combat" and not alone or state == &"stunned" or not can_feel():
 		return
-	_drop_attack_token()
 	deserted = true
 	_flee_from = last_known if alone else focus_point
 	_flee_run = 12.0
@@ -513,7 +513,7 @@ func _strike_the_air(at: Vector3) -> void:
 	air_swings += 1
 	focus_point = at
 	_state_left = 1.0
-	rig.strike_variant = _swing_variant()
+	rig.strike_variant = 0
 	_set_state(&"panic")
 	say(["¡Atrás!", "¡Ahí está! ¡Ahí!", "¡Fuera! ¡Fuera!"].pick_random())
 	_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
@@ -561,6 +561,7 @@ func _restore() -> void:
 	surrendered = false
 	leg_hits = 0
 	chase_speed = float(_profile()["chase"])
+	_gives_back()
 	metal_out = false
 	metal_left = COMBAT_METAL_SECONDS
 	coins_left = COINSHOT_COINS
@@ -584,9 +585,6 @@ func _restore() -> void:
 	_shock = 0.0
 	_fetching = false
 	_help_wait = 0.0
-	_arm_bruise = 0
-	_leg_bruise = 0
-	_helmet_dents = 0
 	global_position = _home_position
 	rotation.y = _home_rotation
 	velocity = Vector3.ZERO
@@ -611,9 +609,6 @@ func _restore() -> void:
 		remove_meta("found")
 	_stagger_left = 0.0
 	_kneel_left = 0.0
-	_wise_left = 0.0
-	_taken = 0
-	_punch_chain = 0
 	_carry_club()
 	if _shield != null:
 		_shield.visible = true
@@ -806,7 +801,6 @@ func receive_object(thing: MistbornLooseMetal, way: Vector3, at: Vector3, return
 		_answer_at_once()
 		return _sidestep()
 	if result == &"pushed":
-		_strike_cool = maxf(_strike_cool, 1.0)
 		return result
 	objects_taken += 1
 	_emit(global_position + Vector3.UP * 1.3, 12.0, &"impact")
@@ -849,8 +843,7 @@ const KNOWS_IT: Array[String] = ["¡Ese ya me lo sé!", "¡Otra vez no!", "¡Cam
 const KNOWS_IT_EVERY := 6000
 var _said_it_ms := -KNOWS_IT_EVERY
 func _answer_at_once() -> void:
-	_strike_cool = 0.0
-	_turn_wait = 0.0
+	MistbornDuel.of(self).his_turn(self)
 	if Time.get_ticks_msec() - _said_it_ms >= KNOWS_IT_EVERY:
 		_said_it_ms = Time.get_ticks_msec()
 		say(KNOWS_IT.pick_random())
@@ -883,7 +876,7 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 		outcome = &"chest"
 	last_coin_outcome = outcome
 	if outcome == &"pushed":
-		_send_back()
+		_turns_aside(hit_point if hit_point.is_finite() else global_position + Vector3.UP * 1.3)
 		return
 	_impact_burst(hit_point if hit_point.is_finite() else global_position + Vector3.UP * 1.3, -dir, OUTCOMES[outcome]["mult"] == 0.0)
 	# Damage 40 (<= 15 m) to 30 (35 m), x the zone, +-5 % on non-lethal hits (2026-12-10,
@@ -989,7 +982,7 @@ const OUTCOMES := {
 	&"kill_silent": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "CUELLO · LETAL · EN SILENCIO"},
 	&"bounce": {"mult": 0.0, "stagger": 0.3, "shove": 0.3, "label": "CORAZA · REBOTA"},
 	&"shield": {"mult": 0.0, "stagger": 0.3, "shove": 0.3, "label": "ESCUDO · PARA"},
-	&"pushed": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "TE LA DEVUELVE"},
+	&"pushed": {"mult": 0.0, "stagger": 0.0, "shove": 0.0, "label": "LA APARTA"},
 	&"disarm": {"mult": 0.5, "stagger": 0.6, "shove": 0.5, "label": "BRAZO · DESARMA"},
 	&"disarm_hand": {"mult": 0.35, "stagger": 0.5, "shove": 0.3, "label": "MANO · DESARMA"},
 	&"arm": {"mult": 0.5, "stagger": 0.5, "shove": 0.5, "label": "BRAZO · HIERE"},
@@ -1184,10 +1177,11 @@ var purse := -1
 var purse_taken := false
 
 func _take_purse() -> void:
-	if purse_taken:
-		return
 	var player := _get_player()
-	if player == null or player.global_position.distance_to(global_position) > 1.4:
+	if purse_taken and stolen == 0 or player == null or player.global_position.distance_to(global_position) > 1.4:
+		return
+	_gives_back()
+	if purse_taken:
 		return
 	if purse < 0:
 		purse = randi_range(8, 15)
@@ -1199,7 +1193,6 @@ func _take_purse() -> void:
 func _die(push := Vector3.ZERO, falls := &"") -> void:
 	kills += 1
 	_fall(&"dead", push, falls)
-	_impact_slowmo()
 
 ## Nobody else who means you harm is near him.
 func is_last() -> bool:
@@ -1207,12 +1200,6 @@ func is_last() -> bool:
 		if g != self and g.is_hostile() and g.global_position.distance_to(global_position) < 20.0:
 			return false
 	return true
-
-## A blow like this one floors him, unless he stops it.
-func about_to_fall(blade: bool, heavy: bool, power: float) -> bool:
-	if is_kneeling() or is_open() and not _pewter() and (blade or heavy):
-		return true
-	return blade and health <= _max_health * CUT_SHARE * _one_blow(power) * (WHOLE_ARM if heavy else 0.9)
 
 ## 0.3 s of slow motion, only on the blow that ends the fight (director 2026-12-23: with it on
 ## every kill nothing weighed).
@@ -1263,18 +1250,23 @@ func _break_what_he_hits() -> void:
 		if thing != null and absf(get_slide_collision(i).get_normal().y) < 0.5 and thing.has_method("smash") and not (thing.has_method("is_too_heavy") and thing.call("is_too_heavy")):
 			thing.call("smash", self)
 
-## The last of them falls this close to you: a painted frame (ink_frame.gd).
+## The last of them falls this close to you: a painted frame (ink_cut.gd).
 const DRAWN_WITHIN := 6.0
 
 ## `falls`: the clip in which he goes down, when the blow has one of its own (blows.gd `against`).
 func _fall(down_state: StringName, push := Vector3.ZERO, falls := &"") -> void:
-	_drop_attack_token()
+	duel.interrupt()
 	note_trouble(get_tree(), global_position)
 	# Who did it: he remembers it if he had you clearly in view (for whoever wakes him).
 	var p := _get_player()
-	if is_hostile() and is_last() and p != null and p.global_position.distance_to(global_position) < DRAWN_WITHIN:
-		_impact_slowmo()
-		MistbornInkFrame.flash(self, global_position + Vector3.UP * 1.3, p.get_node_or_null("Visual"), rig)
+	var fight := MistbornDuel.of(self)
+	if is_last():
+		if fight != null and is_hostile() and p.global_position.distance_to(global_position) < DRAWN_WITHIN:
+			fight.last_falls(self)
+		elif is_hostile() or down_state == &"dead":
+			_impact_slowmo()
+	if fight != null:
+		fight.fell(self)
 	_saw_attacker = state == &"combat" or awareness >= 0.8
 	_attacker_seen_at = p.global_position if p != null else global_position
 	_attacker_mancer = knows_allomancer
@@ -1285,7 +1277,6 @@ func _fall(down_state: StringName, push := Vector3.ZERO, falls := &"") -> void:
 	_from_sky = false
 	_stun_left = 0.0
 	_stagger_left = 0.0
-	_flinch_left = 0.0
 	_kneel_left = 0.0
 	_strike_t = -1.0
 	velocity = push * Vector3(1.0, 0.0, 1.0)
@@ -1503,7 +1494,7 @@ func is_hostile() -> bool:
 ## On his knees, or reeling from a parry or from metal: one more blow ends him. Reeling from your blows
 ## alone only makes him late.
 func is_open() -> bool:
-	return is_hostile() and (_kneel_left > 0.0 or _stagger_left > 0.0 and _opened)
+	return is_hostile() and (_kneel_left > 0.0 or _stagger_left > 0.0 and _opened or duel.on and duel.open_for > 0.0)
 
 var _opened := false
 func _reel(seconds: float, gait: StringName, opens := true) -> void:
@@ -1511,57 +1502,18 @@ func _reel(seconds: float, gait: StringName, opens := true) -> void:
 	_stagger_gait = gait
 	_opened = opens
 
-## What his blow asks of you, told by the colour of the ring over his head (director 2026-12-23,
-## God of War Ragnarök: "parar y leer los avisos").
-## WHITE: R, held or at the last moment. GOLD: it goes through a held guard; R at the last moment.
-## RED: R does nothing; step aside (sprint). BLUE: a Push, of a coin or of you; Q sends it back.
-enum Blow { WHITE, GOLD, RED, BLUE }
-const GOLD_WINDUP := 1.1
-const GOLD_SHARE := 1.4
-## How often a man puts his whole body into it; the thug on Pewter always does.
-const GOLD_ODDS := {&"soldado": 0.28, &"matabrumas": 0.45}
-var blow := Blow.WHITE
+## What comes at you from him, besides the blows of the fight: RED, step aside (sprint): the thug's charge and
+## what he throws. BLUE: a Push, of a coin or of you; Q sends it back.
+enum Blow { NONE, RED, BLUE }
+var blow := Blow.NONE
 
-## With others beside him, how often the strongest does it, and the rest.
-const BREAKER_ODDS := 0.65
-const OTHERS_ODDS := 0.08
-
-func _next_blow() -> Blow:
-	if _pewter():
-		return Blow.GOLD
-	if _running_blow or disarmed or not defends:
-		return Blow.WHITE
-	var odds := float(GOLD_ODDS.get(kind, 0.0))
-	if MistbornFightRoles.in_company():
-		odds = BREAKER_ODDS if MistbornFightRoles.of(self) == &"breaker" else OTHERS_ODDS
-	return Blow.GOLD if randf() < odds else Blow.WHITE
-
-## Out of your sight when he raised his club; whether you have heard him yet in this fight.
-var _out_of_your_sight := false
-var _warned_you := false
-var gone_by := 0
-
-func _start_swing(what: Blow, from := 0.0) -> void:
-	blow = what
-	var cam := get_viewport().get_camera_3d()
-	_out_of_your_sight = cam != null and not cam.is_position_in_frustum(global_position + Vector3.UP * 1.3)
-	if _out_of_your_sight:
-		get_tree().call_group(MistbornEars.GROUP, "listen", GOLD_WINDUP)
-	if _out_of_your_sight and not _warned_you:
-		_emit(global_position + Vector3.UP * 0.1, 15.0, &"footstep")
-		_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
-	_answering = from > 0.0
-	_strike_t = from
-	rig.strike_phase = from
-	rig.strike_variant = _swing_variant()
-	if what != Blow.WHITE:
-		get_tree().call_group("mistborn_sfx", "play_at", "warn_red" if what == Blow.RED else "warn_gold", global_position + Vector3.UP * 1.5, 0.0)
-
-func _windup() -> float:
-	match blow:
-		Blow.GOLD: return GOLD_WINDUP * (0.6 if _running_blow else 1.0)
-		Blow.RED: return CHARGE_WINDUP
-	return RUNNING_WINDUP if _running_blow else strike_windup
+func _start_charge() -> void:
+	blow = Blow.RED
+	_strike_t = 0.0
+	rig.strike_phase = 0.0
+	rig.strike_variant = 8  # head down
+	get_tree().call_group(MistbornEars.GROUP, "listen", CHARGE_WINDUP)
+	get_tree().call_group("mistborn_sfx", "play_at", "warn_red", global_position + Vector3.UP * 1.5, 0.0)
 
 ## Seconds until what he is doing reaches you; INF when nothing is coming. The ring over his head
 ## closes with it.
@@ -1571,14 +1523,14 @@ func strike_time_to_hit() -> float:
 	var player := _get_player()
 	if player == null:
 		return INF
+	if duel.lands_in() < INF:
+		return duel.lands_in()
 	var far := player.global_position.distance_to(global_position)
-	if _strike_t >= 0.0 and not has_meta("_swung"):
-		if blow == Blow.RED:
-			var behind := (player.global_position - global_position).dot(global_basis.z) > 0.0
-			if _strike_t >= 0.7 and (_charge_past or behind):
-				return INF  # he has run past you
-			return maxf(0.7 - _strike_t, 0.0) / 0.7 * CHARGE_WINDUP + maxf(far - CHARGE_REACH, 0.0) / CHARGE_SPEED
-		return (0.7 - _strike_t) / 0.7 * _windup() if _strike_t < 0.7 else INF
+	if _strike_t >= 0.0:
+		var behind := (player.global_position - global_position).dot(global_basis.z) > 0.0
+		if _strike_t >= 0.7 and (_charge_past or behind):
+			return INF  # he has run past you
+		return maxf(0.7 - _strike_t, 0.0) / 0.7 * CHARGE_WINDUP + maxf(far - CHARGE_REACH, 0.0) / CHARGE_SPEED
 	if _shove_left >= 0.0:
 		return _shove_left
 	if _throw_t >= 0.0:
@@ -1589,45 +1541,12 @@ func strike_time_to_hit() -> float:
 		return _coin_out.time_to(player)
 	return INF
 
-## How much he takes (director 2026-12-30, as in God of War Ragnarök): a man who sees you coming stands
-## six or seven blows, the thug on Pewter ten, fists or glass. Fists fill the bar under his life; full,
-## he goes to his knees for KNEELS seconds and any blow puts him down. Glass takes his life, and fills
-## it a little. One you parried, opened with metal or took from behind is finished at once: a stab kills
-## him, your whole arm knocks him out. Out of the fight the bar empties.
+## How much he takes (director 2026-12-31, of the fight he tried apart): glass takes his life and fists his
+## balance (duel_you.gd WORTH; of 100 and 100 in a soldier, more in a thug: duel_foe.gd `toughness`). Balance
+## gone, he is on his knees for KNEELS seconds, where F ends him. Out of the fight it comes back.
 const KO_DAZE := 100.0
-## Plain blows that fill the bar, without Pewter in your arms.
-const STANDS := 6.0
-const PEWTER_STANDS := 10.6
-## What the third of the chain and your whole arm count for, next to a plain blow.
-const CLOSING := 1.3
-const WHOLE_ARM := 2.0
-## The thug you parried is not finished: it goes this deep.
-const OPEN_THUG := 3.5
-const PUNCH_ZONE := {&"head": 1.15, &"neck": 1.1, &"chest": 1.0, &"belly": 1.05, &"pelvis": 0.9, &"shoulder": 0.9, &"upperarm": 0.8, &"forearm": 0.7, &"hand": 0.6, &"thigh": 0.8, &"shin": 0.7, &"foot": 0.5}
-const HELMET_PUNCH := 0.8
-const BREASTPLATE_PUNCH := 0.9
-const HELMET_CUT := 0.5
-const ARM_ZONES: Array[StringName] = [&"shoulder", &"upperarm", &"forearm", &"hand"]
-const LEG_ZONES: Array[StringName] = [&"thigh", &"shin", &"foot"]
-## Chance he blocks / sidesteps a blow he sees coming, by kind: [block, dodge].
-const DEFENSE := {&"soldado": [0.3, 0.1], &"matabrumas": [0.45, 0.1], &"ojo_estano": [0.2, 0.15], &"buscador": [0.25, 0.15], &"lanzamonedas": [0.15, 0.25], &"bruto": [0.35, 0.0], &"aplacador": [0.1, 0.2]}
 var daze := 0.0
-## Bare fists on a man who sees them coming (director 2026-12-23: without metals you beat one
-## soldier, and only by countering him): he stops most of them, and after the second he
-## answers at once. A counter, Steel, Iron or Pewter opens him.
-const FIST_BLOCK := 0.15
-const RIPOSTE_AFTER := 2
-## A blow that gets through cuts what he was doing (director 2026-12-24): he doubles over or his head
-## goes round, he gives a step and he is back in it. It does not leave him open, as reeling does. The
-## answer he gives once he has read you, and the thug on Pewter, only a whole arm or metal stops.
-const FLINCH := 0.5
-var flinched := 0
-var _flinch_left := 0.0
-var _flinch_gait := &""
-var _answering := false
-var ripostes := 0
-var _blocked_in_a_row := 0
-## Tests switch it off to count blows: he neither covers himself nor swings by chance (_next_blow).
+## Tests switch it off to count blows: he neither covers himself nor attacks.
 var defends := true
 var blocks := 0
 var dodges := 0
@@ -1635,28 +1554,10 @@ var _defend_left := 0.0
 var _defend_gait := &""
 var _dodge_dir := Vector3.ZERO
 var _stagger_gait := &"Hit_Reel"
-var _arm_bruise := 0
-var _leg_bruise := 0
-var _helmet_dents := 0
-## The beat of your blows, whoever takes them: the men in a fight all watch you.
-static var _blow_times: Array[int] = []
-
-## What one plain blow with that arm takes off him, of all he stands. Your Pewter: a fifth more.
-func _one_blow(power: float) -> float:
-	return (1.0 + (power - 1.0) / 3.0) / (PEWTER_STANDS if _pewter() else STANDS)
-
-## Daze one blow on `zone` adds, before his defence (also for the HUD and tests).
-func punch_daze(zone: StringName, power: float, unaware: bool) -> float:
-	var base := base_zone(zone)
-	var mult: float = PUNCH_ZONE.get(base, 1.0)
-	if base == &"head" and helmet_on:
-		mult *= HELMET_PUNCH
-	if power <= 1.0 and not unaware and has_metal() and base in [&"chest", &"belly"]:
-		mult *= BREASTPLATE_PUNCH  # bare knuckles
-	return KO_DAZE * mult * _one_blow(power) * (2.0 if unaware else 1.0)
 
 ## On his knees: his bar is full.
-const KNEELS := 3.0
+const KNEELS := 5.0
+const GETS_UP_WITH := 35.0
 var knelt := 0
 var _kneel_left := 0.0
 
@@ -1674,188 +1575,135 @@ func _is_full(push := Vector3.ZERO) -> bool:
 		knelt += 1
 		_kneel_left = KNEELS
 		_cancel_swing()
-		_drop_attack_token()
-		_flinch_left = 0.0
 		_defend_left = 0.0
 		_coming = false
 		_emit(global_position + Vector3.UP * 1.2, 8.0, &"voice")
 	return true
 
-## Nobody has touched him: he gets up and goes on.
+## Nobody has finished him: he gets up, still shaken.
 func _get_up() -> void:
-	daze = 0.0
+	daze = GETS_UP_WITH
 	poise = _max_poise
-	_wise_left = WISE
 
-## Your chain is over and he has had enough of it: he stops the next blow and answers it.
-const ENOUGH := {&"soldado": 3, &"matabrumas": 3, &"bruto": 2}
-const WISE := 1.3
-const CHAIN_BREAKS := 1.4
-var _wise_left := 0.0
-var _taken := 0
-var _taken_ms := -100000
-func _count_blow() -> void:
-	var now := Time.get_ticks_msec()
-	_taken = _taken + 1 if now - _taken_ms < int(CHAIN_BREAKS * 1000.0) else 1
-	_taken_ms = now
+func get_max_health() -> float:
+	return _max_health
 
-func _had_enough() -> void:
-	if _taken >= int(ENOUGH.get(kind, 4)):
-		_taken = 0
-		_wise_left = WISE
+func who_he_is() -> String:
+	return "Un bruto lleno de peltre" if _pewter() else "Un soldado"
 
-## The fourth blow in the same beat is easy to read: he covers himself, even doubled over, and answers.
-func _reads_your_beat() -> bool:
-	if _blow_times.size() < 4:
-		return false
-	var gaps: Array[int] = []
-	for i in range(1, _blow_times.size()):
-		gaps.append(_blow_times[i] - _blow_times[i - 1])
-	return gaps.max() - gaps.min() < 140 and gaps.max() < 900
+## His body is the fight's from here on: nothing else of his goes on.
+func lets_go_of_all() -> void:
+	_drop_shove()
+	_strike_t = -1.0
+	_aim_left = -1.0
+	_throw_t = -1.0
+	_stagger_left = 0.0
+	_kneel_left = 0.0
+	_defend_left = 0.0
+	_coming = false
+	_thrown = false
+	velocity = Vector3(0.0, velocity.y, 0.0)
 
-## Your fist is on its way (melee_controller.gd): what he does about it is seen before it lands.
-const SEES_IT := 0.2
-var _choice := &""
-var _choice_left := 0.0
-func see_it_coming(from: Vector3, power: float, heavy: bool) -> void:
-	if not _enabled or is_down() or not defends or not sees_blow(from):
-		return
-	var beat := _blow_times.duplicate()
-	if not heavy:
-		_blow_times.append(Time.get_ticks_msec() + int(SEES_IT * 1000.0))
-		if _blow_times.size() > 4:
-			_blow_times.pop_front()
-	_choice = _choose(power, heavy)
-	_blow_times = beat
-	_choice_left = SEES_IT * 2.0
-	if _choice == &"dodged":
-		var _out := _sidestep()
-	elif _choice == &"blocked":
-		_flinch_left = 0.0
-		_defend_left = SEES_IT * 2.0
-		_defend_gait = &"block"
+## Something of his is on its way to you, or about to be.
+func is_attacking() -> bool:
+	return duel.on and duel.state == &"attack" or _strike_t >= 0.0 or _aim_left >= 0.0 or _throw_t >= 0.0 or _shove_left >= 0.0
 
-func _choose(power: float, heavy: bool) -> StringName:
-	var guard_up := _defend_left > 0.0 and _defend_gait == &"block"
-	var read := expects(&"heavy") if heavy else (_wise_left > 0.0 or _reads_your_beat())
-	if _kneel_left > 0.0 or _stagger_left > 0.0 and (_opened or _wise_left <= 0.0) or _strike_t >= 0.0 or _defend_left > 0.0 and not guard_up or _flinch_left > 0.0 and not read:
-		return &""
-	var odds: Array = DEFENSE.get(kind, [0.25, 0.1])
-	if _covering > 0.0 and not heavy:
-		return &"blocked"  # behind his shield, before his mate
-	if heavy:
-		return &"dodged" if not guard_up and (read or randf() < float(odds[1])) else &""
-	var r := randf()
-	if guard_up or read or r >= float(odds[1]) and r < float(odds[1]) + float(odds[0]) + (FIST_BLOCK if power <= 1.0 else 0.0):
-		return &"blocked"
-	return &"dodged" if r < float(odds[1]) else &""
+func way_to(where: Vector3, delta: float) -> Vector3:
+	return _steer(where, delta)
 
-## A blow with your hands (left click, S-PE-04). `zone` from the crosshair, `power` 1 (1.6
-## with Pewter). Returns &"dodged", &"blocked", &"guard_broken", &"hit", &"staggered" or &"ko".
-## `takes`: how his body answers it (blows.gd `against`); by the zone when nobody says. `closes`: the
-## last of your chain, which makes him reel. &"knees" when it fills his bar.
-func receive_punch(from: Vector3, zone: StringName, power: float, takes := &"", closes := false) -> StringName:
+func swings_at_you() -> void:
+	_emit(global_position + Vector3.UP * 1.4, 9.0, &"swing")
+
+func fight_footstep() -> void:
+	_emit(global_position + Vector3.UP * 0.05, 7.0, &"footstep")
+
+func hop(up: float) -> void:
+	velocity.y = up
+
+## Nothing between his arm and you: a wall, a storey or the bars of a gate.
+func can_touch(player: Node3D) -> bool:
+	return absf(player.global_position.y - global_position.y) <= 1.4 \
+		and _line_of_sight(global_position + Vector3.UP * 1.4, player.global_position + Vector3.UP * 1.0, player) \
+		and not MistbornPortcullis.between(self, player)
+
+## His blow got through to you.
+func got_you(damage: float) -> void:
+	strikes_landed += 1
+	_emit(_get_player().global_position + Vector3.UP * 1.0, 12.0, &"impact")
+	struck_player.emit(damage)
+
+func parried_by_you(balance: float) -> void:
+	counters_taken += 1
+	last_hit_ms = Time.get_ticks_msec()
+	_poise_quiet = POISE_REFILL_DELAY
+	daze += balance
+	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
+	var _full := _is_full()
+
+func covered_himself() -> void:
+	blocks += 1
+	last_hit_ms = Time.get_ticks_msec()
+	_emit(global_position + Vector3.UP * 1.3, 6.0, &"impact")
+
+## A blow of the fight takes `life` and `balance` (hundredths of all he has). True: that is the end of him, or
+## he is on his knees, where the next ones only hurt.
+func bears(life: float, balance: float, from: Vector3, blade: bool) -> bool:
+	var knees := _kneel_left > 0.0
+	stabs_taken += int(blade)
+	punches_taken += int(not blade)
+	last_hit_ms = Time.get_ticks_msec()
+	_poise_quiet = POISE_REFILL_DELAY
+	note_trouble(get_tree(), global_position)
+	health -= _max_health * life / 100.0
+	_bleeding = _bleeding or blade
+	_bleed_from = global_position
+	_emit(global_position + Vector3.UP * 1.4, 10.0 if blade else 8.0, &"voice" if blade else &"impact")
+	if health <= 0.0:
+		_goes_down(&"dead" if blade else &"unconscious", from, &"Fall_Front" if knees else &"Fall_Back")
+		return true
+	if knees:
+		return true
+	daze += balance
+	return _is_full()
+
+## The blow that ends him; `clip` from `second` is how he goes down with it.
+func ends(blade: bool, from: Vector3, clip: StringName, second: float) -> void:
+	note_trouble(get_tree(), global_position)
+	last_hit_ms = Time.get_ticks_msec()
+	_emit(global_position + Vector3.UP, 3.0 if blade else 6.0, &"body")
+	_goes_down(&"dead" if blade else &"unconscious", from, clip)
+	if clip != &"" and rig.get_model() != null:
+		rig.get_model().skip_to(second)
+
+## He never saw you (melee_controller.gd): glass kills him without a cry, your whole arm puts him to sleep, and
+## a fist counts double and sends him reeling.
+func receive_unseen(from: Vector3, hit: Dictionary) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
-	punches_taken += 1
 	note_trouble(get_tree(), global_position)
-	if is_kneeling():
-		_goes_down(&"unconscious", from, &"Fall_Back")
+	last_hit_ms = Time.get_ticks_msec()
+	if hit.blade:
+		stabs_taken += 1
+		ends(true, from, hit.clip if _falls_so(hit.clip) else &"Die_Back", 0.0)
+		return &"kill"
+	punches_taken += 1
+	_emit(global_position + Vector3.UP * 1.3, 12.0 if hit.heavy else 8.0, &"impact")
+	if hit.heavy:
+		_knock_out((global_position - from).normalized() * HEAVY_KO)
 		return &"ko"
-	var now := Time.get_ticks_msec()
-	last_hit_ms = now
-	_blow_times.append(now)
-	if _blow_times.size() > 4:
-		_blow_times.pop_front()
-	var sees := sees_blow(from)
-	var defended := _defend(sees, zone, power)
-	if defended != &"":
-		return defended
-	return _land_punch(from, zone, power, sees, takes, closes)
+	daze += float(hit.balance) * 2.0
+	if _is_full((global_position - from).normalized() * 2.0) and is_down():
+		return &"ko"
+	_cancel_swing()
+	_reel(0.9, &"Hit_Back" if (from - global_position).dot(-global_basis.z) < 0.0 else &"Hit_Reel")
+	_take(_stagger_gait, from)
+	return &"staggered"
 
 ## He sees a blow from `from` coming: in combat, looking your way.
 func sees_blow(from: Vector3) -> bool:
 	var to_you := from - global_position
 	to_you.y = 0.0
 	return state == &"combat" and sees_player and emotion != &"curiosity" and to_you.length() > 0.01 and (-global_basis.z).dot(to_you.normalized()) > 0.3
-
-## Block or sidestep a blow he sees (fists or dagger). &"" when it gets through. What he chose when
-## he saw it coming holds; a blow nobody announced he answers here.
-func _defend(sees: bool, zone: StringName, power: float) -> StringName:
-	if not sees or not defends:
-		return &""
-	var choice := _choice if _choice_left > 0.0 else _choose(power, false)
-	if _choice_left > 0.0 and choice == &"dodged":
-		_choice_left = 0.0
-		return choice  # already out of its way
-	_choice_left = 0.0
-	if choice == &"dodged":
-		return _sidestep()
-	if choice != &"blocked":
-		return &""
-	var bare := power <= 1.0
-	blocks += 1
-	_flinch_left = 0.0
-	_emit(global_position + Vector3.UP * 1.3, 6.0, &"impact")
-	daze += punch_daze(zone, power, false) * 0.1
-	_blocked_in_a_row += 1
-	if (_wise_left > 0.0 or bare and (_reads_your_beat() or _blocked_in_a_row >= RIPOSTE_AFTER)) and _hold_attack_token():
-		_blocked_in_a_row = 0
-		_wise_left = 0.0
-		ripostes += 1
-		_stagger_left = 0.0  # neither reeling nor covered: his answer comes now
-		_defend_left = 0.0
-		_start_swing(Blow.WHITE, 0.3)  # his club is already up
-		return &"blocked"
-	if _wear_poise(PUNCH_POISE * (0.25 if bare else 0.6 * power)):
-		# Battered through his guard.
-		_reel(1.2, &"guard_break", false)
-		return &"guard_broken"
-	_defend_left = 0.4
-	_defend_gait = &"block"
-	return &"blocked"
-
-## Your whole arm (left click held, director 2026-12-23: a blow must weigh). No guard stops it,
-## and it finishes a man who is open; the thug on Pewter only reels. Without Pewter it does not
-## open him by itself: he has seen it, steps out of the next one and answers. `finishes`: not the
-## blow that meets a man you brought with E, which hurts as much and leaves him standing.
-func receive_heavy(from: Vector3, power: float, finishes := true) -> StringName:
-	if not _enabled or is_down():
-		return &"none"
-	punches_taken += 1
-	note_trouble(get_tree(), global_position)
-	last_hit_ms = Time.get_ticks_msec()
-	var sees := sees_blow(from)
-	var stepped := _choice_left > 0.0 and _choice == &"dodged"
-	if stepped or _choice_left <= 0.0 and sees and defends and _choose(power, true) == &"dodged":
-		if expects(&"heavy"):
-			_answer_at_once()
-		_choice_left = 0.0
-		return &"dodged" if stepped else _sidestep()
-	_choice_left = 0.0
-	var open_thug := is_open() and _pewter()
-	var finished := is_kneeling() or finishes and (is_open() and not _pewter() or not sees)
-	var blocking := _defend_left > 0.0 and _defend_gait == &"block"
-	_defend_left = 0.0
-	_mate_covers()
-	_emit(global_position + Vector3.UP * 1.3, 12.0, &"impact")
-	if is_kneeling():
-		_goes_down(&"unconscious", from, &"Fall_Back")
-		return &"ko"
-	if finished:
-		if is_floored():
-			_goes_down(&"unconscious", from, &"")
-		else:
-			_knock_out((global_position - from).normalized() * (HEAVY_KO * minf(power, 1.3)))
-		return &"ko"
-	daze += KO_DAZE * (OPEN_THUG if open_thug else WHOLE_ARM) * _one_blow(power)
-	_cancel_swing()
-	if power <= 1.0:
-		_give_away(&"heavy")
-	_reel(0.5 if _pewter() else (1.1 if power > 1.0 else 0.6), &"Hit_Reel", false)
-	_take(&"Hit_Reel", from)
-	_throw_back(from, 1.5 if _pewter() else HEAVY_THROW)
-	return &"knees" if _is_full() else (&"guard_broken" if blocking else &"staggered")
 
 ## A clip in which he does not get up again.
 static func _falls_so(clip: StringName) -> bool:
@@ -1884,152 +1732,37 @@ func _take(clip: StringName, from: Vector3) -> void:
 	velocity = away * float(MistbornBlows.about(clip, &"speed"))
 	rig.react(clip)
 
-func _flinch(clip: StringName, from: Vector3) -> void:
-	flinched += 1
-	_cancel_swing()
-	_defend_left = 0.0
-	_flinch_left = FLINCH
-	_flinch_gait = clip
-	_take(clip, from)
-
 ## Your blow lands: his body almost stops with yours (MistbornBlows.drag_rate).
 var _drag_left := 0.0
 func drag(seconds: float) -> void:
 	_drag_left = seconds + MistbornBlows.DRAG_OUT
 
-## Two men on you cover each other: while your hands are on one, the other within reach swings
-## (director 2026-12-23: without metals you beat one soldier, not two). Q or E on either gives
-## you the room; Pewter lets you turn both (melee_controller.gd).
-const COVER_REACH := 3.6
-func _mate_covers() -> void:
-	var you := _get_player()
-	for g in get_tree().get_nodes_in_group("mistborn_guard"):
-		var mate := g as MistbornGuard
-		if you != null and mate != null and mate != self and mate.is_hostile() and mate._strike_t < 0.0 and mate._stagger_left <= 0.0 and mate._kneel_left <= 0.0 and mate.global_position.distance_to(you.global_position) <= COVER_REACH:
-			mate._strike_cool = 0.0
-			mate._turn_wait = 0.0
-			return
-
-const HEAVY_THROW := 5.6
 const HEAVY_KO := 7.0
 func _sidestep() -> StringName:
 	dodges += 1
-	_flinch_left = 0.0
 	_defend_left = 0.35
 	_defend_gait = &"dodge"
 	_dodge_dir = global_basis.x * (1.0 if randf() < 0.5 else -1.0)
 	return &"dodged"
-
-func _land_punch(from: Vector3, zone: StringName, power: float, sees: bool, takes := &"", closes := false) -> StringName:
-	_blocked_in_a_row = 0
-	_mate_covers()
-	_count_blow()
-	var base := base_zone(zone)
-	if takes == &"":
-		takes = &"Hit_Face" if base in [&"head", &"neck"] else &"Hit_Gut"
-	if (from - global_position).dot(-global_basis.z) < 0.0:
-		takes = &"Hit_Back"
-	daze += punch_daze(zone, power, not sees) * (CLOSING if closes else 1.0)
-	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
-	if base == &"head" and helmet_on:
-		_helmet_dents += 1
-		if _helmet_dents >= 3:
-			_lose_helmet((global_position - from).normalized() * 2.0)
-	elif base in ARM_ZONES and String(zone).ends_with("_r"):
-		_arm_bruise += 1
-		if _arm_bruise >= 3 and not disarmed:
-			_lose_club()  # his club hand gives out
-	elif base in LEG_ZONES:
-		_leg_bruise += 1
-		if _leg_bruise >= 3:
-			leg_hits = maxi(leg_hits, 2)  # he limps: no more chasing
-			chase_speed = minf(chase_speed, LAME)
-	if _is_full((global_position - from).normalized() * 2.0):
-		if is_down():
-			return &"ko"
-		_take(takes, from)
-		return &"knees"
-	return _answer_of_his_body(from, sees, closes, takes)
-
-## Director 2026-12-18: the Pewter thug does not reel from ordinary blows. The others double over, and
-## the last of your chain sends them back.
-func _answer_of_his_body(from: Vector3, sees: bool, closes: bool, takes: StringName) -> StringName:
-	_had_enough()
-	var answers := _answering and _strike_t >= 0.0
-	if sees and (_pewter() or answers or not closes):
-		if not _pewter() and not answers:
-			_flinch(takes, from)
-		return &"hit"
-	_cancel_swing()
-	_reel(0.9 if not sees else CLOSING_REEL, takes if takes in [&"Hit_Back", &"Hit_Open"] else &"Hit_Reel", not sees)
-	_take(_stagger_gait, from)
-	return &"staggered"
-const CLOSING_REEL := 0.7
-
-## A glass dagger (canon: Mistborn carry glass so that no one can Push them). Director 2026-12-30: a man
-## who sees you stands six or seven cuts; on his knees, parried, opened by metal or from behind, one stab
-## kills him without a cry. Two cuts to the arm take his club, two to the leg lame him; a helmet turns
-## half of it. `heavy`: no guard stops it and it goes twice as deep. Returns like receive_punch, plus &"kill".
-func receive_stab(from: Vector3, zone: StringName, power: float, heavy := false, takes := &"Hit_Gut", closes := false) -> StringName:
-	if not _enabled or is_down():
-		return &"none"
-	stabs_taken += 1
-	note_trouble(get_tree(), global_position)
-	last_hit_ms = Time.get_ticks_msec()
-	var sees := sees_blow(from)
-	var open_thug := is_open() and _pewter() and not is_kneeling()
-	var ends := is_open() and not open_thug or not sees
-	var defended := &"" if heavy or is_open() or ends else _defend(sees, zone, power)
-	if defended != &"":
-		return defended
-	_blocked_in_a_row = 0
-	_count_blow()
-	var base := base_zone(zone)
-	var cut := float(PUNCH_ZONE.get(base, 1.0)) * (HELMET_CUT if base == &"head" and helmet_on else 1.0) \
-		* _one_blow(power) * (OPEN_THUG if open_thug else (WHOLE_ARM if heavy else (CLOSING if closes else 1.0)))
-	health -= _max_health * cut * CUT_SHARE
-	if ends or health <= 0.0:
-		_goes_down(&"dead", from, takes if _falls_so(takes) else (&"Fall_Back" if sees else &""))
-		_emit(global_position + Vector3.UP, 3.0, &"body")  # no cry: a glass blade is quiet
-		return &"kill"
-	_mate_covers()
-	_bleeding = true
-	_bleed_from = global_position
-	if base in ARM_ZONES and String(zone).ends_with("_r"):
-		_arm_bruise += 2
-		if _arm_bruise >= 3 and not disarmed:
-			_lose_club()
-	elif base in LEG_ZONES:
-		_leg_bruise += 2
-		if _leg_bruise >= 3:
-			leg_hits = maxi(leg_hits, 2)
-			chase_speed = minf(chase_speed, LAME)
-	daze += KO_DAZE * cut * CUT_DAZE
-	_emit(global_position + Vector3.UP * 1.5, 10.0, &"voice")
-	if _is_full():
-		_take(takes, from)
-		return &"knees"
-	if heavy:
-		_cancel_swing()
-		_defend_left = 0.0
-		_reel(0.5 if _pewter() else 0.7, &"Hit_Reel", false)
-		_take(&"Hit_Reel", from)
-		return &"guard_broken"
-	return _answer_of_his_body(from, sees, closes, takes)
-## Six and a half plain cuts are his whole life; they fill his bar half as fast as a fist.
-const CUT_SHARE := 0.93
-const CUT_DAZE := 0.5
 
 ## Allomancy inside your combo (director 2026-12-18): Q Pushes his helmet back into his
 ## face (a heavy blow, the helmet flies off); E Pulls his cudgel out of his hand. Needs the
 ## metal on him; the Mistkiller carries none. Returns &"none", &"helmet" or &"disarm".
 ## `timed` (director 2026-12-24, "en el momento justo"): with the instant your fist lands. Q takes him
 ## off his feet into the man behind him, planted or not; E brings him back to your next blow (&"yanked").
-func receive_allomantic_blow(metal: StringName, from: Vector3, timed := false) -> StringName:
+## `outweighs` you: your Push does not move him, it moves you; with your hands on him E takes his cudgel.
+func receive_allomantic_blow(metal: StringName, from: Vector3, timed := false, outweighs := false) -> StringName:
 	if not _enabled or is_down():
 		return &"none"
 	var result := &"none"
-	if timed:
+	if outweighs and metal == &"steel" and has_metal():
+		_moved_by_metal()
+		daze += HEAVY_DAZE
+		if not _is_full():
+			_reel(HEAVY_REEL, &"Hit_Gut", false)
+			_take(_stagger_gait, from)
+		return &"heavy"
+	if timed and not outweighs:
 		return result if not has_metal() else (_launch(from) if metal == &"steel" else _yank(from))
 	var ends := is_kneeling()
 	var opened := is_open() and _stagger_left > _push_reel  # by more than your last Push
@@ -2053,7 +1786,8 @@ func receive_allomantic_blow(metal: StringName, from: Vector3, timed := false) -
 		return result
 	_moved_by_metal()
 	_take(_stagger_gait, from)
-	_throw_back(from, 1.0 if metal != &"steel" else (OPEN_THROW if opened else THROW_SPEED))
+	var away := _at_the_next(from) if metal == &"steel" else global_position - from
+	_throw_back(global_position - away, 1.0 if metal != &"steel" else (OPEN_THROW if opened else THROW_SPEED))
 	if ends:
 		_knock_out(velocity * 0.6)
 	else:
@@ -2063,13 +1797,14 @@ func receive_allomantic_blow(metal: StringName, from: Vector3, timed := false) -
 func _moved_by_metal() -> void:
 	last_hit_ms = Time.get_ticks_msec()
 	_cancel_swing()
-	_flinch_left = 0.0
 	_defend_left = 0.0
 	knows_allomancer = true
 	_shock += 0.1
 	_emit(global_position + Vector3.UP * 1.5, 14.0, &"impact")
 
 ## Q with your fist on him: he flies off his feet, at the man nearest behind him if there is one.
+const HEAVY_DAZE := 15.0
+const HEAVY_REEL := 0.7
 const LAUNCH_SPEED := 16.0
 const LAUNCH_CONE := 0.64  # cos 50 deg
 const LAUNCH_REACH := 12.0
@@ -2083,15 +1818,8 @@ var _glide_left := 0.0
 
 func _launch(from: Vector3, trick := &"push") -> StringName:
 	launches += 1
-	var away := ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
-	var nearest := LAUNCH_REACH
 	_glide_left = LAUNCH_FREE
-	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
-		var to := (g.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
-		if g != self and not g.is_down() and g._enabled and to.length() < nearest and to.normalized().dot(((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()) > LAUNCH_CONE and absf(g.global_position.y - global_position.y) < 1.0:
-			nearest = to.length()
-			away = to.normalized()
-			_glide_left = nearest / LAUNCH_SPEED
+	var away := _at_the_next(from)
 	_moved_by_metal()
 	if trick != &"":
 		_give_away(trick)
@@ -2109,6 +1837,25 @@ func _launch(from: Vector3, trick := &"push") -> StringName:
 		var _full := _is_full(velocity * 0.6)
 	return result
 
+## Away from you, at the nearest man behind him if there is one: some of yours against others (director 2027-01-01).
+func _at_the_next(from: Vector3) -> Vector3:
+	var straight := ((global_position - from) * Vector3(1.0, 0.0, 1.0)).normalized()
+	var away := straight
+	var nearest := LAUNCH_REACH
+	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		var to := (g.global_position - global_position) * Vector3(1.0, 0.0, 1.0)
+		if g != self and not g.is_down() and g._enabled and to.length() < nearest and to.normalized().dot(straight) > LAUNCH_CONE and absf(g.global_position.y - global_position.y) < 1.0:
+			nearest = to.length()
+			away = to.normalized()
+			_glide_left = nearest / LAUNCH_SPEED
+	return away
+
+## You keep Pushing: the ground does not stop him yet, and there may be a wall behind him.
+func keeps_flying() -> bool:
+	if _thrown:
+		_glide_left = maxf(_glide_left, 0.06)
+	return _thrown
+
 ## Pewter that Tin left primed (melee_controller.gd): no guard stops it. He flies as if you had pushed
 ## his breastplate, metal on him or not, and if he was open he does not get up.
 const MIGHT_DAZE := 40.0
@@ -2117,15 +1864,9 @@ func receive_might(from: Vector3) -> StringName:
 		return &"none"
 	punches_taken += 1
 	note_trouble(get_tree(), global_position)
-	_mate_covers()
-	_choice_left = 0.0
 	daze += KO_DAZE if (is_open() or not sees_blow(from)) and not _pewter() else MIGHT_DAZE
 	var _hit := _launch(from, &"")
 	return &"ko" if is_down() else &"guard_broken"
-
-## Out of the way of a blow: your fist does not follow him.
-func is_sidestepping() -> bool:
-	return _defend_left > 0.0 and _defend_gait == &"dodge"
 
 ## Q sent him off his feet and he has not begun to rise.
 func is_floored() -> bool:
@@ -2211,7 +1952,6 @@ func _bowl_over(push: Vector3) -> void:
 	elif _is_full(push) and is_down():
 		pass
 	elif state == &"combat":
-		_flinch_left = 0.0
 		_reel(0.7 if _pewter() else BOWLED_REEL, &"Hit_Reel" if _pewter() else &"Hit_Fly", not _pewter())
 		_take(_stagger_gait, global_position - push)
 		velocity = push
@@ -2280,8 +2020,8 @@ func _crash_step(v: Vector3) -> void:
 ## Allomancer and an allied Soother's Brass raise it. Below 0.3 he runs to fetch help;
 ## below 0.15, hurt or disarmed, he yields. Alone against an Allomancer he keeps off and
 ## shouts until help comes (10 s at most).
-const MORALE_BASE := {&"soldado": 0.7, &"matabrumas": 0.85, &"ojo_estano": 0.5, &"buscador": 0.6, &"lanzamonedas": 0.65, &"bruto": 0.95, &"aplacador": 0.45}
-const ALLY_ALLOMANCERS: Array[StringName] = [&"buscador", &"lanzamonedas", &"aplacador"]
+const MORALE_BASE := {&"soldado": 0.7, &"matabrumas": 0.85, &"ojo_estano": 0.5, &"buscador": 0.6, &"lanzamonedas": 0.65, &"atraedor": 0.7, &"bruto": 0.95, &"aplacador": 0.45}
+const ALLY_ALLOMANCERS: Array[StringName] = [&"buscador", &"lanzamonedas", &"atraedor", &"aplacador"]
 const HELP_WAIT_SECONDS := 10.0
 const FETCH_RADIUS := 40.0
 var morale := 1.0
@@ -2356,7 +2096,6 @@ func _morale_break(player: Node3D) -> bool:
 		return true
 	if morale < 0.3 and not _fetching:
 		morale_breaks += 1
-		_drop_attack_token()
 		_fetching = true
 		_flee_from = player.global_position
 		_flee_run = 4.0
@@ -2368,7 +2107,6 @@ func _morale_break(player: Node3D) -> bool:
 	return false
 
 func _yield() -> void:
-	_drop_attack_token()
 	surrendered = true
 	_set_state(&"surrender")
 	_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
@@ -2385,9 +2123,6 @@ func _bring_help() -> void:
 ## Alone against an Allomancer with shaky nerve: he keeps off and calls (Watchmen wait).
 func _waiting_for_help() -> bool:
 	return knows_allomancer and hunt == null and _allies_near == 0 and morale < 0.6 and _help_wait < HELP_WAIT_SECONDS
-
-func _circle_radius() -> float:
-	return 6.0 if _waiting_for_help() or emotion == &"listless" else CIRCLE_RADIUS
 
 ## Takes `amount` off his poise. True when it breaks (and refills for the next round);
 ## false is a flinch: a short lean back, no stagger.
@@ -2406,29 +2141,6 @@ func get_health_fraction() -> float:
 
 func get_poise_fraction() -> float:
 	return clampf(poise / maxf(_max_poise, 0.001), 0.0, 1.0)
-
-## A counter (R in the window, S-PE-04): with Pewter he is knocked out; without, he is left open,
-## and a golden blow turned back costs him his club too. The thug on Pewter is only left open.
-func receive_counter(with_pewter: bool) -> void:
-	if not _enabled or is_down():
-		return
-	counters_taken += 1
-	_mate_covers()
-	last_hit_ms = Time.get_ticks_msec()
-	poise = _max_poise
-	daze += PARRY_DAZE
-	_cancel_swing()
-	_emit(global_position + Vector3.UP * 1.3, 8.0, &"impact")
-	if with_pewter and not _pewter():
-		_knock_out((global_position - _get_player().global_position).normalized() * 5.0)
-		return
-	if blow == Blow.GOLD and not _pewter():
-		_lose_club()
-	# With a mate beside him, not for long.
-	_reel(1.6 if _allies_near == 0 else 0.7, &"Hit_Parried")
-	_take(&"Hit_Parried", _get_player().global_position)
-	var _full := _is_full()
-const PARRY_DAZE := 30.0
 
 # ------------------------------------------------------------------ zone (2026-12-18)
 
@@ -2594,40 +2306,18 @@ func _speech_step(delta: float) -> void:
 		if _speech_left <= 0.0 or strike_time_to_hit() < INF:
 			_speech.visible = false
 
-## Arkham rule (director 2026-12-18): one or two attack you at once; the rest circle.
-const MAX_ATTACKERS := 2
 ## A fight in a zone that lasts this long rings its bell.
 const ESCALATE_SECONDS := 6.0
 ## A sentry of the keep needs only this long to have the bell rung: silence him before.
 const SENTRY_SECONDS := 1.2
 var sentry := false
 var _combat_time := 0.0
-const CIRCLE_RADIUS := 3.4
-static var _attack_tokens: Dictionary = {}
-var _turn_wait := 0.0
 var _circle_side := 1.0
-
-func _hold_attack_token() -> bool:
-	var id := get_instance_id()
-	if _attack_tokens.has(id):
-		return true
-	if _turn_wait > 0.0:
-		return false
-	for k: int in _attack_tokens.keys():
-		var g := instance_from_id(k) as Node
-		var stale := Time.get_ticks_msec() - int(_attack_tokens[k]) > 5000
-		if g == null or not is_instance_valid(g) or not g.is_inside_tree() or g.get("state") != &"combat" or (stale and float(g.get("_strike_t")) < 0.0):
-			_attack_tokens.erase(k)
-	if _attack_tokens.size() >= MAX_ATTACKERS:
-		return false
-	_attack_tokens[id] = Time.get_ticks_msec()
-	return true
-
-const STEP_IN := 1.0
-const STEP_IN_SPEED := 2.8
+## This near you the fight has him, and until you are this far; whoever throws coins lets you come closer.
+const FIGHTS_WITHIN := Vector2(8.0, 9.5)
+const SHOOTER_WITHIN := Vector2(4.5, 6.0)
 ## You run from him: he does not slow down for the last metres, and swings as he runs.
-const RUNNING_WINDUP := 0.55
-var _running_blow := false
+const CATCHES := 2.4
 func _prey_flees() -> bool:
 	var player := _get_player()
 	if player == null:
@@ -2636,40 +2326,13 @@ func _prey_flees() -> bool:
 	away.y = 0.0
 	return player.velocity.dot(away.normalized()) > 3.5
 
-## Two men on you strike as a pair: the second follows a beat behind the first, rested or not,
-## while your arms are busy (only Pewter lets you turn both, melee_controller.gd).
-func _my_beat() -> bool:
-	for k: int in _attack_tokens:
-		var mate := instance_from_id(k) as MistbornGuard
-		if mate != null and mate != self and mate._strike_t >= 0.0 and mate._strike_t < 0.7:
-			var left := mate.strike_time_to_hit()
-			return left >= 0.28 and left <= 0.55
-	return _strike_cool <= 0.0
-
-## Sword_Attack or UAL2 Sword_Regular_A/B; without his club, a cross or a hook. Gold: the club over
-## his head, or the shield first; red: head down.
-func _swing_variant() -> int:
-	match blow:
-		Blow.GOLD: return 8 if _has_shield else 7
-		Blow.RED: return 8
-	return 5 + randi() % 2 if disarmed else randi() % 3
-
-func _drop_attack_token() -> void:
-	_attack_tokens.erase(get_instance_id())
-
-func _exit_tree() -> void:
-	_drop_attack_token()
-	super._exit_tree()
-
 func _cancel_swing() -> void:
 	_drop_shove()
 	_strike_t = -1.0
 	_aim_left = -1.0
 	_throw_t = -1.0
 	rig.strike_phase = 0.0
-	_strike_cool = maxf(_strike_cool, strike_cooldown)
-	if has_meta("_swung"):
-		remove_meta("_swung")
+	duel.interrupt()
 
 ## Steel or Iron acting on the armour (called by its Targetable every physics frame the
 ## force runs). `force` is in newtons along `direction`.
@@ -2794,16 +2457,12 @@ func _physics_body(real_delta: float) -> void:
 	_watchful_left = maxf(_watchful_left - delta, 0.0)
 	for trick in _expects:
 		_expects[trick] -= delta
-	_choice_left = maxf(_choice_left - delta, 0.0)
-	if _stagger_left <= 0.0 and _flinch_left <= 0.0:
-		_wise_left = maxf(_wise_left - delta, 0.0)
 	_glide_left = maxf(_glide_left - delta, 0.0)
 	_watch_your_aim(delta)
 	_push_reel = maxf(_push_reel - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	_step_emotion(delta)
 	dread.advance(delta)
-	_strike_cool = maxf(_strike_cool - delta, 0.0)
 	var prev_phase := rig.get_phase()
 	var move := Vector3.ZERO
 	var speed := walk_speed
@@ -2926,6 +2585,11 @@ func _physics_body(real_delta: float) -> void:
 		&"combat":
 			gait = _combat_step(delta)
 			_covering = maxf(_covering - delta, 0.0)
+			if gait == &"duel":
+				move = duel.going()
+				speed = 1.0
+			elif duel.on:
+				duel.interrupt()
 			if gait == &"cover":
 				gait = &"run"
 				move = _steer(_shelter, delta)
@@ -2939,10 +2603,6 @@ func _physics_body(real_delta: float) -> void:
 			elif gait == &"run":
 				move = _steer(last_known, delta)
 				speed = chase_speed
-				if _flat_distance(last_known) < 6.0 and not _prey_flees():
-					# Arkham pacing: he sprints to close in, then walks the last metres.
-					speed = minf(chase_speed, 2.2)
-					gait = &"walk"
 				if _weaves():
 					move = move.rotated(Vector3.UP, WEAVE_ANGLE * signf(sin(_weave * 5.0 + float(get_instance_id() % 7))))
 					speed = minf(chase_speed, WEAVE_SPEED)
@@ -2954,23 +2614,15 @@ func _physics_body(real_delta: float) -> void:
 				var off := global_position - p.global_position
 				off.y = 0.0
 				if off.length_squared() > 0.01:
-					var round_you := MistbornFightRoles.of(self) == &"flank"
 					var tangent := Vector3(-off.z, 0.0, off.x).normalized()
-					if round_you:
-						_circle_side = signf(tangent.dot(_your_back(p)))
-					move = (tangent * 0.8 * _circle_side + off.normalized() * clampf((FLANK_RADIUS if round_you else _circle_radius()) - off.length(), -1.0, 1.0)).normalized()
-					speed = FLANK_SPEED if round_you else 1.3
+					move = (tangent * 0.8 * _circle_side + off.normalized() * clampf(6.0 - off.length(), -1.0, 1.0)).normalized()
+					speed = 1.3
 					if _weaves():
 						move *= signf(sin(_weave * 5.0 + float(get_instance_id() % 7)))
 						speed = 2.6
-			elif _strike_t >= 0.7 and blow == Blow.RED:
+			elif _strike_t >= 0.7:
 				move = -global_basis.z
 				speed = CHARGE_SPEED
-			elif _strike_t >= 0.0 and _strike_t < 0.7 and blow != Blow.RED:
-				# He steps into his swing; on a man who runs, he swings as he runs.
-				if _flat_distance(last_known) > 1.15 and (_running_blow or _strike_t > 0.25):
-					move = (last_known - global_position).normalized()
-				speed = chase_speed if _running_blow else STEP_IN_SPEED
 			elif gait == &"dodge":
 				move = _dodge_dir
 				speed = 3.5
@@ -3023,7 +2675,7 @@ func _physics_body(real_delta: float) -> void:
 					_set_state(&"combat")
 				else:
 					_begin_investigate(focus_point, true)
-	if state != &"stunned" and not (state == &"combat" and (_stagger_left > 0.0 or _flinch_left > 0.0 or _kneel_left > 0.0)):
+	if state != &"stunned" and not (state == &"combat" and (_stagger_left > 0.0 or _kneel_left > 0.0)):
 		velocity.x = move.x * speed
 		velocity.z = move.z * speed
 	_push_velocity = _push_velocity.move_toward(Vector3.ZERO, PUSH_DECAY * delta)
@@ -3044,7 +2696,7 @@ func _physics_body(real_delta: float) -> void:
 		if is_on_wall() and is_on_floor() and move.length() > 0.01:
 			_step_up(move.normalized())
 	rig.position.y = move_toward(rig.position.y, 0.0, delta * 2.5)
-	if move.length() > 0.01 and not gait in [&"leap", &"strike", &"block"]:
+	if move.length() > 0.01 and not gait in [&"leap", &"strike", &"block", &"duel"]:
 		if state != &"combat" or not sees_player:
 			_face(global_position + move, delta, 6.0)
 		gait = &"run" if speed >= chase_speed and leg_hits < 2 else &"walk"
@@ -3075,8 +2727,6 @@ const FIRE_SECONDS := 9.0
 ## runs you down; the others come at you weaving. A man who is open, or has not seen you, does nothing.
 const AIM_REACT := 0.25
 const AIM_CHARGE := 0.7
-const PUSH_RECOVER := 1.0
-const PUSH_BACK := 0.45
 const WEAVE_ANGLE := 0.75
 const WEAVE_SPEED := 4.0
 var coins_pushed := 0
@@ -3096,20 +2746,28 @@ func _watch_your_aim(delta: float) -> void:
 	if _shield != null:
 		rig.raise_shield(is_shielding())
 
+## Behind his shield, before a mate who is hurt.
+func is_covering() -> bool:
+	return _covering > 0.0
+
 func is_shielding() -> bool:
 	return _has_shield and (_aimed_for > AIM_REACT or _covering > 0.0) and not is_open() and _strike_t < 0.0
 
 func _pushes_coins() -> bool:
-	return bool(_profile().get("coinshot", false)) and has_power() and is_hostile() and sees_player and not is_open() and _aim_left < 0.0 and _shot_cool <= COINSHOT_INTERVAL - PUSH_RECOVER
+	return bool(_profile().get("coinshot", false)) and has_power() and is_hostile() and sees_player and not is_open() and _stagger_left <= 0.0
 
 func _weaves() -> bool:
 	return (_aimed_for > AIM_REACT or _fire_left > 0.0) and not _has_shield and not _pewter() and leg_hits < 2
 
-func _send_back() -> void:
+## Director 2027-01-01: "que las pueda desviar o parar y me obligue a pelear cuerpo a cuerpo con él".
+func _turns_aside(at: Vector3) -> void:
 	coins_pushed += 1
-	aim_coin()
-	_aim_left = PUSH_BACK
-	_shot_cool = COINSHOT_INTERVAL
+	last_hit_ms = Time.get_ticks_msec()
+	get_tree().call_group("mistborn_sfx", "play_at", "coin_ricochet", at, 0.0)
+	MistbornBrushFx.play(self, MistbornBrushFx.Drawing.PUSH, at, 0.9, MistbornMeleeController.BLUE, 0.25)
+	if Time.get_ticks_msec() - _said_it_ms >= KNOWS_IT_EVERY:
+		_said_it_ms = Time.get_ticks_msec()
+		say(["¿Monedas? ¿A mí?", "Guárdatelas.", "Ven tú, si te atreves."].pick_random())
 # ---------------------------------------------- his job in a fight with others (fight_roles.gd)
 
 ## Anyone who fights by hand: not the noble who soothes nor the Coinshot, while their metal lasts.
@@ -3142,32 +2800,12 @@ func _cover_mate(player: CharacterBody3D, delta: float) -> bool:
 		return false
 	if _covering <= 0.0:
 		covers_mate += 1
-		_drop_attack_token()
 		say(["¡Detrás de mí!", "¡Yo te cubro!"].pick_random())
 	_covering = 0.3
 	var to := (player.global_position - ward.global_position) * Vector3(1.0, 0.0, 1.0)
 	_shelter = ward.global_position + to.normalized() * minf(1.2, to.length() * 0.6)
 	_face(player.global_position, delta, 9.0)
 	return true
-
-## He goes round you until he is at your back, but no longer than FLANKS_FOR: then he comes as he is.
-const FLANK_RADIUS := 2.6
-const FLANK_SPEED := 3.2
-const FLANKS_FOR := 3.5
-const AT_YOUR_BACK := 0.75
-var _flanks_for := 0.0
-func _works_round(player: CharacterBody3D, delta: float) -> bool:
-	var off := ((global_position - player.global_position) * Vector3(1.0, 0.0, 1.0)).normalized()
-	_flanks_for += delta
-	if off.dot(_your_back(player)) < AT_YOUR_BACK and _flanks_for < FLANKS_FOR:
-		return true
-	if _strike_t >= 0.0 or _flanks_for > FLANKS_FOR * 2.0:
-		_flanks_for = 0.0
-	return false
-
-func _your_back(player: Node3D) -> Vector3:
-	var cam := get_viewport().get_camera_3d()
-	return ((cam.global_basis.z if cam != null else player.global_basis.z) * Vector3(1.0, 0.0, 1.0)).normalized()
 
 ## The bell: he runs to it and pulls the rope. If the way is shut he shouts for somebody to ring it.
 const BELL_SECONDS := 10.0
@@ -3183,7 +2821,6 @@ func _bell_step(delta: float) -> StringName:
 	if _bell_for <= 0.0:
 		bell_runs += 1
 		_rope = 0.0
-		_drop_attack_token()
 		say(["¡A la campana!", "¡Toco la campana!"].pick_random())
 		_emit(global_position + Vector3.UP * 1.5, 14.0, &"voice")
 	_bell_for += delta
@@ -3261,7 +2898,6 @@ func _combat_step(delta: float) -> StringName:
 		poise = move_toward(poise, _max_poise, POISE_REFILL_RATE * delta)
 	if _poise_quiet <= -2.0:
 		daze = maxf(daze - 5.0 * delta, 0.0)  # left alone, he shakes it off
-	_turn_wait = maxf(_turn_wait - delta, 0.0)
 	if _stagger_left <= 0.0 and emotion != &"listless":
 		_combat_time += delta  # a man reeling, or who lost his will, calls nobody
 	if kind in ALLOMANCER_KINDS:
@@ -3298,17 +2934,19 @@ func _combat_step(delta: float) -> StringName:
 			_call_left = 4.0
 			_emit(global_position + Vector3.UP * 1.6, 42.0, &"alarm")
 			say("¡Un nacido de la bruma! ¡A mí!")
-	if _kneel_left <= 0.0 and _stagger_left <= 0.0 and _flinch_left <= 0.0 and _strike_t < 0.0 and _morale_break(player):
+	var fight := MistbornDuel.of(self)
+	if duel.busy():
+		return duel.run(delta, fight)
+	if _kneel_left <= 0.0 and _stagger_left <= 0.0 and _strike_t < 0.0 and _morale_break(player):
 		return &"alert"
 	if emotion == &"curiosity" and _kneel_left <= 0.0:
 		_face(_lure, delta, 6.0)
 		return &"look"
 	if _stagger_left > 0.0:
 		_stagger_left -= delta
-		_flinch_left = 0.0
 		if _coming:
 			_yank_step(player, delta)
-		_slow_down((0.0 if _glide_left > 0.0 else FLOOR_GRIP) if _stagger_gait in OFF_HIS_FEET else FOOT_GRIP, delta)
+		_slow_down(0.0 if _glide_left > 0.0 else (FLOOR_GRIP if _stagger_gait in OFF_HIS_FEET else FOOT_GRIP), delta)
 		if _stagger_gait in OFF_HIS_FEET and _stagger_left <= GET_UP:
 			if _kneel_left > 0.0:
 				_stagger_left = 0.0  # no further than his knees
@@ -3323,42 +2961,24 @@ func _combat_step(delta: float) -> StringName:
 		if _kneel_left <= 0.0:
 			_get_up()
 		return &"Dazed"
-	if _flinch_left > 0.0:
-		_flinch_left -= delta
-		_slow_down(FOOT_GRIP, delta)
-		return _flinch_gait
 	if _defend_left > 0.0:
 		_defend_left -= delta
 		if _defend_left <= 0.0:
 			_slide = Vector3.ZERO
 		_face(player.global_position, delta, 8.0)
 		return _defend_gait
-	if _strike_t >= 0.7 and blow == Blow.RED:
+	if _strike_t >= 0.7:
 		return _charge_on(player, delta)
-	# Wind-up in progress: commit to it (this is the window to dodge).
 	if _strike_t >= 0.0:
-		_strike_t += delta / _windup() * 0.7 if _strike_t < 0.7 else delta / 0.18 * 0.3
+		_strike_t += delta / CHARGE_WINDUP * 0.7
 		rig.strike_phase = _strike_t
-		if blow != Blow.RED:
-			_face(player.global_position, delta, 3.0)
-		elif (0.7 - _strike_t) / 0.7 * CHARGE_WINDUP > CHARGE_LOCK:
+		if (0.7 - _strike_t) / 0.7 * CHARGE_WINDUP > CHARGE_LOCK:
 			_face(player.global_position, delta, 10.0)
-		if _strike_t >= 0.7 and blow == Blow.RED:
+		if _strike_t >= 0.7:
 			_charge_left = CHARGE_SECONDS
 			_charge_past = false
 			_emit(global_position + Vector3.UP * 1.4, 16.0, &"swing")
-		elif _strike_t >= 0.7 and not has_meta("_swung"):
-			set_meta("_swung", true)
-			_emit(global_position + Vector3.UP * 1.4, 9.0, &"swing")
-			_try_hit(player)
-		if _strike_t >= 1.0:
-			_strike_t = -1.0
-			remove_meta("_swung")
-			_strike_cool = strike_cooldown
-			# Arkham turns: he steps back and lets another have a go.
-			_drop_attack_token()
-			_turn_wait = randf_range(0.5, 1.2)
-		return &"run" if _running_blow and _strike_t < 0.4 and _strike_t >= 0.0 else &"strike"
+		return &"strike"
 	var to := player.global_position - global_position
 	var flat := Vector2(to.x, to.z).length()
 	var above := to.y
@@ -3366,7 +2986,7 @@ func _combat_step(delta: float) -> StringName:
 		return hunt.step(player, delta)
 	if emotion == &"listless":
 		_face(player.global_position, delta, 4.0)
-		return &"circle" if flat < _circle_radius() + 1.0 else &"alert"
+		return &"circle" if flat < 7.0 else &"alert"
 	if _profile().get("soother", false) and has_power() and to.length() <= SOOTHE_RANGE:
 		# A noble does not brawl: he stands back and soothes you while others fight.
 		_face(player.global_position, delta, 5.0)
@@ -3387,13 +3007,19 @@ func _combat_step(delta: float) -> StringName:
 				return &"leap"
 	if _pewter():
 		_charge_cool = maxf(_charge_cool - delta, 0.0) if _aimed_for < AIM_CHARGE else 0.0
-		if _charge_cool <= 0.0 and _throw_t < 0.0 and sees_player and flat >= CHARGE_NEAR and flat <= CHARGE_FAR and absf(above) < 0.8 and _hold_attack_token():
-			_start_swing(Blow.RED)
+		if _charge_cool <= 0.0 and _throw_t < 0.0 and sees_player and flat >= CHARGE_NEAR and flat <= CHARGE_FAR and absf(above) < 0.8 and defends and fight.room_for_one():
+			_start_charge()
 			return &"strike"
 		var thrown := _bruto_throw_step(player, flat, above, delta)
 		if thrown != &"":
 			return thrown
-	if _profile().get("coinshot", false) and has_power() and coins_left > 0 and sees_player and to.length() <= COINSHOT_RANGE:
+	if _lurches() and sees_player:
+		_push_cool -= delta
+		if _shove_left < 0.0 and can_grab_purse(player) and not duel.state == &"attack":
+			start_shove()
+		if _shove_left >= 0.0:
+			return &"throw"
+	if _profile().get("coinshot", false) and has_power() and coins_left > 0 and sees_player and to.length() <= COINSHOT_RANGE and (flat > (SHOOTER_WITHIN.y if duel.on else SHOOTER_WITHIN.x) or absf(above) >= 1.3):
 		_face(player.global_position, delta, 6.0)
 		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
@@ -3408,14 +3034,14 @@ func _combat_step(delta: float) -> StringName:
 			aim_coin()
 			return &"throw"
 		return &"alert"
-	if sees_player and flat <= _circle_radius() + 1.0 and absf(above) < 1.3 and (_waiting_for_help() or _hazekiller_alone(delta) or part == &"flank" and _works_round(player, delta) or not _hold_attack_token()):
-		# Not his turn: he circles, watching for an opening.
-		_face(player.global_position, delta, 6.0)
-		return &"circle"
-	_running_blow = _prey_flees()
-	if sees_player and flat <= strike_range + (0.2 if _running_blow else STEP_IN) and absf(above) < 1.3 and _my_beat():
-		_start_swing(_next_blow())
-		return &"strike"
+	if sees_player and absf(above) < 1.3 and flat <= (FIGHTS_WITHIN.y if duel.on else FIGHTS_WITHIN.x):
+		if not _prey_flees():
+			duel.part = part
+			duel.waits = _waiting_for_help() or _hazekiller_alone(delta)
+			return duel.run(delta, fight)
+		if flat <= CATCHES and defends and fight.room_for_one():
+			duel.catches_you(fight)
+			return &"duel"
 	if above > 2.5 and flat < 12.0 and _unseen_for <= lose_sight_seconds:
 		# Out of reach (roof, ledge): it cannot climb. It keeps you in view and
 		# waits; once you are out of sight it goes back to searching the street.
@@ -3436,7 +3062,7 @@ func _combat_step(delta: float) -> StringName:
 ## power and fights by hand or breaks (morale shock).
 const COMBAT_METAL_SECONDS := 45.0
 const COINSHOT_COINS := 15
-const ALLOMANCER_KINDS: Array[StringName] = [&"ojo_estano", &"buscador", &"lanzamonedas", &"aplacador", &"bruto"]
+const ALLOMANCER_KINDS: Array[StringName] = [&"ojo_estano", &"buscador", &"lanzamonedas", &"atraedor", &"aplacador", &"bruto"]
 var metal_left := COMBAT_METAL_SECONDS
 var coins_left := COINSHOT_COINS
 var metal_out := false
@@ -3593,15 +3219,13 @@ func _charge_on(player: CharacterBody3D, delta: float) -> StringName:
 		into_wall = into_wall or struck.get_collider() is StaticBody3D and struck.get_normal().dot(global_basis.z) > 0.6
 	var landed := false
 	if not _charge_past and _flat_distance(player.global_position) <= CHARGE_REACH and absf(player.global_position.y - global_position.y) < 1.4:
-		landed = _try_hit(player)
+		landed = _try_hit(player, &"red")
 		_charge_past = true
 	if not landed and not into_wall and _charge_left > 0.0:
 		return &"strike"
 	charges += 1
 	_charge_cool = CHARGE_COOLDOWN
-	_turn_wait = randf_range(0.5, 1.2)
 	_cancel_swing()
-	_drop_attack_token()
 	if into_wall:
 		charge_crashes += 1
 		daze += 30.0
@@ -3634,6 +3258,32 @@ var _shove_left := -1.0
 var _shove_thread: MultiMeshInstance3D
 var _falls_from := -INF
 
+## The Lurcher's: the same thread, and what comes along it is your purse. Q as it pulls keeps it with you.
+const PURSE_RANGE := 11.0
+var stolen := 0
+func _lurches() -> bool:
+	return bool(_profile().get("lurcher", false)) and has_power()
+
+func can_grab_purse(player: CharacterBody3D) -> bool:
+	return stolen == 0 and can_shove(player) and global_position.distance_to(player.global_position) <= PURSE_RANGE \
+		and int(player.get_node("Traversal").call("get_coin_count")) > 0
+
+func _grab_purse(player: CharacterBody3D) -> void:
+	var wallet := player.get_node("Traversal") as MistbornTraversalController
+	stolen = wallet.get_coin_count()
+	wallet.set_coin_count(0)
+	var from := player.global_position + Vector3.UP * 1.0
+	var way := global_position + Vector3.UP * 1.3 - from
+	for k in 5:
+		MistbornBrushFx.play(player, MistbornBrushFx.Drawing.STREAK, from + way * 0.2 * k, 0.9, MistbornMeleeController.BLUE, 0.3, MistbornBrushFx.Pose.ALONG, way.normalized(), way, 0.3)
+	get_tree().call_group("mistborn_sfx", "play_at", "coin_ground", from, 4.0)
+	say(["Gracias por la bolsa.", "Ahora sin monedas.", "Ven a por ella."].pick_random())
+
+func _gives_back() -> void:
+	if stolen > 0:
+		_get_player().get_node("Traversal").call("add_coins", stolen)
+		stolen = 0
+
 func can_shove(player: CharacterBody3D) -> bool:
 	return _push_cool <= 0.0 and _shove_left < 0.0 and _aim_left < 0.0 \
 		and global_position.distance_to(player.global_position) <= (COINSHOT_PUSH_RANGE if player.is_on_floor() else SHOVE_RANGE)
@@ -3658,7 +3308,10 @@ func _shove_step(player: CharacterBody3D, delta: float) -> void:
 		_lose_the_push(player)
 	elif _shove_left < 0.0:
 		_drop_shove()
-		_push_player(player)
+		if _lurches():
+			_grab_purse(player)
+		else:
+			_push_player(player)
 	else:
 		_draw_shove(player)
 
@@ -3793,50 +3446,13 @@ func _fire_coin(player: Node3D) -> void:
 	coin.launch(global_position + Vector3.UP * 1.5 + (aim - global_position).normalized() * 0.6, aim, self, speed)
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"coin")
 
-## His blow weighs on the two of you too.
-const BLOW_DRAG := 0.04
-## Without his club he still has fists: they hurt this much of what the club did.
-const FIST_SHARE := 0.5
-func _try_hit(player: CharacterBody3D) -> bool:
+## His charge, or the blow of a man scared out of his wits. True: it got you.
+func _try_hit(player: CharacterBody3D, kind := &"") -> bool:
 	var to := player.global_position - global_position
-	if Vector2(to.x, to.z).length() > strike_range + 0.45 or absf(to.y) > 1.4:
+	if Vector2(to.x, to.z).length() > strike_range + 0.45 or not can_touch(player):
 		return false
-	if not _line_of_sight(global_position + Vector3.UP * 1.4, player.global_position + Vector3.UP * 1.0, player):
-		return false
-	if MistbornPortcullis.between(self, player):
-		return false  # he sees you through the bars; his club stays on his side
-	var vitals := player.get_node_or_null("Vitals")
-	if vitals == null or not vitals.has_method("take_blow"):
-		return false
-	var dmg := strike_damage * (FIST_SHARE if disarmed else 1.0) * (GOLD_SHARE if blow == Blow.GOLD and not _pewter() else 1.0)
-	var melee := player.get_node_or_null("Melee") as MistbornMeleeController
-	if melee != null and melee.slips():
-		return false
-	if _out_of_your_sight and not _warned_you:
-		# Director 2026-12-30: whoever you cannot see is heard first, and his first blow goes by.
-		_warned_you = true
-		gone_by += 1
-		get_tree().call_group("mistborn_sfx", "play_at", "whoosh", player.global_position + Vector3.UP * 1.6 - to.normalized() * 0.4, 0.0)
-		return false
-	_warned_you = true
-	var visual := player.get_node_or_null("Visual") as MistbornExternalCharacter
-	var weight := 1.7 if _pewter() else (1.4 if blow == Blow.GOLD else (0.7 if disarmed else 1.0))
-	if melee != null and melee.block_hit(global_position, blow != Blow.WHITE):
-		dmg *= 0.3  # held R: you take the blow on your arms (gold and red go through)
-		weight = 0.35
-	elif visual != null:
-		visual.take_blow(global_position, weight >= 1.4)
-		MistbornBrushFx.play(self, MistbornBrushFx.Drawing.HIT, player.global_position + Vector3.UP * 1.25 - to.normalized() * 0.25, 1.0, Color(0.95, 0.30, 0.20, 0.7), 0.3)
-	if visual != null:
-		if weight < 0.5:
-			visual.jolt(to.normalized() * 0.14)
-		visual.drag(BLOW_DRAG)
-	drag(BLOW_DRAG)
-	strikes_landed += 1
-	vitals.call("take_blow", dmg, global_position, weight, "Un bruto lleno de peltre" if _pewter() else "Un soldado")
-	_emit(player.global_position + Vector3.UP * 1.0, 12.0, &"impact")
-	struck_player.emit(dmg)
-	return true
+	var you := (player.get_node("Melee") as MistbornMeleeController).fight.you
+	return you.struck(self, {life = strike_damage, kind = kind}) == &"hit"
 
 # ------------------------------------------------------------------ sight
 
@@ -4259,10 +3875,9 @@ func _set_state(s: StringName) -> void:
 		_drop_shove()
 	_stuck_timer = 0.0
 	_detour_left = 0.0
-	if s != &"combat" and _strike_t >= 0.0:
+	if s != &"combat":
 		_strike_t = -1.0
-		if has_meta("_swung"):
-			remove_meta("_swung")
+		duel.interrupt()
 	awareness_state_changed.emit(s)
 
 ## The guard who came to look pockets the coins he finds there (a distraction is spent).
@@ -4340,9 +3955,7 @@ func _enter_combat(player: CharacterBody3D) -> void:
 	if hunter and has_power() and hunt == null:
 		hunt = MistbornCoinshotHunt.new(self)
 	_combat_time = 0.0
-	_warned_you = false
 	_covered_for = 0.0
-	_flanks_for = 0.0
 	_bell_for = 0.0
 	_report_zone(1)
 	_circle_side = 1.0 if randf() < 0.5 else -1.0

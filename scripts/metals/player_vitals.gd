@@ -318,14 +318,16 @@ const SHOVE_DECAY := 21.0
 const BLOW_STAGGER := 0.34
 const PEWTER_SHOVE := 0.4
 
-func take_blow(amount: float, from: Vector3, weight: float, by: String) -> void:
+## `throws` false: how you move with it is the fight's (duel_you.gd).
+func take_blow(amount: float, from: Vector3, weight: float, by: String, throws := true) -> void:
 	if amount <= 0.0 or is_collapsed():
 		return
 	var away := _player.global_position - from
 	away.y = 0.0
 	var steady := _pewter != null and _pewter.is_burning()
-	_shove = away.normalized() * SHOVE_SPEED * weight * (PEWTER_SHOVE if steady else 1.0)
-	if not steady:
+	if throws:
+		_shove = away.normalized() * SHOVE_SPEED * weight * (PEWTER_SHOVE if steady else 1.0)
+	if throws and not steady:
 		_stumble_left = maxf(_stumble_left, BLOW_STAGGER * weight)
 	var visual := _player.get_node_or_null("Visual") as Node3D
 	var behind := visual != null and away.dot(-visual.global_basis.z) > 0.0

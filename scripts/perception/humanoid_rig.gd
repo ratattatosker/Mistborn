@@ -59,6 +59,9 @@ var _gust := 0.0
 ## One tinted copy per (material, tint), shared by every NPC of that kind.
 static var _tinted_cache := {}
 
+func get_model() -> MistbornExternalCharacter:
+	return _model
+
 func uses_shared_model() -> bool:
 	return _model != null
 

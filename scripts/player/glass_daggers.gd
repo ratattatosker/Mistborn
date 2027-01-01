@@ -107,9 +107,8 @@ func _draw_way(blow: StringName, hand: StringName) -> void:
 		var second := _body.get_blow_second() - k / PER_SECOND
 		var at := clampf(second * PER_SECOND, 0.0, last - 0.001)
 		var i := int(at)
-		var made_up := _body.get_reach(blow, hand, second)
 		for side in 2:
-			rows.append(where * points[2 * i + side].lerp(points[2 * i + 2 + side], at - i) + made_up)
+			rows.append(where * points[2 * i + side].lerp(points[2 * i + 2 + side], at - i))
 		rows[-1] += (rows[-1] - rows[-2]) * BEYOND  # room for the ink outside the point
 		fast.append(smoothstep(SPEED.x, SPEED.y, (where.basis * (points[2 * i + 3] - points[2 * i + 1])).length() * PER_SECOND) if second > 0.0 else 0.0)
 	if fast.max() < 0.02:

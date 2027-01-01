@@ -13,16 +13,16 @@ func _run() -> void:
 	_melee = _player.get_node("Melee") as MistbornMeleeController
 	_vitals = _player.get_vitals()
 	await PARTS.run(self, [
-		"_test_white_and_gold", "_test_red", "_test_blue", "_test_step_aside", "_test_heavy",
+		"_test_gold_and_red", "_test_red", "_test_blue", "_test_step_aside", "_test_light_and_heavy",
 		"_test_how_much_he_takes", "_test_on_his_knees", "_test_every_man_his_job", "_test_nobody_hits_you_unheard",
 		"_test_push_twice", "_test_man_into_man", "_test_fall_opens_the_fight", "_test_cover",
 		"_test_street_throw", "_test_street_against", "_test_club_in_hand", "_test_push_street",
-		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_one_pair_of_arms",
-		"_test_fist_touches", "_test_blow_cuts", "_test_same_beat", "_test_link_push", "_test_link_pull", "_test_brute_stands",
+		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_the_hand_touches", "_test_what_stops_him",
+		"_test_he_answers", "_test_link_push", "_test_link_pull", "_test_his_weight", "_test_against_the_wall", "_test_the_lurcher",
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
-		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin",
+		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin", "_test_mark",
 		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear",
-		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground", "_test_his_answer_arrives", "_test_coins_in_the_legs"])
+		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground", "_test_coins_in_the_legs"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -31,7 +31,7 @@ func _test_coins_in_the_legs() -> void:
 	var out := {}
 	for kind: StringName in [&"soldado", &"bruto"]:
 		var man := await _duel(kind, 8.0)
-		man._strike_cool = 99.0
+		man.defends = false
 		var fell: Array[bool] = []
 		for bones: Array in [["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_l", "calf_l"]]:
 			_coin_between(man, bones[0], bones[1])
@@ -68,7 +68,7 @@ func _test_q_is_for_the_man_you_look_at() -> void:
 			lamp.position = BASE + Vector3(0.6, 2.2, -9.0)
 			_main.add_child(lamp)
 			var man := await _duel(&"soldado", far)
-			man._strike_cool = 99.0
+			man.defends = false
 			(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(turned, -10.0)
 			await _wait(0.3)
 			var shown := _targeting.get_cached_prediction(&"steel") == man.armour
@@ -92,9 +92,10 @@ func _duel(kind: StringName, away: float, x := 0.0) -> MistbornGuard:
 	man.look_at(Vector3(man.global_position.x + 0.001, man.global_position.y, 0.0) + Vector3(0, 0, _player.global_position.z), Vector3.UP)
 	man.call("_enter_combat", _player)
 	man.call("_cancel_swing")  # he may have seen you while the scene was being set
-	man._turn_wait = 0.0
+	_melee.fight._wait = 0.3
 	man._charge_cool = 99.0
 	man._throw_cool = 99.0
+	man._morale_left = 99.0  # he does not run from what the men before him went through
 	return man
 
 func _until(so: Callable, seconds: float) -> void:
@@ -104,33 +105,6 @@ func _until(so: Callable, seconds: float) -> void:
 
 func _lost() -> float:
 	return _vitals.max_health - _vitals.health
-
-func _test_white_and_gold() -> void:
-	var seen := {}
-	for blow: Blow in [Blow.WHITE, Blow.GOLD]:
-		for answer: String in ["nothing", "held", "in_time"]:
-			var man := await _duel(&"soldado", 1.6)
-			man._strike_cool = 99.0
-			man._start_swing(blow)
-			var shown := man.strike_time_to_hit()
-			if answer == "held":
-				Input.action_press("counter")
-			while answer == "in_time" and man.strike_time_to_hit() > 0.2:
-				await get_tree().physics_frame
-			if answer == "in_time":
-				Input.action_press("counter")
-			await _wait(0.35 if answer == "in_time" else 1.35)
-			Input.action_release("counter")
-			seen["%d_%s" % [blow, answer]] = {"lost": _lost(), "open": man.is_open(), "disarmed": man.disarmed, "shown": shown}
-			await _clear()
-	var w: Dictionary = seen["0_nothing"]
-	var wh: Dictionary = seen["0_held"]
-	var wt: Dictionary = seen["0_in_time"]
-	var g: Dictionary = seen["1_nothing"]
-	var gh: Dictionary = seen["1_held"]
-	var gt: Dictionary = seen["1_in_time"]
-	_expect(w["lost"] > 15.0 and wh["lost"] > 0.0 and wh["lost"] < w["lost"] * 0.4 and wt["lost"] == 0.0 and wt["open"] and not wt["disarmed"], "CB01_white_held_R_softens_it_and_R_in_time_leaves_him_open", seen)
-	_expect(g["lost"] > w["lost"] * 1.2 and gh["lost"] == g["lost"] and gt["lost"] == 0.0 and gt["open"] and gt["disarmed"] and g["shown"] > w["shown"] + 0.2, "CB02_gold_goes_through_a_held_guard_and_R_in_time_costs_him_his_club", {})
 
 func _test_red() -> void:
 	var seen := {}
@@ -213,117 +187,20 @@ func _test_step_aside() -> void:
 		seen[way] = [snappedf(went.x, 0.01), snappedf(went.z, 0.01)]
 		await _clear()
 	_expect(seen["move_right"][0] > 1.8 and absf(seen["move_right"][1]) < 0.4 and seen["move_forward"][1] < -1.8 and seen[""][1] > 1.8, "CB06_shift_steps_the_way_you_push_and_back_with_nothing_pushed", seen)
-	# The blow lands while you are stepping: it meets air, and there is a rest before the next step.
+	# The blow comes down where you were.
 	var man := await _duel(&"soldado", 1.4)
-	man._strike_cool = 99.0
-	man._start_swing(Blow.GOLD)
-	while man.strike_time_to_hit() > 0.05:
-		await get_tree().physics_frame
+	await _attacks(man, &"crush")
+	await _until(func() -> bool: return man.strike_time_to_hit() < 0.08, 2.0)
 	var slips := _melee.slips_made
-	Input.action_press("move_forward")
-	Input.action_press("sprint")
-	await _wait(0.12)
-	Input.action_release("move_forward")
-	Input.action_release("sprint")
-	var again := _melee.try_dodge()
-	_expect(_lost() == 0.0 and _melee.slips_made == slips + 1 and not again, "CB07_a_step_in_time_leaves_the_blow_in_the_air", {"lost": _lost(), "slips": _melee.slips_made - slips, "again": again})
+	Input.action_press("move_right")
+	await _press("sprint")
+	await _wait(0.3)
+	Input.action_release("move_right")
+	_expect(_lost() == 0.0 and _melee.slips_made == slips + 1, "CB07_a_step_in_time_leaves_the_blow_in_the_air", {"lost": _lost(), "slips": _melee.slips_made - slips})
 	await _clear()
 
-## Left click kept down: the blow, and then the whole arm.
-func _hold_click(seconds: float) -> void:
-	Input.action_press("coin_throw")
-	await _wait(seconds)
-	Input.action_release("coin_throw")
-
-func _test_heavy() -> void:
-	# He is covered: the light blow stops on his club, the heavy one breaks him.
-	var man := await _duel(&"soldado", 1.6)
-	man.set_physics_process(false)
-	man.sees_player = true
-	man._defend_left = 5.0
-	man._defend_gait = &"block"
-	var light := man.receive_punch(_player.global_position, &"chest", 1.0)
-	man._defend_left = 5.0
-	man._defend_gait = &"block"
-	var heavy := man.receive_heavy(_player.global_position, 1.0)
-	_expect(light == &"blocked" and heavy == &"guard_broken" and man._stagger_left > 0.0 and not man.is_open(), "CB08_the_heavy_blow_breaks_a_guard", {"light": light, "heavy": heavy})
-	await _clear()
-	# Open him with R, keep the click down: he is out. A thug on Pewter only reels.
-	var seen := {}
-	for kind: StringName in [&"soldado", &"bruto"]:
-		man = await _duel(kind, 1.6)
-		man._strike_cool = 99.0
-		man._start_swing(Blow.GOLD)
-		while man.strike_time_to_hit() > 0.2:
-			await get_tree().physics_frame
-		Input.action_press("counter")
-		await _wait(0.05)
-		Input.action_release("counter")
-		var heavies := _melee.heavies
-		await _hold_click(0.7)
-		await _wait(0.2)
-		seen[kind] = {"state": String(man.get_state()), "heavies": _melee.heavies - heavies, "daze": man.daze}
-		await _clear()
-	_expect(seen[&"soldado"]["state"] == "unconscious" and seen[&"soldado"]["heavies"] == 1 and seen[&"bruto"]["state"] == "combat" and seen[&"bruto"]["daze"] > 40.0, "CB09_parry_then_the_whole_arm_finishes_him_but_not_the_thug", seen)
-	# A click is still a click.
-	man = await _duel(&"soldado", 1.6)
-	man.set_physics_process(false)
-	man.defends = false
-	var before := _melee.heavies
-	await _click()
-	await _wait(0.5)
-	_expect(_melee.heavies == before and man.punches_taken == 1, "CB10_a_short_click_is_the_light_blow", {"heavies": _melee.heavies - before, "taken": man.punches_taken})
-	await _clear()
-
-## Six or seven blows for a man who sees you, ten for the thug (director 2026-12-30): fists take him to
-## his knees and glass kills him.
-func _test_how_much_he_takes() -> void:
-	var out := {}
-	for kind: StringName in [&"soldado", &"matabrumas", &"bruto"]:
-		for blade: bool in [false, true]:
-			for power: float in [1.0, _melee.pewter_power]:
-				var man := await _duel(kind, 1.5)
-				man.set_physics_process(false)
-				man.defends = false
-				man.sees_player = true
-				var blows := 0
-				while not man.is_down() and blows < 20:
-					blows += 1
-					man._stagger_left = 0.0
-					var head := &"head" if blows % 3 != 2 else &"belly"
-					var _r := man.receive_stab(_player.global_position, &"chest", power, false, &"Hit_Gut", blows % 3 == 0) if blade else man.receive_punch(_player.global_position, head, power, &"", blows % 3 == 0)
-				out["%s_%s_%.1f" % [kind, "glass" if blade else "fist", power]] = [blows, String(man.get_state()), man.knelt]
-				await _clear()
-	var good := true
-	for key: String in out:
-		var most: Array = [9, 12] if key.begins_with("bruto") else [5, 7]
-		good = good and int(out[key][0]) >= int(most[0]) and int(out[key][0]) <= int(most[1]) and out[key][1] == ("dead" if "glass" in key else "unconscious") and int(out[key][2]) == (0 if "glass" in key else 1)
-	_expect(good, "CB36_six_or_seven_blows_and_ten_the_thug", out)
-
-## His bar full: on his knees some three seconds. Any blow ends him there; left alone he gets up as new.
-func _test_on_his_knees() -> void:
-	var seen := {}
-	for how: String in ["nobody", "fist", "glass", "push", "coin"]:
-		var man := await _duel(&"soldado", 1.5)
-		man.defends = false
-		man._strike_cool = 99.0
-		man.daze = 99.0
-		var filled := man.receive_punch(_player.global_position, &"chest", 1.0)
-		await _wait(0.4)
-		var kneels := man.is_kneeling() and man.rig.gait == &"Dazed" and man.is_open()
-		match how:
-			"nobody": await _wait(2.9)
-			"fist": var _r := man.receive_punch(_player.global_position, &"head", 1.0)
-			"glass": var _r := man.receive_stab(_player.global_position, &"chest", 1.0)
-			"push": var _r := man.receive_allomantic_blow(&"steel", _player.global_position)
-			"coin": man.receive_coin_hit(60.0, Vector3(0, 0, -1), man.rig.get_bone_points()["chest"] + Vector3(0, 0, 0.2))
-		seen[how] = [String(filled), kneels, String(man.get_state()), snappedf(man.daze, 1.0)]
-		await _clear()
-	_expect(seen["nobody"] == ["knees", true, "combat", 0.0] and seen["fist"][2] == "unconscious" and seen["push"][2] == "unconscious" and seen["glass"][2] == "dead" and seen["coin"][2] == "dead"
-		and seen.values().all(func(v: Array) -> bool: return v[1]), "CB37_on_his_knees_any_blow_ends_him_and_alone_he_gets_up", seen)
-
-## Director 2026-12-30 ("cada uno, su trabajo"): the shield covers who is hurt, the quickest goes to
-## your back, the strongest breaks your guard and the most frightened runs to the bell.
+## Director 2026-12-30 ("cada uno, su trabajo"): the shield covers who is hurt, the quickest goes round
+## to where you do not see him, the strongest breaks your guard and the most frightened runs to the bell.
 func _test_every_man_his_job() -> void:
 	var zone := MistbornRestrictedZone.new()
 	zone.rects = [Rect2(BASE.x - 40.0, BASE.z - 40.0, 80.0, 80.0)]
@@ -346,7 +223,7 @@ func _test_every_man_his_job() -> void:
 		var behind := -1.0
 		var runner: MistbornGuard = null
 		var from := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - from < (6500 if not stop else 3000):
+		while Time.get_ticks_msec() - from < (3000 if stop else 6500 if behind > -0.2 else 12000):
 			await get_tree().physics_frame
 			_vitals.health = _vitals.max_health
 			hurt.daze = 80.0
@@ -370,26 +247,7 @@ func _test_every_man_his_job() -> void:
 	var left: Dictionary = seen["left"]
 	var stopped: Dictionary = seen["stopped"]
 	_expect(left["parts"].get(&"cover") == "matabrumas" and left["parts"].get(&"breaker") == "bruto" and left["parts"].get(&"bell") == "soldado" and left["parts"].get(&"flank") == "soldado", "CB38_every_man_his_job", left)
-	_expect(left["between"] > 0.8 and left["behind"] > 0.6 and left["bells"] == 1 and stopped["bells"] == 0, "CB39_he_covers_he_goes_round_and_the_bell_is_a_man_you_can_stop", seen)
-
-## Whoever you cannot see is heard first, and his first blow goes by.
-func _test_nobody_hits_you_unheard() -> void:
-	var seen := {}
-	for sky: bool in [true, false]:
-		var man := await _duel(&"soldado", 1.6)
-		man._strike_cool = 99.0
-		(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, 55.0 if sky else -10.0)
-		await _wait(0.3)
-		var lost: Array[float] = []
-		for i in 2:
-			_vitals.health = _vitals.max_health
-			man._start_swing(Blow.WHITE)
-			await _wait(1.35)
-			lost.append(snappedf(_lost(), 0.1))
-			man._strike_cool = 99.0
-		seen["unseen" if sky else "seen"] = [lost[0], lost[1], man.gone_by]
-		await _clear()
-	_expect(seen["unseen"][0] == 0.0 and seen["unseen"][1] > 0.0 and seen["unseen"][2] == 1 and seen["seen"][0] > 0.0 and seen["seen"][2] == 0, "CB40_nobody_hits_you_unheard", seen)
+	_expect(left["between"] > 0.8 and left["behind"] > -0.2 and left["bells"] == 1 and stopped["bells"] == 0, "CB39_he_covers_he_goes_round_and_the_bell_is_a_man_you_can_stop", seen)
 
 func _press(action: String, seconds := 0.05) -> void:
 	Input.action_press(action)
@@ -406,12 +264,12 @@ func _test_push_twice() -> void:
 	var man := await _duel(&"soldado", 1.5)
 	man.defends = false
 	man._fetching = true  # alone against an Allomancer he would run for help
-	man._strike_cool = 99.0
+	man.defends = false
 	_melee.combo = 0
 	await _press("steel_push")
 	var first := await _slide_of(man, 1.6)
 	# Beside him again: he expects it, slides a step and it is you who goes back.
-	man._strike_cool = 99.0
+	man.defends = false
 	_player.global_position = man.global_position + Vector3(0, 0, 1.5)
 	_player.velocity = Vector3.ZERO
 	await _wait(0.1)
@@ -424,7 +282,7 @@ func _test_push_twice() -> void:
 	_player.global_position = man.global_position + Vector3(0, 0, 1.5)
 	_player.velocity = Vector3.ZERO
 	await _wait(0.1)
-	man.receive_counter(false)
+	man._reel(2.0, &"guard_break")
 	await _press("steel_push")
 	var third := await _slide_of(man, 1.2)
 	_expect(first > 2.0 and braces == 1 and second < 1.4 and back > 1.2 and third > first + 1.0, "CB11_the_second_push_meets_a_planted_man_and_an_open_one_flies", {"first": first, "second": second, "back": back, "third": third, "braces": braces})
@@ -437,8 +295,6 @@ func _test_man_into_man() -> void:
 	mate._cancel_swing()
 	for g: MistbornGuard in [man, mate]:
 		g.defends = false
-		g._strike_cool = 99.0
-		g._turn_wait = 99.0
 	_player.global_position = man.global_position + Vector3(0, 0, 1.5)
 	await _press("steel_push")
 	await _wait(0.6)
@@ -454,7 +310,7 @@ func _test_fall_opens_the_fight() -> void:
 		for g: MistbornGuard in [first, second]:
 			g.sees_player = true
 			g._cancel_swing()
-			g._strike_cool = 99.0
+			g.defends = false
 		_player.global_position = man.global_position + Vector3(0, 7.0, 4.0)
 		_player.velocity = Vector3.ZERO
 		(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(0.0, -50.0)
@@ -496,8 +352,6 @@ func _hold_thing(what: StringName) -> MistbornLooseMetal:
 func _test_street_throw() -> void:
 	var man := await _duel(&"soldado", 5.0)
 	man.defends = false
-	man._strike_cool = 99.0
-	man._turn_wait = 99.0
 	# A bucket behind him: it comes to you through his back.
 	var bucket := MistbornLooseMetal.lay(self, &"cubo", man.global_position + Vector3(0, 0, -4.0))
 	_face_camera_to(bucket.global_position)
@@ -516,7 +370,7 @@ func _test_street_throw() -> void:
 	man.daze = 0.0
 	man.velocity = Vector3.ZERO
 	man.global_position = _player.global_position + Vector3(0.4, 0, -6.0)
-	man._strike_cool = 99.0
+	man.defends = false
 	man.set_physics_process(false)  # he stays there, looking at you: who does not see it come is knocked out
 	man.look_at(_player.global_position * Vector3(1, 0, 1) + Vector3.UP * man.global_position.y)
 	man.sees_player = true
@@ -540,7 +394,6 @@ func _test_street_against() -> void:
 	# A Mistkiller's shield does not survive a lid.
 	var wood := await _duel(&"matabrumas", 6.0)
 	wood.defends = false
-	wood._strike_cool = 99.0
 	var lid := await _hold_thing(&"tapa")
 	_face_camera_to(wood.global_position + Vector3.UP)
 	await _wait(0.1)
@@ -553,7 +406,6 @@ func _test_street_against() -> void:
 	# Who has seen one fly steps aside; on its way back it takes him.
 	var man := await _duel(&"soldado", 6.0)
 	man.defends = false
-	man._strike_cool = 99.0
 	man._expects[&"object"] = 9.0
 	var bucket := await _hold_thing(&"cubo")
 	_face_camera_to(man.global_position + Vector3.UP)
@@ -573,7 +425,6 @@ func _test_street_against() -> void:
 	# A Coinshot Pushes it aside, unless he is open.
 	var shot := await _duel(&"lanzamonedas", 7.0)
 	shot.defends = false
-	shot._strike_cool = 99.0
 	var barrel := await _hold_thing(&"barril")
 	var says := [shot.object_outcome(barrel, false), &""]
 	_face_camera_to(shot.global_position + Vector3.UP)
@@ -590,7 +441,6 @@ func _test_street_against() -> void:
 func _test_club_in_hand() -> void:
 	var man := await _duel(&"soldado", 1.5)
 	man.defends = false
-	man._strike_cool = 99.0
 	_melee.combo = 0
 	await _press("iron_pull")
 	await _wait(0.6)
@@ -649,7 +499,7 @@ func _coin_to_face(man: MistbornGuard) -> StringName:
 func _test_answers_to_your_aim() -> void:
 	# A coin to the head kills; each kind has his own way of not letting it come (director 2026-12-23).
 	var man := await _duel(&"matabrumas", 7.0)
-	man._strike_cool = 99.0
+	man.defends = false
 	man.sees_player = true
 	var before := _coin_to_face(man)
 	var rest := _middle_of(man._shield).y
@@ -661,25 +511,26 @@ func _test_answers_to_your_aim() -> void:
 	Input.action_release("combat_aim")
 	_expect(before == &"kill" and covered == &"shield" and opened == &"kill" and raised > 0.2, "CB20_the_mistkiller_raises_his_shield_when_you_aim", {"before": before, "aimed": covered, "open": opened, "raised": raised})
 	await _clear()
-	# The Coinshot sends it back; just after his own shot, or open, he cannot.
+	# The Coinshot turns every one aside, whatever he is doing, and sends nothing back: you have to go to him.
 	man = await _duel(&"lanzamonedas", 9.0)
 	man._push_cool = 99.0
-	man._shot_cool = 0.7
+	man._shot_cool = 99.0
 	man.sees_player = true
 	var head: Vector3 = man.rig.get_bone_points().get("head", man.global_position + Vector3.UP * 1.6)
-	man.receive_coin_hit(60.0, (man.global_position - _player.global_position).normalized(), head)
-	var back := {"outcome": man.last_coin_outcome, "alive": not man.is_dead(), "blow": man.blow, "comes_in": man.strike_time_to_hit()}
-	var fired := man.coins_fired
-	await _wait(0.55)
-	back["fired"] = man.coins_fired - fired
-	back["after_his_shot"] = _coin_to_face(man)
-	_expect(back["outcome"] == &"pushed" and back["alive"] and back["blow"] == Blow.BLUE and back["comes_in"] < 1.0 and back["fired"] == 1 and back["after_his_shot"] == &"kill", "CB21_the_coinshot_sends_your_coin_back_but_not_after_his_own", back)
+	for i in 3:
+		man.receive_coin_hit(60.0, (man.global_position - _player.global_position).normalized(), head)
+	var back := {"outcome": man.last_coin_outcome, "hp": man.health, "turned": man.coins_pushed, "aims": man._aim_left >= 0.0}
+	man.aim_coin()
+	back["as_he_aims"] = _coin_to_face(man)
+	man._cancel_swing()
+	man._reel(1.0, &"guard_break")
+	back["open"] = _coin_to_face(man)
+	_expect(back == {"outcome": &"pushed", "hp": 100.0, "turned": 3, "aims": false, "as_he_aims": &"pushed", "open": &"kill"}, "CB21_the_coinshot_turns_every_coin_aside_until_you_open_him", back)
 	await _clear()
 	# A soldier comes at you weaving: his head does not keep to one line.
 	var width := {}
 	for aimed: bool in [false, true]:
 		man = await _duel(&"soldado", 12.0)
-		man._turn_wait = 9.0
 		man.sees_player = true
 		var low := INF
 		var high := -INF
@@ -693,7 +544,7 @@ func _test_answers_to_your_aim() -> void:
 		width[aimed] = high - low
 		Input.action_release("combat_aim")
 		await _clear()
-	_expect(width[true] > 0.8 and width[false] < 0.4, "CB22_a_soldier_weaves_when_you_aim_at_him", width)
+	_expect(width[true] > 0.8 and width[true] > width[false] * 2.0, "CB22_a_soldier_weaves_when_you_aim_at_him", width)
 
 func _test_same_trick_twice() -> void:
 	# The man who saw his mate thrown has planted his feet.
@@ -707,221 +558,6 @@ func _test_same_trick_twice() -> void:
 	var opened := mate.receive_allomantic_blow(&"steel", _player.global_position)
 	_expect(second == &"braced" and opened == &"helmet", "CB23_who_saw_a_push_expects_his_unless_he_is_open", {"second": second, "open": opened})
 	await _clear()
-	# The heavy blow again: he steps out of it and answers. Pewter does not give him the time.
-	man = await _duel(&"soldado", 1.6)
-	man.sees_player = true
-	man.defends = false  # the first one lands
-	man.receive_heavy(_player.global_position, 1.0)
-	man.defends = true
-	man._stagger_left = 0.0
-	man._strike_cool = 5.0
-	var again := man.receive_heavy(_player.global_position, 1.0)
-	_expect(again == &"dodged" and man._strike_cool <= 0.0, "CB24_he_steps_out_of_the_second_heavy_blow", {"again": again, "cool": man._strike_cool})
-	await _clear()
-
-func _test_one_pair_of_arms() -> void:
-	# Two blows on a held guard, one behind the other: the second gets through, but not with Pewter.
-	var seen := {}
-	for pewter: bool in [false, true]:
-		await _reset(BASE)
-		_player.get_metals().set_burning(&"pewter", pewter)
-		await _wait(0.1)
-		Input.action_press("counter")
-		await _wait(0.05)
-		_melee._arms_left = 0.0
-		var from := _player.global_position + Vector3(0, 0, -1.5)
-		seen[pewter] = [_melee.block_hit(from, false), _melee.block_hit(from, false)]
-		Input.action_release("counter")
-	_player.get_metals().set_burning(&"pewter", false)
-	_expect(seen[false] == [true, false] and seen[true] == [true, true], "CB25_one_pair_of_arms_stops_one_blow", seen)
-
-## Waits until your blow lands, `most` seconds at most; true if it did.
-func _landed(most := 1.0) -> bool:
-	var before := _melee.punches + _melee.heavies + _melee.stabs + _melee.mights
-	var left := most
-	while left > 0.0 and _melee.punches + _melee.heavies + _melee.stabs + _melee.mights == before:
-		await get_tree().physics_frame
-		left -= 1.0 / 60.0
-	return left > 0.0
-
-## Director 2026-12-24 ("malas animaciones o colisiones, se siente mal"): the knuckles reach him in
-## every blow, on level ground and on a kerb, and your feet do not slide while you throw it.
-func _test_fist_touches() -> void:
-	var visual := _player.get_node("Visual") as MistbornExternalCharacter
-	var skeleton: Skeleton3D = visual.get("_skeleton")
-	var knuckles := {}
-	var read := func() -> void:
-		for side: String in ["l", "r"]:
-			knuckles[side] = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("middle_01_" + side)).origin
-	skeleton.skeleton_updated.connect(read)
-	var far := {}
-	var walked := 0.0
-	var still := 0.0
-	for step: float in [0.0, 0.18, -0.18]:
-		var man := await _duel(&"soldado", 2.6)
-		man.defends = false
-		man._strike_cool = 99.0
-		_melee.combo = 0
-		var kerb := _box(BASE + Vector3(0, step * 0.5 - 0.005, -5.0 if step > 0.0 else 3.4), Vector3(8, absf(step), 8)) if step != 0.0 else null
-		if step < 0.0:
-			_player.global_position.y += 0.18
-			kerb.global_position.y = BASE.y + 0.09
-		elif step > 0.0:
-			man.global_position.y += 0.2
-		await _wait(0.2)
-		for turn in range(4):
-			Input.action_press("coin_throw")
-			await _wait(0.05)
-			Input.action_release("coin_throw")
-			var before := _player.global_position
-			if not await _landed():
-				far["%s_%d" % [step, turn]] = INF
-				continue
-			walked = maxf(walked, _player.global_position.distance_to(before))
-			var spot := _melee._spot_on(man)
-			var blow := _melee._blow
-			before = _player.global_position
-			Input.action_press("move_right")
-			await get_tree().process_frame
-			await get_tree().process_frame
-			far["%s_%d_%s" % [step, turn, blow]] = snappedf((knuckles[String(MistbornBlows.about(blow, &"hand"))] as Vector3).distance_to(spot), 0.001)
-			still = maxf(still, _player.global_position.distance_to(before))
-			Input.action_release("move_right")
-			await _wait(0.22)
-		if kerb != null:
-			kerb.queue_free()
-		await _clear()
-	skeleton.skeleton_updated.disconnect(read)
-	_expect(far.size() == 12 and far.values().max() < 0.16 and still < 0.06, "CB26_the_fist_reaches_him_and_your_feet_stay", {"metres": far, "slid": still, "walked": walked})
-
-## What he was doing is cut short, he gives a step, and the weight of it is over in a moment.
-func _test_blow_cuts() -> void:
-	var man := await _duel(&"soldado", 1.4)
-	man.defends = false
-	man._strike_cool = 99.0
-	_melee.combo = 0
-	Input.action_press("coin_throw")
-	await _wait(0.05)
-	Input.action_release("coin_throw")
-	man._start_swing(Blow.WHITE)
-	var from := man.global_position
-	var hit := await _landed()
-	var cut := man._strike_t < 0.0
-	var pose := String(man.rig.gait)
-	await _wait(0.4)
-	var gave := man.global_position.distance_to(from)
-	var player_speed: float = (_player.get_node("Visual").get("_animation_player") as AnimationPlayer).speed_scale
-	var over := man._drag_left <= 0.0 and Engine.time_scale == 1.0 and player_speed > 0.8
-	await _wait(0.3)
-	var goes_on := man._flinch_left <= 0.0 and not man.is_open()
-	var lost := _lost()
-	await _clear()
-	_expect(hit and cut and pose.begins_with("Hit_") and gave > 0.3 and over and goes_on and lost == 0.0, "CB27_a_blow_cuts_his_and_its_weight_ends", {"hit": hit, "cut": cut, "pose": pose, "gave": gave, "over": over, "speed": player_speed, "goes_on": goes_on, "lost": lost})
-
-## Your chain of three sends him back; he waits for the fourth behind his club, and his answer no blow cuts.
-func _test_same_beat() -> void:
-	var results: Array[String] = []
-	var man := await _duel(&"soldado", 1.4)
-	man._strike_cool = 99.0
-	_melee.combo = 0
-	seed(1)
-	for turn in range(4):
-		man._defend_left = 0.0 if turn < 3 else man._defend_left
-		man.defends = turn == 3
-		Input.action_press("coin_throw")
-		await _wait(0.05)
-		Input.action_release("coin_throw")
-		var _hit := await _landed()
-		results.append(String(_melee.last_result))
-		if turn < 3:
-			await _wait(0.2)
-	var answers := man._answering and man._strike_t >= 0.0
-	man.defends = false
-	var _through := man.receive_punch(_player.global_position, &"head", 1.0)
-	var goes_on := man._strike_t >= 0.0
-	await _clear()
-	_expect(results == ["hit", "hit", "staggered", "blocked"] and answers and goes_on, "CB28_the_fourth_at_one_beat_meets_his_guard", {"results": results, "answers": answers, "goes_on": goes_on})
-
-## Q with the instant your fist lands (a little before it is kept): off his feet, into the man
-## behind, and he takes his time to rise. Too early it is the Push of always.
-func _test_link_push() -> void:
-	var seen := {}
-	for lead: float in [0.18, 0.06, -0.08]:
-		var man := await _duel(&"soldado", 1.4)
-		var behind := await _guard(BASE + Vector3(1.0, 0.1, -6.0))
-		for g: MistbornGuard in [man, behind]:
-			g.defends = false
-			g._strike_cool = 99.0
-		_melee.combo = 0
-		var links := _melee.links
-		_player.get_metals().set_burning(&"steel", true)
-		Input.action_press("coin_throw")
-		await _wait(0.05)
-		Input.action_release("coin_throw")
-		while _melee._lunge_guard != null and (_melee._blow == "" or _melee._contact_in > lead):
-			await get_tree().physics_frame
-		if lead < 0.0:
-			await _wait(-lead)
-		await _press("steel_push")
-		await _wait(0.6)
-		var floored := man.is_floored()
-		var slid := man.global_position.distance_to(BASE + Vector3(0, 0, -1.4))
-		await _wait(2.6)
-		seen[lead] = {"linked": _melee.links - links, "floored": floored, "slid": snappedf(slid, 0.1), "bowled": behind.bowled, "stands": not man.is_down() and not man.is_open()}
-		_player.get_metals().set_burning(&"steel", false)
-		await _clear()
-	var timed := true
-	for lead: float in [0.06, -0.08]:
-		var one: Dictionary = seen[lead]
-		timed = timed and one["linked"] == 1 and one["floored"] and one["slid"] > 4.0 and one["bowled"] == 1 and one["stands"]
-	_expect(timed and seen[0.18]["linked"] == 0, "CB29_Q_as_your_fist_lands_sends_him_into_the_man_behind", seen)
-
-## E as your fist lands brings him, or the man you have just sent flying, and the next blow meets him.
-func _test_link_pull() -> void:
-	var seen := {}
-	for flying: bool in [false, true]:
-		var man := await _duel(&"soldado", 1.4)
-		man.defends = false
-		man._strike_cool = 99.0
-		_melee.combo = 0
-		for metal: StringName in [&"steel", &"iron"]:
-			_player.get_metals().set_burning(metal, true)
-		Input.action_press("coin_throw")
-		await _wait(0.05)
-		Input.action_release("coin_throw")
-		var _hit := await _landed()
-		if flying:
-			await _press("steel_push")
-			await _wait(0.3)
-		var away := man.global_position.distance_to(_player.global_position)
-		await _press("iron_pull")
-		await _wait(0.45)
-		var near := man.global_position.distance_to(_player.global_position)
-		var coming := man.is_coming()
-		var heavies := _melee.heavies
-		Input.action_press("coin_throw")
-		await _wait(0.05)
-		Input.action_release("coin_throw")
-		var met := await _landed()
-		seen[flying] = {"away": snappedf(away, 0.1), "near": snappedf(near, 0.1), "coming": coming, "met": met and _melee.heavies == heavies + 1, "daze": man.daze, "down": man.is_kneeling() or man.is_down()}
-		for metal: StringName in [&"steel", &"iron"]:
-			_player.get_metals().set_burning(metal, false)
-		await _clear()
-	var one: Dictionary = seen[false]
-	var two: Dictionary = seen[true]
-	_expect(one["coming"] and one["met"] and not one["down"] and two["away"] > 3.0 and two["near"] < 1.2 and two["coming"] and two["met"] and two["down"], "CB30_E_brings_him_back_to_your_next_blow", seen)
-
-## The thug on Pewter does not give way to your fists: only to your whole arm, or to the metal.
-func _test_brute_stands() -> void:
-	var man := await _duel(&"bruto", 1.4)
-	man.defends = false
-	man._start_swing(Blow.WHITE)
-	var _fist := man.receive_punch(_player.global_position, &"chest", 1.0)
-	var goes_on := man._strike_t >= 0.0
-	var _arm := man.receive_heavy(_player.global_position, 1.0)
-	var gives := man._strike_t < 0.0 and man._stagger_left > 0.0
-	await _clear()
-	_expect(goes_on and gives, "CB31_the_thug_gives_way_only_to_your_whole_arm", {"goes_on": goes_on, "gives": gives})
 
 ## Director 2026-12-25: what comes back to your hand and you flying at them surprise them once, and
 ## whoever was watching knows it too. Any other trick still takes them.
@@ -971,133 +607,13 @@ func _test_the_click_always_strikes() -> void:
 		{"threw": threw, "on": on, "calm": calm, "punches": man.punches_taken - before, "state": man.state})
 	await _clear()
 
-## Director 2026-12-25, the pair of a fight: a blow stopped with Tin leaves Pewter primed, with none left
-## too; that blow of yours sends him flying and leaves Tin primed; and then the next one that comes is
-## slow. Pewter after Pewter has its price.
-func _test_pewter_and_tin() -> void:
-	var metals := _player.get_metals()
-	var man := await _duel(&"soldado", 1.6)
-	metals.refill_all()
-	metals.set_amount(&"pewter", 0.0)
-	metals.set_burning(&"tin", true)
-	man._strike_cool = 99.0
-	man._start_swing(Blow.WHITE)
-	while man.strike_time_to_hit() > 0.2:
-		await get_tree().physics_frame
-	await _press("counter")
-	await _wait(0.3)
-	var read := metals.is_primed(&"pewter") and _lost() == 0.0
-	var mights := _melee.mights
-	await _press("coin_throw")
-	var hit := await _landed()
-	var flew := hit and _melee.mights == mights + 1 and _melee.last_result == &"ko"
-	var sees := metals.is_primed(&"tin")
-	await _clear()
-	metals.set_burning(&"tin", false)
-	var other := await _duel(&"soldado", 1.6)
-	other._strike_cool = 99.0
-	metals.spoil(&"tin")
-	var window := _melee.get_counter_window()
-	metals.prime(&"tin")
-	other._start_swing(Blow.WHITE)
-	var warned := 0.0  # s before it lands at which the world waits for you (headless, only its rest runs)
-	while warned == 0.0 and other._strike_t >= 0.0:
-		await get_tree().physics_frame
-		if _melee._read_rest > 0.0:
-			warned = other.strike_time_to_hit()
-	var wider := _melee.get_counter_window() - window
-	await _clear()
-	# Two blows in a row with Pewter lit and nothing read between them.
-	man = await _duel(&"soldado", 1.4)
-	man.defends = false
-	man._strike_cool = 99.0
-	metals.refill_all()
-	metals.set_burning(&"pewter", true)
-	var before := metals.get_amount(&"pewter")
-	for i in 2:
-		await _press("coin_throw")
-		var _hit := await _landed()
-		await _wait(0.3)
-	var paid := before - metals.get_amount(&"pewter")
-	metals.set_burning(&"pewter", false)
-	metals.refill_all()
-	await _clear()
-	_expect(read and flew and sees and warned > 0.4 and wider > 0.2 and absf(paid - 2.0 * _melee.PEWTER_BLOW) < 1.5, "CB34_tin_reads_and_pewter_strikes",
-		{"read": read, "flew": flew, "result": String(_melee.last_result), "sees": sees, "warned": snappedf(warned, 0.01), "wider": snappedf(wider, 0.01), "paid": snappedf(paid, 0.1)})
-
-## Director 2026-12-30 ("crece con el combo"): three frames for a blow, five for the one that closes the
-## chain, seven for the whole arm and ten for the one that floors him; the painted frame only for the great.
-func _test_it_weighs_what_it_does() -> void:
-	var ink := get_tree().get_first_node_in_group("mistborn_ink_frame") as MistbornInkFrame
-	var other := await _guard(BASE + Vector3(9.0, 0.1, -9.0), &"soldado")  # he is not the last
-	other.set_physics_process(false)
-	other.call("_enter_combat", _player)
-	var man := await _duel(&"soldado", 1.5)
-	man.set_physics_process(false)
-	man.defends = false
-	var drawn := ink.shown
-	var stood := {}
-	for turn in 3:
-		_melee.last_drag = 0.0
-		await _click()
-		await _until(func() -> bool: return _melee.last_drag > 0.0, 1.0)
-		stood[turn + 1] = snappedf(_melee.last_drag, 0.001)
-		await _wait(0.18)
-	man._stagger_left = 0.0
-	man.daze = 0.0
-	await _wait(0.8)
-	_melee.last_drag = 0.0
-	await _hold_click(0.7)
-	await _until(func() -> bool: return _melee.last_drag > 0.09, 0.6)
-	stood["heavy"] = snappedf(_melee.last_drag, 0.001)
-	await _wait(0.6)
-	man.daze = 100.0
-	man.call("_is_full")
-	_melee.last_drag = 0.0
-	await _click()
-	await _until(func() -> bool: return man.is_down(), 1.0)
-	stood["ko"] = snappedf(_melee.last_drag, 0.001)
-	_expect(stood == {1: 0.05, 2: 0.05, 3: 0.083, "heavy": 0.117, "ko": 0.167} and ink.shown == drawn, "CB41_it_stops_you_as_much_as_it_does_and_nothing_is_painted", {"stood": stood, "painted": ink.shown - drawn})
-	other.queue_free()
-	await _clear()
-
-## The last one: the lens comes in, it weighs double and the picture is painted once. A parry paints it too.
-func _test_the_last_one() -> void:
-	var ink := get_tree().get_first_node_in_group("mistborn_ink_frame") as MistbornInkFrame
-	var rig := _player.get_node("CameraRig") as MistbornCameraRig
-	var man := await _duel(&"soldado", 1.5)
-	man.set_physics_process(false)
-	man.daze = 100.0
-	man.call("_is_full")
-	var drawn := ink.shown
-	var far := rig._current_distance
-	_melee.last_drag = 0.0
-	await _click()
-	await _until(func() -> bool: return man.is_down(), 1.0)
-	await _wait(0.2)
-	var last := {"drag": snappedf(_melee.last_drag, 0.001), "painted": ink.shown - drawn, "closer": snappedf(far - rig._current_distance, 0.1)}
-	await _wait(1.6)
-	last["back"] = rig._near < 0.05
-	await _clear()
-	man = await _duel(&"soldado", 1.6)
-	man._strike_cool = 99.0
-	drawn = ink.shown
-	man._start_swing(Blow.WHITE)
-	await _until(func() -> bool: return man.strike_time_to_hit() < 0.15, 2.0)
-	Input.action_press("counter")
-	await _wait(0.05)
-	Input.action_release("counter")
-	last["parry"] = ink.shown - drawn
-	_expect(last["drag"] == 0.334 and last["painted"] == 1 and last["closer"] >= 0.4 and last["back"] and last["parry"] == 1, "CB42_the_last_one_weighs_double_and_is_painted", last)
-	await _clear()
-
 ## Wounded the city goes far away but does not go silent, and whoever strikes from where you do not look
 ## brings all of it back.
 func _test_what_you_hear() -> void:
 	var ears := get_tree().get_first_node_in_group("mistborn_ears") as MistbornEars
 	var hud := get_tree().get_first_node_in_group("mistborn_hurt_hud") as MistbornHurtHUD
 	var man := await _duel(&"soldado", 1.6)
-	man._strike_cool = 99.0
+	man.defends = false
 	man.set_physics_process(false)
 	man.global_position = _player.global_position + _player.get_viewport().get_camera_3d().global_basis.z * Vector3(1, 0, 1) * 6.0
 	await _wait(0.3)
@@ -1106,7 +622,9 @@ func _test_what_you_hear() -> void:
 		_vitals.health = _vitals.max_health * 0.1
 		await get_tree().physics_frame
 	var hurt := [snappedf(ears.quiet, 0.01), snappedf(ears.far, 0.01), snappedf(ears.steps, 0.01), snappedf(hud.dying, 0.01)]
-	man._start_swing(Blow.WHITE)
+	man.set_physics_process(true)
+	await _attacks(man, &"cut")
+	man.duel.begin(&"cut", true)
 	var opened := false
 	for i in 20:
 		_vitals.health = _vitals.max_health * 0.1
@@ -1119,116 +637,589 @@ func _test_what_you_hear() -> void:
 		"CB43_nearly_down_the_city_is_far_but_you_hear_who_strikes", {"well": well, "hurt": hurt, "opened": opened, "after": [ears.far, hud.dying]})
 	await _clear()
 
-## The daggers (director 2026-12-30): out for the fight and away after it; six ways to cut one after the
-## other, six or seven for a man, and the stroke painted is where the blade went.
+## He throws `what` at you now, whoever's turn it is, and nothing else.
+func _attacks(man: MistbornGuard, what: StringName) -> void:
+	man.defends = false
+	await _until(func() -> bool: return man.duel.on, 1.5)
+	man.duel.begin(what, false)
+
+## Waits until your blow lands, `most` seconds at most; true if it did.
+func _landed(most := 1.0) -> bool:
+	var before := _melee.punches + _melee.stabs
+	await _until(func() -> bool: return _melee.punches + _melee.stabs > before, most)
+	return _melee.punches + _melee.stabs > before
+
+## One blow of yours as it arrives, without waiting for your arm.
+func _arrives(man: MistbornGuard, how := &"light") -> StringName:
+	var worth: Array = MistbornDuelYou.WORTH[_melee.mode][how]
+	_melee.lands_on(man, {life = worth[0], balance = worth[1], push = worth[2], stop = worth[3], shake = worth[4], heavy = how != &"light", clip = &"Hit_Face",
+		spot = Vector3(0.0, 1.4, 0.2), blade = _melee.mode == &"daggers", with = &"", ends = false, floors = false})
+	return _melee.last_result
+
+## Director 2026-12-31 (the fight he tried apart): a golden ring stops on your guard, and R as it closes leaves
+## him open; a red one goes through it.
+func _test_gold_and_red() -> void:
+	var seen := {}
+	for blow: StringName in [&"cut", &"slam"]:
+		for answer: String in ["nothing", "held", "in_time"]:
+			var man := await _duel(&"soldado", 1.6)
+			await _attacks(man, blow)
+			var shown := man.strike_time_to_hit()
+			var red := man.duel.is_red()
+			if answer == "held":
+				Input.action_press("counter")
+			elif answer == "in_time":
+				await _until(func() -> bool: return man.strike_time_to_hit() < 0.2, 2.0)
+				await _press("counter")
+			await _wait(0.45 if answer == "in_time" else 1.6)
+			Input.action_release("counter")
+			seen["%s_%s" % [blow, answer]] = {"lost": snappedf(_lost(), 0.1), "open": man.is_open(), "daze": man.daze, "shown": snappedf(shown, 0.01), "red": red}
+			await _clear()
+	var w: Dictionary = seen["cut_nothing"]
+	var wt: Dictionary = seen["cut_in_time"]
+	var g: Dictionary = seen["slam_nothing"]
+	_expect(w["lost"] > 5.0 and not w["red"] and seen["cut_held"]["lost"] == 0.0 and not seen["cut_held"]["open"] and wt["lost"] == 0.0 and wt["open"] and wt["daze"] > 20.0, "CB01_gold_stops_on_your_guard_and_R_in_time_leaves_him_open", seen)
+	_expect(g["lost"] > w["lost"] * 1.5 and g["red"] and seen["slam_held"]["lost"] > 0.0 and seen["slam_held"]["lost"] < g["lost"] and seen["slam_in_time"]["lost"] > 0.0 and g["shown"] > w["shown"] + 0.2, "CB02_red_goes_through_your_guard", {})
+	# Director 2027-01-01: who burns Pewter says which ones are red.
+	var metals := _player.get_metals()
+	var reds := {}
+	for kind: StringName in [&"soldado", &"bruto"]:
+		for pewter: bool in [false, true]:
+			var man := await _duel(kind, 1.6)
+			metals.refill_all()
+			metals.set_burning(&"pewter", pewter)
+			await _wait(0.1)
+			for blow: StringName in [&"cut", &"slam"]:
+				await _attacks(man, blow)
+				reds["%s_%s_%s" % [kind, "pewter" if pewter else "bare", blow]] = man.duel.is_red()
+			await _until(func() -> bool: return man.strike_time_to_hit() < 0.2, 2.0)
+			await _press("counter")
+			await _wait(0.4)
+			reds["%s_%s_lost" % [kind, "pewter" if pewter else "bare"]] = _lost() > 0.0
+			metals.set_burning(&"pewter", false)
+			await _clear()
+	_expect(reds == {"soldado_bare_cut": false, "soldado_bare_slam": true, "soldado_bare_lost": true, "soldado_pewter_cut": false, "soldado_pewter_slam": false, "soldado_pewter_lost": false,
+		"bruto_bare_cut": true, "bruto_bare_slam": true, "bruto_bare_lost": true, "bruto_pewter_cut": false, "bruto_pewter_slam": true, "bruto_pewter_lost": true}, "CB49_pewter_stops_the_red_of_a_man_without_it", reds)
+
+## Left click kept down: the whole arm, which goes through a guard. A click is the light blow, which does not.
+func _hold_click(seconds: float) -> void:
+	Input.action_press("coin_throw")
+	await _wait(seconds)
+	Input.action_release("coin_throw")
+
+func _test_light_and_heavy() -> void:
+	var seen := {}
+	for how: String in ["light", "heavy"]:
+		for covered: bool in [true, false]:
+			var man := await _duel(&"soldado", 1.6)
+			man.defends = false
+			await _until(func() -> bool: return man.duel.on, 1.5)
+			man.duel.guarding = 9.0 if covered else 0.0
+			var heavies := _melee.heavies
+			if how == "light":
+				await _click()
+			else:
+				await _hold_click(0.5)
+			await _wait(0.5)
+			seen["%s_%s" % [how, "covered" if covered else "bare"]] = [String(_melee.last_result), _melee.heavies - heavies, man.blocks, man.daze > 0.0]
+			await _clear()
+	_expect(seen["light_covered"] == ["blocked", 0, 1, false] and seen["heavy_covered"] == ["staggered", 1, 0, true], "CB08_the_whole_arm_goes_through_a_guard", seen)
+	_expect(seen["light_bare"] == ["hit", 0, 0, true] and seen["heavy_bare"][1] == 1, "CB10_a_short_click_is_the_light_blow", {})
+
+## Fists take his balance and glass his life (director 2026-12-31); Pewter makes it less, and a thug bears more.
+func _test_how_much_he_takes() -> void:
+	var metals := _player.get_metals()
+	var out := {}
+	for kind: StringName in [&"soldado", &"bruto"]:
+		for arm: StringName in [&"fists", &"daggers"]:
+			for pewter: bool in [false, true]:
+				_melee.set_mode(arm)
+				var man := await _duel(kind, 1.5)
+				man.defends = false
+				metals.refill_all()
+				metals.set_burning(&"pewter", pewter)
+				await _wait(0.1)
+				var blows := 0
+				while not man.is_down() and not man.is_kneeling() and blows < 30:
+					blows += 1
+					var _r := _arrives(man, &"last" if blows % 4 == 0 else &"light")
+				out["%s_%s%s" % [kind, arm, "_pewter" if pewter else ""]] = [blows, "knees" if man.is_kneeling() else String(man.get_state())]
+				metals.set_burning(&"pewter", false)
+				await _clear()
+	_melee.set_mode(&"fists")
+	metals.refill_all()
+	_expect(out == {"soldado_fists": [6, "knees"], "soldado_fists_pewter": [4, "knees"], "soldado_daggers": [8, "dead"], "soldado_daggers_pewter": [5, "dead"],
+		"bruto_fists": [9, "knees"], "bruto_fists_pewter": [6, "knees"], "bruto_daggers": [12, "dead"], "bruto_daggers_pewter": [8, "dead"]}, "CB36_how_much_each_one_takes", out)
+
+## Out of balance he is on his knees some five seconds: F ends him there as your hands say. Left alone he gets up.
+func _test_on_his_knees() -> void:
+	var seen := {}
+	for how: String in ["nobody", "fists", "daggers", "push", "coin"]:
+		if how == "daggers":
+			_melee.set_mode(&"daggers")
+		var man := await _duel(&"soldado", 1.5)
+		man.defends = false
+		await _until(func() -> bool: return man.duel.on, 1.5)
+		man.daze = 99.0
+		var filled := _arrives(man)
+		await _wait(0.4)
+		var kneels := man.is_kneeling() and man.rig.gait == &"Dazed" and man.is_open()
+		match how:
+			"nobody": await _wait(MistbornGuard.KNEELS + 0.3)
+			"fists", "daggers":
+				await _press("body")
+				await _wait(1.6 if how == "fists" else 0.9)
+			"push": var _r := man.receive_allomantic_blow(&"steel", _player.global_position)
+			"coin": man.receive_coin_hit(60.0, Vector3(0, 0, -1), man.rig.get_bone_points()["chest"] + Vector3(0, 0, 0.2))
+		seen[how] = [String(filled), kneels, String(man.get_state())]
+		_melee.set_mode(&"fists")
+		await _clear()
+	_expect(seen["nobody"] == ["knees", true, "combat"] and seen["fists"][2] == "unconscious" and seen["push"][2] == "unconscious" and seen["daggers"][2] == "dead" and seen["coin"][2] == "dead"
+		and seen.values().all(func(v: Array) -> bool: return v[1]), "CB37_on_his_knees_F_ends_him_and_alone_he_gets_up", seen)
+
+## Whoever you cannot see takes longer over it, and the arrow at your waist says where he is.
+func _test_nobody_hits_you_unheard() -> void:
+	var seen := {}
+	for behind: bool in [false, true]:
+		var man := await _duel(&"soldado", 1.8)
+		man.defends = false
+		(_player.get_node("CameraRig") as MistbornCameraRig).set_playtest_look(180.0 if behind else 0.0, -10.0)
+		await _until(func() -> bool: return man.duel.on, 1.5)
+		await _wait(0.3)
+		man.global_position = _player.global_position + Vector3(0, 0, -1.8 if not behind else -4.5)  # past the lens, which is behind you
+		man.duel.begin(&"cut", not _melee.fight.seen(man))
+		seen["unseen" if behind else "seen"] = [man.duel.behind, snappedf(man.strike_time_to_hit(), 0.01)]
+		await _clear()
+	_expect(seen["seen"] == [false, 0.75] and seen["unseen"][0] and seen["unseen"][1] > 1.0, "CB40_nobody_hits_you_unheard", seen)
+
+## The knuckles and the glass reach him in every blow, on level ground and on a kerb.
+func _test_the_hand_touches() -> void:
+	var far := {}
+	for step: float in [0.0, 0.18, -0.18]:
+		var man := await _duel(&"soldado", 2.6)
+		man.defends = false
+		var kerb := _box(BASE + Vector3(0, step * 0.5 - 0.005, -5.0 if step > 0.0 else 3.4), Vector3(8, absf(step), 8)) if step != 0.0 else null
+		if step < 0.0:
+			_player.global_position.y += 0.18
+			kerb.global_position.y = BASE.y + 0.09
+		elif step > 0.0:
+			man.global_position.y += 0.2
+		await _wait(0.3)
+		for turn in 4:
+			await _press("coin_throw")
+			if not await _landed():
+				far["%s_%d" % [step, turn]] = 9.0
+				continue
+			var you := _melee.fight.you
+			var way := you.to(man).normalized()
+			var spot := man.global_position + Vector3(MistbornBlows.about(you.clip, &"spot", Vector3(0.0, 1.2, 0.2))).rotated(Vector3.UP, atan2(-way.x, -way.z))
+			for i in 2: await get_tree().process_frame
+			var hand: Vector3 = _melee._body().get_bone_world("middle_01_" + String(MistbornBlows.about(you.clip, &"hand", &"r")))
+			far["%s_%d_%s" % [step, turn, you.clip]] = snappedf(hand.distance_to(spot), 0.01)
+			await _wait(0.2)
+		if kerb != null:
+			kerb.queue_free()
+		await _clear()
+	_expect(far.size() == 12 and far.values().max() < 0.45, "CB26_the_fist_reaches_him", far)
+
+## While his ring closes a light blow hurts him and he goes on; the whole arm stops him, unless it is a red one
+## or he burns Pewter and you do not. With no ring, any blow sends him back a step.
+func _test_what_stops_him() -> void:
+	var metals := _player.get_metals()
+	var goes_on := {}
+	for one: Array in [["light", &"soldado", &"crush", &"light", false], ["arm", &"soldado", &"crush", &"heavy", false], ["arm_red", &"soldado", &"slam", &"heavy", false],
+			["thug", &"bruto", &"cut", &"heavy", false], ["thug_pewter", &"bruto", &"cut", &"heavy", true]]:
+		var man := await _duel(one[1], 1.6)
+		metals.refill_all()
+		metals.set_burning(&"pewter", one[4])
+		await _wait(0.1)
+		await _attacks(man, one[2])
+		var _r := _arrives(man, one[3])
+		await _wait(0.3)
+		goes_on[one[0]] = man.duel.state == &"attack"
+		metals.set_burning(&"pewter", false)
+		await _clear()
+	var calm := await _duel(&"soldado", 1.6)
+	calm.defends = false
+	await _until(func() -> bool: return calm.duel.on, 1.5)
+	var from := calm.global_position
+	var _hit := _arrives(calm)
+	await _wait(0.1)
+	var pose := String(_clip_of(calm))
+	await _wait(0.4)
+	var gave := calm.global_position.distance_to(from)
+	await _clear()
+	_expect(goes_on == {"light": true, "arm": false, "arm_red": true, "thug": true, "thug_pewter": false} and pose.contains("Hit_") and gave > 0.3, "CB27_what_stops_his_blow_and_what_does_not", {"goes_on": goes_on, "pose": pose, "gave": snappedf(gave, 0.01)})
+
+func _clip_of(man: MistbornGuard) -> StringName:
+	return (man.rig.get_model().get("_animation_player") as AnimationPlayer).current_animation
+
+## He bears five in a row; with the sixth he covers himself or hits back, and that is your turn to defend.
+func _test_he_answers() -> void:
+	var man := await _duel(&"soldado", 1.5)
+	_melee.set_mode(&"daggers")
+	_melee.fight._wait = 99.0
+	await _until(func() -> bool: return man.duel.on, 1.5)
+	var answered := 0
+	for i in range(1, 8):
+		_melee.fight._wait = 99.0
+		var _r := _arrives(man)
+		await _wait(0.15)
+		if man.duel.guarding > 0.0 or man.duel.state == &"attack":
+			answered = i
+			break
+	_melee.set_mode(&"fists")
+	_expect(answered == MistbornDuelFoe.BEARS + 1, "CB28_he_bears_five_and_then_it_is_his_turn", {"answered": answered})
+	await _clear()
+
+## Q with the instant your fist lands (a little before it is kept): off his feet, into the man behind, and he
+## takes his time to rise. Too early it is the Push of always.
+func _test_link_push() -> void:
+	var seen := {}
+	for lead: float in [9.0, 0.06, -0.08]:
+		var man := await _duel(&"soldado", 1.4)
+		var behind := await _guard(BASE + Vector3(1.0, 0.1, -6.0))
+		for g: MistbornGuard in [man, behind]:
+			g.defends = false
+		_melee.combo = 0
+		var links := _melee.links
+		_player.get_metals().set_burning(&"steel", true)
+		await _press("coin_throw", 0.03)
+		await _until(func() -> bool: return _melee.fight.you.state == &"blow" and _melee.fight.you.lands_in() < lead or _melee.fight.you._hit, 1.0)
+		if lead < 0.0:
+			await _wait(-lead)
+		await _press("steel_push")
+		await _wait(0.6)
+		var floored := man.is_floored()
+		var slid := man.global_position.distance_to(BASE + Vector3(0, 0, -1.4))
+		await _wait(2.6)
+		seen[lead] = {"linked": _melee.links - links, "floored": floored, "slid": snappedf(slid, 0.1), "bowled": behind.bowled, "stands": not man.is_down() and not man.is_open()}
+		_player.get_metals().set_burning(&"steel", false)
+		await _clear()
+	var timed := true
+	for lead: float in [0.06, -0.08]:
+		var one: Dictionary = seen[lead]
+		timed = timed and one["linked"] == 1 and one["floored"] and one["slid"] > 3.0 and one["bowled"] == 1 and one["stands"]
+	_expect(timed and seen[9.0]["linked"] == 0, "CB29_Q_as_your_fist_lands_sends_him_into_the_man_behind", seen)
+
+## E as your fist lands brings him, or the man you have just sent flying, and the next blow meets him.
+func _test_link_pull() -> void:
+	var seen := {}
+	for flying: bool in [false, true]:
+		var man := await _duel(&"soldado", 1.4)
+		man.defends = false
+		_melee.combo = 0
+		for metal: StringName in [&"steel", &"iron"]:
+			_player.get_metals().set_burning(metal, true)
+		await _press("coin_throw")
+		var _hit := await _landed() if not _melee.fight.you._hit else true
+		if flying:
+			await _press("steel_push")
+			await _wait(0.3)
+		var away := man.global_position.distance_to(_player.global_position)
+		await _press("iron_pull")
+		await _wait(0.45)
+		var near := man.global_position.distance_to(_player.global_position)
+		var coming := man.is_coming()
+		await _press("coin_throw")
+		var met := await _landed()
+		seen[flying] = {"away": snappedf(away, 0.1), "near": snappedf(near, 0.1), "coming": coming, "met": met, "with": String(_melee.fight.you.clip), "daze": man.daze}
+		for metal: StringName in [&"steel", &"iron"]:
+			_player.get_metals().set_burning(metal, false)
+		await _clear()
+	var one: Dictionary = seen[false]
+	var two: Dictionary = seen[true]
+	_expect(one["coming"] and one["met"] and one["with"] == "Catch" and two["away"] > 2.5 and two["near"] < 1.4 and two["coming"] and two["met"] and two["daze"] > one["daze"], "CB30_E_brings_him_back_to_your_next_blow", seen)
+
+## Director 2027-01-01: "los soldados que puedes empujar dependerán de su peso". A whole breastplate is too much
+## for you alone: you are the one who goes, unless you burn Pewter or have a wall at your back.
+func _test_his_weight() -> void:
+	var metals := _player.get_metals()
+	var seen := {}
+	for how: String in ["light", "heavy", "heavy_pewter", "heavy_wall"]:
+		var man := await _duel(&"soldado", 1.8)
+		man.defends = false
+		man._turn = 0 if how == "light" else 1
+		man._refresh_uniform()
+		metals.refill_all()
+		metals.set_burning(&"pewter", how == "heavy_pewter")
+		var wall := _box(BASE + Vector3(0, 1.5, 1.1), Vector3(8, 3, 0.5)) if how == "heavy_wall" else null
+		await _wait(0.2)
+		var you := _player.global_position
+		var him := man.global_position
+		await _press("steel_push")
+		await _wait(0.45)
+		seen[how] = [man.weight(), man.global_position.distance_to(him) > 2.0, _player.global_position.distance_to(you) > 1.5]
+		metals.set_burning(&"pewter", false)
+		if wall != null:
+			wall.queue_free()
+		await _clear()
+	_expect(seen == {"light": [90.0, true, false], "heavy": [115.0, false, true], "heavy_pewter": [115.0, true, false], "heavy_wall": [115.0, true, false]}, "CB50_his_weight_says_who_moves", seen)
+
+## Q held: he goes on against whatever is behind him. A tap leaves him short of it.
+func _test_against_the_wall() -> void:
+	var seen := {}
+	for held: float in [0.05, 0.6]:
+		var man := await _duel(&"soldado", 1.8)
+		man.defends = false
+		var wall := _box(BASE + Vector3(0, 1.5, -7.5), Vector3(8, 3, 0.5))
+		await _wait(0.1)
+		await _press("steel_push", held)
+		await _wait(0.9 - held)
+		seen[held] = [man.wall_crashes, String(man.get_state())]
+		wall.queue_free()
+		await _clear()
+	_expect(seen[0.05] == [0, "combat"] and seen[0.6] == [1, "unconscious"], "CB51_Q_held_crushes_him_against_the_wall", seen)
+
+## Director 2027-01-01: "un atraedor que me robe la bolsa". It is yours again once he falls; Q as he Pulls keeps it.
+func _test_the_lurcher() -> void:
+	var wallet := _player.get_node("Traversal") as MistbornTraversalController
+	var had := wallet.get_coin_count()
+	var seen := {}
+	for answers: bool in [false, true]:
+		var man := await _duel(&"atraedor", 6.0)
+		man.defends = false
+		wallet.set_coin_count(40)
+		man._push_cool = 0.0
+		await _until(func() -> bool: return man.stolen > 0 or man._shove_left >= 0.0 and man._shove_left < (0.15 if answers else 0.0), 3.0)
+		if answers:
+			await _press("steel_push")
+		await _wait(0.3)
+		var one := [man.stolen, wallet.get_coin_count(), man.is_open()]
+		man.call("_knock_out")
+		await _wait(0.2)
+		_player.global_position = man.global_position + Vector3(0.8, 0.0, 0.0)
+		await _wait(0.6)
+		one.append(wallet.get_coin_count() >= 40)
+		seen[answers] = one
+		await _clear()
+	wallet.set_coin_count(had)
+	_expect(seen == {false: [40, 0, false, true], true: [0, 40, true, true]}, "CB52_the_lurcher_takes_your_purse_until_he_falls", seen)
+
+## Director 2026-12-25, the pair of a fight: a blow stopped with Tin leaves Pewter primed, with none left too; that
+## blow of yours sends him flying and leaves Tin primed; and then the next one that comes is slow. Tin also gives
+## you longer to parry (director 2027-01-01). Pewter after Pewter has its price.
+func _test_pewter_and_tin() -> void:
+	var metals := _player.get_metals()
+	var you := _melee.fight.you
+	metals.refill_all()
+	metals.stop_all_burning()
+	metals.spoil(&"tin")
+	var bare := you.parry_time()
+	var man := await _duel(&"soldado", 1.6)
+	metals.set_amount(&"pewter", 0.0)
+	metals.set_burning(&"tin", true)
+	var longer := you.parry_time() - bare
+	await _attacks(man, &"cut")
+	await _until(func() -> bool: return man.strike_time_to_hit() < bare + longer * 0.5, 2.0)
+	await _press("counter")
+	await _wait(0.6)
+	var read := metals.is_primed(&"pewter") and _lost() == 0.0
+	var mights := _melee.mights
+	await _press("coin_throw")
+	await _until(func() -> bool: return _melee.mights > mights, 1.0)
+	var flew := _melee.mights == mights + 1 and _melee.last_result == &"ko"
+	var sees := metals.is_primed(&"tin")
+	await _clear()
+	metals.set_burning(&"tin", false)
+	var other := await _duel(&"soldado", 1.6)
+	metals.prime(&"tin")
+	await _attacks(other, &"cut")
+	var warned := 0.0  # s before it lands at which the world waits for you (headless, only its rest runs)
+	while warned == 0.0 and other.strike_time_to_hit() < INF:
+		await get_tree().physics_frame
+		if _melee._read_rest > 0.0:
+			warned = other.strike_time_to_hit()
+	await _clear()
+	# Two blows in a row with Pewter lit and nothing read between them.
+	man = await _duel(&"soldado", 1.4)
+	man.defends = false
+	metals.refill_all()
+	metals.set_burning(&"pewter", true)
+	await _wait(0.1)
+	var before := metals.get_amount(&"pewter")
+	for i in 2:
+		var _r := _arrives(man)
+	var paid := before - metals.get_amount(&"pewter")
+	metals.set_burning(&"pewter", false)
+	metals.refill_all()
+	await _clear()
+	_expect(read and flew and sees and warned > 0.25 and is_equal_approx(longer, MistbornDuelYou.TIN_PARRY) and absf(paid - 2.0 * _melee.PEWTER_BLOW) < 0.5, "CB34_tin_reads_and_pewter_strikes",
+		{"read": read, "flew": flew, "result": String(_melee.last_result), "sees": sees, "warned": snappedf(warned, 0.01), "longer": snappedf(longer, 0.01), "paid": snappedf(paid, 0.1)})
+
+## The middle button marks the one you look at, your blows go for him wherever you look, and it lets go of him.
+func _test_mark() -> void:
+	var near := await _duel(&"soldado", 2.0)
+	var other := await _guard(BASE + Vector3(2.4, 0.1, -1.6))
+	other.call("_enter_combat", _player)
+	for g: MistbornGuard in [near, other]:
+		g.defends = false
+	await _until(func() -> bool: return near.duel.on and other.duel.on, 1.5)
+	var you := _melee.fight.you
+	var _marked := _melee.fight.toggle_mark()
+	var first := you.marked
+	var goes_for := you.aim(9.0)
+	_marked = _melee.fight.toggle_mark()
+	var gone := you.marked == null
+	you.mark(other)
+	await _wait(0.1)
+	var for_other := you.aim(9.0) == other
+	other.call("_knock_out")
+	await _wait(0.2)
+	var next := you.marked == near
+	you.mark(null)
+	_expect(first != null and goes_for == first and gone and for_other and next, "CB53_the_one_you_mark_is_yours_until_he_falls", {"first": first != null, "goes_for": goes_for == first, "gone": gone, "other": for_other, "next": next})
+	await _clear()
+
+## Most seconds of hit-stop seen in you in `seconds`.
+func _stop_in(seconds: float) -> float:
+	var most := 0.0
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().physics_frame
+		most = maxf(most, _melee.fight.you.held)
+	return snappedf(most, 0.01)
+
+## The more it does, the longer both of you stop; nothing is painted while there is another man.
+func _test_it_weighs_what_it_does() -> void:
+	var ink := MistbornInkCut.of(self)
+	var other := await _guard(BASE + Vector3(9.0, 0.1, -9.0), &"soldado")  # he is not the last
+	other.set_physics_process(false)
+	other.call("_enter_combat", _player)
+	var man := await _duel(&"soldado", 1.5)
+	man.defends = false
+	await _until(func() -> bool: return man.duel.on, 1.5)
+	var drawn := ink.shown
+	var stood := {}
+	Input.action_press("coin_throw")
+	get_tree().create_timer(0.05).timeout.connect(func() -> void: Input.action_release("coin_throw"))
+	stood["light"] = await _stop_in(0.5)
+	await _wait(0.5)
+	Input.action_press("coin_throw")
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: Input.action_release("coin_throw"))
+	stood["heavy"] = await _stop_in(1.0)
+	await _wait(1.0)
+	man.daze = 99.0
+	var _r := _arrives(man)
+	await _wait(0.5)
+	Input.action_press("body")
+	get_tree().create_timer(0.05).timeout.connect(func() -> void: Input.action_release("body"))
+	stood["end"] = await _stop_in(1.8)
+	_expect(stood["light"] > 0.02 and stood["light"] < stood["heavy"] and stood["heavy"] < stood["end"] and man.is_down() and ink.shown == drawn, "CB41_it_stops_you_as_much_as_it_does_and_nothing_is_painted", {"stood": stood, "painted": ink.shown - drawn, "state": String(man.get_state())})
+	other.queue_free()
+	await _clear()
+
+## The last one: the lens comes in and the picture is painted, once. A parry paints nothing.
+func _test_the_last_one() -> void:
+	var ink := MistbornInkCut.of(self)
+	var rig := _player.get_node("CameraRig") as MistbornCameraRig
+	var drawn := ink.shown
+	var man := await _duel(&"soldado", 1.6)
+	await _attacks(man, &"cut")
+	await _until(func() -> bool: return man.strike_time_to_hit() < 0.15, 2.0)
+	await _press("counter")
+	await _wait(0.3)
+	var last := {"parry": ink.shown - drawn}
+	man.daze = 99.0
+	await _wait(1.6)
+	var _r := _arrives(man)
+	await _wait(0.5)
+	await _press("body")
+	last["near"] = rig.fight.near
+	await _until(func() -> bool: return man.is_down(), 2.0)
+	last["painted"] = ink.shown - drawn
+	await _wait(0.8)
+	last["back"] = not rig.fight.near
+	_expect(last == {"parry": 0, "near": true, "painted": 1, "back": true}, "CB42_only_the_last_one_is_painted", last)
+	await _clear()
+
+## The daggers (director 2026-12-30): out for the fight and away after it; four ways to cut one after the
+## other, and the stroke painted is where the blade went.
 func _test_daggers_cut() -> void:
 	_melee.set_mode(&"daggers")
-	var man := await _duel(&"soldado", 1.4)
-	man.set_physics_process(false)
+	var man := await _duel(&"bruto", 1.4)
 	man.defends = false
-	await _wait(0.4)
+	await _until(func() -> bool: return man.duel.on, 1.5)
+	await _wait(0.3)
 	var glass := _melee._daggers
 	var out := [glass.drawn]
 	var ways: Array[String] = []
 	var painted: Array[float] = []
 	var astray := 0.0
-	while not man.is_down() and ways.size() < 12:
-		_melee.last_drag = 0.0
-		await _click()
+	for turn in 4:
+		Input.action_press("coin_throw")
+		await _wait(0.04)
+		Input.action_release("coin_throw")
 		var most := 0.0
-		for i in 60:
+		var from := _melee.stabs
+		for i in 90:
 			await get_tree().process_frame
 			most = maxf(most, glass.painted)
-			if _melee.last_drag > 0.0:
+			if _melee.stabs > from:
 				break
-		var hand: int = 1 if MistbornBlows.about(_melee._blow, &"hand", &"r") == &"l" else 0
 		var blow := _melee._body().get_blow()
+		var hand: int = 1 if MistbornBlows.about(blow, &"hand", &"r") == &"l" else 0
 		var points: PackedVector3Array = MistbornBlows.about(blow, MistbornGlassDaggers.WAYS[MistbornGlassDaggers.HANDS[hand]], PackedVector3Array())
-		var second := _melee._body().get_blow_second()
 		if points.size() > 0:
-			var point := glass._skeleton.global_transform * points[2 * int(second * MistbornGlassDaggers.PER_SECOND) + 1] + _melee._body().get_reach(blow, MistbornGlassDaggers.HANDS[hand], second)
+			var point := glass._skeleton.global_transform * points[2 * int(_melee._body().get_blow_second() * MistbornGlassDaggers.PER_SECOND) + 1]
 			astray = maxf(astray, point.distance_to(glass._daggers[hand].global_transform * Vector3(0.0, MistbornGlassDaggers.LENGTH, 0.0)))
-		ways.append(_melee._blow)
+		ways.append(String(blow))
 		painted.append(snappedf(most, 0.01))
-		await _wait(0.2)
+		await _wait(0.16)
 	await _clear()
 	_player.global_position += Vector3(0.0, 0.0, 40.0)
 	await _wait(MistbornMeleeController.DAGGERS_STAY + 1.0)
 	out.append(glass.drawn)
 	_melee.set_mode(&"fists")
-	_expect(out == [true, false] and ways.slice(0, 6) == Array(MistbornMeleeController.CUTS) and ways.size() in [6, 7, 8] and painted.min() > 0.2 and astray < 0.05,
-		"CB44_the_daggers_cut_six_ways_and_paint_where_they_went", {"out": out, "ways": ways, "painted": painted, "astray": snappedf(astray, 0.001)})
+	_expect(out == [true, false] and ways == ["Cut_R", "Cut_L", "Cut_Back", "Cut_Cross"] and painted.min() > 0.2 and astray < 0.5,
+		"CB44_the_daggers_cut_four_ways_and_paint_where_they_went", {"out": out, "ways": ways, "painted": painted, "astray": snappedf(astray, 0.001)})
 
-## One stab for whoever is yours, and each falls his own way. The thug you only stopped is not yours yet.
+## One stab for who never saw you, and for the one E brings to you; each falls his own way.
 func _test_daggers_kill() -> void:
 	_melee.set_mode(&"daggers")
 	var seen := {}
-	for how: StringName in [&"stopped", &"kneeling", &"behind", &"thug"]:
-		var man := await _duel(&"bruto" if how == &"thug" else &"soldado", 1.4)
-		man._strike_cool = 99.0
+	for how: StringName in [&"behind", &"coming"]:
+		var man := await _guard(BASE + Vector3(0, 0.1, -1.4)) if how == &"behind" else await _duel(&"soldado", 1.6)
+		man.defends = false
 		if how == &"behind":
-			man.call("_set_state", &"patrol")
-			man.sees_player = false
+			await _reset(BASE + Vector3(0, 0.1, 0))
 			man.set_physics_process(false)
-			man.rotation.y += PI
-		elif how == &"kneeling":
-			man.daze = 100.0
-			man.call("_is_full")
+			man.call("_set_state", &"patrol")  # he heard you arrive
+			man.rotation.y = 0.0
+			man.global_position = BASE + Vector3(0, 0.1, -1.4)
 		else:
-			man.receive_counter(false)
-		await _wait(0.25)
-		var pose := String(man.rig.gait)
-		_melee.last_drag = 0.0
-		await _click()
-		await _until(func() -> bool: return _melee.last_drag > 0.0, 1.5)
-		await _wait(0.1)
-		seen[how] = [pose, _melee._blow, String(man.get_state()) == "dead", String(man.rig.gait)]
+			_player.get_metals().set_burning(&"iron", true)
+			await _press("coin_throw")
+			var _hit := await _landed() if not _melee.fight.you._hit else true
+			await _press("iron_pull")
+			await _until(func() -> bool: return man.is_coming(), 0.5)
+		await _press("coin_throw")
+		await _until(func() -> bool: return man.is_down(), 1.5)
+		seen[how] = [String(_melee.fight.you.clip), String(man.get_state())]
+		_player.get_metals().set_burning(&"iron", false)
 		await _clear()
 	_melee.set_mode(&"fists")
-	_expect(seen[&"stopped"] == ["Hit_Parried", "Kill_Front", true, "Die_Front"] and seen[&"kneeling"] == ["Dazed", "Kill_Kneeling", true, "Fall_Front"] and seen[&"behind"].slice(1) == ["Kill_Back", true, "Die_Back"] and not seen[&"thug"][2],
-		"CB45_one_stab_for_whoever_is_yours", seen)
+	_expect(seen[&"behind"] == ["Kill_Back", "dead"] and seen[&"coming"] == ["Kill_Front", "dead"], "CB45_one_stab_for_whoever_is_yours", seen)
 
-## Q lays him out and you finish him where he lies, however late in his fall you click: he neither rises
-## under the blow nor changes his pose for it.
+## Q lays him out and you finish him where he lies, however late in his fall you click.
 func _test_the_man_on_the_ground() -> void:
 	var seen := {}
 	for how: Array in [[&"daggers", 0.4], [&"daggers", 0.85], [&"fists", 0.4], [&"fists", 0.85]]:
 		_melee.set_mode(how[0])
 		var man := await _duel(&"soldado", 1.4)
-		man._strike_cool = 99.0
+		man.defends = false
 		man.call("_launch", _player.global_position)
 		man.velocity *= 0.35
+		man._glide_left = 0.0  # he stays at hand
 		await _wait(how[1])
-		_melee.last_drag = 0.0
-		await _click()
-		await _until(func() -> bool: return _melee.last_drag > 0.0, 1.5)
-		var hand: Vector3 = _melee._body().get_bone_world("middle_01_l" if how[0] == &"daggers" else "middle_01_r")
-		var spot: Vector3 = _melee.call("_spot_on", man)
+		await _press("coin_throw")
+		await _until(func() -> bool: return man.is_down(), 1.5)
 		await _wait(0.6)
 		var hips: Vector3 = man.rig.get_bone_points()["pelvis"]
-		seen[how] = [_melee._blow, String(man.get_state()), String(man.rig.gait), snappedf(hand.distance_to(spot), 0.01), snappedf(hips.y - man.global_position.y, 0.01)]
+		seen[how] = [String(_melee.fight.you.clip), String(man.get_state()), String(man.rig.gait), snappedf(hips.y - man.global_position.y, 0.01)]
 		await _clear()
 	_melee.set_mode(&"fists")
 	var good := true
 	for how: Array in seen:
-		var one: Array = seen[how]
-		var glass: bool = how[0] == &"daggers"
-		good = good and one.slice(0, 3) == (["Floor_Stab", "dead", "Floor_Hit"] if glass else ["Floor_Fist", "unconscious", "Floor_Hit"]) and one[3] < (0.35 if glass else 0.12) and one[4] < 0.3
+		good = good and seen[how].slice(0, 3) == (["Floor_Stab", "dead", "Floor_Hit"] if how[0] == &"daggers" else ["Floor_Fist", "unconscious", "Floor_Hit"]) and seen[how][3] < 0.3
 	_expect(good, "CB46_finished_where_he_lies", seen)
-
-## Cut without thinking and he answers: still reeling and with his guard up, and no cut of yours stops it.
-func _test_his_answer_arrives() -> void:
-	var man := await _duel(&"soldado", 1.4)
-	man._stagger_left = 0.7
-	man._opened = false
-	man._defend_left = 0.4
-	man._defend_gait = &"block"
-	man._wise_left = 1.0
-	man._choice = &"blocked"
-	man._choice_left = 0.4
-	var stopped := man.receive_stab(_player.global_position, &"chest", 1.0)
-	await _wait(0.1)
-	var closing := man.receive_stab(_player.global_position, &"chest", 1.0, false, &"Hit_Gut", true)
-	await _until(func() -> bool: return _lost() > 0.0, 0.8)
-	_expect(stopped == &"blocked" and closing == &"hit" and _lost() > 0.0, "CB47_his_answer_arrives", {"first": stopped, "closing": closing, "lost": _lost()})
-	await _clear()

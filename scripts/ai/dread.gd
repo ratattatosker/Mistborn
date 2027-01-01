@@ -25,7 +25,7 @@ const FADE_FACING_YOU := 0.03
 const SOOTHER_FADE := 0.05
 const SOOTHER_RANGE := 18.0
 ## How much of a scare each kind takes in.
-const TAKES := {&"soldado": 1.0, &"ojo_estano": 1.1, &"lanzamonedas": 0.8, &"buscador": 0.7, &"aplacador": 0.7, &"matabrumas": 0.5, &"bruto": 0.4}
+const TAKES := {&"soldado": 1.0, &"ojo_estano": 1.1, &"lanzamonedas": 0.8, &"atraedor": 0.8, &"buscador": 0.7, &"aplacador": 0.7, &"matabrumas": 0.5, &"bruto": 0.4}
 const WHISPERS: Array[String] = ["¿Has oído eso?", "Hay algo en la bruma...", "No te separes de mí.", "Ese no era el viento.", "Mi abuela hablaba de espectros.", "¿Dónde están los demás?"]
 const DREADS: Array[String] = ["Es un nacido de la bruma...", "Nos está cazando.", "¡No pienso morir por este sueldo!", "No mires a la bruma. No la mires.", "Se los lleva sin hacer ruido."]
 

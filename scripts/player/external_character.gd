@@ -24,7 +24,8 @@ extends Node3D
 ## needed for UAL1 Standard when the clips are embedded in the character GLB.
 ## Default: 22 combat/utility clips from Quaternius UAL2 (CC0, same skeleton as UAL1),
 ## kept apart so character.glb stays untouched (director 2026-12-18).
-@export var external_animation_library: AnimationLibrary = preload("res://assets/characters/ual2_combat.res")
+const SWORD: AnimationLibrary = preload("res://assets/characters/ual2_combat.res")
+@export var external_animation_library: AnimationLibrary = SWORD
 @export var external_animation_library_name: StringName = &"ual2"
 
 @export_category("Locomotion Animation")
@@ -94,10 +95,7 @@ var npc_fighting := false
 var npc_backwards := false
 ## What the player stands in while a fight is on ("Fists", "Blades" or "").
 var fight_stance := ""
-## Running at the man you are about to hit (melee_controller.gd): the legs sprint at that speed.
-var rushing := false
 var _drag_left := 0.0
-var _fist_reach: MistbornFistReach
 var _foot_plant: MistbornFootPlant
 var _jolt: Tween
 var _npc_cycle_count: int = 0
@@ -107,6 +105,10 @@ var _power_pose: MistbornPowerPoseModifier
 ## Clip of the body in allomantic flight (MistbornFlightBody.POSES), "" when it is not flying.
 var flight_pose := ""
 var _heavy_landing_request := 0.0
+## The fight has this body (scripts/combat): its clips and their pace are the fight's, not the legs'.
+var lent := false
+var lent_blow := &""
+var _body_pose: MistbornBodyPose
 var _landing_hold := 0.0
 ## Bible P07: height (m) of the pivot the body leans around (about the hips).
 @export_range(0.3, 1.5, 0.05) var body_lean_pivot_height: float = 0.95
@@ -772,8 +774,6 @@ func _select_locomotion_key(state: String, horizontal_speed: float) -> String:
 	var moving := h > (0.15 if was_moving else 0.15 + speed_hysteresis)
 	if crouched:
 		return "CROUCH_MOVING" if moving else "CROUCH_IDLE"
-	if rushing:
-		return "SPRINT"
 	if not moving:
 		return fight_stance if _resolved_clips.has(fight_stance) else "IDLE"
 	var jog_threshold := _ref_walk_speed * jog_speed_ratio
@@ -911,6 +911,9 @@ func _on_touchdown(state: String, horizontal_speed: float, step: float) -> void:
 func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: float) -> void:
 	if _animation_player == null:
 		return
+	if lent:
+		_animation_player.advance(delta)
+		return
 	if _foot_plant != null:
 		var eye := get_viewport().get_camera_3d()
 		_foot_plant.active = eye != null and eye.global_position.distance_squared_to(global_position) < FEET_SEEN * FEET_SEEN
@@ -1011,11 +1014,6 @@ func _create_power_pose() -> void:
 	_power_pose.setup(_animation_player)
 	if not _power_pose.has_pose_clips():
 		print("POWER_POSE | no aim/spell clips found: arms stay on the body animation")
-	_fist_reach = MistbornFistReach.new()
-	_fist_reach.name = "FistReach"
-	_fist_reach.feet = _foot_plant
-	_skeleton.add_child(_fist_reach)
-	_fist_reach.setup(_animation_player)
 
 ## kind: &"steel", &"iron" or &"" · vertical: y of the unit direction to the metal.
 var _shield_pose: MistbornPowerPoseModifier
@@ -1087,38 +1085,20 @@ func play_action(key: String, contact_in := -1.0) -> bool:
 	_action_left = (float(SEGMENT[key][1]) if SEGMENT.has(key) else _clip_length(key) * (1.0 if MistbornBlows.LIBRARY.has_animation(key) else 0.85)) - skipped
 	return true
 
-## The blow `key` lands `off` metres away from where its fist would go: the arm makes it up.
-func reach_for(key: String, off: Vector3) -> void:
-	if _fist_reach != null:
-		_fist_reach.aim(StringName(key), off)
-
-## It lands now: the pose of the contact, to the frame, and `seconds` of weight.
-func land_blow(key: String, seconds: float) -> void:
-	if _current_key == key and _action_left > 0.0 and _contact_of(key) >= 0.0:
-		_animation_player.seek(_contact_of(key), true)
-	drag(seconds)
-
 ## The body almost stops for `seconds` and picks up its pace again (MistbornBlows.drag_rate).
 func drag(seconds: float) -> void:
 	_drag_left = maxf(_drag_left, seconds + MistbornBlows.DRAG_OUT)
 	if _animation_player != null:  # from this very frame: one more at full speed and the fist is past him
 		_animation_player.speed_scale = _clip_speed_base * _time_scale * MistbornBlows.drag_rate(_drag_left)
 
-## The blow (blows.gd) this body throws or takes now, or &""; the second of it it is at; and how far (m,
-## world) that hand has left its way to land on him.
+## The blow (blows.gd) this body throws or takes now, or &""; the second of it it is at.
 func get_blow() -> StringName:
+	if lent:
+		return lent_blow if String(_animation_player.current_animation) == "blows/" + lent_blow else &""
 	return StringName(_current_key) if _action_left > 0.0 and MistbornBlows.LIBRARY.has_animation(_current_key) else &""
 
 func get_blow_second() -> float:
 	return _animation_player.current_animation_position
-
-func get_reach(blow: StringName, hand: StringName, second: float) -> Vector3:
-	return _fist_reach.at(blow, hand, second) if _fist_reach != null else Vector3.ZERO
-
-## You walk on: what is left of a blow, or of a blow taken, is over.
-func cut_blow() -> void:
-	if _action_left > 0.0 and MistbornBlows.LIBRARY.has_animation(_current_key):
-		_action_left = 0.0
 
 ## A blow from `from` reaches this body (the player's): by the side it comes from and its weight.
 func take_blow(from: Vector3, strong: bool) -> void:
@@ -1516,9 +1496,42 @@ func get_allomantic_sight_socket() -> Node3D:
 	return _sight_socket
 
 func set_movement_state(state: String, horizontal_speed: float, vertical_speed: float, grounded: bool) -> void:
-	if _animation_player == null or not is_instance_valid(_animation_player) or npc_mode:
+	if _animation_player == null or not is_instance_valid(_animation_player) or npc_mode or lent:
 		return
 	_update_visual_state(state, horizontal_speed, vertical_speed, grounded, get_process_delta_time() if not Engine.is_in_physics_frame() else get_physics_process_delta_time())
+
+## Hands the body to the fight, or takes it back where the legs are.
+func lend(on: bool) -> AnimationPlayer:
+	lent = on
+	lent_blow = &""
+	_action_left = 0.0
+	_current_clip = &""
+	_current_key = ""
+	_npc_gait = &""
+	if _foot_plant != null:
+		_foot_plant.active = not on
+	if not npc_mode:
+		_animation_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS if on else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	_set_clip_speed(1.0)
+	return _animation_player
+
+func set_pace(value: float) -> void:
+	_set_clip_speed(value)
+
+func clip_of(key: String) -> StringName:
+	return _clip_for_key(key)
+
+## Chest, arms in guard and how a blow shakes it, over whatever clip plays.
+func get_body_pose() -> MistbornBodyPose:
+	if _body_pose == null:
+		_body_pose = MistbornBodyPose.new()
+		_skeleton.add_child(_body_pose)
+	return _body_pose
+
+## Into the clip that plays, as if it had begun `seconds` ago.
+func skip_to(seconds: float) -> void:
+	if _animation_player != null and _animation_player.is_playing():
+		_animation_player.seek(seconds, true)
 
 ## Pass 15: Focus bullet-time slows the character's animation together with its motion.
 func set_time_scale(scale: float) -> void:

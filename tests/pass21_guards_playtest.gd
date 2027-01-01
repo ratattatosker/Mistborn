@@ -89,6 +89,7 @@ func _reset(pos: Vector3) -> void:
 	for a in ["move_forward", "move_backward", "move_left", "move_right", "sprint", "crouch", "jump", "listen"]:
 		Input.action_release(a)
 	_clear()
+	(_player.get_node("Melee") as MistbornMeleeController).fight.you.let_go()  # the last blow you took still moves you
 	_player.global_position = pos
 	_player.velocity = Vector3.ZERO
 	_vitals.rest()
@@ -573,17 +574,16 @@ func _test_alarm_brings_others() -> void:
 func _test_strike_hits() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -1.3))
 	var g := _guard(BASE)
-	g.defends = false
 	var hp := _vitals.health
-	var t := await _wait_for(func(): return g.strikes_landed > 0, 4.0)
-	_expect(t > 0.0 and hp - _vitals.health > 15.0, "GD11_guard_strikes_after_a_windup", {"seconds": t, "damage": hp - _vitals.health})
+	var t := await _wait_for(func(): return g.strikes_landed > 0, 8.0)
+	_expect(t > 0.7 and hp - _vitals.health > 5.0, "GD11_guard_strikes_after_a_windup", {"seconds": t, "damage": hp - _vitals.health})
 
 func _test_strike_can_be_dodged() -> void:
 	await _reset(BASE + Vector3(0, 0.1, -1.3))
 	var g := _guard(BASE)
-	await _wait_for(func(): return g.rig.gait == &"strike" and g.rig.strike_phase > 0.15, 4.0)
+	await _wait_for(func(): return g.strike_time_to_hit() < 0.5, 8.0)
 	var hp := _vitals.health
-	_player.global_position = BASE + Vector3(0, 0.1, -5.5)
+	_player.global_position += Vector3(4.2, 0.0, 0.0)
 	await _wait(0.6)
 	_expect(is_equal_approx(hp, _vitals.health) and g.strikes_landed == 0, "GD12_stepping_out_during_windup_dodges", {"hp": _vitals.health})
 
@@ -593,11 +593,13 @@ func _test_pewter_softens_strike() -> void:
 	await _frames(3)
 	var g := _guard(BASE)
 	g.defends = false
+	await _wait_for(func(): return g.duel.on, 4.0)
+	g.duel.begin(&"cut", false)
 	var hp := _vitals.health
 	await _wait_for(func(): return g.strikes_landed > 0, 4.0)
 	var dmg := hp - _vitals.health
 	_metals.set_burning(&"pewter", false)
-	_expect(dmg > 0.0 and dmg < g.strike_damage * 0.8, "GD13_pewter_softens_the_blow", {"damage": dmg})
+	_expect(dmg > 0.0 and dmg < MistbornDuelFoe.ATTACKS[&"cut"].life * 0.8, "GD13_pewter_softens_the_blow", {"damage": dmg})
 
 func _test_rooftop_out_of_reach() -> void:
 	await _reset(BASE)

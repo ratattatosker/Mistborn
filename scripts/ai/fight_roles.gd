@@ -6,7 +6,7 @@ extends RefCounted
 ##  - &"bell", the most frightened: where there is a bell, he runs to ring it. Stop him and nobody comes.
 ##  - &"breaker", the strongest: his are the blows that go through a held guard.
 ##  - &"flank", the quickest of the rest: he works round to your back.
-## guard.gd plays them. Two at a time still swing at you (MAX_ATTACKERS).
+## guard.gd plays them. Who swings at you, and when, is the fight's to say (combat/duel.gd).
 
 const NEAR := 18.0
 const EVERY := 24  # physics frames between one deal and the next

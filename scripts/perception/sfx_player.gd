@@ -64,7 +64,7 @@ func play(id: String, volume_db: float = -4.0, pitch: float = 1.0) -> void:
 	p.pitch_scale = pitch
 	p.play()
 
-func play_at(id: String, position: Vector3, volume_db: float = 0.0) -> void:
+func play_at(id: String, position: Vector3, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	played.append(id)
 	if DisplayServer.get_name() == "headless":
 		return
@@ -76,4 +76,5 @@ func play_at(id: String, position: Vector3, volume_db: float = 0.0) -> void:
 	p.stream = s
 	p.global_position = position
 	p.volume_db = volume_db
+	p.pitch_scale = pitch
 	p.play()

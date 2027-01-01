@@ -7,9 +7,9 @@ class_name MistbornDetectionHUD
 ## it only suspects, amber as it gets sure, red once it fights you. A guard who fights
 ## you in plain view has his own stroke of health over his head, so the red one is only for
 ## those off screen. Nothing is drawn for guards that have noticed nothing: never a radar.
-## A blow on its way shows over his head the key it asks for, inside a ring that closes with it; the
-## colour says which kind it is (guard.gd Blow: white, gold, red, blue). From off screen, an arrow
-## of that colour points at him. A gold line under his bar: he is open, finish him.
+## His charge, his crate or his Push shows over his head the key it asks for, inside a ring that closes with
+## it (guard.gd Blow: red, blue). From off screen, an arrow of that colour points at him. The blows of the
+## fight are scripts/combat/duel_hud.gd's. A gold line under his bar: he is open, finish him.
 ## Being discovered (no guard fighting you -> one does): a pale pulse at the screen edges (red
 ## there means you are bleeding, hurt_hud.gd), a camera jolt, a low hit and combat drums that
 ## fade out once nobody fights you.
@@ -25,8 +25,8 @@ const ARC_WIDTH := 13.0
 const PULSE_SECONDS := 0.7
 const MOST_ARCS := 4
 ## By MistbornGuard.Blow.
-const ASKS: Array[Color] = [S.INK, S.GOLD, Color(1.0, 0.24, 0.16, 1.0), Color(0.42, 0.72, 1.0, 1.0)]
-const ASK_KEYS: Array[StringName] = [&"counter", &"counter", &"sprint", &"steel_push"]
+const ASKS: Array[Color] = [S.INK, Color(1.0, 0.24, 0.16, 1.0), Color(0.42, 0.72, 1.0, 1.0)]
+const ASK_KEYS: Array[StringName] = [&"counter", &"sprint", &"steel_push"]
 const DRUMS_DB := -9.0
 const DRUMS_CALM_SECONDS := 4.0
 
@@ -240,7 +240,7 @@ func _draw_daze(guard: MistbornGuard, at: Vector2) -> void:
 ## is time to press it.
 func _draw_ask(guard: MistbornGuard, at: Vector2) -> void:
 	var left := guard.strike_time_to_hit()
-	if is_inf(left):
+	if is_inf(left) or guard.duel.lands_in() < INF:
 		return
 	var now := left <= _in_time(guard.blow)
 	var col := ASKS[guard.blow]
@@ -251,17 +251,11 @@ func _draw_ask(guard: MistbornGuard, at: Vector2) -> void:
 	if not now:
 		var wide := 40.0 + 44.0 * clampf(left / 0.9, 0.0, 1.0)
 		S.sign_at(_draw, S.Sign.RING, at, wide, col)
-		if guard.blow != MistbornGuard.Blow.WHITE:
-			S.sign_at(_draw, S.Sign.RING, at, wide * 1.12, Color(col, 0.6), 1.7)
+		S.sign_at(_draw, S.Sign.RING, at, wide * 1.12, Color(col, 0.6), 1.7)
 
 ## Seconds before it lands in which the key it asks for works.
 func _in_time(blow: MistbornGuard.Blow) -> float:
-	var player := get_tree().get_first_node_in_group("mistborn_player")
-	var melee := player.get_node_or_null("Melee") as MistbornMeleeController if player != null else null
-	match blow:
-		MistbornGuard.Blow.RED: return MistbornMeleeController.DODGE_SAFE
-		MistbornGuard.Blow.BLUE: return MistbornMeleeController.RETURN_SECONDS
-	return melee.get_counter_window() if melee != null else 0.0
+	return MistbornDuelYou.STEP[&"step"][2] if blow == MistbornGuard.Blow.RED else MistbornMeleeController.RETURN_SECONDS
 
 ## Whoever strikes from where you do not look (director 2026-12-23: "no entiendo qué pasa").
 func _draw_threats(center: Vector2, far: float) -> void:
@@ -270,7 +264,7 @@ func _draw_threats(center: Vector2, far: float) -> void:
 		return
 	for g: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
 		var left := g.strike_time_to_hit()
-		if is_inf(left):
+		if is_inf(left) or g.duel.lands_in() < INF:
 			continue
 		var head := g.global_position + Vector3.UP * 1.6
 		if not cam.is_position_behind(head) and get_viewport().get_visible_rect().has_point(cam.unproject_position(head)):

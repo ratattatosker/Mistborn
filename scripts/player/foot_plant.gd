@@ -132,7 +132,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		# The sole lies on the slope, turned over the ball of the foot.
 		var tilt := Basis(Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, (body.basis.inverse() * _slope[i]).normalized()), _on_ground))
 		var ankle := pose.origin - ball
-		MistbornFistReach.bend(skeleton, _legs[i], goes[i] - ball + tilt * ankle - ankle, Vector3.BACK)
+		MistbornLimb.bend(skeleton, _legs[i], goes[i] - ball + tilt * ankle - ankle, Vector3.BACK)
 		if _slope[i].y < 0.999:
 			pose.origin = skeleton.get_bone_global_pose(foot).origin
 			pose.basis = tilt * pose.basis

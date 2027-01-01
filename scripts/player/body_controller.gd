@@ -88,6 +88,8 @@ func _physics_process(delta: float) -> void:
 func _on_press() -> void:
 	match _phase:
 		Phase.IDLE:
+			if (_player.get_node("Melee") as MistbornMeleeController).fight.kneeling() != null and _player.is_on_floor():
+				return  # the fight ends him (duel_you.gd)
 			if not _player.is_on_floor():
 				_victim = sky_target()
 				if _victim != null:

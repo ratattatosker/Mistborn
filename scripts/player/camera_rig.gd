@@ -73,20 +73,9 @@ extends Node3D
 @export_range(0.0, 2.5, 0.05) var look_ahead_max_distance: float = 0.45
 @export_range(1.0, 14.0, 0.5) var look_ahead_smoothing: float = 3.0
 
-## A fight is seen from close over the shoulder (director 2026-12-23, God of War Ragnarök); your
-## body stays clear of the man in front (2026-12-22). Framed as Ragnarök frames Kratos (measured
-## 2026-12-24): a little over half the height of the picture, his head just above its middle, a
-## third in from the left.
-@export_range(-2.0, 3.0, 0.05) var fight_distance_bonus: float = -1.6
-@export_range(0.0, 1.8, 0.05) var fight_shoulder: float = 0.85
-@export_range(-0.5, 1.0, 0.05) var fight_height_bonus: float = -0.1
-@export_range(40.0, 60.0, 1.0) var fight_fov: float = 50.0
+## A fight is seen from close over the shoulder (director 2026-12-23, God of War Ragnarök): duel_view.gd.
 var _fight_blend := 0.0
-## With the mouse still, the view turns until the man you hit is seen beside you and not behind your
-## back (rad to your right; s without moving the mouse; rad/s).
-const FIGHT_BESIDE := 0.42
-const FIGHT_TURN_DELAY := 0.35
-const FIGHT_TURN_RATE := 0.8
+var fight: MistbornDuelView
 
 @export_category("Biblia S-CAM")
 ## -1: follow Player.bible_controls · 0: classic Pass 15 camera · 1: bible camera.
@@ -180,6 +169,7 @@ var _follow_y := 1.55
 
 func _ready() -> void:
 	_camera = $Camera3D
+	fight = MistbornDuelView.new(self)
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.fov = base_fov
 	_player = get_parent() as CharacterBody3D
@@ -213,6 +203,8 @@ func add_shake(amount: float) -> void:
 	if not is_bible_camera():
 		return
 	_shake_trauma = clampf(_shake_trauma + maxf(amount, 0.0), 0.0, 1.0)
+	if fight != null:
+		fight.shake(amount)
 
 ## A blow snaps your head away from it (`from`, world) and it springs back (director 2026-12-23).
 var _kick := Vector3.ZERO
@@ -286,7 +278,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look_idle_left = 0.18
 		_mouse_idle_time = 0.0
 		var sensitivity := mouse_sensitivity * (aim_sensitivity_scale if _is_combat_aiming() else 1.0)
-		_yaw -= deg_to_rad(motion.relative.x * sensitivity)
+		if _is_combat_aiming() or not fight.takes(motion.relative.x, _duel()):
+			_yaw -= deg_to_rad(motion.relative.x * sensitivity)
 		var pitch_sign := -1.0 if invert_y else 1.0
 		_pitch -= deg_to_rad(motion.relative.y * sensitivity) * pitch_sign
 		_pitch = clampf(_pitch, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
@@ -393,12 +386,6 @@ func _process(delta: float) -> void:
 
 	# ---- Field of view ----------------------------------------------------------------
 	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
-	var man := melee.get_struck() if melee != null else null
-	if man != null and _mouse_idle_time >= FIGHT_TURN_DELAY and not _is_look_locked_for_playtest():
-		var side := wrapf(rotation.y - atan2(_player.global_position.x - man.global_position.x, _player.global_position.z - man.global_position.z), -PI, PI)
-		if absf(side) < FIGHT_BESIDE:
-			_yaw += minf(FIGHT_TURN_RATE * delta, FIGHT_BESIDE - side)
-
 	var target_fov := base_fov
 	if motion_framing_active and speed_ratio > 0.0:
 		var fov_progress := pow(speed_ratio, maxf(speed_fov_curve_power, 0.01))
@@ -428,10 +415,6 @@ func _process(delta: float) -> void:
 	var snap := AIM_RATE if aiming or _aim_blend > 0.0 else 0.0
 	_recoil *= exp(-RECOIL_DECAY * delta)
 	var aim_ease := _aim_blend * _aim_blend * (3.0 - 2.0 * _aim_blend)
-	target_fov = lerpf(target_fov, fight_fov, smoothstep(0.0, 1.0, _fight_blend))
-	var coming := Time.get_ticks_msec() < _near_until
-	_near = lerpf(_near, _near_wanted if coming else 0.0, 1.0 - exp(-(16.0 if coming else 4.0) * delta))
-	target_fov -= CLOSER_FOV * _near
 	target_fov = lerpf(target_fov, aim_fov, aim_ease) + 2.5 * _recoil
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-(fov_smoothing + 9.0 * _launch + snap) * delta))
 
@@ -447,7 +430,7 @@ func _process(delta: float) -> void:
 	if bible:
 		desired_follow_height += bible_focus_height_bonus * focus_ease
 	_follow_y = lerpf(_follow_y, desired_follow_height, 1.0 - exp(-2.5 * delta))
-	position.y = _follow_y + fight_height_bonus * smoothstep(0.0, 1.0, _fight_blend) + (float(_player.call("get_step_lag")) if _player != null and _player.has_method("get_step_lag") else 0.0)
+	position.y = _follow_y + (float(_player.call("get_step_lag")) if _player != null and _player.has_method("get_step_lag") else 0.0)
 
 	# ---- Look-ahead (tiny; large lateral pivot drift reads as the world sliding) -------
 	var desired_look_ahead := Vector3.ZERO
@@ -483,9 +466,7 @@ func _process(delta: float) -> void:
 		if total_speed > 14.0:
 			distance_bonus += high_speed_distance_bonus * speed_ratio
 	var desired_shoulder := lerpf(shoulder_offset, FLIGHT_SHOULDER, _gear) if bible else lerpf(shoulder_offset, shoulder_offset * shoulder_offset_at_speed, speed_ratio)
-	_fight_blend = move_toward(_fight_blend, 1.0 if melee != null and melee.in_fight else 0.0, delta / 0.6)
-	distance_bonus += fight_distance_bonus * _fight_blend - CLOSER * _near
-	desired_shoulder = lerpf(desired_shoulder, fight_shoulder, _fight_blend)
+	_fight_blend = move_toward(_fight_blend, 1.0 if melee != null and (melee.fight.you.on or melee.in_fight and not Input.is_action_pressed(&"sprint")) else 0.0, delta / 0.6)
 	if bible and focus_ease > 0.0:
 		# S-CAM-01: over the shoulder while Focus is held (eased with the Focus blend).
 		var full_distance := base_distance + distance_bonus
@@ -500,7 +481,7 @@ func _process(delta: float) -> void:
 	# Pull in fast when something blocks the camera; ease back out slowly.
 	var distance_rate := distance_smoothing * (3.0 if desired_distance < _current_distance else 1.0) + snap
 	_current_distance = lerpf(_current_distance, desired_distance, 1.0 - exp(-distance_rate * delta))
-	var shoulder_scale := clampf(_current_distance / maxf(base_distance + minf(fight_distance_bonus, 0.0) * _fight_blend, 0.01), 0.35, 1.0)
+	var shoulder_scale := clampf(_current_distance / maxf(base_distance, 0.01), 0.35, 1.0)
 	if bible and focus_ease > 0.0:
 		shoulder_scale = lerpf(shoulder_scale, 1.0, focus_ease)
 	if aim_ease > 0.0:
@@ -518,11 +499,11 @@ func _process(delta: float) -> void:
 	elif _camera.h_offset != 0.0 or _camera.v_offset != 0.0:
 		_camera.h_offset = 0.0
 		_camera.v_offset = 0.0
-	if _kick != Vector3.ZERO:
-		_kick *= exp(-9.0 * delta)
-		if _kick.length() < 0.0005:
-			_kick = Vector3.ZERO
-		_camera.rotation = _kick
+	_kick *= exp(-9.0 * delta)
+	if _kick.length() < 0.0005:
+		_kick = Vector3.ZERO
+	_camera.rotation = _kick
+	_show_the_fight(delta, smoothstep(0.0, 1.0, _fight_blend) * (1.0 - aim_ease) * (1.0 - focus_ease))
 
 	if _player != null:
 		var fade := 1.0
@@ -531,6 +512,32 @@ func _process(delta: float) -> void:
 		if _player.has_method("set_camera_occlusion_fade"):
 			_player.set_camera_occlusion_fade(fade)
 
+func _duel() -> MistbornDuel:
+	var melee := _player.get_node_or_null("Melee") as MistbornMeleeController if _player != null else null
+	return melee.fight if melee != null else null
+
+## The picture of the fight over this one, as far as `how_much` says; a drawn frame is all of it.
+func _show_the_fight(delta: float, how_much: float) -> void:
+	var duel := _duel()
+	if duel == null or how_much <= 0.0 and fight.drawn.is_empty():
+		fight.rest()
+		return
+	_yaw = fight.step(delta, duel, _yaw, _pitch, _mouse_idle_time if not _is_look_locked_for_playtest() else 0.0)
+	if not fight.drawn.is_empty():
+		how_much = 1.0
+	_camera.global_transform = _camera.global_transform.orthonormalized().interpolate_with(fight.at, how_much)
+	_camera.fov = lerpf(_camera.fov, fight.lens, how_much)
+
+## As far as the lens can go from `from` to `to` without a wall in between.
+func clear_way(from: Vector3, to: Vector3) -> Vector3:
+	var sweep := PhysicsShapeQueryParameters3D.new()
+	sweep.shape = _sphere_shape
+	sweep.transform = Transform3D(Basis(), from)
+	sweep.motion = to - from
+	sweep.collision_mask = 1
+	sweep.exclude = [_player.get_rid()]
+	return from.lerp(to, float(get_world_3d().direct_space_state.cast_motion(sweep)[0]))
+
 const AIM_RATE := 16.0
 const RECOIL_BACK := 0.22
 const RECOIL_DECAY := 11.0
@@ -538,18 +545,6 @@ const RECOIL_DECAY := 11.0
 func add_recoil(strength: float) -> void:
 	if is_bible_camera():
 		_recoil = clampf(_recoil + strength * speed_effects_scale, -1.0, 1.2)
-
-## The lens comes in for a moment and goes back by itself: whole for the last man to fall, a hand for a blow
-## you turn (director 2026-12-30). Real seconds: the world may be standing still.
-const CLOSER := 0.9  # m
-const CLOSER_FOV := 7.0
-var _near := 0.0
-var _near_wanted := 0.0
-var _near_until := 0
-func come_close(how_much: float, seconds: float) -> void:
-	if is_bible_camera():
-		_near_wanted = how_much * speed_effects_scale
-		_near_until = Time.get_ticks_msec() + int(seconds * 1000.0)
 
 func _depth_under_crosshair() -> float:
 	var from := _camera.global_position

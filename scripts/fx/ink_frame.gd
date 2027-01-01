@@ -1,12 +1,10 @@
 class_name MistbornInkFrame
 extends MeshInstance3D
 
-## For three frames the picture is a drawing: strokes that close in on the blow and the two bodies cut out in
-## light, he with red (director 2026-12-30: only a parry to the instant, the last man down and a fall on
-## somebody), always in the same colours. Nothing reads the screen: one card over the world and a second coat
-## on the bodies; what is written on the glass goes with the world. Options can turn it off (`painted_frames`).
+## The picture turned into a drawing: strokes that close in on the blow and the two bodies cut out in light, he
+## with red, always in the same colours. Nothing reads the screen: one card over the world and a second coat on
+## the bodies. What draws it, and when, is ink_cut.gd. Options can turn it off (`painted_frames`).
 
-const FRAMES := 3
 const GROUP := &"mistborn_ink_frame"
 const PAPER := preload("res://scripts/fx/ink_paper.gdshader")
 const FIGURE := preload("res://scripts/fx/ink_figure.gdshader")
@@ -16,7 +14,6 @@ const COLOURS := {&"ground": Vector3(0.007, 0.009, 0.022), &"stroke": Vector3(0.
 
 ## Drawings so far (tests).
 var shown := 0
-var _left := 0
 var _coated := {}  # mesh: the coat it wore before
 var _paper: ShaderMaterial
 
@@ -31,11 +28,6 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3.ONE * -100000.0, Vector3.ONE * 200000.0)
 	visible = false
-
-static func flash(from: Node, at: Vector3, you: Node, him: Node) -> void:
-	var frame := from.get_tree().get_first_node_in_group(GROUP) as MistbornInkFrame
-	if frame != null:
-		frame._flash(at, you, him)
 
 func _flash(at: Vector3, you: Node, him: Node) -> void:
 	var settings := get_node_or_null("/root/GameSettings")
@@ -52,7 +44,6 @@ func _flash(at: Vector3, you: Node, him: Node) -> void:
 	_paper.set_shader_parameter(&"seed", float(shown % 17))
 	_coat(you, 0.0)
 	_coat(him, 1.0)
-	_left = FRAMES
 	visible = true
 	RenderingServer.viewport_set_disable_2d(get_viewport().get_viewport_rid(), true)
 
@@ -82,12 +73,6 @@ func _coat(body: Node, red: float) -> void:
 func _dip(ink: ShaderMaterial) -> void:
 	for what: StringName in COLOURS:
 		ink.set_shader_parameter(what, COLOURS[what])
-
-func _process(_delta: float) -> void:
-	if _left > 0:
-		_left -= 1
-		if _left == 0:
-			_wash_off()
 
 func _wash_off() -> void:
 	for part: Variant in _coated:  # not typed: some may be gone by now

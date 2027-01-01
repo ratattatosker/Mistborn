@@ -20,7 +20,9 @@ Todos los números son iniciales.
   rodar o aterrizaje heroico sin coste. Fallarlo con Peltre encendido = gasto visible
   mientras ocurre, nunca un «−28» sorpresa (V16, P08). Sin Peltre y desde mucha altura
   = daño.
-- **S-PE-04 — Combate cuerpo a cuerpo: contraataque corto (R21).** Decisión del director (2026-12-09): «como Black
+- **S-PE-04 — Combate cuerpo a cuerpo (R21).** Las reglas de hoy están en `12_COMBATE.md` (director, 2027-01-01): el
+  Peltre deja parar el golpe rojo de quien no lo quema y los golpes de quien sí, y el Estaño da 0,15 s más para parar.
+  Lo que sigue es la decisión anterior, como historia. Director (2026-12-09): «como Black
   Flag» se refiere al **combate general del juego**, no solo al Peltre, y el referente es el **Black Flag de 2013**
   (el único que ha jugado). Los números de abajo son el punto de partida ajustado al sigilo; con Peltre los
   contraataques derriban y sin él desarman. Aviso 0,6 s antes del golpe enemigo; ventana de

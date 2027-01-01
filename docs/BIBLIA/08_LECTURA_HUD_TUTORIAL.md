@@ -23,7 +23,7 @@ Pilares: P06, P10. Problemas: V11–V14.
   contexto excluyente y visible (apuntando o no; aire o suelo; icono de contraataque o no; pulsar o mantener),
   nunca por el metal elegido. Mapa: WASD moverse; Espacio saltar (mantener en el aire = Empujar abajo; ×2 =
   moneda); Shift correr; C agacharse; Q/E empujar/atraer (apuntando: la pieza); clic der. mantener = apuntar;
-  R = contraataque (solo con icono sobre el enemigo); clic izq. apuntando = moneda, sin apuntar = golpe si un enemigo que te ha visto
+  R = guardia y, a tiempo, parada; clic central o X = marcar en pelea; clic izq. apuntando = moneda, sin apuntar = golpe si un enemigo que te ha visto
   está a ≤ 2,5 m; Ctrl en el aire = Foco de travesía, en el suelo con Estaño = escuchar, nunca aviva; F = cuerpo
   (derribar, coger, soltar; apuntando = lanzar; en el aire = caer sobre el guardia que miras); Tab mantener = rueda de metales y frascos (metal marcado + soltar =
   encender o apagar; frasco marcado + R o clic izq. = beber, como Red Dead Redemption 2); X soltar objetivo / cancelar lanzamiento; botón central fijar; rueda del ratón
@@ -76,8 +76,9 @@ Pilares: P06, P10. Problemas: V11–V14.
     mientras se lee su objetivo.
   - **Sobre quién caes (2026-12-23):** un signo sobre el guardia al que F te lanzaría: rombo dorado, no se levantará; rombo
     pálido, te ve y solo caerá un momento; aspa, sabe defenderse.
-  - **Avisos de color (2026-12-23, S-CO-02):** la tecla sobre el guardia, en un aro que se cierra con el golpe. Blanco: R;
-    dorado: solo R en el último momento; rojo: Mayús; azul: Q. Flecha en el borde si el que ataca está fuera de la cámara.
+  - **El anillo (2027-01-01, S-CO-02):** se cierra sobre el pecho del que golpea. Dorado: R; rojo: Mayús; azul: Q. Si el que
+    ataca está fuera de la cámara, una flecha a la altura de tu cintura y su anillo sobre ti. Un rombo: F lo remata. Cuatro
+    esquinas a pincel: el que tienes marcado.
   - **Al lanzar:** la marca en la mira dice qué hizo la moneda (roja, muerto; tinta, herido; tenue, rebotó). Bajo la mira, «E»
     con una moneda por cada una que volvería a tu mano y un aro por el objeto que lanzaste.
   - **Con un objeto a tu lado:** aro sobre quien lo recibiría y qué le haría («Lo abre», «Lo tumba», «Se apartará»…).

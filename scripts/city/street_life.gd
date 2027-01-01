@@ -13,7 +13,7 @@ const LEFT_BEHIND := 200.0
 const TICK := 0.1
 ## The watch in its groups. Canon proportion (research 2026-12-10): few have a gift, and nothing in
 ## their clothes shouts it.
-const WATCH: Array[Array] = [[&"soldado", &"soldado"], [&"ojo_estano"], [&"soldado", &"bruto"], [&"matabrumas"], [&"soldado", &"soldado"], [&"buscador"], [&"soldado"]]
+const WATCH: Array[Array] = [[&"soldado", &"soldado"], [&"ojo_estano"], [&"soldado", &"bruto"], [&"matabrumas"], [&"soldado", &"soldado"], [&"buscador"], [&"soldado", &"atraedor"]]
 const POSTS_MANNED := 3
 ## Neighbours: how they walk, what they are and how many.
 const NEIGHBOURS := [["walk", &"", 8], ["run", &"", 2], ["walk", &"noble", 4]]

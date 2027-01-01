@@ -112,11 +112,13 @@ func slots() -> Array[Dictionary]:
 			out[Slot.HAND] = _row(&"coin_throw", "Golpear", "con todo el Peltre", S.Sign.DAB, GOLD)
 		else:
 			out[Slot.HAND] = _row(&"coin_throw", "Apuñalar" if hands.mode == &"daggers" else "Golpear", "", S.Sign.CROSS, RED)
+	if hands.fight.kneeling() != null and not aiming:
+		out[Slot.HAND] = _row(&"body", "Rematar", "", S.Sign.CROSS, GOLD)
 	if foe != null and not air and not aiming:
 		var stoppable := hands.counterable_guard() != null
 		out[Slot.GUARD] = _row(&"counter", "¡Parar", "el golpe!", S.Sign.RING, GOLD) if stoppable else _row(&"counter", "Cubrirte", "", S.Sign.RING, RED)
 		# The blow that cannot be stopped: the way out is your feet.
-		var run: bool = not stoppable and hands._next_blow(hands.get_counter_window(), true) != null
+		var run: bool = not stoppable and hands.next_blow(hands.get_counter_window(), true) != null
 		out[Slot.FEET] = _row(&"sprint", "¡Esquivar", "el golpe!", S.Sign.STEPS, GOLD) if run else _row(&"sprint", "Esquivar", "", S.Sign.STEPS, INK)
 	elif _player.can_stroll():
 		out[Slot.FEET] = _row(&"crouch", "Andar", "con ellos", S.Sign.STEPS, INK)
@@ -127,7 +129,7 @@ func slots() -> Array[Dictionary]:
 		var man := hands.man_to_push() if hands.in_fight else null
 		var push := targeting.get_cached_prediction(&"steel")
 		if man != null and man.has_metal():
-			out[Slot.STEEL] = _row(&"steel_push", "Lanzar", "al guardia", S.Sign.STEEL, S.METAL)
+			out[Slot.STEEL] = _row(&"steel_push", "Apartarte", "pesa más que tú", S.Sign.STEEL, S.METAL) if hands.outweighs(man) else _row(&"steel_push", "Lanzar", "al guardia", S.Sign.STEEL, S.METAL)
 		elif push != null:
 			out[Slot.STEEL] = _row(&"steel_push", "Empujar", thing_name(push), S.Sign.STEEL, S.METAL)
 	if metals.can_use(&"iron"):
