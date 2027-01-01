@@ -1426,3 +1426,16 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **80 · Peltre con Acero o Hierro:** «con peltre te plantas y puedes aguantar para tirar. gastará mas metal. con el focus activado podrás ver goznes, cerrojos, marcos, puntos debiles en general que te permitirán hacerlo gastando poco metal».
 - **81 · Torres:** «una cinemática que te diga todo lo que se te desbloqueó. al estilo far cry con las torres de radio y también quiero que se dibuje en el mapa con una cinemática también. me gustaría que sea un viaje rápido (ahora mismo no es necesario pero espero que la ciudad se agrande tanto que si lo sea)».
 - **82 · Focus:** «la cámara lenta es lo que cuesta. con el focus puesto no podrás disparar ni luchar».
+- **85 y 89 · Guardias que rodean:** «yo amo los sistemas de ia npc complejas, pero: encajaría?». Listos al perseguirte (se reparten, te cortan el paso y lo gritan); en la pelea, las reglas de hoy.
+- **86 · Dónde te buscan:** tu silueta en el último sitio donde te vieron, solo con Estaño.
+- **87 · Ceniza que cae y te delata:** no.
+- **88 · La ciudad aprende de:** monedas a la cabeza, entrar siempre por arriba, matar a muchos y abusar del Acero. Las cuatro.
+- **90 · La gente:** bandos que chocan solos. **93:** Casas nobles, bandas de ladrones y el Ministerio; «las casas nobles al principio estarán bien. a medida que pase la historia y tu vayas haciendo cosas se irán tensando las relaciones».
+- **91 · Por el aire:** si la alarma sube mucho, te sigue un Lanzamonedas volando.
+- **92 · Escapar:** quitarte la capa, entrar y trancar, callar al que avisa y dejarlos atrás. Las cuatro.
+- **94 · Culpar a otro:** sí, dejando la insignia de otra Casa.
+- **95 · Choques:** «me gustarían muchos, pero que encajen con lo que podría pasar canónicamente».
+- **96 · Dañar a inocentes:** se puede, sin más; te persiguen un rato y se olvida.
+- **97 · Viaje rápido:** torres de noche y carruajes de día, pagando; el reloj avanza lo que se tarda.
+- **98 · Coleccionables:** mezcla de los que cambian algo, trozos de mejoras e historias. **99 · Cómo se encuentran:** «para más adelante, ahora mismo no se me ocurre nada y necesito que hagas una investigación extensa de diseño de coleccionables».
+- **100 · Al cien por cien:** nada se pierde, porcentaje por barrio, logros de habilidad y algo al llegar al final.
