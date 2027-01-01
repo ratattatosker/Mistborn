@@ -4,7 +4,7 @@ Un patio, tú y uno, dos, tres o cinco soldados. Los tiempos salen de medir God 
 
 - Montarla: `prueba_combate/hacer.sh <carpeta vacía> [zip]`. Importar con Godot 4.8 y F5.
 - `fighter.gd`: cuerpo común (moverse, frenada del impacto, empujón). `body_pose.gd`: piernas hacia un lado y pecho hacia otro, sacudida de la columna, carga del cuerpo (`wind`), brazos en guardia.
-- `you.gd`: el jugador. Lo que vale cada golpe, en `WORTH`; esquiva, en `STEP`; margen de la parada, en `PARRY` (lo mismo que arde el anillo cerrado); marcar, en `mark`; la guardia se gira sola hacia quien va a pegarte (`_face_the_blow`); prisa de cada golpe, en `QUICK`.
+- `you.gd`: el jugador. Lo que vale cada golpe, en `WORTH`; esquiva, en `STEP`; margen de la parada, en `PARRY` (lo mismo que arde el anillo cerrado), lo que perdona después del golpe, en `LATE`, y el castigo por machacar la tecla, en `AGAIN`; marcar, en `mark`; la guardia se gira sola hacia quien va a pegarte (`_face_the_blow`); prisa de cada golpe, en `QUICK`.
 - `foe.gd`: el soldado. Sus ataques, avisos y alcance, en `ATTACKS`; golpes que aguanta antes de responder, en `BEARS`.
 - `game.gd`: rondas, quién puede atacar (`room_for_one`), a quién le toca (`_called`: se acerca y entonces carga), cada cuánto (`BREATH`), dónde espera cada uno (`_places`), efectos y patio. Nadie empieza un golpe si no lo ves (`seen`), salvo que lleves 2,6 s dándole la espalda.
 - `ink_cut.gd`, `ink_cut.gdshader`: el impact frame del último enemigo, tres dibujos (`DRAWN`) de un doceavo de segundo.

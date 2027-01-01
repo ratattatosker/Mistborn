@@ -18,6 +18,7 @@ const WALK := 1.5
 const RUN := 3.7
 const CHARGE := 5.0    # when it is his turn
 
+var _owed := 0.0          # s until a blow that found you with your guard down hurts
 var balance := 0.0       # 100 = dazed
 var slot := Vector3.ZERO # where game.gd wants him
 var attack := {}
@@ -102,6 +103,7 @@ func _answer_back() -> void:
 		begin([&"crush", &"crush", &"pair", &"slam"].pick_random(), false)
 
 func begin(what: StringName, unseen: bool) -> void:
+	_owed = 0.0
 	name_of_attack = what
 	attack = ATTACKS[what]
 	behind = unseen
@@ -120,6 +122,12 @@ func begin(what: StringName, unseen: bool) -> void:
 	game.sound("warn_red" if attack.kind == &"red" else "warn_gold", global_position + Vector3.UP * 1.4, -4.0 if attack.kind != &"" else -9.0)
 
 func _strike(delta: float, you: You) -> void:
+	if _owed > 0.0:
+		_owed -= delta
+		if _owed <= 0.0 or you.parries():
+			_reach_you(you)
+			if state != &"attack":
+				return
 	var now := second()
 	var there := to(you)
 	if _hits < attack.hits.size():
@@ -175,10 +183,20 @@ func _swing(you: You) -> void:
 	var there := to(you)
 	if there.length() > attack.reach or forward().angle_to(there) > deg_to_rad(50.0):
 		return
+	if attack.kind != &"red" and you.state != &"guard" and not you.parries():
+		_owed = You.LATE  # your finger has this much left
+	else:
+		_reach_you(you)
+
+func _reach_you(you: You) -> void:
+	_owed = 0.0
+	var there := to(you)
 	var became: StringName = you.struck(self, attack)
 	if became == &"missed":
 		return
 	hold(0.10 if became == &"parried" else 0.06)
+	if you.state == &"hurt":
+		open_for = 0.0
 	if became == &"parried":
 		balance += 24.0
 		_react(&"Hit_Parried", 1.55)

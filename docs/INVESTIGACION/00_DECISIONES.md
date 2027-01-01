@@ -1356,3 +1356,8 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Marcar:** «debería existir algun tipo de marcar al enemigo cómo en el GoW». Clic central o X; ratón a un lado cambia de enemigo; al morir pasa al más cercano.
 - **Por la espalda:** «siento injustos los ataques por detrás porque no avisan bien». El soldado rodea hasta que lo ves antes de cargar. Si le das la espalda más de 2,6 s, su anillo se cierra sobre ti, con una flecha grande, un grito y la mitad más de tiempo. La guardia te gira hacia él y la cámara te sigue si lo paras.
 - **Impact frame:** «sigue estando flojo». Tres dibujos con encuadre, giro y luz propios, 0,25 s en total, con el mundo parado y en silencio, y después una caída lenta. Sigue siendo solo del último enemigo.
+
+## 2026-12-31 (15) — La parada de la prueba de combate
+
+- «muchas veces fallo el parry, deberías dar un margen según lo que otros juegos dan». El margen ya era parecido (0,24 s; las cifras que circulan para Sekiro y Ragnarök son de 0,20 a 0,23 s, sin fuente oficial). Fallaba la tecla: un toque corto bajaba la guardia antes del golpe, y en mitad de tu propio combo no se leía.
+- **Ahora:** cuenta el momento en que pulsas, no si sigues pulsando, y vale también en mitad de tu golpe. El margen es de 0,30 s y perdona 0,08 s después del golpe. Un toque deja la guardia puesta 0,45 s. Pulsar dos veces en 0,35 s deja la segunda con la mitad del margen, para que machacar la tecla no sirva.

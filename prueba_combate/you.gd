@@ -24,7 +24,10 @@ const KILL_REACH := 3.6
 const RUSH := 13.0        # m/s at most on the way to him
 const HOLD_FOR_HEAVY := 0.16
 const REMEMBERS := 0.28   # s a key pressed too early waits
-const PARRY := 0.24         # the ring on him burns for exactly this long
+const PARRY := 0.30         # the ring on him burns for exactly this long
+const LATE := 0.08         # s after his blow in which the guard still parries: a screen is always behind
+const RAISED := 0.45       # a tap keeps the guard up this long
+const AGAIN := 0.35        # pressed twice within this, half the margin: hammering is not parrying
 const STEP := {&"step": [0.36, 2.9, 0.27], &"roll": [0.62, 4.3, 0.46]}  # seconds, metres, seconds untouchable
 
 var weapon := &"blades"
@@ -35,7 +38,9 @@ var clip := &""
 var kind := &"light"
 var combo := 0
 var landed := 0           # blows of this string that found him
-var guard_age := 9.0      # s since the guard went up
+var _since_guard := 9.0   # s since the key went down, whatever you were doing
+var _margin := PARRY
+var _raised := 0.0
 var safe := 0.0
 var daggers: Node
 var _hit := false
@@ -74,7 +79,18 @@ func _wants(what: StringName) -> bool:
 func _physics_process(delta: float) -> void:
 	_want_left -= delta  # a key pressed in the hit-stop counts
 	_pressed = _pressed + delta if Input.is_action_pressed(&"attack") else 0.0
+	_since_guard += delta
+	_raised -= delta
+	if Input.is_action_just_pressed(&"guard"):
+		_margin = PARRY if _since_guard > AGAIN else PARRY * 0.5
+		_since_guard = 0.0
+		_raised = RAISED
+		_want_left = 0.0  # the last key is the one that counts
 	super(delta)
+
+## You pressed the guard in time, standing or in the middle of your own blow.
+func parries() -> bool:
+	return _since_guard <= _margin and state in [&"free", &"guard", &"blow"]
 
 func _live(delta: float) -> void:
 	safe -= delta
@@ -82,15 +98,13 @@ func _live(delta: float) -> void:
 	marked_for += delta
 	if marked != null and (not is_instance_valid(marked) or marked.state == &"dead"):
 		mark(game.nearest(9.0))
-	var blocking := Input.is_action_pressed(&"guard") and state in [&"free", &"guard"]
-	guard_age = guard_age + delta if state == &"guard" else 9.0
+	var blocking := (Input.is_action_pressed(&"guard") or _raised > 0.0) and state in [&"free", &"guard"]
 	match state:
 		&"free", &"guard":
 			if _next():
 				return
 			if blocking and state == &"free":
 				enter(&"guard")
-				guard_age = 0.0
 				_face_the_blow()
 				game.sound("blade_out", global_position, -16.0, 1.5)
 			elif not blocking and state == &"guard":
@@ -109,6 +123,10 @@ func _live(delta: float) -> void:
 		&"dead":
 			pass
 	pose.guard = 1.0 if state == &"guard" else 0.0
+
+## Held, or tapped since this blow of yours began.
+func _guard_in_blow() -> bool:
+	return Input.is_action_pressed(&"guard") or _since_guard < at
 
 ## The guard goes up towards whoever is about to hit you, also behind your back.
 func _face_the_blow() -> void:
@@ -220,7 +238,7 @@ func _blow(delta: float) -> void:
 			_land()
 		elif now < contact * 0.5 and _wants(&"dodge"):  # until half way you may change your mind
 			_start_dodge(&"step")
-		elif now < contact * 0.5 and Input.is_action_pressed(&"guard"):
+		elif now < contact * 0.5 and _guard_in_blow():
 			enter(&"free")
 		return
 	_since_combo = 0.0
@@ -233,7 +251,7 @@ func _blow(delta: float) -> void:
 		return
 	if _wants(&"dodge"):
 		_start_dodge(&"step")
-	elif Input.is_action_pressed(&"guard"):
+	elif _guard_in_blow():
 		combo = 0
 		enter(&"free")
 	elif _wants(&"kill") and _start_kill():
@@ -366,9 +384,15 @@ func struck(by: Foe, blow: Dictionary) -> StringName:
 	if state == &"dead" or safe > 0.0:
 		return &"missed"
 	var faces := forward().dot(-way) > -0.2
-	if state == &"guard" and faces and blow.kind != &"red":
+	var in_time := parries()
+	if blow.kind != &"red" and (in_time or state == &"guard" and faces):
 		yaw = atan2(-way.x, -way.z)
-		if guard_age <= PARRY:
+		if in_time:
+			if state != &"guard":
+				combo = 0
+				enter(&"guard")
+			_since_guard = 9.0  # and the next one has its whole margin
+			_raised = 0.25
 			tally[&"parries"] += 1
 			hold(0.10)
 			pose.kick(Vector3.FORWARD, 5.0)
