@@ -1379,4 +1379,5 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - La pelea de la prueba v4 sustituye entera a la anterior, con las reglas de la sección de arriba. Cómo quedó y cuánto mide: `docs/BIBLIA/12_COMBATE.md`.
 - **Reglas que desaparecen con ella:** la parada con R ya no quita la porra ni deja sin sentido con Peltre (rompe su equilibrio; cae cuando se vacía y se remata con F).
 - **El peso:** la coraza la llevan unos sí y otros no. Un soldado de cuero sale volando; uno con coraza te aparta a ti, salvo que quemes Peltre o tengas una pared detrás.
+- **Teclas:** «Espacio me gusta para esquivar y rodar». En pelea, Espacio esquiva y dos veces rueda, como en Ragnarök en PC; con Mayús salta, y lejos de una pelea también. R sigue siendo la guardia (en Ragnarök es Q, aquí el Acero) y el clic derecho apunta.
 - **Imágenes:** «no quiero fotos de peleas / sólo quiero el sistema de pelea bien hecho». El combate se entrega para jugar, sin láminas.

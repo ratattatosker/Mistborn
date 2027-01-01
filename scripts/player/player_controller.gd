@@ -1021,6 +1021,8 @@ func is_steel_coin_followup_window_active() -> bool:
 	return _steel_coin_followup_window_left > 0.0
 
 func _update_jump() -> void:
+	if Input.is_action_just_pressed("jump") and (get_node("Melee") as MistbornMeleeController).space_dodges():
+		return  # a step aside: melee_controller.gd
 	if bible_controls:
 		_update_jump_bible()
 		return

@@ -119,7 +119,7 @@ func slots() -> Array[Dictionary]:
 		out[Slot.GUARD] = _row(&"counter", "¡Parar", "el golpe!", S.Sign.RING, GOLD) if stoppable else _row(&"counter", "Cubrirte", "", S.Sign.RING, RED)
 		# The blow that cannot be stopped: the way out is your feet.
 		var run: bool = not stoppable and hands.next_blow(hands.get_counter_window(), true) != null
-		out[Slot.FEET] = _row(&"sprint", "¡Esquivar", "el golpe!", S.Sign.STEPS, GOLD) if run else _row(&"sprint", "Esquivar", "", S.Sign.STEPS, INK)
+		out[Slot.FEET] = _row(&"jump", "¡Esquivar", "el golpe!", S.Sign.STEPS, GOLD) if run else _row(&"jump", "Esquivar", "", S.Sign.STEPS, INK)
 	elif _player.can_stroll():
 		out[Slot.FEET] = _row(&"crouch", "Andar", "con ellos", S.Sign.STEPS, INK)
 	elif air and coins and metals.can_use(&"steel"):

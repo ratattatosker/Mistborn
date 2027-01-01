@@ -44,7 +44,8 @@ Director, 2027-01-01: solo estos cambian la pelea. Latón y Cinc siguen siendo p
 - **A quien no está golpeando, cualquier golpe lo echa atrás.** Mientras se cierra su anillo, uno rápido no lo para; el
   fuerte sí, salvo que el anillo sea rojo o que queme Peltre y tú no.
 - **Su turno.** Aguanta cinco golpes seguidos. Después se cubre o contesta. Cubierto, el rápido rebota: usa el fuerte.
-- **Esquivar:** un toque de Mayús es un paso; dos, una voltereta. Mantenida, corres y sales de la pelea.
+- **Esquivar:** Espacio es un paso; dos veces, una voltereta. También mientras apuntas una moneda. Mayús, mantenida, corre y
+  sale de la pelea; con Mayús, Espacio salta.
 - **Nadie te encadena:** tras recibir un golpe, 0,75 s sin que otro te toque.
 - En el suelo, cualquier golpe lo termina: hoja al pecho o puño a la cara.
 - **Marcar** (clic central o X): cámara y golpes van a por él. Un tirón del ratón a un lado pasa al siguiente.
@@ -130,4 +131,4 @@ En el juego, con las reglas de arriba y sin metales (2027-01-01). Para, pega y r
 | cinco soldados (nunca más de 2 a la vez) | dagas | 27 s | 60 | de 0 a 44 |
 | dos soldados, sin moverte | | mueres en 16 a 19 s | | 100 |
 
-Pruebas: `tests/combat_playtest.gd` (CB01–CB53).
+Pruebas: `tests/combat_playtest.gd` (CB01–CB54).

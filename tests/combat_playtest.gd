@@ -20,7 +20,7 @@ func _run() -> void:
 		"_test_answers_to_your_aim", "_test_same_trick_twice", "_test_the_hand_touches", "_test_what_stops_him",
 		"_test_he_answers", "_test_link_push", "_test_link_pull", "_test_his_weight", "_test_against_the_wall", "_test_the_lurcher",
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
-		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin", "_test_mark",
+		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin", "_test_mark", "_test_space",
 		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear",
 		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground", "_test_coins_in_the_legs"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
@@ -125,10 +125,10 @@ func _test_red() -> void:
 			Input.action_press("counter")
 		elif answer in ["aside", "wall"]:
 			Input.action_press("move_right")
-			Input.action_press("sprint")
+			Input.action_press("jump")
 		await _wait(0.1)
 		_release_all()
-		for action: String in ["counter", "move_right", "sprint"]:
+		for action: String in ["counter", "move_right", "jump"]:
 			Input.action_release(action)
 		var opened := 0.0
 		for i in 70:
@@ -176,9 +176,9 @@ func _test_step_aside() -> void:
 		var from := _player.global_position
 		if way != "":
 			Input.action_press(way)
-		Input.action_press("sprint")
+		Input.action_press("jump")
 		await _wait(0.05)
-		Input.action_release("sprint")
+		Input.action_release("jump")
 		await _wait(0.2)
 		if way != "":
 			Input.action_release(way)
@@ -186,14 +186,14 @@ func _test_step_aside() -> void:
 		var went := _player.global_position - from
 		seen[way] = [snappedf(went.x, 0.01), snappedf(went.z, 0.01)]
 		await _clear()
-	_expect(seen["move_right"][0] > 1.8 and absf(seen["move_right"][1]) < 0.4 and seen["move_forward"][1] < -1.8 and seen[""][1] > 1.8, "CB06_shift_steps_the_way_you_push_and_back_with_nothing_pushed", seen)
+	_expect(seen["move_right"][0] > 1.8 and absf(seen["move_right"][1]) < 0.4 and seen["move_forward"][1] < -1.8 and seen[""][1] > 1.8, "CB06_space_steps_the_way_you_push_and_back_with_nothing_pushed", seen)
 	# The blow comes down where you were.
 	var man := await _duel(&"soldado", 1.4)
 	await _attacks(man, &"crush")
 	await _until(func() -> bool: return man.strike_time_to_hit() < 0.08, 2.0)
 	var slips := _melee.slips_made
 	Input.action_press("move_right")
-	await _press("sprint")
+	await _press("jump")
 	await _wait(0.3)
 	Input.action_release("move_right")
 	_expect(_lost() == 0.0 and _melee.slips_made == slips + 1, "CB07_a_step_in_time_leaves_the_blow_in_the_air", {"lost": _lost(), "slips": _melee.slips_made - slips})
@@ -1070,6 +1070,37 @@ func _test_mark() -> void:
 	you.mark(null)
 	_expect(first != null and goes_for == first and gone and for_other and next, "CB53_the_one_you_mark_is_yours_until_he_falls", {"first": first != null, "goes_for": goes_for == first, "gone": gone, "other": for_other, "next": next})
 	await _clear()
+
+## Space steps aside in a fight, with a coin in your fingers too; with Shift, or with nobody near, it jumps.
+func _test_space() -> void:
+	var seen := {}
+	for how: String in ["fight", "aiming", "running", "alone"]:
+		var man: MistbornGuard = null
+		if how == "alone":
+			await _reset(BASE)
+		else:
+			man = await _duel(&"soldado", 4.0)
+			man.set_physics_process(false)
+			await _wait(0.3)
+		var keys: Array = {"aiming": ["combat_aim"], "running": ["sprint", "move_right"]}.get(how, [])
+		for key: String in keys:
+			Input.action_press(key)
+		await _wait(0.15)
+		var before := int(_melee.fight.you.tally[&"dodges"])
+		var ground := _player.global_position.y
+		Input.action_press("jump")
+		var high := 0.0
+		for i in 24:
+			await get_tree().physics_frame
+			high = maxf(high, _player.global_position.y - ground)
+		Input.action_release("jump")
+		for key: String in keys:
+			Input.action_release(key)
+		seen[how] = "jump" if high > 0.4 else ("step" if int(_melee.fight.you.tally[&"dodges"]) > before else "nothing")
+		await _wait(0.6)
+		if man != null:
+			await _clear()
+	_expect(seen == {"fight": "step", "aiming": "step", "running": "jump", "alone": "jump"}, "CB54_space_steps_aside_in_a_fight_and_jumps_running_or_alone", seen)
 
 ## Most seconds of hit-stop seen in you in `seconds`.
 func _stop_in(seconds: float) -> float:

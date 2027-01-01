@@ -1502,7 +1502,7 @@ func _reel(seconds: float, gait: StringName, opens := true) -> void:
 	_stagger_gait = gait
 	_opened = opens
 
-## What comes at you from him, besides the blows of the fight: RED, step aside (sprint): the thug's charge and
+## What comes at you from him, besides the blows of the fight: RED, step aside (Space): the thug's charge and
 ## what he throws. BLUE: a Push, of a coin or of you; Q sends it back.
 enum Blow { NONE, RED, BLUE }
 var blow := Blow.NONE

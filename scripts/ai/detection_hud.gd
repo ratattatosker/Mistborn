@@ -26,7 +26,7 @@ const PULSE_SECONDS := 0.7
 const MOST_ARCS := 4
 ## By MistbornGuard.Blow.
 const ASKS: Array[Color] = [S.INK, Color(1.0, 0.24, 0.16, 1.0), Color(0.42, 0.72, 1.0, 1.0)]
-const ASK_KEYS: Array[StringName] = [&"counter", &"sprint", &"steel_push"]
+const ASK_KEYS: Array[StringName] = [&"counter", &"jump", &"steel_push"]
 const DRUMS_DB := -9.0
 const DRUMS_CALM_SECONDS := 4.0
 

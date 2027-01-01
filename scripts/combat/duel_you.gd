@@ -105,6 +105,10 @@ func _wants(what: StringName) -> bool:
 func _holds_guard() -> bool:
 	return Input.is_action_pressed(melee.counter_action)
 
+## Stepping aside, or about to.
+func dodges() -> bool:
+	return state in [&"step", &"roll"] or _want == &"dodge" and _want_left > 0.0
+
 ## Every step of the game's: true while the fight moves your feet.
 func run(delta: float) -> bool:
 	ran = Engine.get_physics_frames()

@@ -41,7 +41,7 @@ Pilares: P06, P10. Problemas: V11–V14.
   gatillos.
 - **S-UI-10 — Menú de las teclas (director 2026-12-10, rehecho 2026-12-31).** Arriba a la derecha, solo las teclas que
   hacen algo **en ese momento**. Seis sitios, siempre en el mismo orden: tu mano (clic), tu guardia (R), Acero (Q),
-  Hierro (E), tus pies (Shift; Espacio ×2 en el aire) y lo que tienes delante (F, G). Cada fila dice qué pasaría y a
+  Hierro (E), tus pies (Espacio: esquivar en pelea; ×2 en el aire, moneda) y lo que tienes delante (F, G). Cada fila dice qué pasaría y a
   qué («Empujar la farola», «Quitarle la porra»), con el símbolo y el color de lo que lo mueve: azul metal, rojo pelea,
   blanco cuerpo, dorado lo que pide pulsarse ya («¡Parar el golpe!», «¡Esquivar el golpe!», «Derribar sin ruido»).
   Pulsada, la tecla se llena de ese color. Clara tres segundos al cambiar; luego, más apagada. Lo que no sirve no sale:
@@ -76,7 +76,7 @@ Pilares: P06, P10. Problemas: V11–V14.
     mientras se lee su objetivo.
   - **Sobre quién caes (2026-12-23):** un signo sobre el guardia al que F te lanzaría: rombo dorado, no se levantará; rombo
     pálido, te ve y solo caerá un momento; aspa, sabe defenderse.
-  - **El anillo (2027-01-01, S-CO-02):** se cierra sobre el pecho del que golpea. Dorado: R; rojo: Mayús; azul: Q. Si el que
+  - **El anillo (2027-01-01, S-CO-02):** se cierra sobre el pecho del que golpea. Dorado: R; rojo: Espacio; azul: Q. Si el que
     ataca está fuera de la cámara, una flecha a la altura de tu cintura y su anillo sobre ti. Un rombo: F lo remata. Cuatro
     esquinas a pincel: el que tienes marcado.
   - **Al lanzar:** la marca en la mira dice qué hizo la moneda (roja, muerto; tinta, herido; tenue, rebotó). Bajo la mira, «E»

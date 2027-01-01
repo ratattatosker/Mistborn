@@ -5,7 +5,7 @@ extends Node
 ## apart: "me encantó, ponla en el juego"): duel_you.gd is you, duel_foe.gd each of them, duel.gd whose turn it
 ## is. This is what the rest of the game has to do with it: the keys, what you hold, and metal.
 ## - Left click without aiming = blow; held, the heavy one. R = guard, and at the last moment the parry that
-##   leaves him open. Shift with somebody near = a step aside; twice, a roll. F on a man on his knees = his end.
+##   leaves him open. Space in a fight = a step aside; twice, a roll. F on a man on his knees = his end.
 ## - Who has not seen you has no guard and no turn: glass kills him, your whole arm puts him to sleep.
 ## - Keys 1 / 2 (not aiming, F3 closed): fists or glass daggers. Glass takes his life, fists his balance.
 ## - Q Pushes his breastplate: he is thrown back (a wall behind him finishes him) and WASD takes you off
@@ -53,8 +53,10 @@ var _fight_check := 0.0
 ## Somebody fights you, near and on your level: the camera comes close (camera_rig.gd).
 var in_fight := false
 const FIGHT_RADIUS := 9.0
-## Shift steps aside with somebody this near; else you run.
+## Somebody who fights you counts as near up to here.
 const DODGE_RADIUS := 12.0
+## And a blow this near in time (s), however far he is: a thing thrown, a charge.
+const DODGE_SEES := 1.2
 
 var _player: CharacterBody3D
 
@@ -114,15 +116,22 @@ func _physics_process(delta: float) -> void:
 
 ## The keys of the fight, read in the step that uses them (duel_you.gd).
 func read_keys() -> void:
-	if _wheel_open() or _is_aiming():
+	if _wheel_open():
 		return
-	var you := _player as MistbornPlayerController
-	if Input.is_action_just_pressed(&"sprint") and not you.is_crouching() and nearest_hostile(DODGE_RADIUS) != null:
+	if Input.is_action_just_pressed(&"jump") and space_dodges():
 		fight.you.press(&"dodge")
+	if _is_aiming():
+		return
 	if Input.is_action_just_pressed(&"body") and fight.kneeling() != null:
 		fight.you.press(&"kill")
 	if Input.is_action_just_pressed(punch_action) and in_hand == null:
 		fight.you.press(&"attack")
+
+## Space belongs to your feet in a fight (director 2027-01-01: "Espacio me gusta para esquivar y rodar"), with a
+## coin in your fingers too. Running with Shift it jumps, as it does everywhere else.
+func space_dodges() -> bool:
+	return _player.is_on_floor() and not (_player as MistbornPlayerController).is_crouching() and not _wheel_open() \
+		and not Input.is_action_pressed(&"sprint") and (fight.you.on or fight.nearest(FIGHT_RADIUS) != null or next_blow(DODGE_SEES, true) != null)
 
 func _body() -> MistbornExternalCharacter:
 	return _player.get_node_or_null("Visual") as MistbornExternalCharacter
@@ -134,7 +143,7 @@ func _wheel_open() -> bool:
 ## Something else has your hands or your feet: the fight does not begin, or lets go of them.
 func hands_are_busy() -> bool:
 	var vitals := _player.get_node("Vitals") as MistbornPlayerVitals
-	return _is_aiming() or _wheel_open() or _leap_guard != null or vitals.is_fallen() or vitals.is_stumbling() \
+	return _is_aiming() and not fight.you.dodges() or _wheel_open() or _leap_guard != null or vitals.is_fallen() or vitals.is_stumbling() \
 		or bool(_player.get_node("Body").call("is_busy")) \
 		or bool(_player.get_node("Steel").call("is_active")) or bool(_player.get_node("Iron").call("is_active"))
 
