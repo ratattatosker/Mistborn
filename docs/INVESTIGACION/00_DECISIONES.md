@@ -1493,3 +1493,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **166 · Saber y creer:** «cosas simples. lo que sabes es rígido y lo que no sabes es descontinuado».
 - **167 · Lo que te cuentan puede ser mentira,** y se nota si miras sus emociones mientras habla.
 - **168 · Quién la rellena:** «será un puzzle de todo lo que sabes. te dan opciones y el personaje coloca las cosas según tu elegiste. al final de lo que sabes se te pregunta si confirmas. puedes editarlo siempre que quieras excepto cuando tienes la fortaleza completa y bien hecha».
+- **169 · Si colocas algo mal en la maqueta:** lo descubres dentro; nadie te corrige.
+- **170 · Fortaleza completa y bien hecha:** la maqueta se pinta y queda expuesta, y cuenta para el cien por cien.
+- **171 · La vista azul de la ciudad se cambia por una maqueta:** «será una maqueta de la ciudad completa, cuando lo abres te permite elegir qué edificio quieres revisar. no serán solo las fortalezas (que no son 8, sino 10 creo) sino todo edificio importante (cantones, comisarias, bandas de ladrones[aunque estas ultimas no tendrán maqueta en la guarida a no ser que sean muy importantes])». Comprobado en las fichas de los libros: son diez Grandes Casas; en el juego faltan **Erikell y Haught**.
+- **172 · Sobornar y amenazar:** «depende de la persona y de sus emociones. si consigues llevarlo a la emoción correcta, hasta el más leal resbalará».
