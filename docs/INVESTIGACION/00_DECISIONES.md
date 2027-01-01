@@ -1489,3 +1489,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **162 · Qué averiguas de día:** entrar con un alias; sobornar y amenazar.
 - **163 · Carruajes:** se conducen de verdad, pesados y lentos al girar: para mover un cuerpo, colarte como cochero o huir.
 - **164 · Edificios que se añaden al mapa canónico:** cuarteles de la Guarnición, sedes del Ministerio (Finanzas, Recursos, Ortodoxia, Inquisición), Casas menores y forjas y fábricas.
+- **165 · El mapa M y la maqueta:** «M enseña la maqueta cuándo estás dentro de el lugar, no se dibuja lo nuevo que aprendes ahi mismo, sino cuando vuelves al taller, el personaje lo dibuja de memoria. como en hollow knight».
+- **166 · Saber y creer:** «cosas simples. lo que sabes es rígido y lo que no sabes es descontinuado».
+- **167 · Lo que te cuentan puede ser mentira,** y se nota si miras sus emociones mientras habla.
+- **168 · Quién la rellena:** «será un puzzle de todo lo que sabes. te dan opciones y el personaje coloca las cosas según tu elegiste. al final de lo que sabes se te pregunta si confirmas. puedes editarlo siempre que quieras excepto cuando tienes la fortaleza completa y bien hecha».
