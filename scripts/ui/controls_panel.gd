@@ -80,13 +80,20 @@ func slots() -> Array[Dictionary]:
 	var body := _player.get_node("Body")
 	var f := String(body.call("get_prompt")).replace("F · ", "")
 	var g := String(_player.get_node("Disguise").call("get_prompt"))
+	var jobs := get_tree().get_first_node_in_group("mistborn_jobs") as MistbornNightJobs
+	var sit := get_tree().get_first_node_in_group("mistborn_sit") as MistbornSitAndWait
+	if sit != null and sit.sitting:
+		out[Slot.BODY] = _row(&"rest", "Levantarte", "", S.Sign.HOOK, INK)
+		return out
 	if f != "":
 		var over := {"DERRIBAR": "sin ruido", "COGER": "el cuerpo", "ESCONDER": "el cuerpo", "SOLTAR": "el cuerpo", "LANZAR": "el cuerpo"}
 		out[Slot.BODY] = _row(&"body", MistbornMetalHUD.sentence_case(f), over.get(f, ""), S.Sign.HOOK, GOLD)
+	elif jobs != null and jobs.host_at_hand() != &"":
+		out[Slot.BODY] = _row(&"rest", "Hablar", "", S.Sign.HOOK, GOLD)
 	elif g != "":
 		out[Slot.BODY] = _row(&"rest", g, "", S.Sign.HOOK, GOLD)
-	elif _can_sleep():
-		out[Slot.BODY] = _row(&"rest", "Mantén:", "dormir hasta " + ("el alba" if MistbornDayClock.of(get_tree()).is_night() else "la noche"), S.Sign.HOOK, INK)
+	elif sit != null and sit.get_prompt() != "":
+		out[Slot.BODY] = _row(&"rest", "Mantén:", sit.get_prompt(), S.Sign.HOOK, INK)
 	if bool(body.call("is_carrying")):
 		return out  # both arms are taken: no metal, no jump, no run
 	var hands := _player.get_node("Melee") as MistbornMeleeController
@@ -145,11 +152,6 @@ func slots() -> Array[Dictionary]:
 		elif pull != null:
 			out[Slot.IRON] = _row(&"iron_pull", "Tirar", ("de " + thing_name(pull)).replace("de el ", "del ").replace("de al ", "del "), S.Sign.IRON, S.METAL)
 	return out
-
-func _can_sleep() -> bool:
-	var time := MistbornDayClock.of(get_tree())
-	var service := get_tree().get_first_node_in_group("mistborn_refuge_service") as MistbornRefugeService
-	return time != null and time.running and service != null and service.refuge_at(_player.global_position) != null
 
 func _step(delta: float) -> void:
 	var y := 0.0

@@ -104,7 +104,7 @@ func _physics_process(delta: float) -> void:
 		in_hand = null
 	if _wheel_open() or _is_aiming():
 		return
-	if not _perf_panel_open():
+	if not _perf_panel_open() and not _body().sitting:  # sitting, they choose the hour
 		if Input.is_action_just_pressed(&"combat_mode_fists"):
 			set_mode(&"fists")
 		elif Input.is_action_just_pressed(&"combat_mode_daggers"):

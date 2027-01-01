@@ -3,8 +3,9 @@ class_name MistbornWallGrab
 
 ## Pass 25 — wall grab (beta feedback).
 ##
-## In the air, moving into a near-vertical wall, the player clings to it. Holding
-## needs no key: you slide down slowly (barely at all with Pewter burning).
+## In the air, moving into a near-vertical wall with Space held, the player clings to it; without Space a wall
+## never takes you (director 2026-12-31: "el sistema de quedar pegado a las paredes muchas veces molesta"). Once on
+## it no key is needed: you slide down slowly (barely at all with Pewter burning).
 ##   Space        wall jump: up and away from the wall. It is also the first press
 ##                of a Space×2, so a second press soon after is the coin jump.
 ##   C            let go (no re-grab while C is held)
@@ -57,6 +58,7 @@ var _player: CharacterBody3D
 var _pewter: MistbornPewterController
 var _active := false
 var _normal := Vector3.ZERO
+var _holding := false  # the Space that took you to the wall is still down: it is no jump
 var _cooldown_left := 0.0
 var grab_count := 0
 var wall_jump_count := 0
@@ -102,6 +104,8 @@ func try_start(move_dir: Vector3) -> bool:
 		return false
 	if Input.is_action_pressed("crouch") or _allomancy_held():
 		return false
+	if not Input.is_action_pressed("jump"):
+		return false
 	var max_fall := max_fall_speed_to_grab_pewter if _pewter_burning() else max_fall_speed_to_grab
 	if _player.velocity.y < -max_fall or _player.velocity.y > max_rise_speed_to_grab:
 		return false
@@ -125,6 +129,7 @@ func try_start(move_dir: Vector3) -> bool:
 	if fwd.dot(-n) < 0.5 or -_player.velocity.dot(n) >= run_min_speed:  # that fast, you run it as you touch it
 		return false
 	_active = true
+	_holding = true
 	_running = false
 	_normal = n
 	grab_count += 1
@@ -245,7 +250,8 @@ func physics_step(_delta: float, move_dir: Vector3) -> StringName:
 		return &""
 	if _running:
 		return _run_step(_delta, move_dir)
-	if Input.is_action_just_pressed("jump"):
+	_holding = _holding and Input.is_action_pressed("jump")
+	if Input.is_action_just_pressed("jump") and not _holding:
 		_wall_jump(move_dir)
 		return &"jump"
 	if Input.is_action_pressed("crouch"):

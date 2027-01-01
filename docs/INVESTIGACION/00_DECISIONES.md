@@ -1332,9 +1332,9 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 
 - **Combate:** «el combate se siente horrible. quiero hacer que se parezca lo más posible al de god of war Ragnarok». Se rehace de cero en una prueba aparte: «no solo se trata de animaciones. sino de pesos, game feel, aguante de los enemigos, cantidad de enemigos que te atacan, cámara, todo». Con las animaciones que ya hay. No entra en el juego hasta que le guste. Está en `prueba_combate/`.
 - **Destello de impacto:** «debería ser sólo en el último enemigo de una pelea». Se quita del golpe del cielo y de la parada justa. Pendiente en el juego; en la prueba ya es así.
-- **Encargos:** alguien de la banda te espera en el sitio, con marca en el mapa y sobre la cabeza; te acercas, pulsas una tecla y empieza. A cualquier hora: dejan de cambiar la hora (sustituye a lo dicho en la sección 11). Pendiente.
-- **Pasar el tiempo:** en cualquier sitio donde nadie te persiga ni te vea te sientas y eliges alba, mediodía, anochecer o medianoche; el cielo corre a la vista. Pendiente.
-- **Paredes:** solo te agarras si mantienes Espacio; correr por la pared al llegar rápido sigue igual. Pendiente.
+- **Encargos:** alguien de la banda te espera en el sitio, con marca en el mapa y sobre la cabeza; te acercas, pulsas una tecla y empieza. A cualquier hora: dejan de cambiar la hora (sustituye a lo dicho en la sección 11). Hecho el 2027-01-01.
+- **Pasar el tiempo:** en cualquier sitio donde nadie te persiga ni te vea te sientas y eliges alba, mediodía, anochecer o medianoche; el cielo corre a la vista. Hecho el 2027-01-01.
+- **Paredes:** solo te agarras si mantienes Espacio; correr por la pared al llegar rápido sigue igual. Hecho el 2027-01-01.
 - **Tirar con E:** no se toca hasta que enseñe dónde falla.
 - **Personaje en 3D a partir de su hoja:** para después.
 - **Rendimiento:** «el juego ya va fluido, no hace falta mejorar eso por ahora».
@@ -1381,3 +1381,11 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **El peso:** la coraza la llevan unos sí y otros no. Un soldado de cuero sale volando; uno con coraza te aparta a ti, salvo que quemes Peltre o tengas una pared detrás.
 - **Teclas:** «Espacio me gusta para esquivar y rodar». En pelea, Espacio esquiva y dos veces rueda, como en Ragnarök en PC; con Mayús salta, y lejos de una pelea también. R sigue siendo la guardia (en Ragnarök es Q, aquí el Acero) y el clic derecho apunta.
 - **Imágenes:** «no quiero fotos de peleas / sólo quiero el sistema de pelea bien hecho». El combate se entrega para jugar, sin láminas.
+
+## 2027-01-01 (3) — Paredes, encargos y pasar el tiempo
+
+- «Sí, los tres»: se hacen los tres arreglos de la sección 2026-12-31 (12).
+- **Paredes:** sin Espacio mantenido no te agarran nunca.
+- **Encargos:** seis personas de la banda, una por encargo, cada una en su barrio. G habla y empieza. Se quita el arranque a 60 metros, el encadenado automático y la noche forzada, también en el robo.
+- **Decidido al hacerlo, por confirmar:** «Apaga los faroles» no se puede empezar de día, porque no hay faroles encendidos; quien te espera te lo dice.
+- **Pasar el tiempo:** sustituye a dormir en el refugio; allí, mantener G hace lo mismo. Sentarte no cura ni repone metales.

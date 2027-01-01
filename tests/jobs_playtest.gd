@@ -33,8 +33,10 @@ func _on(id: StringName) -> bool:
 
 ## Starts job `id` now, from the market square.
 func _give(id: StringName) -> void:
+	_jobs.stop()
 	_put(Vector3(0.0, 0.3, 30.0))
-	_jobs.start(0.0, id)
+	await _frames(1)
+	_jobs._open(id)
 	await _frames(3)
 
 ## Over him, from where he sees you: from what he does not see he does not run.
@@ -68,10 +70,49 @@ func _run() -> void:
 	eight.pressed = true
 	shop.open()
 	shop._unhandled_input(eight)
-	_check("contact_gives_jobs_and_the_book_waits", _jobs.is_active() and _city.mission.held and _marks().is_empty() and not shop.is_open())
+	_check("contact_gives_jobs_and_the_book_waits", _jobs.is_active() and _city.mission.held and _marks().size() == 1 and not shop.is_open())
 	shop.open()
 	shop._unhandled_input(eight)
-	_check("contact_takes_them_back", not _jobs.is_active() and _marks().size() == 1)
+	_check("contact_takes_them_back", not _jobs.is_active() and _marks().filter(func(m: Node) -> bool: return not m.has_meta(&"job")).size() == 1)
+
+	# Somebody waits at each of the eighteen places, and each job can be done from there.
+	var nobody := []
+	var nowhere := []
+	for turn in 3:
+		for told in MistbornNightJobs.JOBS:
+			var id: StringName = told["id"]
+			_jobs.times[id] = turn
+			_put(_jobs.site_of(id) + Vector3(0.0, 9.0, 0.0))
+			_jobs._look_again = 0.0
+			await _frames(2)
+			var host: MistbornTestPerson = _jobs._hosts.get(id)
+			if host == null or host.global_position.distance_to(_jobs.site_of(id)) > 8.0:
+				nobody.append([id, _jobs.place_of(id)])
+				continue
+			_put(host.global_position + host.global_basis.x * 1.2)
+			_jobs._open(id)
+			if not _on(id):
+				nowhere.append([id, _jobs.place_of(id)])
+			_jobs.stop()
+			await _frames(2)
+	_jobs.times.clear()
+	_check("somebody_waits_at_each_place", nobody.is_empty(), nobody)
+	_check("and_each_job_can_be_done_from_there", nowhere.is_empty(), nowhere)
+
+	# Nothing begins on its own: only when you ask.
+	_jobs.go_to(&"soplon")
+	_put(_jobs.site_of(&"soplon") + Vector3(0.0, 9.0, 0.0))
+	await _frames(40)
+	var there: MistbornTestPerson = _jobs._hosts[&"soplon"]
+	_put(there.global_position + Vector3(1.3, 0.1, 0.0))
+	await _frames(90)
+	var waits := _jobs.stage == MistbornNightJobs.Stage.GOING and _marks() == [there.get_node("Mark")]
+	var asks := _jobs.host_at_hand() == &"soplon"
+	Input.action_press("rest")
+	await _frames(3)
+	Input.action_release("rest")
+	_check("nothing_begins_until_you_ask", waits and asks and _on(&"soplon") and _jobs.host_at_hand() == &"", [waits, asks, _jobs.stage, _marks().size()])
+	_jobs.stop()
 
 	# The letter, and who was waiting for you beside it.
 	await _give(&"correo")
@@ -174,7 +215,7 @@ func _run() -> void:
 	Input.action_release("iron_pull")
 	_check("iron_takes_the_key_off_his_neck", worn and _jobs.run == 2 and pulled < 120 and (held == null or is_instance_valid(held)), [worn, pulled, _jobs.run, held])
 	await _frames(2)
-	_check("the_job_takes_its_things_with_it", not is_instance_valid(zone) and _marks().is_empty())
+	_check("the_job_takes_its_things_with_it", not is_instance_valid(zone) and _marks().size() == 1)  # only who waits with the next
 
 	# He is not a soldier: he goes over the roofs till his purse is empty.
 	await _give(&"soplon")

@@ -95,7 +95,7 @@ no se nota. Elariel se adelanta sola por ser el salón más pequeño y el más v
 
 ## 7. La ciudad viva
 
-- **El reloj:** noche 35 minutos, alba 3, día 18, anochecer 4. Las misiones podrán poner su hora.
+- **El reloj:** noche 35 minutos, alba 3, día 18, anochecer 4. Ningún encargo cambia la hora: te sientas y la eliges tú.
 - **Gente con horario:** talleres por la mañana, nobles por la tarde, tiendas de día y de noche.
 - **Hacer vida:** vestirte de skaa, criado, guardia o noble y moverte como quien dices ser; seguir, escuchar y robar del bolsillo.
 - **Latón y Cinc en la calle,** no solo con los guardias.

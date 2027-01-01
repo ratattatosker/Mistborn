@@ -37,6 +37,10 @@ const POSES := {
 	"VAULT": {"spine": 30.0, "head": -6.0, "turn": 0.0,
 		"arm_l": [Vector3(0.38, -0.92, 0.14), Vector3(0.12, -0.99, 0.02)], "arm_r": [Vector3(0.82, -0.30, 0.30), Vector3(0.66, 0.10, 0.70)],
 		"leg_l": [Vector3(-0.22, -0.30, 0.92), Vector3(-0.42, -0.76, -0.40)], "leg_r": [Vector3(0.52, -0.22, 0.82), Vector3(0.50, -0.72, -0.34)]},
+	# On the ground, one knee up and his arm over it (sit_and_wait.gd).
+	"SIT": {"spine": 16.0, "head": 4.0, "turn": 10.0, "hips": 0.21,
+		"arm_l": [Vector3(0.20, -0.45, 0.85), Vector3(-0.10, 0.05, 0.99)], "arm_r": [Vector3(0.45, -0.80, -0.35), Vector3(0.15, -0.98, 0.05)],
+		"leg_l": [Vector3(0.16, 0.66, 0.73), Vector3(0.02, -0.94, 0.34), Vector3(0.0, -0.25, 0.97)], "leg_r": [Vector3(0.42, 0.02, 0.90), Vector3(-0.72, -0.10, 0.68), Vector3(0.20, -0.20, 0.95)]},
 }
 const BONES := {
 	"arm_l": ["upperarm_l", "lowerarm_l", "hand_l"], "arm_r": ["upperarm_r", "lowerarm_r", "hand_r"],
@@ -46,7 +50,7 @@ const SWAY := {"upperarm_l": 5.0, "upperarm_r": -4.0, "thigh_l": -4.0, "thigh_r"
 const LOOP_SECONDS := 1.3
 
 ## Pose clip of `pose`, or its mirror image. `base` gives the tracks and what no pose says
-## (fingers, height of the hips).
+## (fingers, and how high the hips are without `hips`, in metres).
 static func clip(pose: Dictionary, skeleton: Skeleton3D, base: Animation, mirrored := false) -> Animation:
 	var turned := {}
 	var parents: Array[Basis] = []
@@ -80,6 +84,8 @@ static func clip(pose: Dictionary, skeleton: Skeleton3D, base: Animation, mirror
 		while anim.track_get_key_count(t) > 1:
 			anim.track_remove_key(t, anim.track_get_key_count(t) - 1)
 		var bone := String(anim.track_get_path(t)).get_slice(":", 1)
+		if bone == "pelvis" and anim.track_get_type(t) == Animation.TYPE_POSITION_3D and pose.has("hips"):
+			anim.track_set_key_value(t, 0, Vector3(0.0, float(pose["hips"]), 0.0))
 		var is_body := not ["index", "middle", "ring", "pinky", "thumb"].has(bone.get_slice("_", 0))
 		if anim.track_get_type(t) != Animation.TYPE_ROTATION_3D or not turned.has(bone) or not is_body or anim.track_get_key_count(t) == 0:
 			continue

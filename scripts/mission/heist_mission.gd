@@ -66,8 +66,6 @@ var _gate_told := false
 var _zone: MistbornRestrictedZone
 var _panel: CanvasLayer
 var last_summary: Dictionary = {}
-## The card with your results is up or about to be: what comes next waits.
-var showing := false
 ## Director 2026-12-18: on death you come back at the last milestone (first rumor,
 ## inside the counting house, ledger in hand) with what you got kept; the guards go
 ## back to their posts (they reset on your death). Vector3.INF = none yet.
@@ -298,7 +296,6 @@ func _track_entry(p: Vector3) -> void:
 	if _is_inside(p):
 		if entry == &"":
 			entry = _last_zone
-			MistbornDayClock.of(get_tree()).need_night()
 			_set_checkpoint(p)
 			if rumors_heard == 0:
 				_mark(true)
@@ -410,7 +407,6 @@ static func told(s: Dictionary) -> String:
 func _show_ending(line: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	showing = true
 	var body := _player as CharacterBody3D
 	for i in 25:
 		if body == null or body.is_on_floor():
@@ -449,7 +445,6 @@ func _show_ending(line: String) -> void:
 		if i > 12 and _player.global_position.distance_to(at) > 8.0:
 			break
 	_panel.queue_free()
-	showing = false
 
 func get_ledger_position() -> Vector3:
 	return _ledger.global_position

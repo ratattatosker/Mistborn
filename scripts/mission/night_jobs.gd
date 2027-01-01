@@ -1,9 +1,10 @@
 class_name MistbornNightJobs
 extends Node3D
 
-## Jobs for the night, one after another (director 2026-12-23: "falta un porqué"). The crew's
-## contact gives them once the ledger is out, or at any refuge (G, then 8). Nothing is hand-placed:
-## each is set on the city's own roofs and lamps a few seconds from where you stand. Each has two
+## Short jobs all over the city (director 2026-12-23: "falta un porqué"). Somebody of the crew waits
+## for you at each place, under a mark, at any hour: nothing begins until you go up to them and press
+## G (director 2026-12-31). Nothing is hand-placed: each is set on the city's own roofs and lamps a
+## few seconds from where you stand. Each has two
 ## halves, a minute or three in all: once the first is done, something turns out not to be as you
 ## were told. No clock and no marks (director: "odio las notas"). A job done refills your metals;
 ## dying or botching it ends the run, never the jobs.
@@ -59,11 +60,15 @@ const QUARTERS: Dictionary[StringName, Array] = {
 	&"soplon": ["Barrio de los Hoteles", "Puente del Sur", "Barrio Noble"],
 	&"susto": ["Las Grietas", "Puerta del Latón", "Nidos de Ceniza"],
 	&"duelo": ["Altos de la Fuente", "Barrio Noble", "Barrio Comercial"]}
-## This near the place, the job begins.
-const THERE := 60.0
+## Whoever waits for you stands there while you are this near, and talks to you at arm's length.
+const AROUND := 120.0
+const HEARS := 3.0
+const LOOKS := 9.0
+## By day the lamps are out already (MistbornDayClock.moment_at).
+const LAMPS_ARE_LIT := 0.6
+## Look, walk, pace and how they wait, in the order of JOBS.
+const CREW: Array[Array] = [[&"skaa_h", "proud", 1.2], [&"skaa_m", "neutral", 1.2], [&"skaa_h", "heavyset", 1.1], [&"skaa_m", "akimbo", 1.2], [&"skaa_h", "akimbo", 1.2], [&"skaa_m", "proud", 1.2]]
 const NEEDS_GUARDS: Array[StringName] = [&"soplon", &"susto", &"duelo"]
-const FIRST_WAIT := 3.0
-const NEXT_WAIT := 3.5
 const LEAVE := 60.0
 ## The people who pass: how many metres of street, how near a lit lamp stops them, and what a man
 ## of the watch sees of them in the light and in the dark (m), for how long before he shouts (s).
@@ -79,7 +84,7 @@ const TALK_RANGE := 4.0
 const TALK_SECONDS := 5.0
 const ZONE := 26.0
 
-enum Stage { OFF, WAITING, GOING, ON }
+enum Stage { OFF, GOING, ON }
 var stage := Stage.OFF
 var job := {}
 ## Jobs done since you last failed one, and tonight in all.
@@ -88,7 +93,9 @@ var done := 0
 ## How many times each has been done.
 var times: Dictionary[StringName, int] = {}
 var _next := 0
-var _wait := 0.0
+var _hosts: Dictionary[StringName, MistbornTestPerson] = {}
+var _sites: Dictionary[String, Vector3] = {}
+var _look_again := 0.0
 ## 0: what you were told. 1: what it turned out to be.
 var _half := 0
 var _seconds := 0.0
@@ -122,24 +129,29 @@ func _ready() -> void:
 func is_active() -> bool:
 	return stage != Stage.OFF
 
-## Starts the chain (`from` = a job's id to open with it).
-func start(wait := FIRST_WAIT, from := &"") -> void:
-	for i in JOBS.size():
-		if JOBS[i]["id"] == from:
-			_next = i
-	stage = Stage.WAITING
-	_wait = wait
-	_city.mission.hold(true)
+## The next one that can be done: its mark, and somebody under it.
+func start() -> void:
+	while not _can_be(JOBS[_next]["id"]):
+		_next = (_next + 1) % JOBS.size()
+	go_to(JOBS[_next]["id"])
 
-## You chose it on the map: it begins when you get there.
+## You chose it: its mark shows you the way.
 func go_to(id: StringName) -> void:
-	start(0.0, id)
 	_clear()
-	stage = Stage.GOING
+	_next = _index(id)
 	job = JOBS[_next]
-	_wait = 0.0
+	stage = Stage.GOING
+	_city.mission.hold(true)
 	_mark(self, site_of(id) + Vector3.UP * 14.0)
-	_tell(job["title"], "En %s. Empieza al llegar: en tu mapa está el camino." % place_of(id))
+	_look_again = 0.0
+	_tell(job["title"], "En %s. Habla con quien te espera: en tu mapa está el camino." % place_of(id))
+
+func _index(id: StringName) -> int:
+	return JOBS.find_custom(func(one: Dictionary) -> bool: return one["id"] == id)
+
+func _can_be(id: StringName) -> bool:
+	var settings := get_node_or_null("/root/GameSettings")
+	return settings == null or bool(settings.call("get_value", "guards_enabled")) or not NEEDS_GUARDS.has(id)
 
 func is_on(id: StringName) -> bool:
 	return stage != Stage.OFF and JOBS[_next]["id"] == id
@@ -152,8 +164,11 @@ func place_of(id: StringName) -> String:
 func site_of(id: StringName) -> Vector3:
 	if stage == Stage.ON and job["id"] == id and not _marks.is_empty() and is_instance_valid(_marks[0]):
 		return _marks[0].global_position
+	var place := place_of(id)
+	if _sites.has(place):
+		return _sites[place]
 	# A little north of the middle, where the map writes its name.
-	var heart := LuthadelPlan.on_ground(_city.plan.quarters[place_of(id)] + Vector2(0.0, -42.0))
+	var heart := LuthadelPlan.on_ground(_city.plan.quarters[place] + Vector2(0.0, -42.0))
 	var best := heart
 	var best_d := INF
 	for lamp in _city.get_lamp_positions():
@@ -161,7 +176,8 @@ func site_of(id: StringName) -> Vector3:
 		if d < best_d:
 			best_d = d
 			best = lamp
-	return Vector3(best.x, 0.0, best.z)
+	_sites[place] = Vector3(best.x, 0.0, best.z)
+	return _sites[place]
 
 func stop() -> void:
 	_clear()
@@ -173,54 +189,124 @@ func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
 	_send_home()
-	if stage == Stage.OFF:
-		return
-	if _city.mission.state == &"escape":
+	if _city.mission.state == &"escape" and stage != Stage.OFF:
 		stop()  # you went for the ledger after all
-		return
+	_keep_hosts(delta)
 	var deaths := _player.get_vitals().respawns
-	if _deaths >= 0 and deaths != _deaths:
+	if stage == Stage.ON and deaths != _deaths:
 		_fail("Has caído.")
 	_deaths = deaths
-	if stage == Stage.GOING:
-		var there := site_of(job["id"])
-		if Vector2(there.x - _player.global_position.x, there.z - _player.global_position.z).length() < THERE:
-			_wait -= delta
-			if _wait <= 0.0:
-				_open()
-		return
-	if stage == Stage.WAITING:
-		_wait -= delta
-		if _wait <= 0.0 and not _city.mission.showing:
-			var time := MistbornDayClock.of(get_tree())
-			if time.running and not time.is_night():  # they do not follow one another into the day
-				stop()
-				_say("Se acabó la noche. Los demás encargos esperan en el mapa", 4.0)
-				return
-			_open()
+	if stage != Stage.ON:
+		if host_at_hand() != &"" and Input.is_action_just_pressed("rest") and not _player.get_router().is_action_blocked(&"rest"):
+			_open(host_at_hand())
 		return
 	_seconds += delta
 	if (_step(delta) if _half == 0 else _step_then(delta)) and not (_half == 0 and _turn()):
 		_finish()
 
+# ------------------------------------------------------------------ who waits for you
+
+## Whose job you could ask for now, with nobody after you.
+func host_at_hand() -> StringName:
+	if stage == Stage.ON or _player == null or not _player.is_on_floor() or _city.mission.state == &"escape" \
+			or (_player.get_node("Melee") as MistbornMeleeController).in_fight:
+		return &""
+	for id in _hosts:
+		if _hosts[id].state != &"flee" and _hosts[id].global_position.distance_to(_player.global_position) < HEARS:
+			return id
+	return &""
+
+func _keep_hosts(delta: float) -> void:
+	var me := _player.global_position
+	for id in _hosts:
+		var host := _hosts[id]
+		var to := me - host.global_position
+		if to.length() < LOOKS and host.state == &"pause":
+			host.rotation.y = lerp_angle(host.rotation.y, atan2(-to.x, -to.z), minf(delta * 4.0, 1.0))
+	_look_again -= delta
+	if _look_again > 0.0:
+		return
+	_look_again = 0.5
+	for i in JOBS.size():
+		var id: StringName = JOBS[i]["id"]
+		var host: MistbornTestPerson = _hosts.get(id)
+		if stage != Stage.ON:
+			var there := site_of(id)
+			if host != null and _flat(host.patrol[0], there) > 8.0:  # the next time it is elsewhere
+				_leaving.append(host)
+				_hosts.erase(id)
+				_show_mark(host.get_node("Mark"), false)
+				host = null
+			if host == null and _can_be(id) and _flat(me, there) < AROUND:
+				host = _wait_at(there, i)
+		if host == null:
+			continue
+		if _flat(me, host.global_position) > AROUND + 30.0:
+			_hosts.erase(id)
+			host.queue_free()
+			continue
+		_show_mark(host.get_node("Mark"), stage == Stage.OFF and _city.mission.state != &"escape" or stage == Stage.GOING and is_on(id))
+	if stage == Stage.GOING and not _marks.is_empty():
+		_show_mark(_marks[0], not _hosts.has(job["id"]))
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+## On the first clear bit of street near the lamp, with their back to it.
+func _wait_at(lamp: Vector3, index: int) -> MistbornTestPerson:
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.shape = CapsuleShape3D.new()
+	(body.shape as CapsuleShape3D).radius = 0.55
+	(body.shape as CapsuleShape3D).height = 1.7
+	body.collision_mask = 1
+	for away: float in [1.5, 2.5, 4.0, 6.0]:
+		for k in 8:
+			var out := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8.0)
+			var at := _floor(lamp + out * away + Vector3.UP * 3.0)
+			if not at.is_finite():
+				continue
+			body.transform.origin = at + Vector3.UP
+			if not get_world_3d().direct_space_state.intersect_shape(body, 1).is_empty():
+				continue
+			var host: MistbornTestPerson = PERSON.new()
+			host.name = "Banda_%s" % JOBS[index]["id"]
+			host.guise = CREW[index]
+			host.patrol = [at]
+			host.rummage_chance = 0.0
+			host.state = &"pause"
+			host.set("_state_left", INF)
+			host.position = at + Vector3.UP * 0.05
+			host.rotation.y = atan2(-out.x, -out.z)
+			host.set_draw_distance(_city.get_people_draw_distance())
+			var mark := Node3D.new()
+			mark.name = "Mark"
+			mark.set_meta(&"job", true)
+			mark.position = Vector3.UP * 2.3
+			host.add_child(mark)
+			_city.add_child(host)
+			_hosts[JOBS[index]["id"]] = host
+			return host
+	return null
+
 # ------------------------------------------------------------------ the six jobs
 
-func _open() -> void:
+func _open(id: StringName) -> void:
+	if id == &"faroles" and MistbornDayClock.moment_at(MistbornDayClock.of(get_tree()).hour) < LAMPS_ARE_LIT:
+		_say("«Aún no han encendido los faroles. Espera a que anochezca.»", 4.0)
+		return
+	var was := stage
 	_clear()
+	_next = _index(id)
 	job = JOBS[_next]
 	if not _set_up():
-		if stage == Stage.GOING:
-			var there := site_of(job["id"])
-			_clear()
-			_mark(self, there + Vector3.UP * 14.0)
-			_wait = 0.5  # not from here: a few steps more
-			return
 		_clear()
-		_next = (_next + 1) % JOBS.size()  # nowhere around here for this one
-		_wait = 0.5
+		if was == Stage.GOING:
+			go_to(id)
+		_say("«Ahora no puede ser. Vuelve en otro momento.»", 4.0)
 		return
 	stage = Stage.ON
-	MistbornDayClock.of(get_tree()).need_night()
+	_look_again = 0.0
+	_city.mission.hold(true)
 	_city.wayfinder.clear()
 	_half = 0
 	_seconds = 0.0
@@ -232,9 +318,6 @@ func _round() -> int:
 	return mini(done / JOBS.size(), 2)
 
 func _set_up() -> bool:
-	var settings := get_node_or_null("/root/GameSettings")
-	if settings != null and not bool(settings.call("get_value", "guards_enabled")) and NEEDS_GUARDS.has(job["id"]):
-		return false
 	match job["id"]:
 		&"correo":
 			_at = _roof(130.0, 200.0)
@@ -508,21 +591,15 @@ func _finish() -> void:
 	_player.get_metals().refill_all()
 	_player.get_vitals().heal_fraction(0.25)
 	_sfx("discovered")
-	_say("Hecho. Metales repuestos", NEXT_WAIT)
+	_say("Hecho. Metales repuestos", 3.5)
 	job_done.emit(job["id"], _seconds)
-	_then(NEXT_WAIT)
+	start()
 
 ## The run ends; the same job comes again, somewhere else.
 func _fail(why: String) -> void:
 	_say(why, 3.5)
 	run = 0
-	_then(NEXT_WAIT)
-
-func _then(wait: float) -> void:
-	_clear()
-	_tell("", "")
-	stage = Stage.WAITING
-	_wait = wait
+	start()
 
 # ------------------------------------------------------------------ finding a place
 

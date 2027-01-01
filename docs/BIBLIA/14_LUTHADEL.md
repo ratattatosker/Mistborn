@@ -44,8 +44,8 @@ canónico y tamaño para un buen juego teniendo en cuenta las mecánicas».
     su coraza con Acero o Hierro (azul) y los que queman algo con Bronce (bronce). Al perderlos, la marca se queda donde
     estaban y se apaga en seis segundos.
   - Rayado rojo, suelo prohibido. La distancia al objetivo la dice solo la marca de la pantalla.
-- **S-LU-10 — Los encargos se eligen en el mapa.** Cada uno espera en un barrio y empieza al llegar; la vez siguiente, en
-  otro. También se piden en un refugio, como antes.
+- **S-LU-10 — Los encargos se eligen en el mapa.** Cada uno espera en un barrio, con alguien a quien hablar (S-JU-02); la
+  vez siguiente, en otro. También se piden en un refugio.
 - **S-LU-11 — La partida se guarda sola:** al descansar, al dibujar un barrio, al cumplir el robo o un encargo y al cerrar.
   Vuelves en tu último refugio con lo que llevabas. «Empezar de nuevo» está en Opciones y pregunta antes.
 - **S-LU-12 — La calle vive donde estás.** Unos diez guardias y catorce vecinos se recolocan a tu alrededor, siempre donde
@@ -56,8 +56,12 @@ canónico y tamaño para un buen juego teniendo en cuenta las mecánicas».
   pares al empezar y dos más por barrio dibujado; se quitan y se vuelven a poner cuando quieras. Ni fuera de la muralla, ni
   en Kredik Shaw, ni donde vigilan: no abren una fortaleza. La ruta del mapa las prefiere y la partida las guarda. Medido con
   el robot cruzando el río por lo más ancho: 25,2 m/s con barras y 20,8 sin ellas.
-- **S-LU-14 — El tiempo corre.** Un día entero dura una hora: alba 3 minutos, día 18, anochecer 4 y noche 35. Empezar un encargo
-  trae la noche en unos segundos, pero el reloj no se para: si tardas mucho, amanece. En un refugio, mantener G es dormir.
+- **S-LU-14 — El tiempo corre.** Un día entero dura una hora: alba 3 minutos, día 18, anochecer 4 y noche 35. Ningún
+  encargo cambia la hora: la cambias tú (S-LU-16).
+- **S-LU-16 — Sentarte a esperar (director 2026-12-31).** Mantén G en cualquier sitio donde ningún guardia esté pendiente de ti:
+  te sientas ahí mismo y eliges con 1–4 alba, mediodía, anochecer o medianoche. El cielo corre a la vista, entre 3 y 11
+  segundos, y la gente y las sombras cambian contigo. Cualquier tecla te levanta, y también un guardia que te note. No cura
+  ni repone nada: eso es el refugio.
 - **S-LU-15 — De día, la calle es de la gente.** Hasta cien personas a tu alrededor: van a las fraguas al alba, compran, comen a
   mediodía y vuelven a casa por la tarde. Al subir la bruma se van. Las cuadrillas barren la ceniza en los barrios ricos; en los skaa se
   queda. Carros por la mañana y carruajes nobles de noche; se paran si te cruzas.

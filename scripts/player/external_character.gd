@@ -102,6 +102,8 @@ var _npc_cycle_count: int = 0
 var _bone_attachments: Dictionary = {}
 var _clip_speed_base: float = 1.0
 var _power_pose: MistbornPowerPoseModifier
+## Sitting on the ground (sit_and_wait.gd).
+var sitting := false
 ## Clip of the body in allomantic flight (MistbornFlightBody.POSES), "" when it is not flying.
 var flight_pose := ""
 var _heavy_landing_request := 0.0
@@ -840,6 +842,10 @@ func _update_visual_state(state: String, horizontal_speed: float, vertical_speed
 		_loco_hold_left = 0.0  # and what the legs did before it is forgotten
 		return
 
+	if sitting and grounded:
+		_play_key("SIT", 0.45)
+		_set_clip_speed(0.5)
+		return
 	if not grounded and flight_pose != "" and _resolved_clips.has(flight_pose):
 		if _phase != VisualPhase.AIRBORNE:
 			_enter_phase(VisualPhase.AIRBORNE)

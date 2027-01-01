@@ -2,8 +2,8 @@ class_name MistbornDayClock
 extends Node
 
 ## What time it is in Luthadel (director 2026-12-31). A day lasts an hour of play and starts at dawn:
-## 3 minutes of dawn, 18 of day, 4 of dusk and 35 of night. It runs on its own. A job that needs the
-## night brings it on (`need_night`), and the hour goes on from there: take too long and the sun rises.
+## 3 minutes of dawn, 18 of day, 4 of dusk and 35 of night. It runs on its own; only you hurry it, sitting
+## down to wait (sit_and_wait.gd).
 ## Still until somebody starts it: tests and the tutorial live in one fixed moment.
 
 signal part_changed(part: Part)
@@ -17,8 +17,6 @@ const AFTERNOON := 960.0
 const NAMES: Array[String] = ["Alba", "Día", "Anochecer", "Noche"]
 const SAID: Array[String] = ["Amanece: los skaa van a las fraguas", "", "Se pone el sol", "Cae la noche y sube la bruma"]
 const AT_NOON := "Mediodía"
-const BRING_NIGHT := 8.0  # (s) what a job takes to bring it on
-const SLEEP := 3.0
 
 var hour := STARTS[Part.NIGHT]
 var running := false
@@ -45,12 +43,12 @@ func rush(to: float, seconds: float, wait := 0.0) -> void:
 	_rush_left = fposmod(to - hour - wait, WHOLE)
 	_rush_speed = _rush_left / maxf(seconds, 0.01)
 
+## Back to its own pace, whatever the hour.
+func stay() -> void:
+	_rush_left = 0.0
+
 func is_rushing() -> bool:
 	return _rush_left > 0.0 and _wait <= 0.0
-
-func need_night(seconds := BRING_NIGHT) -> void:
-	if running and part != Part.NIGHT:
-		rush(STARTS[Part.NIGHT], seconds)
 
 func is_night() -> bool:
 	return part == Part.NIGHT

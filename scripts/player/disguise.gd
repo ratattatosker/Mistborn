@@ -108,11 +108,13 @@ func _physics_process(delta: float) -> void:
 		elif man != null and man.is_dead():
 			_tell("Manchado de sangre: no engañaría a nadie")
 
-## G rests inside a refuge; and not with your hands full.
+## G rests inside a refuge, and talks to whoever waits for you; and not with your hands full.
 func _free() -> bool:
+	var jobs := get_tree().get_first_node_in_group("mistborn_jobs") as MistbornNightJobs
 	var service := get_tree().get_first_node_in_group("mistborn_refuge_service")
 	return not _player.get_router().is_action_blocked(&"rest") and _player.is_on_floor() \
 		and not (_player.get_node("Body") as MistbornBodyController).is_busy() \
+		and (jobs == null or jobs.host_at_hand() == &"") \
 		and (service == null or service.call("refuge_at", _player.global_position) == null)
 
 func _man_in_reach() -> MistbornGuard:

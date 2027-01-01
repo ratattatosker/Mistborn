@@ -101,7 +101,8 @@ Regla: en cualquier tramo aéreo > 1,5 s debe haber al menos un verbo con objeti
   de 44. El metal tira más cuanto más cerca y cuanto más grande es. Bajar paga; subir y dar media vuelta cuestan. Tirar sin
   más se queda en 22–35 m/s; encadenar el empujón en el momento justo llega a 44.
 - **Una pared no te para (director 2026-12-25).** A 8 m/s o más corres por ella: lo que traías contra la pared se vuelve subida
-  y lo que traías a lo largo se conserva. Pasas el borde con ello, y Espacio al tocarla te lanza de vuelta. Más despacio, te agarras.
+  y lo que traías a lo largo se conserva. Pasas el borde con ello, y Espacio al tocarla te lanza de vuelta. Más despacio,
+  te agarras solo si mantienes Espacio (director 2026-12-31); sin él, la pared no te coge.
 - Perfil: arranque en 0,1 s; crucero; frenada en los últimos 2 m hasta ≤ 4 m/s, con el ruido de un
   aterrizaje suave (nunca un golpe contra la cornisa).
 - **Mantener E te posa; soltarla es pasar (director 2026-12-23).** El tirón a un anclaje te lleva por encima de él, no

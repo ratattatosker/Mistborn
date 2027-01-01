@@ -108,17 +108,22 @@ func _wall_setup() -> Vector3:
 	_box(wall_c + Vector3(3.0, 10.0, 0), Vector3(4.0, 20.0, 12.0))
 	return wall_c
 
-func _grab_wall(wall_c: Vector3) -> bool:
+func _grab_wall(wall_c: Vector3, space := true) -> bool:
 	# Falling next to the wall, moving into it (+X is the wall; yaw -90° faces +X).
 	await _reset(wall_c + Vector3(0.4, 8.0, 0), false, -PI * 0.5)
 	Input.action_press("move_forward")
+	if space:
+		Input.action_press("jump")
 	await _wait(0.5)
 	Input.action_release("move_forward")
+	Input.action_release("jump")
 	return _player.get_wall_grab().is_active()
 
 func _test_wall_grab() -> void:
 	var wall_c := _wall_setup()
 	var grab := _player.get_wall_grab()
+	var alone := await _grab_wall(wall_c, false)
+	_expect(not alone and grab.grab_count == 0, "P25_06b_a_wall_never_takes_you_without_space", {"grabs": grab.grab_count})
 	var grabbed := await _grab_wall(wall_c)
 	var y_a := _player.global_position.y
 	await _wait(1.0)
@@ -149,6 +154,7 @@ func _test_wall_grab() -> void:
 	await _reset(wall_c + Vector3(0.4, 8.0, 0), false, -PI * 0.5)
 	var count := grab.grab_count
 	Input.action_press("steel_push")
+	Input.action_press("jump")
 	Input.action_press("move_forward")
 	await _wait(0.4)
 	_expect(grab.grab_count == count, "P25_11_no_grab_while_holding_steel", {})

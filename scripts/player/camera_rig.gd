@@ -28,6 +28,8 @@ extends Node3D
 @export var camera_collision_margin: float = 0.22
 @export var distance_smoothing: float = 10.0
 @export var follow_height: float = 1.55
+## How much lower the camera looks while he sits on the ground (m).
+const SITS_LOWER := 0.65
 ## Over-the-shoulder offset (m, + = right). Keeps the reticle off the character's back so
 ## you can see the metal you are aiming at.
 @export_range(-1.2, 1.2, 0.05) var shoulder_offset: float = 0.55
@@ -429,6 +431,9 @@ func _process(delta: float) -> void:
 			desired_follow_height -= clampf((-vertical_speed - 2.0) / 22.0, 0.0, 1.0) * vertical_framing_amount * 0.8
 	if bible:
 		desired_follow_height += bible_focus_height_bonus * focus_ease
+	var sits := _player.get_node_or_null("Visual") as MistbornExternalCharacter if _player != null else null
+	if sits != null and sits.sitting:
+		desired_follow_height -= SITS_LOWER
 	_follow_y = lerpf(_follow_y, desired_follow_height, 1.0 - exp(-2.5 * delta))
 	position.y = _follow_y + (float(_player.call("get_step_lag")) if _player != null and _player.has_method("get_step_lag") else 0.0)
 

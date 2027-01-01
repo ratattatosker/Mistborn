@@ -102,6 +102,7 @@ func _ready() -> void:
 	var controls_panel := ControlsPanelScript.new()
 	controls_panel.name = "ControlsPanel"
 	add_child(controls_panel)
+	add_child(MistbornSitAndWait.new())
 	var detection_hud := DetectionHUDScript.new()
 	detection_hud.name = "DetectionHUD"
 	add_child(detection_hud)

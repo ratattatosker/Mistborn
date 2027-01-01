@@ -43,36 +43,9 @@ func come_back_to(refuge: MistbornRefuge) -> void:
 	_last_refuge = refuge
 	refuge.set_lit(true)
 
-## Holding G in a refuge you sleep: by day until the mist rises, by night until dawn.
-const HOLD := 0.7
-var _held := 0.0
-
-func _process(delta: float) -> void:
-	_held = _held + delta if Input.is_action_pressed("rest") else 0.0
-	if _held < HOLD or _held - delta >= HOLD:
-		return
-	var time := MistbornDayClock.of(get_tree())
-	var player := get_tree().get_first_node_in_group("mistborn_player") as Node3D
-	if time != null and time.running and not time.is_rushing() and player != null and refuge_at(player.global_position) != null:
-		sleep(time)
-
-func sleep(time: MistbornDayClock) -> void:
+func leave_shop() -> void:
 	if _shop().is_open():
 		_shop().close()
-	time.rush(0.0 if time.is_night() else MistbornDayClock.STARTS[3], MistbornDayClock.SLEEP - 1.2, 0.6)
-	var lids := CanvasLayer.new()
-	lids.layer = 90
-	var dark := ColorRect.new()
-	dark.color = Color(0.0, 0.0, 0.0, 0.0)
-	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lids.add_child(dark)
-	add_child(lids)
-	var tween := create_tween()
-	tween.tween_property(dark, "color:a", 1.0, 0.6)
-	tween.tween_interval(MistbornDayClock.SLEEP - 1.2)
-	tween.tween_property(dark, "color:a", 0.0, 0.9)
-	tween.tween_callback(lids.queue_free)
 
 func try_rest(player: Node3D) -> bool:
 	if player == null:

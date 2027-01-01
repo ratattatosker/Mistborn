@@ -28,8 +28,8 @@ Pilares: P06, P10. Problemas: V11–V14.
   (derribar, coger, soltar; apuntando = lanzar; en el aire = caer sobre el guardia que miras); Tab mantener = rueda de metales y frascos (metal marcado + soltar =
   encender o apagar; frasco marcado + R o clic izq. = beber, como Red Dead Redemption 2); X soltar objetivo / cancelar lanzamiento; botón central fijar; rueda del ratón
   = cambiar de pareja, Acero y Hierro o Latón y Cinc (2026-12-23), y con Latón y Cinc a mano, apuntando, 1–4 = los
-  cuatro empujones (S-ZI-06); G = ponerse o quitarse el uniforme junto a un guardia inconsciente, y descansar en el
-  refugio; laterales = alias de Q y E.
+  cuatro empujones (S-ZI-06); G = ponerse o quitarse el uniforme junto a un guardia inconsciente, descansar en el
+  refugio, hablar con quien te espera con un encargo y, mantenida, sentarte a pasar el tiempo; laterales = alias de Q y E.
 - **S-UI-08 — Reasignar y accesibilidad (R42, R43).** Todas las acciones del jugador se reasignan, en teclado y en
   mando, con tecla principal y alternativa; se guarda en `user://controles.cfg` con tipos simples (nunca
   `get_var(true)`). Los avisos leen el `InputMap` en vivo y muestran el icono del último dispositivo. «Mantener o

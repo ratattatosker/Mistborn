@@ -2,9 +2,13 @@
 
 Pilares: P06, P10. Director 2026-12-23: «falta un porqué». Y, tras medirlos: se acababan en 4–14 segundos.
 
-- **S-JU-01 — Encargos en cadena, cada uno en dos mitades.** Empiezan al terminar el robo, o en cualquier refugio: G para
-  descansar y 8 para pedirlos (8 otra vez los deja y devuelve el robo, que mientras tanto espera). Cumplida la primera
-  mitad, algo resulta no ser como te lo contaron. Entre uno y tres minutos en total.
+- **S-JU-01 — Encargos en cadena, cada uno en dos mitades.** Cumplida la primera mitad, algo resulta no ser como te lo
+  contaron. Entre uno y tres minutos en total.
+- **S-JU-02 — Alguien te espera (director 2026-12-31).** En cada sitio hay una persona de la banda, con su marca en el mapa y
+  sobre la cabeza. Te acercas, G habla con ella, te dice qué hay que hacer y empieza. Si no pulsas, no pasa nada. Vale a
+  cualquier hora y no cambia la hora; solo «Apaga los faroles» espera a que los enciendan. Con guardias detrás no se habla.
+  Un sitio se elige en el mapa o en el libro de viajes; también lo marca el final del robo, o un refugio (G y luego 8; 8 otra
+  vez lo deja y devuelve el robo, que mientras tanto espera). Cumplido uno, queda marcado el siguiente.
 
 | Encargo | Primera mitad | El giro | Segunda mitad | Se falla |
 |---|---|---|---|---|
@@ -20,9 +24,9 @@ Pilares: P06, P10. Director 2026-12-23: «falta un porqué». Y, tras medirlos: 
   solo corre mientras te ve: si te pierde en la bruma, se para a respirar y puedes acercarte.
 - **La patrulla que se queda en uno** echa a correr, aunque estuviera peleando: también a golpes se cumple.
 - **Nada está puesto a mano.** Cada encargo se coloca en los tejados y faroles de la ciudad, a unos segundos de donde
-  estás o, si lo eliges en el mapa (S-LU-10), en un barrio al que hay que ir, lejos de la Fortaleza, de los refugios y de otras patrullas. Quien llega de nuevo aparece donde no miras.
-- Cumplido, repone los metales y cura el 25 % de la vida. Morir o estropearlo no acaba los encargos: vuelve el mismo en
-  otro sitio. Tras los seis vuelven a empezar con un guardia más (hasta dos).
+  hablas con quien te espera, lejos de la Fortaleza, de los refugios y de otras patrullas. Quien llega de nuevo aparece donde no miras.
+- Cumplido, repone los metales y cura el 25 % de la vida. Morir o estropearlo no acaba los encargos: la misma persona
+  sigue allí. Tras los seis vuelven a empezar con un guardia más (hasta dos).
 - La nómina y la ronda son zona prohibida (rayada en el plano): dentro, los guardias te dan el alto.
 - **Con el robot** (vuela y apunta sin pensar; una persona tarda bastante más): carta 29–40 s, faroles 53, nómina 20–22,
   soplón 58–65, susto 14–16, duelo 16–19.

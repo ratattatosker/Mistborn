@@ -12,6 +12,12 @@ var _failed := 0
 func _ready() -> void:
 	_run.call_deferred()
 
+func _key(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = code
+	key.pressed = true
+	Input.parse_input_event(key)
+
 func _check(what: String, ok: bool, detail: Variant = "") -> void:
 	if ok:
 		_passed += 1
@@ -163,21 +169,40 @@ func _run() -> void:
 	_stand(STREET)
 	await _frames(20)
 	_check("the_cloak_comes_back_with_the_mist", clock.is_night() and closet.current() == MistbornWardrobe.Outfit.CAPE, clock.part)
-	air.start_time(700.0)
-	clock.need_night(0.5)
-	await _until(func() -> bool: return clock.is_night(), 120)
-	var night := clock.hour
+	# A job by day leaves the hour where it is.
+	air.start_time(300.0)
+	_city.jobs._open(&"correo")
 	await _frames(30)
-	_check("a_job_brings_the_night_and_the_hour_goes_on", clock.is_night() and clock.hour > night, clock.hour)
-	air.start_time(700.0)
-	_city.jobs.start(0.1)
-	await _frames(30)
-	_check("jobs_do_not_follow_one_another_into_the_day", not _city.jobs.is_active() and not clock.is_rushing() and clock.part == MistbornDayClock.Part.DAY, _city.jobs.stage)
-	var service := get_tree().get_first_node_in_group("mistborn_refuge_service") as MistbornRefugeService
-	air.start_time(700.0)
-	service.sleep(clock)
-	await _until(func() -> bool: return clock.is_night(), 300)
-	_check("sleeping_by_day_wakes_at_night", clock.is_night() and clock.hour < MistbornDayClock.STARTS[3] + 5.0, clock.hour)
+	_check("a_job_by_day_is_done_by_day", _city.jobs.stage == MistbornNightJobs.Stage.ON and not clock.is_rushing() and clock.part == MistbornDayClock.Part.DAY, clock.hour)
+	_city.jobs.stop()
+	_city.jobs._open(&"faroles")
+	_check("the_lamps_wait_for_the_dusk", _city.jobs.stage == MistbornNightJobs.Stage.OFF)
+	# Hold G where it is quiet: he sits down, and 1-4 send the sky there.
+	_stand(STREET)
+	await _frames(20)
+	var sit := get_tree().get_first_node_in_group("mistborn_sit") as MistbornSitAndWait
+	var watched := not sit.can_sit()  # the one of before still has half an eye on you
+	for man: MistbornGuard in get_tree().get_nodes_in_group("mistborn_guard"):
+		man.awareness = 0.0
+	Input.action_press("rest")
+	await _frames(20)
+	var not_yet := not sit.sitting
+	await _frames(60)
+	Input.action_release("rest")
+	var sat := sit.sitting
+	_key(KEY_4)
+	await _frames(20)
+	var runs := clock.is_rushing()
+	await _until(func() -> bool: return not clock.is_rushing(), 900)
+	_check("sitting_down_the_night_comes", watched and not_yet and sat and runs and clock.is_night() and absf(clock.hour - 2550.0) < 5.0 and sit.sitting, [watched, not_yet, sat, runs, clock.hour])
+	_key(KEY_2)
+	await _frames(20)
+	Input.action_press("move_forward")
+	await _frames(3)
+	Input.action_release("move_forward")
+	var stays := clock.hour
+	await _frames(20)
+	_check("getting_up_stops_the_sky", not sit.sitting and not clock.is_rushing() and clock.hour - stays < 1.0, [sit.sitting, clock.hour])
 	# Those you are looking at go home on foot; out of sight, they are gone.
 	air.start_time(700.0)
 	await _until(func() -> bool: return crowd.count() >= crowd.room - 6, 120)
