@@ -1439,3 +1439,13 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **97 · Viaje rápido:** torres de noche y carruajes de día, pagando; el reloj avanza lo que se tarda.
 - **98 · Coleccionables:** mezcla de los que cambian algo, trozos de mejoras e historias. **99 · Cómo se encuentran:** «para más adelante, ahora mismo no se me ocurre nada y necesito que hagas una investigación extensa de diseño de coleccionables».
 - **100 · Al cien por cien:** nada se pierde, porcentaje por barrio, logros de habilidad y algo al llegar al final.
+- **101 · Enemigos:** «sólo los canónicos. gente que no puede quemar metal. brumosos de los 8 metales. a veces solos, a veces en grupos completos, a veces en grupos incompletos. a veces nacidos de la bruma, a veces grupos de varios alomanticos de el mismo tipo, a veces mata brumas. los enemigos de "elite" serán inquisidores». Fuera perros, ballesteros, escuderos y sargentos.
+- **102 · Armas:** «tendremos bastón de duelos(no letal) y dagas(letal). sin puños. para elegir si matamos o no a ciertos ejemplares de las casas».
+- **103 · Movimientos que se aprenden:** no; todos desde el principio. **104 · Dificultad:** una sola.
+- **105 y 109 · Bronce:** cada metal tiene su pulso. Nadie quema todo el rato. El silencio no dice nada; lo que delata a un Ahumador es un pulso que se corta al entrar en su nube. Con él derrotado se oye a los demás.
+- **106 · Aplacador y Encendedor enemigos:** parte de «un complejo sistema de moral para los npc que quiero implementar para que influya que aliados tiene, donde está, que tipo de aliados son, etc»; también cuenta quién los aplaca o enciende: con un aplacador en el grupo «será fácil para ese aplacador aplacar el miedo de un compañero y difícil para mi encender su miedo». El Buscador en la pelea: lo decido yo.
+- **107 · Inquisidores:** «no hay uno solo».
+- **108 · Inconscientes:** «depende de como lo hayas noqueado. como en gta 6».
+- **110 · Moral, qué la mueve:** lo que te ha visto hacer, lo que se cuenta de ti, su jefe y su Casa, cuántos compañeros tiene y de qué tipo. La noche y la bruma, no.
+- **111 · Cómo se ve:** «las emociones al estilo de Life is Strange True Colors».
+- **112 · Hasta dónde:** huir o rendirse, atacar a lo loco, volverse contra los suyos, ayudarte. «no debe estar nada bloqueado. si por casualidad enfuereces a un npc que odia a su compañero, probablemente se vuelva contra el. quiero un sistema complejo y que ningún npc sea igual. que sean aleatorios, siempre se cargarán con una lista de parámetros aleatorios y otros fijos(como la ubicación, no podemos poner que spawnee en la fortaleza lekal un guardia venture, por ejemplo)».
