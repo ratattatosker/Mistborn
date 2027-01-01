@@ -1408,3 +1408,21 @@ El director: «haz todo lo que piensas que se puede hacer completo incluyendo la
 - **Pasos:** suenan distinto en piedra, tierra y ceniza, madera y pizarra. Los tejados de tabla (skaa y muelles) suenan a madera; los demás, a pizarra. Es solo sonido: los guardias oyen lo mismo en todos.
 - **Fallos de las fotos:** la ceniza de los tejados y la costra del río ya no parecen camuflaje; los manteles de Elariel son de tela. Los demás de la lista ya estaban bien.
 - **Tutorial:** dos lecciones nuevas, PELEAR y LATÓN Y CINC, antes de VISIÓN. Encargos, pasar el tiempo, mapa y libro de viajes se explican en el cartel del final.
+
+## 2027-01-01 (6) — Rondas de preguntas para la semana siguiente (69 en adelante). Nada de esto está programado
+
+Petición: «quiero microgestionar cada cosa para cuando empiece la semana siguiente ya sepa todo lo que haremos». Entre comillas, sus palabras.
+
+- **69 · Qué le falla al Acero y al Hierro** (el juego elige, sale siempre a tope, el Hierro va recto, no se nota el metal): «todas esas pasan, pero no los siento mal, los siento bien». No se tocan.
+- **70 · Balancearse con el Hierro:** «haremos uso de el focus para eso. ya pensaremos en eso después de las preguntas».
+- **71 · Fuerza de Q:** siempre a tope, como hoy.
+- **72 · Antes de pulsar Q o E:** brilla más el metal elegido y sale un trazo corto hacia donde irás. En la pelea no.
+- **73 · Cuándo falla:** «excepto lo de que el metal se acabe. no me gusta el sistema de recargarlo. debería ser pulsando R cuando estás señalando al metal en la rueda, no en un botón debajo».
+- **74 · Anclajes propios:** «no, puras monedas y anclajes de la ciudad. (y quitaremos las barras de metal que hay hoy)». Son las de bronce que se clavan desde el mapa (78: «las que ponemos nosotros»).
+- **75 · Inventos:** subirse encima de un carruaje; abrir puertas con metal; «también que se puedan trancar(aprovecharemos el estilo de los menús contextuales para trancar las puertas cómo en watch dogs)»; que cedan las puertas de metal de Venture, la caja fuerte y cosas así; «haremos un sistema que involucre peltre y acero/hierro para conseguir ciertas cosas».
+- **76 · Metal de los demás:** robar llaves y bolsas. **84:** «siempre de un tirón y siempre se dan cuenta. para robar hay que matar».
+- **77 · Frascos:** «al principio llevarás un frasco por metal, los cuales se usaran pulsando R señalando el metal en la rueda. y uno que los tenga todos, el cuál será un botón en la interfaz de la rueda que se activará como se activan hoy los metales(la cantidad es provisional hasta estudiar el diseño) luego se podrán llevar mas». **83:** las ampliaciones salen de todo: «encargar, comprar, explorar, la historia. al estilo de hollow knight con las máscaras».
+- **79 · Trancar una puerta:** «aguanta un rato y gasta acero. tendrá un tiempo específico para que no se gaste todo»; con poco metal, se gasta y abren; «el metal utilizado dependerá de hacia donde abre la puerta desde donde tu estas».
+- **80 · Peltre con Acero o Hierro:** «con peltre te plantas y puedes aguantar para tirar. gastará mas metal. con el focus activado podrás ver goznes, cerrojos, marcos, puntos debiles en general que te permitirán hacerlo gastando poco metal».
+- **81 · Torres:** «una cinemática que te diga todo lo que se te desbloqueó. al estilo far cry con las torres de radio y también quiero que se dibuje en el mapa con una cinemática también. me gustaría que sea un viaje rápido (ahora mismo no es necesario pero espero que la ciudad se agrande tanto que si lo sea)».
+- **82 · Focus:** «la cámara lenta es lo que cuesta. con el focus puesto no podrás disparar ni luchar».
