@@ -1508,3 +1508,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **182 · Arco de detección:** «al estilo de far cry 3 me encantaría».
 - **183 · Inconscientes:** «cómo en watch dogs 2. aparecen Zzz que se van quitando».
 - **184 · Mando:** al final de todo, cuando las teclas ya no cambien.
+- **185 · Voces con IA:** una prueba de oído la semana que viene (guardia, noble y skaa; tranquilos, asustados y furiosos) y decide oyéndola.
+- **186 · Idioma:** español, con los textos en un solo sitio para poder traducirlos.
+- **187 · Música:** «La hago yo» (opción: por código, cuerdas graves, campanas y tambor). Le he dicho que entiendo que la hago yo, el agente; si no lo corrige, así queda.
+- **188 · Tipos de encargo:** robar y colocar, matar o perdonar, sacar a alguien, escuchar y mover voluntades.
