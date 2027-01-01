@@ -54,11 +54,11 @@ cuando la ciudad ya se ve bien; del atardecer queda una, con la figura en negro 
 ## Fase 4 · La ciudad de cerca · gasto: medio
 
 20. Las cruces de los tejados [4] **se quedan**: no son del canon, y al director le gustan («me parecen un buen agregado»).
-21. La ceniza de los tejados, que se lee como camuflaje [5]: acumulada en canalones, bordes y zonas llanas.
+21. La ceniza de los tejados, que se lee como camuflaje [5]: acumulada en canalones, bordes y zonas llanas. **Hecho: se deshace en el borde y se le ve el grano; también la costra del río.**
 22. Llenar los tejados del primer plano: chimeneas, buhardillas, tendederos, pasarelas.
-23. La muralla y el horizonte, que son una franja lisa [12]: torres, humo y ondulación.
-24. El humo de las chimeneas, que de cerca son manchas recortadas [8].
-25. La junta que cruza el suelo de la plaza en la foto de la pelea.
+23. La muralla y el horizonte, que son una franja lisa [12]: torres, humo y ondulación. **Visto el 2027-01-01: ya tiene sillares, torres y humo.**
+24. El humo de las chimeneas, que de cerca son manchas recortadas [8]. **Visto el 2027-01-01: no se ve en las fotos nuevas.**
+25. La junta que cruza el suelo de la plaza en la foto de la pelea. **Visto el 2027-01-01: ya no está.**
 
 ## Fase 5 · La gente · gasto: medio
 
@@ -75,9 +75,9 @@ cuando la ciudad ya se ve bien; del atardecer queda una, con la figura en negro 
 
 ## Fase 7 · El salón de Elariel · gasto: poco
 
-33. Los manteles, que parecen piedra [10], y las sillas de una pieza.
-34. La lámpara a esquinas y las dos manchas de luz sin vela que las cause [11].
-35. Paredes de casa noble: hoy el sillar gris parece un calabozo.
+33. Los manteles, que parecen piedra [10], y las sillas de una pieza. **Hecho: manteles claros con pliegues.**
+34. La lámpara a esquinas y las dos manchas de luz sin vela que las cause [11]. **Visto el 2027-01-01: la lámpara es un aro con velas.**
+35. Paredes de casa noble: hoy el sillar gris parece un calabozo. **Visto el 2027-01-01: enlucido claro con pilares.**
 36. Parejas que bailen y mesas llenas, con los invitados que ya hay repartidos hacia la cámara.
 
 ## Fase 8 · El sigilo y la interfaz · gasto: mucho

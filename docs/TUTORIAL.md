@@ -31,7 +31,9 @@ Escena: `scenes/tutorial.tscn`. Código: `scripts/tutorial/`. Prueba: `tests/tut
 | 5 | CAER Y REBOTAR | Q al cerrarse el aro | Saltar al vacío, caer hacia una farola y pulsar Q en el último momento. Mantener Q también cruza, con menos fuerza. |
 | 6 | SALTO CON MONEDA | Espacio + Espacio mantenido | Subir 14 m a una torre sin metal. |
 | 7 | CAÍDAS | Espacio×2 justo antes de tocar el suelo (círculo blanco); más arriba es un rebote | Bajar 24 m al patio sin hacerte daño. El daño por caída está activo solo aquí. Si llegas con el Reflejo de Peltre en vez de con la moneda, te pide repetir. |
-| 8 | VISIÓN | V | Subir a la muralla; su ancla está fuera de la vista, arriba a la derecha. |
+| 8 | PELEAR | Clic, R, Espacio, F | Tumbar a un soldado en el patio: parar con el anillo dorado, esquivar el rojo. Si casi te mata, se repite. |
+| 9 | LATÓN Y CINC | Rueda, clic dcho. y 1–4 | Que un guardia tranquilo sienta lo que tú quieras, una vez. |
+| 10 | VISIÓN | V | Subir a la muralla; su ancla está fuera de la vista, arriba a la derecha. |
 | — | PRUEBA FINAL | todo | Farolas, Hierro, salto con moneda y caída al patio, de un tirón. |
 
 La prueba final repite las mismas distancias y desniveles que las lecciones 4 a 7, así que no enseña nada nuevo: solo encadena. Al pisar el patio final se puede repetir en la plataforma «OTRA VEZ».
@@ -110,3 +112,5 @@ No lo comprueba con una persona:
 - si la baliza se ve bien con la bruma.
 
 Para eso hace falta probarlo a mano.
+
+Al acabar la prueba final, el cartel dice cómo se empieza un encargo, cómo se pasa el tiempo y dónde están el mapa y el libro de viajes.

@@ -22,6 +22,12 @@ class_name MistbornSoundBus
 ## what listening shows come from one model.
 
 const MATERIAL_TRANSMISSION := {"stone": 0.35, "metal": 0.5, "wood": 0.6, "cloth": 0.8}
+## Feet on each ground (LuthadelDistrict.ground_at). On stone, the steps of KIND_SOUNDS.
+const STEPS_ON := {
+	&"dirt": ["step_dirt_a", "step_dirt_b", "step_dirt_c"],
+	&"wood": ["step_wood_a", "step_wood_b", "step_wood_c"],
+	&"slate": ["step_slate_a", "step_slate_b", "step_slate_c"],
+}
 const KIND_SOUNDS := {
 	&"footstep": ["step_a", "step_b", "step_c"],
 	&"splash": ["splash_a", "splash_b"],
@@ -181,6 +187,10 @@ func _play_voice(kind: StringName, position: Vector3, strength: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var names: Array = KIND_SOUNDS.get(kind, [])
+	if kind == &"footstep":
+		var city := get_tree().get_first_node_in_group("mistborn_lamp_provider")
+		if city != null and city.has_method("ground_at"):
+			names = STEPS_ON.get(city.call("ground_at", position), names)
 	if names.is_empty():
 		return
 	var stream := _stream(String(names[_rng.randi_range(0, names.size() - 1)]))

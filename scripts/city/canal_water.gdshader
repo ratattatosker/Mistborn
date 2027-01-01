@@ -42,7 +42,7 @@ void fragment() {
 	float graze = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0);
 	// Strokes: the ripple cut in two tones; from afar they melt into one.
 	float dist = length(VERTEX);
-	float stroke = mix(0.45, smoothstep(0.50, 0.56, ripple), 1.0 / (1.0 + dist * 0.012));
+	float stroke = mix(0.45, smoothstep(0.42, 0.64, ripple), 1.0 / (1.0 + dist * 0.012));
 	vec3 back = reflect(-eye, normalize(vec3(n.x * 0.6, 1.0, n.z * 0.6)));
 	vec2 per_metre = back.xz / max(back.y, 0.06);
 	float awake = 1.0 - smoothstep(paint_wave.z - 14.0, paint_wave.z, distance(world_pos.xz, paint_wave.xy));
@@ -74,8 +74,9 @@ void fragment() {
 	vec2 drift = world_pos.xz * 0.021 + vec2(TIME * 0.0016, -TIME * 0.0011);
 	float raft = texture(ripple_noise, drift).r * 0.62 + texture(ripple_noise, drift * 4.3 + 0.3).r * 0.26 + b * 0.12;
 	float px = fwidth(raft) + 0.004;
-	float ash = smoothstep(0.585 - px, 0.585 + px, raft);
-	float ink = smoothstep(0.030 + px, 0.012, abs(raft - 0.585)) * smoothstep(90.0, 25.0, dist);
+	// Thin at its rim and broken by its own grain: with a hard edge all round it was camouflage.
+	float ash = smoothstep(0.57 - px, 0.74 + px, raft + (texture(ripple_noise, drift * 17.0).r - 0.5) * 0.16);
+	float ink = smoothstep(0.030 + px, 0.012, abs(raft - 0.585)) * smoothstep(90.0, 25.0, dist) * 0.25;
 	vec3 dust = color_in(ash_color.rgb) * (paint_sky * 1.3 + paint_ground * 0.4 + paint_sun * 0.25 + paint_lamp * here.r * awake) * (0.7 + 0.6 * texture(ripple_noise, drift * 9.0).r);
 	color = mix(color, dust, ash);
 	color *= 1.0 - ink * 0.85;

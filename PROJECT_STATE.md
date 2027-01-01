@@ -12,7 +12,7 @@ Al día el 2027-01-01. El detalle de cada sistema, con su fichero, está en `doc
 | Día y noche, hasta cien personas, mercado, cuadrillas, carros y carruajes | Hecho |
 | Encargos: seis y el robo, cada uno con alguien que te espera | Hecho |
 | Mapa, minimapa, libro de viajes, guardado, tutorial | Hecho |
-| Música, pasos distintos en cada suelo, mando, coleccionables, campaña | Sin hacer |
+| Música, mando, coleccionables, campaña | Sin hacer |
 
 Lo que falta y en qué orden: `docs/PLAN.md`.
 

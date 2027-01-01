@@ -1399,3 +1399,12 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 - **Lanzamonedas y Atraedor juntos:** «No, déjalos así».
 - **Pantalla de créditos:** ofrecida y no marcada. Los créditos siguen en los `CREDITOS.txt` del proyecto.
 - **El mercado:** sin decidir. El director preguntó antes si la ciudad se borra: no, se agranda (bloque 6).
+
+## 2027-01-01 (5) — Mercado, pasos, fallos de las fotos y tutorial
+
+El director: «haz todo lo que piensas que se puede hacer completo incluyendo la entrega». Los detalles los elegí yo.
+
+- **Mercado:** cada puesto cercano tiene su vendedor, hasta el 65 % de la gente que cabe; compradores, solo en los primeros. Sigue habiendo cien personas como mucho. De noche, quien estaba en medio de una plaza también se va a casa.
+- **Pasos:** suenan distinto en piedra, tierra y ceniza, madera y pizarra. Los tejados de tabla (skaa y muelles) suenan a madera; los demás, a pizarra. Es solo sonido: los guardias oyen lo mismo en todos.
+- **Fallos de las fotos:** la ceniza de los tejados y la costra del río ya no parecen camuflaje; los manteles de Elariel son de tela. Los demás de la lista ya estaban bien.
+- **Tutorial:** dos lecciones nuevas, PELEAR y LATÓN Y CINC, antes de VISIÓN. Encargos, pasar el tiempo, mapa y libro de viajes se explican en el cartel del final.

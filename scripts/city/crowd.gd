@@ -365,7 +365,7 @@ func _set_off(k: Knot, from: Vector3) -> bool:
 func _take_the_street(k: Knot) -> bool:
 	var best := INF
 	for beat in life._beats:
-		if (beat["middle"] as Vector2).distance_to(_flat(k.head)) > float(beat["reach"]) + 12.0:
+		if (beat["middle"] as Vector2).distance_to(_flat(k.head)) > float(beat["reach"]) + 45.0:  # from the middle of a square too
 			continue
 		var points: PackedVector2Array = beat["points"]
 		for i in points.size():
@@ -421,6 +421,9 @@ func _fits(p: Vector3, here: Vector2) -> bool:
 func _taken(kind: StringName, spot: int) -> bool:
 	return knots.any(func(k: Knot) -> bool: return k.kind == kind and k.spot == spot)
 
+func _at_market() -> int:
+	return knots.reduce(func(n: int, k: Knot) -> int: return n + (k.souls.size() if k.kind == &"stall" else 0), 0)
+
 func _many(kind: StringName) -> int:
 	return knots.reduce(func(n: int, k: Knot) -> int: return n + (1 if k.kind == kind else 0), 0)
 
@@ -438,7 +441,7 @@ func _gather(here: Vector2, left: int) -> Knot:
 			if q[0] == "Encrucijada Cuatropozos" and _fits(Vector3(q[1], 0.0, q[2]), here) and not _taken(&"beg", i):
 				return _beggars(i, Vector3(q[1], 0.0, q[2]), q[3])
 	# The market first: the nearest stalls that have nobody.
-	if working and _many(&"stall") < room / 10:
+	if working and _at_market() < room * 0.65:
 		var stalls: Array = city.plan.data["puestos"]
 		var best := -1
 		var near := REACH
@@ -571,6 +574,10 @@ func _circle(p: Vector3, n: int, noble: bool) -> Knot:
 		_stand(k, s, p + Vector3(sin(a), 0.0, cos(a)) * (0.52 + 0.09 * float(n)), a + PI + _rng.randf_range(-0.3, 0.3))
 	return k
 
+## Every stall has its seller, and the nearest ones their buyers, so that none looks abandoned
+## (director 2027-01-01) with the same hundred people.
+const BUYERS: Array[int] = [0, 0, 1, 1, 2, 3]
+
 func _stall(i: int, p: Vector3, yaw: float) -> Knot:
 	var k := Knot.new()
 	k.kind = &"stall"
@@ -581,7 +588,7 @@ func _stall(i: int, p: Vector3, yaw: float) -> Knot:
 	seller.stand = &"vende"
 	_stand(k, seller, p + b * Vector3(_rng.randf_range(-0.8, 0.8), 0.0, -0.3), yaw)
 	var rich := NOBLES.size() > 0 and city.plan.quarter_at(_flat(p)) in ["Barrio Comercial", "Altos de la Fuente", "Barrio Noble", "Barrio de los Hoteles"]
-	for n in _rng.randi_range(2, 4):
+	for n: int in BUYERS[_rng.randi_range(0, BUYERS.size() - 1)] if _at_market() < room * 0.4 else 0:
 		var s := _soul(rich and _rng.randf() < 0.3)
 		_stand(k, s, p + b * Vector3(-1.5 + 1.0 * float(n) + _rng.randf_range(-0.15, 0.15), 0.0, 1.95 + _rng.randf_range(0.0, 0.4)), yaw + PI + _rng.randf_range(-0.35, 0.35))
 	return k

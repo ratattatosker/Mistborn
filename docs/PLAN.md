@@ -43,10 +43,10 @@ Lo pidió el director: «desde lo que menos tokens gasta a lo que más». Lo que
 pregunta antes de meterlo; los números de bloque son los de abajo.
 
 1. Limpieza, volumen y F9. Hecho el 2027-01-01.
-2. El mercado, con más puestos llenos. Sin decidir.
-3. Pasos distintos en cada suelo.
-4. Fallos que se ven en las fotos.
-5. Lecciones de tutorial: pelea, Latón y Cinc, encargos y pasar el tiempo.
+2. El mercado, con más puestos llenos. Hecho el 2027-01-01.
+3. Pasos distintos en cada suelo. Hecho el 2027-01-01.
+4. Fallos que se ven en las fotos. Hecho el 2027-01-01, menos el pantalón del guardia (los personajes no se tocan).
+5. Lecciones de tutorial: pelea, Latón y Cinc, encargos y pasar el tiempo. Hecho el 2027-01-01.
 6. Guardias que rodean las manzanas al perseguirte.
 7. Viaje rápido.
 8. Coleccionables, porcentajes y logros.

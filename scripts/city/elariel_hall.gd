@@ -24,7 +24,8 @@ const DRAWN_TO := 95.0
 const TABLES: Array[int] = [1, 2, 4, 5, 6, 7, 8, 10, 11, 0]
 const IRON := Color(0.20, 0.20, 0.22)
 const CLOTH := Color(0.40, 0.055, 0.07)
-const LINEN := Color(0.52, 0.47, 0.42)
+const LINEN := Color(0.70, 0.66, 0.58)
+const PLEATS := 28
 const GOLD := Color(0.72, 0.50, 0.20)
 const WOOD := Color(0.30, 0.18, 0.12)
 const FLAME := Color(1.0, 0.78, 0.42)
@@ -327,7 +328,7 @@ func _tables() -> void:
 	for k in TABLES:
 		for row in 2:
 			var foot := _table(k, row)
-			_b.cylinder(foot, 0.64, 0.56, 0.76, 16, LINEN, CityMeshBuilder.KIND_PAINT, true, 0.55)
+			_tablecloth(foot)
 			_b.box(foot + Vector3.UP * 0.9, Vector3(0.07, 0.26, 0.07), Color(0.86, 0.80, 0.66))
 			_b.box(foot + Vector3.UP * 1.09, Vector3(0.05, 0.12, 0.05), FLAME, CityMeshBuilder.KIND_GLOW)
 			_b.cylinder(foot + Vector3(0.24, 0.76, 0.12), 0.05, 0.03, 0.3, 6, Color(0.10, 0.16, 0.10))
@@ -348,6 +349,18 @@ func _tables() -> void:
 	_solid(board + Vector3.UP * 0.45, Vector3(3.2, 0.9, 0.8), turned)
 	for i in 4:
 		_b.cylinder(board + turned.x * (-1.2 + 0.8 * float(i)) + Vector3.UP * 0.9, 0.12, 0.2, 0.12 + 0.07 * float(i % 3), 8, [LINEN, GOLD, Color(0.10, 0.16, 0.10), LINEN][i])
+
+## It hangs in pleats: one in the light, one in the shade.
+func _tablecloth(foot: Vector3) -> void:
+	_b.cylinder(foot + Vector3.UP * 0.74, 0.58, 0.57, 0.02, PLEATS / 2, LINEN, CityMeshBuilder.KIND_CLEAN)
+	for i in PLEATS:
+		var p: Array[Vector3] = []
+		for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+			var deep := 0.035 * (1.0 if (i + c.x) % 2 == 0 else -1.0) * (1.0 - 0.7 * float(c.y))
+			p.append(foot + Vector3.RIGHT.rotated(Vector3.UP, TAU * float(i + c.x) / float(PLEATS)) * ((0.57 if c.y == 1 else 0.66) + deep) + Vector3.UP * 0.75 * float(c.y))
+		var n := (p[1] - p[0]).cross(p[3] - p[0]).normalized()
+		var tint := LINEN.darkened(0.0 if i % 2 == 0 else 0.34)
+		_b.face(p, n if n.dot(p[0] - foot) > 0.0 else -n, Color(tint, CityMeshBuilder.CLOTH_TIED), 0.0, 0.0)
 
 func _chair(at: Transform3D) -> void:
 	var b := at.basis

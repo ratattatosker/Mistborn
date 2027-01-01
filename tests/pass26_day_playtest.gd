@@ -203,6 +203,12 @@ func _run() -> void:
 	var stays := clock.hour
 	await _frames(20)
 	_check("getting_up_stops_the_sky", not sit.sitting and not clock.is_rushing() and clock.hour - stays < 1.0, [sit.sitting, clock.hour])
+	# A market in the morning: the stalls around you have somebody behind them.
+	air.start_time(700.0)
+	_player.global_position = Vector3(-314.0, 30.0, 468.0)
+	await _until(func() -> bool: return crowd.count() >= crowd.room - 6, 200)
+	var kept := crowd.knots.filter(func(k: MistbornCrowd.Knot) -> bool: return k.kind == &"stall").size()
+	_check("the_market_is_kept", kept >= 24 and crowd.count() <= crowd.room + 4, [kept, crowd.count()])
 	# Those you are looking at go home on foot; out of sight, they are gone.
 	air.start_time(700.0)
 	await _until(func() -> bool: return crowd.count() >= crowd.room - 6, 120)

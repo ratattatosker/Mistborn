@@ -210,6 +210,9 @@ func show_results() -> void:
 	results_text = "\n".join([
 		"[font_size=30]Ya vuelas como un nacido de la bruma[/font_size]",
 		"",
+		format_keys("Quien te espera con un encargo lleva una marca: {G} y te cuenta. En un sitio tranquilo, mantén {G} y pasa el tiempo."),
+		format_keys("{M} mapa · {J} libro de viajes · {F1} todas las teclas"),
+		"",
 		"Pisa [color=#f2b45f]OTRA VEZ[/color] para repetir o [color=#8cb6f5]A LUTHADEL[/color] para empezar.",
 	])
 	_results_body.text = _center(results_text)

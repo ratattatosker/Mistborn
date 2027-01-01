@@ -59,6 +59,8 @@ var _brake_count_at_start := 0
 var _was_on_floor := true
 var _pad_cooldown := 0.0
 var _done_override := ""
+## The man of the lessons that need one.
+var _guard: MistbornGuard
 
 func setup(course: MistbornTutorialCourse, player: CharacterBody3D) -> void:
 	_course = course
@@ -115,11 +117,30 @@ func _start_station(i: int) -> void:
 	_brake_count_at_start = _player.coin_brake_count if _player != null else 0
 	if st["id"] == "light":
 		_course.reset_ingot()
+	if st["id"] == "sight" and _player != null:
+		_player.get_router().set_mental(false)  # the lesson before left Brass and Zinc in hand
+	_bring_guard(st)
 	_set_fall_damage(bool(st.get("fall_damage", false)))
 	_show_beacon(i)
 	_hud.set_progress(i, _course.stations.size(), String(st["title"]))
 	_hud.show_prompt(String(st["title"]), _prompt_for(st), String(st.get("mentor", "")))
 	station_started.emit(i)
+
+func _bring_guard(st: Dictionary) -> void:
+	if is_instance_valid(_guard):
+		_guard.queue_free()
+	_guard = null
+	if not st.has("guard") or _player == null:
+		return
+	_guard = MistbornGuard.new()
+	_guard.kind = &"soldado"
+	var post: Array[Vector3] = [st["guard"]]
+	_guard.patrol = post
+	_guard.position = st["guard"]
+	_guard.rotation.y = PI if st["id"] == "fight" else 0.0
+	_course.add_child(_guard)
+	if st["id"] == "fight":
+		_guard.call_deferred("_enter_combat", _player)
 
 func _prompt_for(st: Dictionary) -> String:
 	var text := String(st["prompt"])
@@ -263,6 +284,15 @@ func _tick_lesson(delta: float) -> void:
 				return
 			if ingot != null and ingot.global_position.y < MistbornTutorialCourse.MIST_Y:
 				_course.reset_ingot()
+		"fight", "mind":
+			if _vitals != null and _vitals.health < _vitals.max_health * 0.15:
+				falls_in_station += 1
+				_hud.show_message("Por poco. Otra vez, con calma.", 2.0)
+				_begin_respawn()
+				return
+			if id == "fight" and (_guard.is_down() or _guard.get_state() in [&"surrender", &"flee"]) or id == "mind" and _guard.emotions_taken > 0:
+				_complete_station()
+				return
 		"brake":
 			if grounded and (st["goal"] as AABB).has_point(pos):
 				if _vitals == null or _vitals.health >= _vitals.max_health - 5.0:
@@ -294,6 +324,8 @@ func _core_action_done(id: String) -> bool:
 			return Vector2(_player.velocity.x, _player.velocity.z).length() > 1.5
 		"coin_jump":
 			return _steel != null and _steel.get_special_coin_count() > _coin_count_at_start
+		"fight":
+			return _guard.health < 100.0
 		"brake":
 			return _player.coin_brake_count > _brake_count_at_start
 		"sight":
@@ -344,6 +376,8 @@ func _respawn(fade: bool = true) -> void:
 		_vitals.cancel_stumble()
 	if phase == Phase.LESSON and String(_course.stations[index]["id"]) == "light":
 		_course.reset_ingot()
+	if phase == Phase.LESSON:
+		_bring_guard(_course.stations[index])
 	if phase == Phase.RUN or phase == Phase.RESULTS:
 		_enter_run()
 	if fade:

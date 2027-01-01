@@ -49,6 +49,8 @@ func _run() -> void:
 	await _lesson("chain", _play_chain)
 	await _lesson("coin_jump", _play_coin_jump)
 	await _lesson("brake", _play_brake)
+	await _lesson("fight", _play_fight)
+	await _lesson("mind", _play_mind)
 	await _lesson("sight", _play_sight)
 	await _play_run()
 	await _test_mist_respawn()
@@ -148,6 +150,39 @@ func _play_brake() -> void:
 	await _until(func() -> bool: return not _player.is_on_floor() and _player.global_position.y < 21.0, 4.0)
 	Input.action_release("move_forward")
 	await _brake_until_landed(9.0, 0.0)
+
+func _man() -> MistbornGuard:
+	return _director.get("_guard") as MistbornGuard
+
+func _play_fight() -> void:
+	var end_ms := Time.get_ticks_msec() + 40000
+	while Time.get_ticks_msec() < end_ms and _director.get_station_id() == "fight" and _director.phase == MistbornTutorialDirector.Phase.LESSON:
+		var to := _man().global_position - _player.global_position
+		_look(rad_to_deg(atan2(-to.x, -to.z)), -10.0)
+		if to.length() > 2.2:
+			Input.action_press("move_forward")
+		else:
+			Input.action_release("move_forward")
+			Input.action_press("coin_throw")
+		await _wait(0.1)
+		Input.action_release("coin_throw")
+		await _wait(0.1)
+	_release_all()
+
+func _play_mind() -> void:
+	await _walk_to(Vector3(0, 0, -200.0), 4.0)
+	Input.action_press("pair_swap")
+	await _wait(0.1)
+	Input.action_release("pair_swap")
+	Input.action_press("combat_aim")
+	var end_ms := Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < end_ms and _man().emotions_taken == 0:
+		await _aim_at(_man().global_position + Vector3.UP * 1.4)
+		Input.action_press("mind_1")
+		await _wait(0.1)
+		Input.action_release("mind_1")
+		await _wait(0.1)
+	Input.action_release("combat_aim")
 
 ## Space×2 with the second press held for `hold` seconds.
 func _coin_jump(hold: float) -> void:

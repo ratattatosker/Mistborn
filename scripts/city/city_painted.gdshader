@@ -288,7 +288,8 @@ void fragment() {
 			float today = max(ash_fallen - max(textureLod(swept, (world_pos.xz - LAMP_CENTER) / LAMP_SPAN + 0.5, 0.0).r, ash_done), 0.0);
 			float lies = max(soil.g, today * 0.8);
 			float cover = lies * (1.0 - 0.55 * walked) + heap * (0.12 + 0.5 * lies);
-			ash = smoothstep(-0.05, 0.07, cover * 0.85 - drift + (0.5 - skin.a) * 0.12) * mix(1.0, 0.85, paint_wet);
+			// It thins out over a long stretch and its grain shows: with a hard edge it was camouflage.
+			ash = smoothstep(-0.20, 0.20, cover * 0.85 - drift + (0.5 - skin.a) * 0.30) * mix(1.0, 0.85, paint_wet);
 			if (sheet_of == 9.0) {
 				// Two ruts, a cart wide.
 				float rut = smoothstep(0.24, 0.08, abs(middle - 0.78 + tone * 0.12));
@@ -333,7 +334,7 @@ void fragment() {
 				base *= mix(1.0, (0.85 + 0.30 * hash(floor(sg))) * (1.0 - seam * 0.5), near);
 			}
 			// Ash settled on decks, thicker on ledges and sills.
-			ash = max(smoothstep(0.46, 0.56, drift), step(min(half_size.x, half_size.y), 0.5)) * 0.8;
+			ash = max(smoothstep(0.34, 0.68, drift + (0.5 - skin.a) * 0.24), step(min(half_size.x, half_size.y), 0.5)) * 0.8;
 		}
 		vec3 worn = skin.rgb * 2.0;
 		base *= mix(vec3(1.0), worn * worn, stone_contrast);
@@ -346,8 +347,7 @@ void fragment() {
 				dust *= 0.55 + texture(stones, vec3(at, ASH_SHEET)).g * 0.9;
 				relief.xy = mix(relief.xy, mix(vec2(0.5), drifts.xy, near) , ash);
 			}
-			// Where it ends there is a line too.
-			relief.z = max(relief.z * (1.0 - ash), smoothstep(0.25, 0.5, ash) * smoothstep(0.85, 0.6, ash) * 0.55 * step(0.5, level));
+			relief.z *= 1.0 - ash;
 			base = mix(base, dust, ash);
 		}
 	}

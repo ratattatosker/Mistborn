@@ -422,6 +422,28 @@ func _define_stations() -> void:
 			"fall_damage": true,
 		},
 		{
+			"id": "fight", "title": "PELEAR",
+			"checkpoint": Vector3(0, 0.25, -193.0), "yaw": 0.0,
+			"goal": AABB(),
+			"guard": Vector3(0, 0.1, -206.0),
+			"prompt": "{CLIC} golpea. Su golpe se ve venir: un anillo se cierra sobre él. Dorado: {R} justo al cerrarse. Rojo: {ESPACIO} para esquivar.",
+			"hint": "Mantén {R} para cubrirte y vuelve a pulsarla cuando el anillo se cierre del todo: lo dejas abierto. Si cae de rodillas, {F} lo remata.",
+			"hint_delay": 16.0,
+			"mentor": "Mírale a él, no a la porra.",
+			"done": "Parar a tiempo cansa más a un hombre que tres golpes. Con Peltre ardiendo paras hasta el rojo.",
+		},
+		{
+			"id": "mind", "title": "LATÓN Y CINC",
+			"checkpoint": Vector3(0, 0.25, -193.0), "yaw": 0.0,
+			"goal": AABB(),
+			"guard": Vector3(5.0, 0.1, -214.0),
+			"prompt": "La {RUEDA DEL RATÓN} cambia Acero y Hierro por Latón y Cinc. Apunta al guardia con {CLIC DERECHO} mantenido y pulsa {1}, {2}, {3} o {4}.",
+			"hint": "Acércate a menos de 25 metros, mantén {CLIC DERECHO} sobre el guardia y no lo sueltes hasta que le haga efecto: {1} calma, {2} intriga, {3} asusta, {4} desanima.",
+			"hint_delay": 14.0,
+			"mentor": "No le cambias la cabeza. Empujas lo que ya siente.",
+			"done": "Un guardia en calma no te busca. Uno intrigado deja su puesto.",
+		},
+		{
 			"id": "sight", "title": "VISIÓN",
 			"checkpoint": Vector3(0, 0.25, -195.0), "yaw": 0.0,
 			"goal": AABB(Vector3(-20, 17.5, -233), Vector3(40, 6, 8)),
@@ -436,11 +458,11 @@ func _define_stations() -> void:
 	gauntlet_start_yaw = 0.0
 	gauntlet_zone = AABB(Vector3(-20, 17.5, -233), Vector3(40, 8, 8))
 	finish_zone = AABB(Vector3(RUN_X - 18.0, -0.5, -386), Vector3(36, 4, 30))
-	# Beacons: one per lesson goal, then the run's finish.
+	# Beacons: one per lesson goal, then the run's finish. Under the floor where the goal is a man.
 	var beacon_points := [
 		Vector3(0, 1.3, -12.0), Vector3(0, 1.3, -23.0), ingot_home + Vector3.DOWN * 0.2,
 		Vector3(0, 25.0, -53.4), Vector3(0, 10.0, -128.0), Vector3(0, 24.0, -181.0),
-		Vector3(0, 0.0, -203.0), Vector3(15.5, 18.0, -225.4), Vector3(RUN_X, 0.0, -368.0),
+		Vector3(0, 0.0, -203.0), Vector3(0, -50.0, -206.0), Vector3(0, -50.0, -214.0), Vector3(15.5, 18.0, -225.4), Vector3(RUN_X, 0.0, -368.0),
 	]
 	for p in beacon_points:
 		_beacons.append(_beacon(p))

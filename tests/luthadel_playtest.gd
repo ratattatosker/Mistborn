@@ -287,6 +287,9 @@ func _the_street() -> void:
 			few.append("%s: %d de %d" % [quarter, near, before])
 	_check("people_wherever_you_go", few.is_empty() and life.neighbours.size() == before, str(few))
 
+func h_noble() -> Array:
+	return _city.plan.data["casas"].filter(func(h: Array) -> bool: return _city.plan.data["estilos"][int(h[6])] == "noble")[0]
+
 ## Pictures only, but they have to answer: prints, a lantern that swings, a stall that breaks and mends.
 func _what_you_touch() -> void:
 	var touch := _city.street_touch
@@ -302,6 +305,12 @@ func _what_you_touch() -> void:
 	var swung: float = (touch._swings[0]["at"] as Vector2).x if touch._swings.size() == 1 else 0.0
 	await _steps(600)
 	_check("a_lantern_swings_and_stops", swung > 0.05 and touch._swings.is_empty(), "%.2f" % swung)
+	var under := {}
+	for h: Array in _city.plan.data["casas"]:
+		under[_city.ground_at(Vector3(h[0], 9.0, h[1]))] = true
+	for q: Array in _city.plan.data["faroles"]:
+		under[_city.ground_at(Vector3(q[0], 0.0, q[1]))] = true
+	_check("each_ground_has_its_steps", under.size() == 4 and _city.ground_at(Vector3(h_noble()[0], 9.0, h_noble()[1])) == &"slate", str(under.keys()))
 	var stall: MistbornStreetSmash = _city.find_children("*", "MistbornStreetSmash", true, false)[0]
 	await _stand(stall.global_position + Vector3(3.0, 0.2, 0.0), 4)
 	stall.smash(_player)

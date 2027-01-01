@@ -389,6 +389,10 @@ func _build_houses() -> void:
 		# Each house has its own dice: it comes out the same whatever is built before it.
 		_rng.seed = hash(Vector2i(seed_value, i))
 		var c := Vector3(h[0], 0.0, h[1])
+		var far := Vector2(h[3], h[4]).length() * 0.5
+		for x in range(floori((c.x - far) / HOUSE_CELL), floori((c.x + far) / HOUSE_CELL) + 1):
+			for z in range(floori((c.z - far) / HOUSE_CELL), floori((c.z + far) / HOUSE_CELL) + 1):
+				_houses_in.get_or_add(Vector2i(x, z), PackedInt32Array()).append(i)
 		var style: Dictionary = STYLES[kinds[int(h[6])]]
 		var tint: Color = TINTS.get(plan.quarter_at(Vector2(h[0], h[1])), Color.WHITE)
 		var house := _building(c, h[2], h[3], h[4], int(h[5]), style, int(h[8]), int(h[9]), roofs[int(h[7])], tint)
@@ -553,6 +557,32 @@ func _build_walls() -> void:
 func is_in_canal(pos: Vector3) -> bool:
 	var local := to_local(pos)
 	return local.y < WATER_Y + 0.4 and plan.is_water(Vector2(local.x, local.z))
+
+const HOUSE_CELL := 24.0
+## Lower than any roof, higher than any kerb.
+const UPSTAIRS := 2.5
+var _houses_in := {}  # cell: the houses of the plan that touch it
+var _ground_sheet: Image
+
+## What is under the feet there: &"stone", &"dirt", &"wood" or &"slate". The street by the same sheet
+## its paint is drawn from; the roofs by what each class of house is covered with.
+func ground_at(pos: Vector3) -> StringName:
+	var p := to_local(pos)
+	if p.y < UPSTAIRS:
+		if _ground_sheet == null:
+			_ground_sheet = BUILDER.GROUND.get_image()
+			if _ground_sheet.is_compressed():
+				_ground_sheet.decompress()
+		var q := (((Vector2(p.x, p.z) - LAMP_CENTER) / LAMP_SPAN + Vector2(0.5, 0.5)) * Vector2(_ground_sheet.get_size())).floor()
+		if not Rect2(Vector2.ZERO, _ground_sheet.get_size()).has_point(q):
+			return &"dirt"
+		return &"dirt" if _ground_sheet.get_pixelv(Vector2i(q)).r > 0.5 else &"stone"  # slabs and setts; mud and slag
+	for i: int in _houses_in.get(Vector2i((Vector2(p.x, p.z) / HOUSE_CELL).floor()), PackedInt32Array()):
+		var h: Array = plan.data["casas"][i]
+		var at := (p - Vector3(h[0], 0.0, h[1])).rotated(Vector3.UP, -float(h[2]))
+		if absf(at.x) < float(h[3]) * 0.5 + 0.6 and absf(at.z) < float(h[4]) * 0.5 + 0.6:
+			return &"wood" if STYLES[plan.data["estilos"][int(h[6])]].get("tiles", 0.0) == BUILDER.KIND_BOARDS else &"slate"
+	return &"stone"
 
 func region_name_at(pos: Vector3) -> String:
 	var local := to_local(pos)

@@ -46,11 +46,11 @@ func _ready() -> void:
 
 ## The guard under your eyes who can be pushed, while you aim with Brass and Zinc ready.
 func get_target() -> MistbornGuard:
-	return _target
+	return _target if is_instance_valid(_target) else null
 
 ## The guard being pushed now, or null.
 func get_pushed() -> MistbornGuard:
-	return _pushed
+	return _pushed if is_instance_valid(_pushed) else null
 
 func is_ready() -> bool:
 	var router := _player.get_node_or_null("Allomancy") as MistbornAllomancyRouter
