@@ -88,6 +88,7 @@ var npc_strike_variant := 0
 var npc_walk := "WALK"
 var npc_stand := "IDLE"
 var npc_ready := false
+var npc_limps := false  # he walks leaning on his right side, whatever he is doing
 ## A guard in combat stands in guard, and steps back with his walk reversed.
 var npc_fighting := false
 var npc_backwards := false
@@ -917,7 +918,7 @@ func drive_npc_gait(gait: StringName, speed: float, strike_phase: float, delta: 
 	_npc_gait = gait
 	match gait:
 		&"walk":
-			var walk := "WALK" if npc_fighting or npc_ready else npc_walk
+			var walk := "anda_limpright" if npc_limps else "WALK" if npc_fighting or npc_ready else npc_walk
 			_play_key(walk, 0.25)
 			_walk_at(walk, speed, clampf(speed / 1.5, 0.8, 1.25) if speed > 0.05 else 1.0, -1.0 if npc_backwards else 1.0)
 		&"run":

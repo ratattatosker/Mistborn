@@ -1361,3 +1361,15 @@ Cuarenta preguntas en diez rondas. El director pidió decidirlo todo: «quiero m
 
 - «muchas veces fallo el parry, deberías dar un margen según lo que otros juegos dan». El margen ya era parecido (0,24 s; las cifras que circulan para Sekiro y Ragnarök son de 0,20 a 0,23 s, sin fuente oficial). Fallaba la tecla: un toque corto bajaba la guardia antes del golpe, y en mitad de tu propio combo no se leía.
 - **Ahora:** cuenta el momento en que pulsas, no si sigues pulsando, y vale también en mitad de tu golpe. El margen es de 0,30 s y perdona 0,08 s después del golpe. Un toque deja la guardia puesta 0,45 s. Pulsar dos veces en 0,35 s deja la segunda con la mitad del margen, para que machacar la tecla no sirva.
+
+## 2027-01-01 (1) — Monedas a las piernas y pelea con metales
+
+- **Piernas, aprobado:** «me cansé de lanzarles a las piernas y siguen caminando igual». Ninguna moneda en la pierna tumbaba. Ahora la rodilla tumba a la primera; el muslo, la espinilla o el pie, a la segunda; con Peltre, a la tercera. Está 2,7 s en el suelo. Desde la segunda herida cojea a 1,15 m/s y ya no corre (`legs_give_way`, `LAME` en `guard.gd`).
+- **La pelea nueva entra en el juego:** «ya probé la v4. me encantó, ponla en el juego y haz lo que haya que hacer».
+- **Solo los metales físicos cambian la pelea:** «como son peleas fisicas, haremos que los combates solo sean modificados por los metales físicos». Latón y Cinc no.
+- **Unos contra otros:** empujar a un soldado contra otro o contra una pared, sí; «los soldados que puedes empujar dependerán de su peso».
+- **Peltre y golpe rojo:** si quemas Peltre, paras el rojo de un enemigo normal, pero no el de uno que también lo quema. Si no lo quemas, no puedes parar ningún golpe de un enemigo con Peltre.
+- **Estaño:** «no es que oigas al de tu espalda antes, sino que tienes más tiempo para hacer el parry».
+- **Lanzamonedas:** nada de moneda atascada entre los dos. Desvía o para las tuyas y «me obligue a pelear cuerpo a cuerpo con el».
+- **Atraedor:** roba la bolsa de monedas.
+- **No marcada:** moverte con su coraza (salir por encima o acabar a su espalda).

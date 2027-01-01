@@ -217,7 +217,7 @@ Condición del director: cada interacción que en el canon es de Acero debe sent
 - Vida del guardia humano 100; daño 40 (≤ 15 m) → 30 (35 m). La cabeza mata siempre, con casco o sin él
   (director, 2026-12-23; ruido del cuerpo 6 m). Torso sin coraza ×1
   (trastabilla 0,6 s y grita). Coraza o escudo ×0 (rebota; la coraza hace trastabillar 0,3 s). Brazo ×0,5
-  (mano armada: suelta el arma). Pierna ×0,75 y cae 1,5 s.
+  (mano armada: suelta el arma). Pierna ×0,75: la rodilla, o la segunda moneda en las piernas, lo tumba 2,7 s (con Peltre, la tercera) y desde la segunda cojea a 1,15 m/s.
 - Cadáver: se queda; un guardia que lo ve (≤ 20 m con luz, ≤ 8 m a oscuras) da la alarma (42 m).
 - Ruido del impacto: piedra/teja 12 m, metal 18 m, madera/tela/carne 6 m, cristal 15 m; gesto 3 m.
 - Desbloqueables: puñado (se elige en la rueda de metales: 5 monedas, abanico 8°), monedas envueltas en

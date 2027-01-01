@@ -22,9 +22,42 @@ func _run() -> void:
 		"_test_a_trick_gives_itself_away", "_test_the_click_always_strikes",
 		"_test_q_is_for_the_man_you_look_at", "_test_pewter_and_tin",
 		"_test_it_weighs_what_it_does", "_test_the_last_one", "_test_what_you_hear",
-		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground", "_test_his_answer_arrives"])
+		"_test_daggers_cut", "_test_daggers_kill", "_test_the_man_on_the_ground", "_test_his_answer_arrives", "_test_coins_in_the_legs"])
 	print("COMBAT_RESULT | passed=%d | failed=%d" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+## Director 2026-12-31: "me cansé de lanzarles a las piernas y siguen caminando igual".
+func _test_coins_in_the_legs() -> void:
+	var out := {}
+	for kind: StringName in [&"soldado", &"bruto"]:
+		var man := await _duel(kind, 8.0)
+		man._strike_cool = 99.0
+		var fell: Array[bool] = []
+		for bones: Array in [["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_l", "calf_l"]]:
+			_coin_between(man, bones[0], bones[1])
+			fell.append(man.is_floored())
+			if man.is_floored():
+				break
+			await _wait(1.3)
+		await _wait(MistbornGuard.LEGS_REEL + 0.4)
+		out[kind] = [fell, man.is_floored(), String(man.rig.gait), man.rig.limps, man.get_state()]
+		await _clear()
+	var knee := await _duel(&"soldado", 8.0)
+	var at: Vector3 = knee.rig.get_bone_points()["calf_l"]
+	knee.receive_coin_hit(60.0, Vector3(0, 0, -1), at)
+	out["knee"] = [String(knee.last_coin_outcome), knee.is_floored()]
+	await _clear()
+	var calm := await _guard(BASE + Vector3(0, 0.1, -8.0))
+	_coin_between(calm, "thigh_l", "calf_l")
+	_coin_between(calm, "calf_l", "foot_l")
+	for i in 2: await get_tree().physics_frame
+	out["calm"] = [String(calm.get_state()), String(calm.rig.gait)]
+	_expect(out[&"soldado"][0] == [false, true] and out[&"bruto"][0] == [false, false, true] and out[&"soldado"][3] and out[&"soldado"][2] != "run" and out["knee"] == ["knee", true] and out["calm"] == ["stunned", "Fall_Back"], "CB48_coins_in_the_legs_bring_him_down_and_leave_him_lame", out)
+	await _clear()
+
+func _coin_between(man: MistbornGuard, a: String, b: String) -> void:
+	var pts := man.rig.get_bone_points()
+	man.receive_coin_hit(60.0, Vector3(0, 0, -1), ((pts[a] as Vector3) + (pts[b] as Vector3)) * 0.5)
 
 ## Director 2026-12-29 ("arreglar la Q"): three metres from him, Q took the lamp behind him.
 func _test_q_is_for_the_man_you_look_at() -> void:

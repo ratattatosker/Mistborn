@@ -53,6 +53,7 @@ var steel := 1.0  # 0: his armour is painted leather
 ## His way to walk and to stand (external_character.gd npc_walk and npc_stand), "" = like anybody.
 var bearing := ""
 var stand := ""
+var limps := false  # two coins in his legs
 var ready_for_you := false  # something is wrong: no more crossed arms
 var _gust := 0.0
 ## One tinted copy per (material, tint), shared by every NPC of that kind.
@@ -248,6 +249,7 @@ func advance(delta: float) -> void:
 		_model.npc_fighting = fighting
 		_model.npc_backwards = backwards
 		_model.npc_ready = ready_for_you
+		_model.npc_limps = limps
 		_model.drive_npc_gait(gait, speed, strike_phase, delta)
 		_model_phase = _model.get_npc_cycle_phase()
 		_phase = _model_phase

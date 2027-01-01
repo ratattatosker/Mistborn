@@ -1,6 +1,6 @@
 # Taller de andares
 
-Hace `assets/characters/andares.res`: cómo anda y cómo está quieta cada clase de persona (once andares y doce maneras de estar). Parten de grabaciones de una persona real (100STYLE), llevadas al esqueleto de `character.glb` y cerradas en bucle.
+Hace `assets/characters/andares.res`: cómo anda y cómo está quieta cada clase de persona (doce andares y doce maneras de estar). Parten de grabaciones de una persona real (100STYLE), llevadas al esqueleto de `character.glb` y cerradas en bucle.
 
 ```
 pip install numpy scipy
@@ -16,7 +16,7 @@ Baja solo las grabaciones que hacen falta. Necesita el esqueleto del juego en n�
 | `andar.py` | De la persona grabada al esqueleto del juego, en bucle y con los pies en el suelo |
 | `escribe.gd` | A la biblioteca de Godot |
 
-Quién usa cada uno: `GARRISON_BEARING` en `scripts/ai/guard.gd` y `NOBLES` en `scripts/perception/test_person.gd`.
+Quién usa cada uno: `GARRISON_BEARING` en `scripts/ai/guard.gd` y `NOBLES` en `scripts/perception/test_person.gd`. `anda_limpright` es la cojera de quien lleva dos heridas en las piernas.
 
 ## Procedencia
 

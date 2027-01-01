@@ -86,7 +86,7 @@ func _seen_along(camera: Camera3D, from: Vector3, dir: Vector3) -> Dictionary:
 	if not man.is_empty():
 		var guard: MistbornGuard = man["man"]
 		var outcome := guard.coin_outcome(man["zone"], dir)
-		return {"position": man["point"], "collider": guard, "zone": man["zone"], "outcome": outcome, "label": String(MistbornGuard.OUTCOMES[outcome]["label"])}
+		return {"position": man["point"], "collider": guard, "zone": man["zone"], "outcome": outcome, "label": guard.coin_label(outcome)}
 	return {} if hit.is_empty() else {"position": hit["position"], "collider": hit["collider"], "zone": &""}
 
 ## Within this angle of a guard a missed shot bends onto him.

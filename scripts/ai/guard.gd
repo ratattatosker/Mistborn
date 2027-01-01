@@ -911,7 +911,7 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 		&"knee", &"thigh", &"limp":
 			leg_hits += 1
 			if leg_hits >= 2:
-				chase_speed = minf(chase_speed, walk_speed * 1.3)  # two leg wounds: he limps, no chase
+				chase_speed = minf(chase_speed, LAME)  # two leg wounds: he limps, no chase
 		&"miss":
 			# Past him: no wound, but he heard it go by.
 			awareness = maxf(awareness, 0.55)
@@ -930,7 +930,8 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 		_emit(global_position + Vector3.UP, 6.0, &"body")
 		return
 	last_hit_ms = Time.get_ticks_msec()
-	var always: bool = returning or outcome in [&"thigh", &"knee", &"disarm", &"disarm_hand"]
+	var falls := legs_give_way(outcome)
+	var always: bool = falls or returning or outcome in [&"thigh", &"knee", &"disarm", &"disarm_hand"]
 	if state == &"combat" and not always and not _wear_poise(COIN_POISE * (0.5 if _pewter() else 1.0)):
 		# Poise holds: he flinches and keeps fighting (his swing is not cancelled).
 		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
@@ -942,11 +943,19 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	if state == &"combat":
 		# In a fight he stays in it, wide open: now you can finish him (director 2026-12-23).
 		_cancel_swing()
+		if falls:
+			_reel(LEGS_REEL, &"Fall_Back")
+			rig.react(&"Fall_Back")
+			_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+			return
 		_reel(maxf(stagger, 1.2 if returning else 0.9), &"Hit_Back" if dir.dot(-global_basis.z) > 0.0 else &"Hit_Reel", not _pewter())
 		rig.react(_stagger_gait)
 		_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
 		return
-	_stun_left = stagger
+	_stun_left = LEGS_REEL if falls else stagger
+	_felled = falls
+	if falls:
+		rig.react(&"Fall_Back")
 	_only_flinches = mult == 0.0
 	_strike_t = -1.0
 	if not sees_player:
@@ -955,6 +964,24 @@ func receive_coin_hit(speed: float, direction: Vector3, hit_point: Vector3 = Vec
 	focus_point = global_position - Vector3(dir.x, 0.0, dir.z).normalized() * 8.0
 	_set_state(&"stunned")
 	_emit(global_position + Vector3.UP * 1.5, 18.0, &"voice")
+## Director 2026-12-31: "me cansé de lanzarles a las piernas y siguen caminando igual". A coin in the knee,
+## or the second one in his legs, takes them from under him; a man on Pewter needs one more. He gets up lame.
+const LAME := 1.15  # m/s: any faster and the recorded limp does not show
+const LEGS_REEL := 2.7  # s: he goes down, lies there a moment and gets up
+const OFF_HIS_FEET: Array[StringName] = [&"Hit_Fly", &"Fall_Back"]
+var _felled := false
+func legs_give_way(outcome: StringName, hits := leg_hits) -> bool:
+	if not outcome in [&"knee", &"thigh", &"limp"]:
+		return false
+	return hits >= 3 if _pewter() else outcome == &"knee" or hits >= 2
+
+## What the aim says he will do (allomantic_focus_controller.gd).
+func coin_label(outcome: StringName) -> String:
+	var says := String(OUTCOMES[outcome]["label"])
+	if legs_give_way(outcome, leg_hits + 1):
+		return says.get_slice(" · ", 0) + " · CAE"
+	return "RODILLA · TAMBALEA" if outcome == &"knee" else says
+
 const LETHAL: Array[StringName] = [&"kill", &"kill_silent"]
 ## What a coin on `zone` coming along `dir` does to this guard (also the aim label).
 const OUTCOMES := {
@@ -1916,7 +1943,7 @@ func _land_punch(from: Vector3, zone: StringName, power: float, sees: bool, take
 		_leg_bruise += 1
 		if _leg_bruise >= 3:
 			leg_hits = maxi(leg_hits, 2)  # he limps: no more chasing
-			chase_speed = minf(chase_speed, walk_speed * 1.3)
+			chase_speed = minf(chase_speed, LAME)
 	if _is_full((global_position - from).normalized() * 2.0):
 		if is_down():
 			return &"ko"
@@ -1976,7 +2003,7 @@ func receive_stab(from: Vector3, zone: StringName, power: float, heavy := false,
 		_leg_bruise += 2
 		if _leg_bruise >= 3:
 			leg_hits = maxi(leg_hits, 2)
-			chase_speed = minf(chase_speed, walk_speed * 1.3)
+			chase_speed = minf(chase_speed, LAME)
 	daze += KO_DAZE * cut * CUT_DAZE
 	_emit(global_position + Vector3.UP * 1.5, 10.0, &"voice")
 	if _is_full():
@@ -2102,7 +2129,7 @@ func is_sidestepping() -> bool:
 
 ## Q sent him off his feet and he has not begun to rise.
 func is_floored() -> bool:
-	return is_open() and _stagger_gait == &"Hit_Fly"
+	return is_open() and _stagger_gait in OFF_HIS_FEET
 
 ## His back is on the ground, and he does not begin to rise for `seconds`: you are over him.
 func _lies() -> bool:
@@ -2985,12 +3012,13 @@ func _physics_body(real_delta: float) -> void:
 		&"surrender":
 			gait = &"crouch"  # kneels, hands down: he will not fight again tonight
 		&"stunned":
-			gait = &"Hit_Gut" if _only_flinches else &"stagger"
+			gait = &"Hit_Gut" if _only_flinches else &"stagger" if not _felled else &"Fall_Back" if _stun_left > GET_UP else &"getup"
 			_stun_left -= delta
 			velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
 			if _stun_left <= 0.0:
 				_only_flinches = false
+				_felled = false
 				if hunt != null:
 					_set_state(&"combat")
 				else:
@@ -3019,8 +3047,9 @@ func _physics_body(real_delta: float) -> void:
 	if move.length() > 0.01 and not gait in [&"leap", &"strike", &"block"]:
 		if state != &"combat" or not sees_player:
 			_face(global_position + move, delta, 6.0)
-		gait = &"run" if speed >= chase_speed else &"walk"
+		gait = &"run" if speed >= chase_speed and leg_hits < 2 else &"walk"
 	rig.gait = gait
+	rig.limps = leg_hits >= 2
 	rig.fighting = state == &"combat" or (state == &"patrol" and dread.step >= MistbornDread.Step.HUDDLED)
 	rig.backwards = rig.fighting and move.dot(-global_basis.z) < -0.2
 	rig.speed = speed if move.length() > 0.01 else 0.0
@@ -3279,8 +3308,8 @@ func _combat_step(delta: float) -> StringName:
 		_flinch_left = 0.0
 		if _coming:
 			_yank_step(player, delta)
-		_slow_down((0.0 if _glide_left > 0.0 else FLOOR_GRIP) if _stagger_gait == &"Hit_Fly" else FOOT_GRIP, delta)
-		if _stagger_gait == &"Hit_Fly" and _stagger_left <= GET_UP:
+		_slow_down((0.0 if _glide_left > 0.0 else FLOOR_GRIP) if _stagger_gait in OFF_HIS_FEET else FOOT_GRIP, delta)
+		if _stagger_gait in OFF_HIS_FEET and _stagger_left <= GET_UP:
 			if _kneel_left > 0.0:
 				_stagger_left = 0.0  # no further than his knees
 			else:
