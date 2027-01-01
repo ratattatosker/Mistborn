@@ -1,5 +1,7 @@
 # Plan: el juego grande
 
+> **Desde el 2027-01-01 manda `docs/LO_QUE_HAY_Y_LO_QUE_FALTA.md`** (192 respuestas del director). Lo de abajo sirve de detalle y de historia.
+
 **Aprobado por el director el 2026-12-30, sin tope de peso. Cada cosa se le pregunta otra vez antes de integrarla.**
 
 Un mundo abierto con campaña, al estilo de Assassin's Creed, GTA y Watch Dogs, de 20 a 30 horas. Primero todo lo jugable y, al

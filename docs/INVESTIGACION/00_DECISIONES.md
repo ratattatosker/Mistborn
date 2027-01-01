@@ -1512,3 +1512,6 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **186 · Idioma:** español, con los textos en un solo sitio para poder traducirlos.
 - **187 · Música:** «La hago yo» (opción: por código, cuerdas graves, campanas y tambor). Le he dicho que entiendo que la hago yo, el agente; si no lo corrige, así queda.
 - **188 · Tipos de encargo:** robar y colocar, matar o perdonar, sacar a alguien, escuchar y mover voluntades.
+- **189 · Cuando pierdes:** «vuelves al punto de control». Falta decidir dónde están.
+- **190 · Acompañante:** te sigue agachado, se esconde si te escondes y nunca te delata; con Peltre te lo llevas a la espalda y vuelas pesado.
+- **191 · Orden:** «y optimización de todo el juego?»; pidió un documento con todo lo que hay, todo lo pendiente y por qué. **192:** «ponme de lo que más impacto tiene hasta lo que menos». Está en `docs/LO_QUE_HAY_Y_LO_QUE_FALTA.md`; el orden de trabajo que propone no está confirmado.
