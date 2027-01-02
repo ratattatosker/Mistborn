@@ -1551,3 +1551,20 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
   - **Haught, la ruina** (inventada): un ala habitada y el resto cerrado, suelos que ceden y pasadizos olvidados.
   - **Izenry, la devota** (inventada): capilla, obligadores y a veces un Inquisidor de visita.
   - **Geffenry, el jardín** (inventada): invernadero enorme con plantas rojas y amarillas.
+- **217 · Comisarías aplacadoras** (canon: 34): encontrarlas con Bronce y cerrarlas despierta al barrio; cuentan para el cien por cien. «las comisarías están por todo el mapa, no solo en una parte».
+- **218 · Cantones:** Finanzas, el dinero (cambiar un papel arruina a una familia); Recursos, el metal (cuándo sale cada cargamento); Ortodoxia, los papeles (se comprueban los alias, y puedes hacer verdadero el tuyo); Inquisición, el miedo (guarda lo que saben de ti; si lo quemas te olvidan).
+- **219 · Kredik Shaw:** entero y siempre abierto; el peso crece hacia dentro; el centro, cerrado hasta que la historia lo abra.
+- **220 · Cuartel de la Guarnición:** sacar presos, uniformes y órdenes falsas, y su paga. Sabotear, no.
+- **221 a 224 · Barrios aprobados:** Nidos de Ceniza, nadie manda, el mejor sitio para esconderse; Los Recovecos, una banda; Las Grietas, otra enemiga; Industrial, las Casas, con forjas; Comercial, mercaderes y guardias privados; Puente del Sur, contrabando y el perista; Altos de la Fuente, el poder y los obligadores; Hilera de Álamos, Casas menores; Los Hoteles, los de paso, para estrenar alias; alrededor de Kredik Shaw, un anillo vacío casi sin metal; junto a la muralla, chabolas, huertos de ceniza y cementerio.
+- **Correcciones del director:** «nunca hay skaa al anochecer»; «las grandes casas están repartidas por la ciudad, no en un solo barrio».
+- **225 · Cómo son los barrios (corrige 221 a 224):** «dime cosas con sentido, no tan genéricas. una ciudad no se mueve por bloques, los skaa son los mismos en toda la ciudad, los nobles también. excepto en los lugares donde obviamente no, como la zona comercial o las fuentes de indigentes o las casas nobles, donde obviamente no deben haber skaa». Nada de un tema por barrio: la ciudad es una mezcla.
+- **226 · De noche:** patrullas con faroles, carruajes de nobles, otros alománticos y bandas trabajando. Ningún skaa más.
+- **227 · Puertas:** siempre abiertas; solo se cierran si te buscan mucho.
+- **228 · El agua:** barcazas y tirar cosas (lo que flota aparece al día siguiente río abajo). Ni nadar ni bucear.
+- **229 · Cómo se mezcla la gente:** por cercanía a una fortaleza: alrededor de cada gran Casa, lo mejor (criados, sastres, caballerizas); cuanto más lejos, más pobre, hasta que empieza la siguiente.
+- **230 · Parar a los skaa que no trabajan:** no.
+- **231 · Fuera de la muralla:** solo el campo de alrededor; más allá la bruma no deja seguir, y a Fellise se va con un corte.
+- **232 · Qué hay en el campo:** la hilera de barras a Fellise (canon). Ni plantaciones, ni esclusas, ni fugitivos.
+- **233 · Lo que pasa solo en la ciudad:** ejecuciones en la plaza, bailes de las Casas, redadas del Ministerio y ataques entre Casas.
+- **234 · Las 300 casas con algo dentro:** «ahora mismo eso quedara como pendiente, no se hara hasta que dentro de mucho tiempo, cuando estemos puliendo cosas, se vuelva a activar». La 235 (iguales o únicas) quedó sin contestar: se pregunta entonces.
+- **236 · Fellise y Fadrex:** «para después también, ahora nos concentraremos en hacer bien Luthadel.»
