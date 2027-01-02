@@ -1683,3 +1683,17 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **329 · Quien no es guardia:** testigo, mercader, compañero e invitado en un baile; cada emoción mueve una sola cosa de lo que esa persona esté haciendo.
 - **330 · Combo que ayuda:** apagar el fondo y encender la tapa, cuatro finales: calma, valiente toda la noche; lealtad, te hace un favor; orgullo, planta cara a quien lo pisaba; cansancio, duerme de verdad y se cura. Con un enemigo juega en tu contra.
 - **Puesto por mí, sin preguntar:** un combo son dos toques en la misma persona dentro del medio minuto, en cualquier orden.
+
+### Luthadel primero y movimiento (2027-01-02)
+
+- **Orden (corrige la 253):** «cambiaremos hacer luthadel para el primero bloque». Queda Luthadel, 1, 2, 3, 5, 6, 7 con la numeración de la 253: 4, 1, 2, 3, 5, 6, 7.
+- Preguntó si soy capaz de mejorar los gráficos «(de todo tipo)», cómo y cuántos anclajes para trepar, y pidió preguntas de movilidad «a ver si por casualidad me doy cuenta gracias a ti de lo que me molesta».
+- **331 a 338 · Qué molesta del movimiento:** solo volar (ni andar, ni subir, ni el cambio). Al **encadenar** un metal con otro. Sensación: «Floto» y «Todos los vuelos son iguales». El mando y la cámara, sin marcar. De Spider-Man 2, Just Cause 3, Titanfall 2 y Gravity Rush: «no he jugado ninguno de los 4».
+- **Medido, por qué todos los vuelos son iguales:** un rebote nunca da menos de 21 m/s (`BOUNCE_BASE`), así que caer a 0, a 10 o a 18 m/s te lanza igual. Ruta de 9 remates a 32 m: soltar a 3, 5 o 12 m del metal da el mismo tiempo (10,1, 9,8 y 10,4 s) y casi el mismo techo (21, 21 y 24 m, con salida a 14).
+- **339 · Lo que de verdad molesta:** «no me refiero a eso, sino que jalar un anclaje lejano se siente MAL --------------- algo así». No es el empujón: es tirar (E) de un metal lejano, una raya recta. Las demás de la ronda, sin contestar.
+- **Medido, tirar de lejos:** a 50 m, 2,3 a 2,6 s a 20 m/s constantes (alcanzados en 0,1 s) y nunca a más de 3 m de la línea recta.
+- **340 · Qué molesta del tirón lejano:** la línea recta, la velocidad fija y la espera. La llegada, no.
+- **341 · Cómo debería ser:** cada vez más fuerte: sales despacio, con caída, y cuanto más cerca más te arrastra, con un acelón al final.
+- **342 · Cómo se hace:** una sola versión, esa, y se corrige. Antes que Luthadel.
+- **Aplazado:** sobre programar el tirón nuevo, «NO LO HAGAS AHORA». Queda decidido cómo será, sin hacer. No se empieza hasta que lo pida.
+- **Agarres para trepar (propuesta, sin aprobar):** salen del plano de cada casa al tocar la pared, no se colocan uno a uno; nunca más de 1,5 m entre uno y el siguiente; de 100 a 160 por casa nueva.
