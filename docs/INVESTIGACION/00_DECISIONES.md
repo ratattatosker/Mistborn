@@ -1697,3 +1697,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **342 · Cómo se hace:** una sola versión, esa, y se corrige. Antes que Luthadel.
 - **Aplazado:** sobre programar el tirón nuevo, «NO LO HAGAS AHORA». Queda decidido cómo será, sin hacer. No se empieza hasta que lo pida.
 - **Agarres para trepar (propuesta, sin aprobar):** salen del plano de cada casa al tocar la pared, no se colocan uno a uno; nunca más de 1,5 m entre uno y el siguiente; de 100 a 160 por casa nueva.
+- **343 · Gráficos de Luthadel:** las cuatro: fachadas planas (ventanas hundidas, marcos, cornisas, balcones y tuberías que sobresalen y sirven de agarre), bordes dentados (suavizarlos y medir el coste en su portátil), sombras sin vida (que la luz rebote y tiña lo de al lado) y lejanía igual de nítida que lo cercano (ceniza y bruma a distancia).
+- **344 · Dónde hay agarres:** todas las casas se trepan, unas mejor que otras: la skaa casi recta, la noble de lado buscando la cornisa, las fortalezas las más difíciles, siempre con un camino. Queda aprobado el metro y medio como máximo entre un agarre y el siguiente.
+- **345 · Cuánto tarda trepar:** unos quince segundos en cinco pisos (19 m). Se nota el esfuerzo y te pueden ver colgado.
+- **346 · Cómo se reconoce un agarre:** por cómo es la pared: lo que sobresale se agarra, sin excepciones y sin marcas.
