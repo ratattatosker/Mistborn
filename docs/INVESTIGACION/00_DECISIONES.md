@@ -1530,3 +1530,24 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **202 · Abierta:** «Como Breath of The Wild y Tears of the Kingdom. Puedes ir a donde sea(pero ciertas zonas son dificilisimas)».
 - **203 · Qué distingue a un barrio, además de casas y vuelo:** quién manda y cómo te tratan.
 - **204 · Cuánto se tarda en cruzarla:** «qué distancia son 4 minutos? no me importa tanto eso cómo que encaje con las dimensiones que quiero darles a las fortalezas y edificios importantes».
+- **205 · Tamaño de una fortaleza:** «un palacio aristócrata de mil años. con arquitectura realista. cuánto tamaño le darías para que tenga varias entradas(por lo menos 8), sótanos, túneles por debajo que conectan, atajos entre habitaciones, todas las habitaciones, salón de baile, etc etc».
+- **206 · Altura:** «busca en el canon, pero me gustaría que fuese predominantemente alta».
+- **207 · Al volar:** grandes desniveles, avenidas con ritmo, pasos estrechos y anclas que se mueven.
+- **208 · Zonas dificilísimas:** Kredik Shaw, Cantón de la Inquisición y cuartel de la Guarnición. La Fortaleza Venture, no.
+- **209 · Medidas de las fortalezas:** Venture, recinto de 280 × 220 m, palacio de 160 × 110, cinco plantas, torres de unos 80 m, dos sótanos, unas 90 habitaciones y una docena de entradas. Medianas: recinto de 200 × 160, palacio de 110 × 80, cuatro plantas, un sótano, unas 55 habitaciones y ocho entradas.
+- **210 · Casas:** cinco pisos casi en todas partes (canon: dos pisos, y bloques de vecinos skaa de cinco); suburbios de madera, dos o tres; centro, seis o siete.
+- **211 · Para qué sirve cada habitación:** esconderte y pasar, averiguar, robar, y usarlas contra ellos.
+- **212 · Atajos de dentro:** los tres: antiguos y secretos, los del servicio y los que abres tú haciendo ruido.
+- **213 a 216 · Las doce fortalezas, aprobadas todas, cada una un problema distinto:**
+  - **Venture, la luz** (canon: muralla con luces, contrafuertes, vidrieras con alambre que sirve de ancla): casi sin sombra y dos docenas de brumosos.
+  - **Lekal, la pirámide** (canon: salón en pirámide y desagüe roto bajo la muralla): gradas alrededor de un centro; te ven los de enfrente.
+  - **Hasting, la torre** (canon: la torre): casi todo hacia arriba, montacargas de cadenas en medio; cuanto más subes, menos salidas.
+  - **Elariel, el cristal** (canon: salón bajo con vidrieras en el techo): andas sobre cristal, te ven desde abajo, y con Peltre una caída fuerte lo rompe.
+  - **Tekiel, los cinco oídos** (canon: cinco Ojos de Estaño en círculo): el problema es el ruido.
+  - **Erikeller, la armería** (inventada): forja dentro, metal por todas partes, para ti y contra ti.
+  - **Buvidas, el agua** (inventada): el canal entra en los sótanos; compuertas y nivel que sube y baja.
+  - **Urbain, la fiesta** (inventada): siempre con invitados; alias y emociones.
+  - **Erikell, la casa sin metal** (inventada): madera, hueso y piedra; Acero y Hierro no sirven dentro.
+  - **Haught, la ruina** (inventada): un ala habitada y el resto cerrado, suelos que ceden y pasadizos olvidados.
+  - **Izenry, la devota** (inventada): capilla, obligadores y a veces un Inquisidor de visita.
+  - **Geffenry, el jardín** (inventada): invernadero enorme con plantas rojas y amarillas.

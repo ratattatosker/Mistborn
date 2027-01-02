@@ -143,4 +143,5 @@ Puños, árbol de habilidades, barras de bronce, vista azul del mapa, perros y b
 - **Música:** entiendo que la hago yo, por código.
 - **Tirar con E desde el suelo:** espero tu foto con la tecla 5.
 - **«Apaga los faroles»:** no te gusta; falta decidir con qué se cambia.
+- **Un fallo por arreglar en el primer bloque:** en la regresión 96, el Lanzamonedas que huye a dar la alarma se quedó casi parado (2,4 m; en tres repeticiones avanzó entre 32 y 70). Prueba: `jobs_playtest`, `the_other_runs_for_it_and_you_stop_him`. Hasta arreglarlo, `main` sigue en `5250dee`.
 - **Un fallo sin explicar:** una vez, en una prueba, un puñetazo de doce no se contó. No ha vuelto a pasar en 37 repeticiones.
