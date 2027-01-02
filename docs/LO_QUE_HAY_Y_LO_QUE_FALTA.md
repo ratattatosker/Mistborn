@@ -54,7 +54,7 @@ El impacto y el tamaño son mi opinión, no una medida. Impacto: cuánto lo nota
 - **Por qué:** hoy, subir a un tejado acaba con casi cualquier problema.
 
 ### 5. Fortalezas enormes y la maqueta · muy grande
-- Diez fortalezas (faltan Erikell y Haught) con zonas, túneles y atajos. Si descubren por dónde entraste, lo tapian o lo vigilan; con el tiempo aflojan alguna entrada.
+- Doce fortalezas (faltan Erikell, Haught, Izenry y Geffenry) con zonas, túneles y atajos. Si descubren por dónde entraste, lo tapian o lo vigilan; con el tiempo aflojan alguna entrada.
 - En el taller, una maqueta que es un puzle: lo que sabes, en línea continua; lo que crees, discontinua. Si te equivocas, lo descubres dentro. Completa, se pinta.
 - Puertas y cajas que ceden con Peltre y Acero o Hierro; con el focus ves el punto débil.
 - **Por qué:** son el corazón de las 20 o 30 horas, porque se vuelve a ellas muchas veces.
@@ -121,15 +121,17 @@ El impacto y el tamaño son mi opinión, no una medida. Impacto: cuánto lo nota
 
 ## 3. En qué orden hacerlo
 
-El impacto no es el orden de trabajo, porque unas cosas se apoyan en otras. Propongo, sin confirmar por ti:
+Confirmado por el director el 2 de enero: la ciudad y las fortalezas van primero.
 
-1. Metales, bastón y dagas, trepar y arco de detección (1, parte de 7, de 6 y de 13).
-2. Partir el código de los guardias; después coberturas, emociones y personas (2 y 3).
-3. Lo que saben de ti, grupos de alománticos y bandos (4, resto de 7 y 10).
-4. Dinero, taller, ropa y alias (8 y 9).
-5. Ciudad grande, fortalezas y maqueta; después, optimizarlo todo (5, 6 y 16).
-6. Inquisidores, encargos, torres, lo de abajo y coleccionables (11, 12, 14, 15 y 17).
+1. Ciudad grande, fortalezas y maqueta (5 y 6).
+2. Metales, bastón y dagas, trepar y arco de detección (1, parte de 7 y de 13).
+3. Partir el código de los guardias; después coberturas, emociones y personas (2 y 3).
+4. Lo que saben de ti, grupos de alománticos y bandos (4, resto de 7 y 10).
+5. Dinero, taller, ropa y alias (8 y 9).
+6. Inquisidores, encargos, torres, lo de abajo y coleccionables (11, 12, 14, 15 y 17). Después, optimizarlo todo (16).
 7. Campaña y mando (18 y 19).
+
+Antes de cada bloque conviene partir los ficheros enormes que ese bloque toca: cada cambio posterior gasta menos.
 
 ## 4. Lo que has quitado
 
@@ -137,12 +139,8 @@ Puños, árbol de habilidades, barras de bronce, vista azul del mapa, perros y b
 
 ## 5. Dudas que siguen abiertas
 
-- **Balanceo con Hierro y el focus:** dijiste que lo pensaríamos al acabar las preguntas.
-- **Conjuntos de metales:** los elegiste antes de la rueda por parejas. Quizá ya no hagan falta.
-- **Teclas de Latón y Cinc** desde una cobertura, y qué tecla sirve para cubrirte.
-- **Puntos de control:** al perder vuelves a uno; falta decidir dónde están.
 - **Cuánto dura cada Zzz.**
 - **Música:** entiendo que la hago yo, por código.
 - **Tirar con E desde el suelo:** espero tu foto con la tecla 5.
-- **«Apaga los faroles»:** ¿se puede empezar de día?
+- **«Apaga los faroles»:** no te gusta; falta decidir con qué se cambia.
 - **Un fallo sin explicar:** una vez, en una prueba, un puñetazo de doce no se contó. No ha vuelto a pasar en 37 repeticiones.

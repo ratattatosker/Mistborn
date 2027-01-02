@@ -1515,3 +1515,18 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **189 · Cuando pierdes:** «vuelves al punto de control». Falta decidir dónde están.
 - **190 · Acompañante:** te sigue agachado, se esconde si te escondes y nunca te delata; con Peltre te lo llevas a la espalda y vuelas pesado.
 - **191 · Orden:** «y optimización de todo el juego?»; pidió un documento con todo lo que hay, todo lo pendiente y por qué. **192:** «ponme de lo que más impacto tiene hasta lo que menos». Está en `docs/LO_QUE_HAY_Y_LO_QUE_FALTA.md`; el orden de trabajo que propone no está confirmado.
+- **193 · Focus con Hierro (sustituye al balanceo de la 70):** «con ctrl activas el focus, cuando marcas algo(supongo que la mayor cantidad de veces será con E) y sueltas E, se desactiva el focus y sales disparado hacia ese punto».
+- **194 · Abanico de monedas (V):** «Quitarlo». V queda para escuchar.
+- **195 · Cubrirse:** mantener C junto a algo; un toque agacha.
+- **196 · Conjuntos de metales:** ya no. Sustituye a la 118.
+- **197 · Focus:** «sales disparado, y cierto tiempo después de que se desactiva el focus, vuelve a ser un tirón normal(el Focus serviría solo para redirigir la trayectoria y en el caso de buscar puntos debiles como ya dijimos)».
+- **198 · Puntos de control:** «me gustan los puntos de control de watch dogs o far cry 3».
+- **199 · Encargos de noche:** «"apaga los faroles" me parece un encargo de mierda. pero entiendo la idea. si te ofrecerá esperar con el».
+- **200 · Orden:** «todo asi, excepto que la ciudad grande y las fortalezas van primero. QUIERO RONDA DE PREGUNTAS ACERCA DE TODO TODO TODO TODO EN LA CIUDAD Y FUERA DE ELLA después de que termines todas las que ya tienes pensadas». Orden: ciudad y fortalezas; metales, bastón y dagas, trepar y arco; partir el código de los guardias, coberturas, emociones y personas; lo que saben de ti, grupos y bandos; dinero, taller y alias.
+
+### Rondas de la ciudad (2027-01-02)
+
+- **201 · Cómo crece:** «este mapa no importa mucho que esté vacío, ya que será un patio de juegos(como spiderman). de todos modos no estará vacío. ya se nos ocurrirán cosas. será más larga, mas alta, habrán cosas nuevas(siempre respetando lo mayor posible el canon). QUIERO QUE SEA DIVERTIDO VOLAR, PERO QUE NO SE ACABE EN DOS SEGUNDOS».
+- **202 · Abierta:** «Como Breath of The Wild y Tears of the Kingdom. Puedes ir a donde sea(pero ciertas zonas son dificilisimas)».
+- **203 · Qué distingue a un barrio, además de casas y vuelo:** quién manda y cómo te tratan.
+- **204 · Cuánto se tarda en cruzarla:** «qué distancia son 4 minutos? no me importa tanto eso cómo que encaje con las dimensiones que quiero darles a las fortalezas y edificios importantes».
