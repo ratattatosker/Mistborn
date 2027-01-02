@@ -45,6 +45,7 @@ PR solo si se pide.
 
 - Decisiones del director: `docs/INVESTIGACION/00_DECISIONES.md`, la fuente de verdad; cada decisión nueva se añade ahí. La biblia (`docs/BIBLIA/`) se actualiza cuando cambia una regla de juego.
 - Prioridad: sigilo > combate > moverse.
+- **La prueba de la décima vez** (director, 2027-01-02: «será un juego, no una serie de cosas que solo pasan una vez»): toda pieza que se repite dice qué hace distinta la décima. Las marcadas **AÚN NO** en `docs/LO_QUE_HAY_Y_LO_QUE_FALTA.md` se preguntan antes de programarlas.
 - Sin avivar ningún metal. Sin arrastre de Peltre.
 - Canon de los libros (trilogía Era 1, leída entera): `docs/LORE/` (empieza por `01_CANON_ESENCIAL.md`). Informa; manda `00_DECISIONES.md`.
 - Investigación = solo investigación; se programa con petición explícita. Webs con 403 (coppermind, fandom, pcgamingwiki): marcar «sin verificar».

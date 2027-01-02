@@ -1588,3 +1588,53 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **254 · Las Z:** «cinco minutos, tres Z».
 - **255 · Cinc y Latón desde una cobertura:** «menú contextual estilo watch dogs».
 - **256 · «Apaga los faroles»:** «Quitarlo y ya está».
+- **253 · Orden cerrado (corrige 200, 237 y 245):** «Bloque 1, 2, 3, 6, 4, 5, 7 creo que este orden me gusta, ya que sin una buena luthadel no podré manejar bien los carruajes, ni tendrá sentido coger encargos, etc etc». Queda: 1 metales, bastón y trepar; 2 coberturas, emociones y personas; 3 lo que saben de ti, búsqueda y grupos; 4 Luthadel; 5 dinero, ropa, alias y encargos; 6 nacidos de la bruma e Inquisidores; 7 voces, música, campaña y mando.
+- **Falta detalle:** «creo que no hemos microgestionado lo suficiente el tema de la busqueda y tampoco el de las emociones».
+- **Magnitud (vale para todo):** «estás seguro de que le estás dando la magnitud necesaria a cada cosa? quiero que tengas clarisimo que será un juego, no una serie de cosas que solo pasan una vez».
+
+### Rondas de la búsqueda (2027-01-02)
+
+- **257 · Quién viene:** según a quién enfades.
+- **258 · Cómo buscan cuando te pierden:** se reparten por zonas con alguien que dirige, siguen pistas y piensan adónde irías. Abrir escondites uno a uno, no.
+- **259 · Testigos:** depende de quién sea (un noble grita, un mercader corre a avisar, un skaa puede callar); se les corta el paso, se les asusta, aplaca o paga.
+- **260 · Cómo bajan las púas:** salir de la zona las desclava despacio; cambiar lo que vieron, de golpe.
+- **261 · La escalera (sustituye a la 123):** «depende de a quien enfades tendrás tantas puas, y si los enfadas mucho llamarán al siguiente escalón (por ejemplo si enfadas a una banda tendras 1 pua, pero si matas a muchos de esa banda llamarán a una casa noble, la casa noble a una gran casa, guarnición e inquisidor. en el orden que quieras».
+- **262 · Qué los enfada:** lo que has hecho, no el tiempo que dure.
+- **263 · Cómo se avisan, y todo se puede cortar:** gritos y silbatos, campanas, mensajeros y señales de luz.
+- **264 · Pistas:** cada cosa que dejas cuenta algo; los listos las juntan, los torpes no; puedes limpiarlas o fabricar falsas que apunten a otro sitio o a otra persona.
+- **265 · Escalones:** 1 banda, 2 Casa menor, 3 Gran Casa, 4 Guarnición, 5 Inquisidor. Empiezas en el de quien enfadas; los de abajo no se van.
+- **266 · Cuándo llaman al de encima:** cuando pierden mucho y uno consigue avisar; si lo paras, no sube.
+- **267 · Qué ves tú:** la zona a tinta en el minimapa, que se mueve con sus pistas; lo que dicen; quién dirige; qué pista han encontrado.
+- **268 · Lo que queda:** el barrio cambia dos o tres días (patrullas, puertas tapiadas, habladurías, controles en los puentes).
+- **269 · Cómo caza cada escalón:** banda, emboscada, sin gritos, quiere tu bolsa y no avisa a la Guarnición; Casas, cacería, la menor con uno o dos brumosos y la Gran Casa con un grupo completo que se ayuda, y aflojan lejos de su casa; Guarnición, marea de gente sin alomancia que cierra calles y puentes, se pasa por arriba; Inquisidor, uno solo, ve el metal a través de las paredes: o lo sueltas o corres.
+- **270 · Duración:** depende solo de ti; mientras no cortes las pistas, siguen.
+- **271 · Escondites nuevos:** chimeneas y aleros, carros y carruajes en marcha, casas de la gente (según quién viva) y la bruma, de noche, quieto y lejos de un farol.
+- **272 · Por los pelos:** un último gesto: se frena el tiempo un segundo y haces una sola cosa (golpe, moneda, empujón o aplacar). Si aciertas, nadie se entera.
+
+### Rondas de las emociones (2027-01-02)
+
+- **273 · La regla:** «si, sólo sube o baja lo que hay, pero se pueden hacer combos: aplacar la calma para que suba la ansiedad y de ahí se enciende la ansiedad y pasa a terror (una locura que se me ocurrió, no se que tan buena idea sería)».
+- **274 · Cuáles:** «serían las que tu quieras, siempre dos que consigan hacer buenos combos y te lleven a buenas cosas».
+- **275 · Fuerza:** un toque y ya. **276 · Quién lo nota:** solo los alománticos.
+- **277 · Tapa y fondo:** cada persona lleva encima calma, lealtad, orgullo o cansancio, y debajo ansiedad, rencor, culpa o curiosidad. Un toque de Latón quita la tapa; uno de Cinc enciende el fondo.
+- **278 a 281 · Los dieciséis finales, aprobados todos:**
+
+| Tapa | Ansiedad | Rencor | Culpa | Curiosidad |
+|---|---|---|---|---|
+| Calma | Terror: huye gritando y contagia | Estallido: pega al que tenga al lado | Confesión: dice en voz alta lo que esconde | Se aleja: deja el puesto y va a mirar |
+| Lealtad | Deserta: tira la insignia y se va | Traición: ataca a su jefe o a los suyos | Te ayuda: abre, calla o te da lo que lleva | Habla de más: llena la maqueta |
+| Orgullo | Se rinde: suelta el arma y baja la moral | Duelo: reta a otro y se forma un corro | Pide perdón: suelta a un preso, devuelve algo | Presume: enseña su metal |
+| Cansancio | Falsa alarma: a la tercera nadie le cree | Planta: se sienta y otros se le unen | Se duerme o se va | Se distrae: dados y charla con el de al lado |
+
+- **282 · Un solo toque:** Latón enseña el fondo unos segundos y actúa según él sin estallar; Cinc refuerza la tapa. El combo siempre es mucho más.
+- **283 · Dibujo:** dos capas de tinta; la tapa, halo grande y tranquilo por fuera; el fondo, una mancha dentro que late.
+- **284 · Contagio:** el final de uno enciende a quien ya llevaba ese fondo; alguien leal lo corta.
+- **285 · La moral es lo firme que está la tapa:** un solo sistema. Con compañeros y su jefe cerca pide más Latón; solo y tras ver un cuerpo, se cae sola. Sigue siendo un toque.
+- **286 · Con quién más:** testigos, mercaderes y nobles, una multitud y tus propios compañeros.
+- **287 · Cuando te lo hacen a ti:** te cambian lo que percibes (pasos y halos falsos; líneas y avisos apagados), nunca el control; con Cobre no te afecta.
+- **288 · Quién se resiste:** Ahumador, quien tiene un Aplacador o un Encendedor al lado, e Inquisidor. «recuerda que sólo se puede usar en una cobertura o marcando especialmente a ese npc. marque al que tiene un aplacador al lado, pero el que tiene un aplacador al lado debe evitar que quites la tapa(o lo de dentro, no se me grabó bien). y el que tiene un encendedor pues lo contrario. si ambos están en el grupo, no te dejan influir en ellos con alomancia». Como dudaba, aplico la lógica de los metales: el Aplacador apaga el fondo que tú enciendes; el Encendedor aviva la tapa que tú quitas.
+- **289 · Marcar sin cobertura:** «mantener la rueda de el ratón. en combate no se puede».
+- **290 · Los finales:** «se descubren y se apuntan. debes tener claro que la teoría de el color aqui influirá mucho. cada emoción debe tener un color que combine con los otros y que el final también tenga sentido». Propuesta (sin aprobar): calma azul, lealtad oro, orgullo púrpura, cansancio gris; ansiedad amarillo, rencor rojo, culpa índigo, curiosidad naranja; el final, la mezcla.
+- **291 · Qué crece en treinta horas:** la gente se mezcla más, las Casas se tensan, tú tienes más, y «la historia te abrirá unas puertas y cerrará otras».
+- **292 · Cuántos encargos:** «todavía no iremos a eso».
+- **Regla nueva, la prueba de la décima vez:** toda pieza que se repite tiene que decir qué hace distinta la décima. Las que no lo saben están marcadas en `docs/LO_QUE_HAY_Y_LO_QUE_FALTA.md`.
