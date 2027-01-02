@@ -1669,3 +1669,17 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **319 · Cuándo aparece:** quinta púa, túneles, alrededores de Kredik Shaw, quieto y lejos en un tejado alguna noche, y pasando revista cuando muchas comisarías son tuyas. En las ejecuciones, no.
 - **320 · Cómo se nota:** la ciudad se calla (se corta la música, la gente se aparta, los guardias se ponen firmes; con Estaño, un paso de metal contra la piedra). Nada en pantalla.
 - **Corrige la 179:** como el Inquisidor es una sola figura, el siguiente no «viene preparado»: es idéntico. Se queda que el mundo se entera, los guardias te temen más y hay un logro.
+
+### Emociones, otra vuelta (2027-01-02)
+
+- Literal: «creo que el sistema de emociones tiene huecos. siento que manipular una sola emoción no tiene suficientes cosas».
+- **321 · Cuatro gestos:** Cinc sube y Latón baja, y cualquiera de los dos vale para la tapa o para el fondo.
+- **322 y 323 · Usos sueltos:** marcó los ocho, con duda: «crees que se diferencian lo suficiente usarlas solas que en conjunto? vale la pena?». Respuesta mía: tal como los escribí, no (ver 325).
+- **324 · Hacia quién:** «No, que sea más simple»: la emoción no apunta a nadie concreto.
+- **325 · La regla (sustituye a la 282, a la 322 y a la 323):** emoción suelta, la persona sigue en su puesto pero trabaja de otra manera; combo, deja de trabajar.
+- **326 · Cada emoción mueve una sola cosa:** calma, cuánto tarda en alarmarse; cansancio, lo rápido que va; lealtad, si avisa a los demás; orgullo, si espera a los suyos; ansiedad, por dónde camina; rencor, a quién mira; culpa, lo que guarda; curiosidad, lo que oye.
+- **327 · Cuánto dura suelta:** medio minuto; el halo se va apagando, sin reloj.
+- **328 · El menú:** dice en dos palabras lo que hará una suelta; los finales de los combos, no.
+- **329 · Quien no es guardia:** testigo, mercader, compañero e invitado en un baile; cada emoción mueve una sola cosa de lo que esa persona esté haciendo.
+- **330 · Combo que ayuda:** apagar el fondo y encender la tapa, cuatro finales: calma, valiente toda la noche; lealtad, te hace un favor; orgullo, planta cara a quien lo pisaba; cansancio, duerme de verdad y se cura. Con un enemigo juega en tu contra.
+- **Puesto por mí, sin preguntar:** un combo son dos toques en la misma persona dentro del medio minuto, en cualquier orden.
