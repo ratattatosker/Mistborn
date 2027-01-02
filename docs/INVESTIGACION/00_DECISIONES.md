@@ -1568,3 +1568,19 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **233 · Lo que pasa solo en la ciudad:** ejecuciones en la plaza, bailes de las Casas, redadas del Ministerio y ataques entre Casas.
 - **234 · Las 300 casas con algo dentro:** «ahora mismo eso quedara como pendiente, no se hara hasta que dentro de mucho tiempo, cuando estemos puliendo cosas, se vuelva a activar». La 235 (iguales o únicas) quedó sin contestar: se pregunta entonces.
 - **236 · Fellise y Fadrex:** «para después también, ahora nos concentraremos en hacer bien Luthadel.»
+- **237 · Lo primero que se entrega:** «muéstrame primero una fortaleza terminada. y recuerda que luthadel completa debe respetar las dimensiones de las fortalezas y de todo. no podemos tener fortalezas de 400 metros y casas de 10 creo. todo debe estar dimensionado. termine de el tamaño que termine». El tamaño de la ciudad sale de sus edificios, no al revés; los 3,6 km dejan de ser un tope.
+- **238 · Dónde van las doce fortalezas:** repartidas por igual, en un círculo ancho alrededor de Kredik Shaw.
+- **239 · Bailes:** con alias e invitación, de criado o de músico, por arriba, y bailando (sacas a alguien y mientras dura la pieza habláis sin que os oigan, le quitas una llave o ves quién os mira).
+- **240 · Ejecuciones:** aprovecharlas; no se pueden parar; durante esa hora el resto de la ciudad está casi sin guardias.
+- **241 · Proporciones de toda la ciudad:** casa normal, 16 m de fachada, 13 de fondo y cinco pisos (unos 19 m); avenidas de 26 m, calles de 9 y callejones de 3; cantones, unos 180 m; cuartel, unos 250; Kredik Shaw, unos 500, con torres de más de 200 de alto. Salen unos 3,5 km de lado a lado. Hoy la casa media mide 10 × 10 y Kredik Shaw, 170.
+- **242 · La primera fortaleza:** Elariel, el cristal. Molde de las otras once; después, Venture.
+- **243 · «Terminada» quiere decir:** todo el edificio, su gente, un robo que se pueda jugar y su maqueta en la mesa. «creo que para esto primero hay que completar todos los sistemas».
+- **244 · Dónde se prueba:** sola, con unos 150 m de calles en la proporción nueva alrededor; se entra desde el menú.
+- **245 · Orden (corrige 200 y 237):** «TODOS LOS SISTEMAS VAN PRIMERO, TODO LO RELACIONADO CON LA CIUDAD VA DESPUÉS».
+- **246 · Shan Elariel:** «estaría genial, pero no sé cómo implementar un combate vs. un mistborn».
+- **247 · Qué se roba:** la reserva de atium, las cartas de Shan, el libro de cuentas, o lo que tú quieras, sin objetivo.
+- **248 · La fortaleza de prueba (corrige 242):** «creo que para probar no me gusta elariel. quiero una más normal para probar las mecánicas también». El cristal de Elariel queda como idea para cuando le toque.
+- **249 · Duelo contra un nacido de la bruma:** persecución y choques. Voláis por los tejados lanzándoos metal; cada poco, unos segundos de cuerpo a cuerpo con la pelea que ya hay, y uno vuelve a saltar.
+- **250 · Cómo se gana:** dejarlo sin metales (gasta igual que tú; con Bronce oyes qué quema; puedes romperle el frasco), el engaño (ve tus metales; lo que no es metal no lo ve venir) y «matarlo», sin más. Ni empujar contra empujar ni el sitio como condición.
+- **251 · Atium en los duelos:** «me parece una mecánica dificilisima de implementar bien. la dejamos pendiente».
+- **252 · La fortaleza de prueba (corrige 242 y 248):** Venture.
