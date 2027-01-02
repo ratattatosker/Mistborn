@@ -1584,3 +1584,7 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **250 · Cómo se gana:** dejarlo sin metales (gasta igual que tú; con Bronce oyes qué quema; puedes romperle el frasco), el engaño (ve tus metales; lo que no es metal no lo ve venir) y «matarlo», sin más. Ni empujar contra empujar ni el sitio como condición.
 - **251 · Atium en los duelos:** «me parece una mecánica dificilisima de implementar bien. la dejamos pendiente».
 - **252 · La fortaleza de prueba (corrige 242 y 248):** Venture.
+- **253 · Orden de los siete bloques:** no lo ha confirmado todavía; pidió verlo detallado: «hazme un artifact con todo eso. bien detallado sobre que hara casa cosa, que falta para hacerlo, etc etc».
+- **254 · Las Z:** «cinco minutos, tres Z».
+- **255 · Cinc y Latón desde una cobertura:** «menú contextual estilo watch dogs».
+- **256 · «Apaga los faroles»:** «Quitarlo y ya está».
