@@ -1638,3 +1638,34 @@ Petición: «quiero microgestionar cada cosa para cuando empiece la semana sigui
 - **291 · Qué crece en treinta horas:** la gente se mezcla más, las Casas se tensan, tú tienes más, y «la historia te abrirá unas puertas y cerrará otras».
 - **292 · Cuántos encargos:** «todavía no iremos a eso».
 - **Regla nueva, la prueba de la décima vez:** toda pieza que se repite tiene que decir qué hace distinta la décima. Las que no lo saben están marcadas en `docs/LO_QUE_HAY_Y_LO_QUE_FALTA.md`.
+
+### Rondas de las piezas que no pasaban la décima vez (2027-01-02)
+
+- **293 · Encontrar comisarías:** las dos maneras: atando cabos (gente apagada, V que gasta de más por el Ahumador, relevo de noche) o robando la lista en el Cantón de la Ortodoxia. Canon: dentro hay dos o tres Aplacadores, un Ahumador y un Buscador.
+- **294 · Sitios:** piso de vecinos, taller en marcha, ático sin escalera, sótano, carro que se mueve y trampa.
+- **295 · Dentro:** «de todos modos tengo mi cobre». Con Cobre encendido el Buscador no te oye; el límite es lo que dure.
+- **296 · Después (corrige la 217):** «serán mias, tendré mis propios aplacadores y encendedores ahí. los precios serán mejores, las bandas de ladrones pueden defenderme, etc etc». Se conquistan, no se cierran.
+- **297 · Qué dan:** según el barrio (la del mercado, precios; la de los muelles, cargamentos; la de una fortaleza, quién entra y sale).
+- **298 · Tu gente:** la pone la banda.
+- **299 · Si atacan una:** se defiende sola con tus amigos y los tuyos; si vas, inclinas la balanza; si no, puede perderse, y se recupera.
+- **300 · Para qué aplacas:** «yo las aplaco para bien. aplaco el temor, la desconfianza, las emociones malas. y enciendo las buenas».
+- **301 · Torres, en qué se distinguen:** «no sabría decirte, hay tanta libertad de movimiento que no se. además es un juego en tercera persona. elige tu». Elijo: con vuelo libre, subir no es el acertijo; cada torre se distingue por quién la ocupa (campanero con horario, vigía, Ojo de Estaño, banda, nadie) y por el metal que tiene arriba.
+- **302 · Para qué volver a una torre:** solo viajar.
+- **303 · Ejecuciones:** cambian quién sube al cadalso, qué Casas miran (sus fortalezas quedan medio vacías) y qué siente la plaza; se anuncian el día anterior.
+- **304 · Redadas y ataques entre Casas:** el papel que elijas cada vez: pasar de largo, robar, ayudar a un lado, llevarte a un herido o dejar una insignia.
+- **305 · Qué hace bajar por décima vez:** túneles que se abren y unen dos sitios de arriba, gente que vive allí y la parte enterrada de cada fortaleza (sin ella la maqueta no se completa). No marcó «bajar más cada vez».
+- **306 · El fondo:** un Inquisidor que baja de vez en cuando por los túneles de Kredik Shaw; se oye antes de verlo.
+- **307 · Fuera de la muralla:** asaltar envíos (cada escolta distinta; cuándo y por dónde se averigua en el Cantón de Recursos) y volar sin límites por la hilera de barras.
+- **308 · Río:** saca cosas pesadas (caja fuerte, cuerpo, herido) y te saca a ti tumbado.
+- **309 · Bailes:** los hacen distintos la Casa que invita, quién ha venido (dos que se odian en la misma sala), el secreto de esa noche y lo que tú hiciste antes.
+- **310 · El taller:** su gente tiene vida propia y habla de lo que acabas de hacer, es tu mesa de trabajo, y cada pocos días pasa algo que hay que resolver. Nunca tareas de llevar comida.
+- **311 · Carruajes:** conducir con metales (el carruaje es un ancla que se mueve), pasar inadvertido conduciendo como un cochero y pelear por los techos.
+- **312 · Nacidos de la bruma:** unos seis en toda la ciudad, uno por Gran Casa importante, con nombre y manera propia; si alguno escapa, os volvéis a ver y se acuerda.
+- **313 y 317 · Los seis nacidos de la bruma:** el que no salta (Peltre y peso: lo llevas a un sitio que no aguante), el que miente (metales colocados, apaga su Cobre para engañarte, miedo falso), el que te copia (aprende lo que repites), la que usa a la gente (Shan Elariel), el que no lleva metal (solo se encuentra con Estaño o con los ojos) y el que manda el metal del sitio (empuja más fuerte que tú). Descartados: la que nunca baja y los hermanos.
+- **314 · Hasta la próxima:** cambia él (otra arma, sin metal, acompañado) y cambia la ciudad (tejados que vigila, gente que pregunta por ti, una cicatriz); tú también puedes buscarlo y atacar primero.
+- **315 · Inquisidores:** «todos los inquisidores serán iguales. será como una sola figura».
+- **316 · Tu Cobre no sirve con ellos:** sí, y nadie te lo avisa. Canon: oyen a través de las nubes de cobre (L3 cap. 73).
+- **318 · La décima vez con el Inquisidor:** cambian el sitio y lo que llevas; tú lo lees mejor; matas a uno y días después hay otro idéntico, sin saber cuántos hay; muy al final, a veces vienen dos que se mueven a la vez.
+- **319 · Cuándo aparece:** quinta púa, túneles, alrededores de Kredik Shaw, quieto y lejos en un tejado alguna noche, y pasando revista cuando muchas comisarías son tuyas. En las ejecuciones, no.
+- **320 · Cómo se nota:** la ciudad se calla (se corta la música, la gente se aparta, los guardias se ponen firmes; con Estaño, un paso de metal contra la piedra). Nada en pantalla.
+- **Corrige la 179:** como el Inquisidor es una sola figura, el siguiente no «viene preparado»: es idéntico. Se queda que el mundo se entera, los guardias te temen más y hay un logro.
